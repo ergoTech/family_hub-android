@@ -178,7 +178,13 @@ untracked-файлів — дописав код після ревью, апру
 - `compileSdk` 37.1, `targetSdk` 36, `minSdk` 30. Потрібна платформа `platforms;android-37.1` у SDK:
   її вимагає Compose BOM 2026.12.00.
 - `./gradlew assembleDebug assembleRelease test lint` — APK обох збірок, unit-тести, lint.
-- `./gradlew check` — тести й lint; обов'язкова перед кожним PR.
+- `./gradlew check` — тести, lint і звірка знімків; обов'язкова перед кожним PR. `test` сам
+  знімків не звіряє.
+- `./gradlew :app:recordRoborazziDebug` — перезаписати еталонні знімки в
+  `app/src/testDebug/screenshots/` (вони в git). Лише після свідомої зміни вигляду; нові PNG
+  переглянь очима.
+- `./gradlew :app:verifyRoborazziDebug` — лише звірка знімків (входить у `check`). Картинки
+  розходжень — у `app/build/outputs/roborazzi/`.
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
