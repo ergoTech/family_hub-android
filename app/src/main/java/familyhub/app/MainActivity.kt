@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,10 +14,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import familyhub.app.appearance.AppearanceStore
+import familyhub.app.model.AppModel
+import familyhub.app.model.LiveAppEnvironment
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AppRoot
+
+/** Keeps the app's state across configuration changes; the hub's reads run in its scope. */
+class AppViewModel : ViewModel() {
+    val model = AppModel(LiveAppEnvironment, viewModelScope).also { it.start() }
+}
 
 class MainActivity : AppCompatActivity() {
+    private val app: AppViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val appearance = AppearanceStore(this).appearance
@@ -31,7 +44,7 @@ class MainActivity : AppCompatActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             FamilyHubTheme(darkTheme = dark) {
-                Surface(Modifier.fillMaxSize()) {}
+                Surface(Modifier.fillMaxSize()) { AppRoot(app.model) }
             }
         }
     }
