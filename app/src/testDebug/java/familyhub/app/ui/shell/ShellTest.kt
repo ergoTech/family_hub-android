@@ -17,8 +17,8 @@ import familyhub.app.R
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.Badges
-import familyhub.app.model.FakeAppEnvironment
-import familyhub.app.model.FakeHubData
+import familyhub.app.model.ScriptedEnvironment
+import familyhub.app.model.ScriptedHub
 import familyhub.app.model.ModuleTab
 import familyhub.app.model.Person
 import familyhub.app.theme.FamilyHubTheme
@@ -50,7 +50,7 @@ class ShellTest {
 
     @Test
     fun aFamilyMemberSeesThreeTabs() {
-        show(FakeHubData(person = MEMBER, moduleTabs = listOf(SCHOOL)))
+        show(ScriptedHub(person = MEMBER, moduleTabs = listOf(SCHOOL)))
 
         tabs().assertCountEquals(3)
         compose.onNodeWithText(SCHOOL.label).assertExists()
@@ -61,7 +61,7 @@ class ShellTest {
 
     @Test
     fun theSuperadminSeesFourTabs() {
-        show(FakeHubData(person = SUPERADMIN, moduleTabs = listOf(SCHOOL)))
+        show(ScriptedHub(person = SUPERADMIN, moduleTabs = listOf(SCHOOL)))
 
         tabs().assertCountEquals(4)
         compose.onNodeWithText(text(R.string.tab_admin)).assertExists()
@@ -69,7 +69,7 @@ class ShellTest {
 
     @Test
     fun withoutModuleTabsTheAppOpensOnServices() {
-        show(FakeHubData(person = MEMBER))
+        show(ScriptedHub(person = MEMBER))
 
         tabs().assertCountEquals(2)
         compose.onNodeWithText(text(R.string.tab_connect)).assertIsSelected()
@@ -77,7 +77,7 @@ class ShellTest {
 
     @Test
     fun losingTheSuperadminRoleMovesTheSelectionToServices() {
-        val hub = FakeHubData(person = SUPERADMIN, moduleTabs = listOf(SCHOOL))
+        val hub = ScriptedHub(person = SUPERADMIN, moduleTabs = listOf(SCHOOL))
         val model = show(hub)
         compose.onNodeWithText(text(R.string.tab_admin)).performClick()
         compose.onNodeWithText(text(R.string.tab_admin)).assertIsSelected()
@@ -93,7 +93,7 @@ class ShellTest {
 
     @Test
     fun theSuperadminsRoleIsReadAgainOnTheTimer() {
-        val hub = FakeHubData(person = SUPERADMIN, moduleTabs = listOf(SCHOOL))
+        val hub = ScriptedHub(person = SUPERADMIN, moduleTabs = listOf(SCHOOL))
         val model = show(hub)
         compose.onNodeWithText(text(R.string.tab_admin)).performClick()
 
@@ -107,7 +107,7 @@ class ShellTest {
 
     @Test
     fun theBadgesShowTheirCounts() {
-        show(FakeHubData(person = SUPERADMIN, badges = Badges(services = 2, admin = 5)))
+        show(ScriptedHub(person = SUPERADMIN, badges = Badges(services = 2, admin = 5)))
 
         compose.onNodeWithText("2", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("5", useUnmergedTree = true).assertExists()
@@ -115,7 +115,7 @@ class ShellTest {
 
     @Test
     fun aMemberGetsNoAdminBadge() {
-        val model = show(FakeHubData(person = MEMBER, badges = Badges(services = 0, admin = 5)))
+        val model = show(ScriptedHub(person = MEMBER, badges = Badges(services = 0, admin = 5)))
 
         assertEquals(0, model.active!!.badges.admin)
         compose.onAllNodesWithText("5", useUnmergedTree = true).assertCountEquals(0)
@@ -123,7 +123,7 @@ class ShellTest {
 
     @Test
     fun pinnedModulesComeFirstAndTheAppOpensOnTheLeftmost() {
-        show(FakeHubData(person = MEMBER, moduleTabs = listOf(ModuleTab("tasks", "Tasks"), ModuleTab("menu", "Menu"))))
+        show(ScriptedHub(person = MEMBER, moduleTabs = listOf(ModuleTab("tasks", "Tasks"), ModuleTab("menu", "Menu"))))
 
         tabs().assertCountEquals(4)
         compose.onNodeWithText("Tasks").assertIsSelected()
@@ -131,7 +131,7 @@ class ShellTest {
 
     @Test
     fun aTabWhoseModuleWentAwayLeavesForTheLeftmost() {
-        val hub = FakeHubData(person = MEMBER, moduleTabs = listOf(ModuleTab("tasks", "Tasks"), ModuleTab("menu", "Menu")))
+        val hub = ScriptedHub(person = MEMBER, moduleTabs = listOf(ModuleTab("tasks", "Tasks"), ModuleTab("menu", "Menu")))
         val model = show(hub)
         compose.onNodeWithText("Menu").performClick()
 
@@ -144,7 +144,7 @@ class ShellTest {
 
     @Test
     fun theLaunchRuleAppliesOnce() {
-        val hub = FakeHubData(person = MEMBER, moduleTabs = listOf(ModuleTab("tasks", "Tasks")))
+        val hub = ScriptedHub(person = MEMBER, moduleTabs = listOf(ModuleTab("tasks", "Tasks")))
         val model = show(hub)
         compose.onNodeWithText(text(R.string.tab_account)).performClick()
 
@@ -153,8 +153,8 @@ class ShellTest {
         compose.onNodeWithText(text(R.string.tab_account)).assertIsSelected()
     }
 
-    private fun show(hub: FakeHubData): AppModel {
-        val model = AppModel(FakeAppEnvironment(hub), scope)
+    private fun show(hub: ScriptedHub): AppModel {
+        val model = AppModel(ScriptedEnvironment(hub), scope)
         compose.setContent { FamilyHubTheme(darkTheme = false) { AppRoot(model) } }
         compose.runOnUiThread { model.start() }
         compose.waitForIdle()

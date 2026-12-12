@@ -8,8 +8,8 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import familyhub.app.model.AppModel
 import familyhub.app.model.Badges
-import familyhub.app.model.FakeAppEnvironment
-import familyhub.app.model.FakeHubData
+import familyhub.app.model.ScriptedEnvironment
+import familyhub.app.model.ScriptedHub
 import familyhub.app.model.ModuleTab
 import familyhub.app.model.Person
 import familyhub.app.theme.FamilyHubTheme
@@ -42,12 +42,12 @@ class ShellScreenshotTest {
     fun dark() = capture("shell_dark", darkTheme = true)
 
     private fun capture(name: String, darkTheme: Boolean) {
-        val hub = FakeHubData(
+        val hub = ScriptedHub(
             person = Person(name = "Alice", superadmin = true),
             moduleTabs = listOf(ModuleTab("school", "School")),
             badges = Badges(services = 2, admin = 1),
         )
-        val model = AppModel(FakeAppEnvironment(hub), scope)
+        val model = AppModel(ScriptedEnvironment(hub), scope)
         model.start()
         shadowOf(Looper.getMainLooper()).idle()
         captureRoboImage("src/testDebug/screenshots/$name.png") {
