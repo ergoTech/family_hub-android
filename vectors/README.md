@@ -28,3 +28,11 @@ repository's root:
 ./gradlew :vectors:test --tests 'familyhub.vectors.sealed.SealedVectorTest.writeTheKotlinVector' \
     -PkotlinVectorOut=vectors/sealed/kotlin-vector.json
 ```
+
+## App authenticator (`app-authenticator.json`)
+
+Source: [devXpro/mcp-gatekeeper](https://github.com/devXpro/mcp-gatekeeper), tag `v0.9.0` (`7bf8229`),
+`auth/testdata/app-authenticator.json`. Pinned by its SHA-256 in `SOURCES.md` (checked by `VectorSourcesTest`, which
+covers the `.json` files at the top of `vectors/`), not in `VectorCopiesTest.kt`. `AppAuthenticatorVectorTest` writes
+our own vector of the same format to `build/vectors-out/app-authenticator.json`; the CI job `reference` hands it to the
+gatekeeper's `TestAppAuthenticatorVector`.
