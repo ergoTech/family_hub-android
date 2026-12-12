@@ -191,6 +191,14 @@ untracked-файлів — дописав код після ревью, апру
 - `./gradlew :hubkit:test` — тести HubKit, зокрема `HubClient` і `Discovery.fetch` на MockWebServer зі справжнім TLS
   (test fixture `TestHub` у `hubkit/src/testFixtures/`: сертифікат на `hub.example.org` генерує `keytool` з JDK тесту,
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
+- `./gradlew :vectors:test` — тести-вектори: SHA-256 копій у `vectors/` проти `vectors/SOURCES.md` і вектор
+  автентифікатора проти копії gatekeeper. Пише наш вектор у `vectors/build/vectors-out/app-authenticator.json`.
+  Входить у `test` і `check`.
+- Зворотна перевірка вектора gatekeeper'ом (те саме робить CI job `reference`): після `./gradlew :vectors:test`
+  `git clone --depth 1 --branch v0.9.0 https://github.com/devXpro/mcp-gatekeeper /tmp/gk`, далі в `/tmp/gk`
+  `GK_APP_AUTH_VECTOR=<worktree>/vectors/build/vectors-out/app-authenticator.json go test ./auth -run TestAppAuthenticatorVector -count=1 -v`.
+  У виводі мусить бути `--- PASS: TestAppAuthenticatorVector/external`: без змінної тест зелений лише на файлі
+  gatekeeper. Клон після роботи видали.
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.

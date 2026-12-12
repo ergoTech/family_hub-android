@@ -41,10 +41,21 @@ jobs:
           name: screenshot-diffs-${{ matrix.task }}
           path: '**/build/outputs/roborazzi/'
           if-no-files-found: ignore
+      # The vectors this app's tests wrote (:vectors:test, part of check), for the reference job to hand to the
+      # reference repositories' own tests. Uploaded only from a green check, so they are the tested ones.
+      - name: Upload the app's own vectors
+        if: success() && matrix.task == 'check'
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-vectors
+          path: vectors/build/vectors-out/
+          if-no-files-found: error
 
   # Reference clones used by later tasks to compare behavior with the iPhone app and server.
   reference:
     runs-on: ubuntu-latest
+    # The vectors come from check's run on the same commit.
+    needs: build
     steps:
       - name: Clone family-hub and mcp-gatekeeper
         run: |
@@ -59,3 +70,17 @@ jobs:
           git -C "$RUNNER_TEMP/family-hub" rev-parse --short HEAD
           git -C "$RUNNER_TEMP/mcp-gatekeeper" rev-parse --short HEAD
           go version
+      - uses: actions/download-artifact@v8
+        with:
+          name: app-vectors
+          path: ${{ runner.temp }}/app-vectors
+      # The gatekeeper checks our app-authenticator vector byte for byte and runs it through its real register/finish
+      # and login/finish (gk:docs/NATIVE.md, "The test vector"). The grep makes sure the subtest for our file ran:
+      # without GK_APP_AUTH_VECTOR the test passes on the gatekeeper's own file alone.
+      - name: The gatekeeper verifies the app-authenticator vector
+        working-directory: ${{ runner.temp }}/mcp-gatekeeper
+        run: |
+          set -o pipefail
+          GK_APP_AUTH_VECTOR="$RUNNER_TEMP/app-vectors/app-authenticator.json" \
+            go test ./auth -run TestAppAuthenticatorVector -count=1 -v | tee "$RUNNER_TEMP/gk-app-auth.log"
+          grep -q -- '--- PASS: TestAppAuthenticatorVector/external' "$RUNNER_TEMP/gk-app-auth.log"
