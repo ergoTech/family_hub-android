@@ -16,19 +16,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import familyhub.app.appearance.AppearanceStore
 import familyhub.app.model.AppModel
 import familyhub.app.model.LiveAppEnvironment
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
+import kotlinx.coroutines.launch
 
 /** Keeps the app's state across configuration changes; the hub's reads run in its scope. */
-class AppViewModel : ViewModel() {
-    val model = AppModel(LiveAppEnvironment, viewModelScope).also { it.start() }
+class AppViewModel(appLaunch: AppLaunch) : ViewModel() {
+    val model = AppModel(appLaunch.env, viewModelScope).also { model ->
+        val started = model.start()
+        // The debug launch's `screen`: after the hub has answered, so the app's own launch rule does not undo it.
+        appLaunch.tab?.let { tab -> viewModelScope.launch { started.join(); model.tab = tab } }
+    }
 }
 
 class MainActivity : AppCompatActivity() {
-    private val app: AppViewModel by viewModels()
+    // Debug builds may run on a fake hub, named by the launch intent's extras; a release build never does.
+    private val app: AppViewModel by viewModels {
+        viewModelFactory {
+            initializer { AppViewModel(DebugLaunch.from(intent) ?: AppLaunch(LiveAppEnvironment)) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

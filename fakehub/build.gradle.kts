@@ -19,6 +19,8 @@ kotlin {
 
 dependencies {
     api(project(":hubkit"))
+    // The answers' latency (`delay`).
+    implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
 }

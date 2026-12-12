@@ -1,45 +1,27 @@
 package familyhub.app.model
 
-/**
- * Hubs in memory, for tests and previews (`fh:ios/FamilyHub/Model/FakeEnvironment.swift`). A hub it does not hold
- * does not answer. Debug builds only. FakeHub (`:fakehub`) takes over the hubs' side when it has a client API.
- */
-class FakeAppEnvironment(val hubs: List<FakeHubData>) : AppEnvironment {
-    constructor(vararg hubs: FakeHubData) : this(hubs.toList())
-
-    override fun savedHubs(): List<SavedHub> = hubs.map { it.saved }
-
-    override val connector: HubConnector = object : HubConnector {
-        override suspend fun connect(hub: SavedHub): Connection {
-            val fake = hubs.firstOrNull { it.saved.origin == hub.origin }
-                ?: return Connection.Failed(HubProblem.Unreachable)
-            fake.problem?.let { return Connection.Failed(it) }
-            return if (fake.signedIn) Connection.SignedIn(fake.session) else Connection.SignedOut
-        }
-    }
-}
+import familyhub.fakehub.FakeHub
+import java.util.Locale
 
 /**
- * One fake hub and its signed-in person. Tests change the fields and read again ([ActiveHub.refresh]); the next
- * answer follows them.
+ * Fake hubs in memory, for the debug launch, previews and tests (`fh:ios/FamilyHub/Model/FakeEnvironment.swift`). A
+ * hub it does not hold does not answer. Debug builds only.
+ *
+ * Only a hub with somebody signed in is a saved hub, as on iOS (`seedFake`): a `signed-out` hub leaves the app with no
+ * hub, on the onboarding.
  */
-class FakeHubData(
-    origin: String = "https://hub.example.org",
-    name: String = "Smiths",
-    var person: Person = Person(name = "Alice", superadmin = false),
-    var moduleTabs: List<ModuleTab> = emptyList(),
-    var badges: Badges = Badges(),
-    /** This device has a session on the hub. */
-    var signedIn: Boolean = true,
-    /** Set: the hub cannot be reached or used, and says so on every call. */
-    var problem: HubProblem? = null,
-) {
-    val saved = SavedHub(origin = origin, name = name)
+class FakeAppEnvironment(
+    val hubs: List<FakeHub>,
+    language: () -> String = { Locale.getDefault().toLanguageTag() },
+) : AppEnvironment {
+    constructor(vararg hubs: FakeHub) : this(hubs.toList())
 
-    internal val session = object : HubSession {
-        override suspend fun shell(): ShellInfo {
-            problem?.let { throw HubCallException(it) }
-            return ShellInfo(person, moduleTabs, badges)
-        }
+    override fun savedHubs(): List<SavedHub> = hubs.mapNotNull { hub ->
+        hub.viewerFamilyName()?.let { SavedHub(origin = hub.origin, name = it) }
     }
+
+    override val connector: HubConnector = ApiHubConnector(
+        apiFor = { saved -> hubs.firstOrNull { it.origin == saved.origin } },
+        language = language,
+    )
 }

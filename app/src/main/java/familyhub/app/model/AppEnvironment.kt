@@ -3,10 +3,10 @@ package familyhub.app.model
 /**
  * Everything the app takes from the outside world, so tests, previews and the fake launch swap it
  * (`fh:ios/FamilyHub/Model/AppEnvironment.swift`). [LiveAppEnvironment] is the real one; the debug build also has
- * `FakeAppEnvironment`.
+ * `FakeAppEnvironment`, on `FakeHub`s.
  *
- * Only the part the shell needs exists yet: the saved hubs and a way to reach a hub. The hub client (`HubApi`), the
- * saved hubs' store, keys and pushes join it with the tasks that build them.
+ * Only the part the shell needs exists yet: the saved hubs and a way to reach a hub ([ApiHubConnector], over a
+ * `HubApi`). The real hub client, the saved hubs' store, keys and pushes join it with the tasks that build them.
  */
 interface AppEnvironment {
     /** The hubs saved on this device, the most recently used first (`SavedHubs`). */
