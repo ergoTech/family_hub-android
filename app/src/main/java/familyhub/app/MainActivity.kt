@@ -1,5 +1,6 @@
 package familyhub.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -35,8 +36,30 @@ class AppViewModel(appLaunch: AppLaunch) : ViewModel() {
 }
 
 class MainActivity : AppCompatActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLink(intent)
+    }
+
+    /**
+     * `familyhub://open?…` (a hub's page) and a link another app shared as text (Chrome's «Share»). The token of a
+     * `familyhub://` link is never read: the scheme can be claimed by any app. Nothing of the intent is logged.
+     */
+    private fun handleLink(intent: Intent) {
+        // The app brought back from the recents list gets its old launch intent again: not a new link.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.dataString?.let(app.model::openAppLink)
+            Intent.ACTION_SEND -> if (intent.type == "text/plain") {
+                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let(app.model::receiveShared)
+            }
+        }
+    }
+
     // Debug builds may run on a fake hub, named by the launch intent's extras; a release build never does.
-    private val app: AppViewModel by viewModels {
+    // Internal: the activity tests read the app state.
+    internal val app: AppViewModel by viewModels {
         viewModelFactory {
             initializer { AppViewModel(DebugLaunch.from(intent) ?: AppLaunch(LiveAppEnvironment)) }
         }
@@ -44,6 +67,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A recreated activity (rotation, theme) gets its first intent again: it was handled once already.
+        if (savedInstanceState == null) handleLink(intent)
         val appearance = AppearanceStore(this).appearance
         setContent {
             val setting by appearance.collectAsState(initial = null)

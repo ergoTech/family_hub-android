@@ -4,10 +4,28 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.links.HubLink
+import familyhub.hubkit.links.LinkInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** The app's URL scheme: `familyhub://open?…`. The manifest's intent filter names the same one. */
+const val APP_SCHEME = "familyhub"
+
+/** What the scanner did with a code it read. */
+sealed interface ScanResult {
+    /** A hub link: the scanner closed and the link's flow opened. */
+    data object Opened : ScanResult
+
+    /** Not a Family Hub link: the camera keeps reading. */
+    data object NotHub : ScanResult
+
+    /** A setup link, which only the hub's website handles: the scanner offers to open it in the browser. */
+    data class Setup(val url: String) : ScanResult
+}
 
 /** The app's tabs (`AppTab`). */
 sealed interface AppTab {
@@ -44,6 +62,17 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
     /** The hub in use; null while the app has none. */
     var active: ActiveHub? by mutableStateOf(null)
         private set
+
+    /** O1 and its steps: the app's first screen while it has no hub. */
+    val rootOnboarding = Onboarding(this)
+
+    /** A link's step over the tabs, while the app has a hub; null when there is none. */
+    var overlay: Onboarding? by mutableStateOf(null)
+        private set
+
+    /** The onboarding on screen, if any. */
+    val onboarding: Onboarding?
+        get() = if (active == null) rootOnboarding else overlay
 
     private var selected: AppTab by mutableStateOf(AppTab.Services)
 
@@ -119,7 +148,134 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
         }
     }
 
+    // Links (IA §3.1)
+
+    /** The overlay's close button. */
+    fun close(onboarding: Onboarding) {
+        if (overlay === onboarding) overlay = null
+    }
+
+    /**
+     * A link the system handed over (`onOpenURL`): `familyhub://open?…` only. A token link enters the app from its own
+     * scanner, the paste button or the share sheet only: an `https` link handed to the app is refused (the app has no
+     * App Links).
+     */
+    fun openAppLink(text: String) {
+        val link = try {
+            HubLink.parse(text, APP_SCHEME)
+        } catch (_: HubLink.ParseException) {
+            return
+        }
+        if (link is HubLink.Open) open(link)
+    }
+
+    /**
+     * Text the person pasted (O1, O2b) or typed as a link (O1a). Opens the link, or says why not: null is opened.
+     * The caller clears the clipboard once this opened a link.
+     */
+    fun paste(text: String, expected: HubOrigin?): InputProblem? {
+        if (text.length > MAX_LINK_LENGTH) return InputProblem.NotLink
+        return when (val outcome = LinkInput.read(text, APP_SCHEME, expected)) {
+            is LinkInput.Outcome.Link -> {
+                open(outcome.link)
+                null
+            }
+            is LinkInput.Outcome.OtherHub -> InputProblem.OtherHub(outcome.hub)
+            LinkInput.Outcome.NotLink, is LinkInput.Outcome.Setup -> InputProblem.NotLink
+        }
+    }
+
+    /** A code the scanner (O2) read. */
+    fun scan(payload: String): ScanResult {
+        if (payload.length > MAX_LINK_LENGTH) return ScanResult.NotHub
+        return when (val outcome = LinkInput.read(payload, APP_SCHEME, expected = null)) {
+            is LinkInput.Outcome.Link -> {
+                open(outcome.link)
+                ScanResult.Opened
+            }
+            is LinkInput.Outcome.Setup -> ScanResult.Setup(outcome.url)
+            LinkInput.Outcome.NotLink, is LinkInput.Outcome.OtherHub -> ScanResult.NotHub
+        }
+    }
+
+    /**
+     * Text another app shared with this one (`ACTION_SEND`, the way Chrome's «Share» hands a page's address over). It is
+     * read as a paste is: a `/join` link opens its flow, a setup link says it is web only, anything else leaves a note
+     * on O1.
+     */
+    fun receiveShared(text: String) {
+        if (text.length > MAX_LINK_LENGTH) return noteOnWelcome(InputProblem.NotLink)
+        when (val outcome = LinkInput.read(text, APP_SCHEME, expected = null)) {
+            is LinkInput.Outcome.Link -> open(outcome.link)
+            is LinkInput.Outcome.Setup -> present(OnboardingStep.WebOnly(outcome.url))
+            LinkInput.Outcome.NotLink, is LinkInput.Outcome.OtherHub -> noteOnWelcome(InputProblem.NotLink)
+        }
+    }
+
+    /** A link from any entry point: the app's scheme, a QR code, a paste or a share. */
+    fun open(link: HubLink) {
+        when (link) {
+            is HubLink.Open -> {
+                val saved = if (link.kind == null) savedHub(link.hub) else null
+                when {
+                    // «Open in the app» of a hub's page: O1a with that hub, which the person confirms.
+                    link.kind == HubLink.Kind.CONNECT -> presentAddress(link.hub.string)
+                    saved != null -> activate(saved)
+                    else -> present(OnboardingStep.Paste(link.hub, link.kind))
+                }
+            }
+            // Only O3 for now: T1.8 puts the flow behind it.
+            is HubLink.Join -> present(OnboardingStep.Link(link))
+        }
+    }
+
+    private fun savedHub(origin: HubOrigin): SavedHub? = env.savedHubs().firstOrNull { it.origin == origin.string }
+
+    /** Shows a step: on the root onboarding when the app has no hub, else over the tabs. */
+    private fun present(step: OnboardingStep) {
+        if (active == null) {
+            val root = rootOnboarding
+            // A new link replaces the open link's step and the scanner; a paste screen stands alone.
+            if (step is OnboardingStep.Paste) root.path.clear()
+            root.path.removeAll { it is OnboardingStep.Link || it == OnboardingStep.Scanner }
+            root.path += step
+            root.problem = null
+        } else {
+            overlay = Onboarding(this, step)
+        }
+    }
+
+    /** Shows O1a prefilled with [text]. */
+    private fun presentAddress(text: String) {
+        val target = if (active == null) rootOnboarding else Onboarding(this).also { overlay = it }
+        target.path.clear()
+        target.problem = null
+        target.enterAddress(text)
+    }
+
+    /** Puts a note under O1's buttons, back on O1. */
+    private fun noteOnWelcome(problem: InputProblem) {
+        val target = if (active == null) rootOnboarding else Onboarding(this).also { overlay = it }
+        target.path.clear()
+        target.problem = problem
+    }
+
+    /** Switches to a hub saved here (the active one stays). */
+    private fun activate(saved: SavedHub) {
+        overlay = null
+        if (active?.saved?.origin == saved.origin) return
+        watching?.cancel()
+        watching = null
+        selected = AppTab.Services
+        landsOnLeftmost = true
+        active = ActiveHub(saved, env.connector, ::hubChanged)
+        start()
+    }
+
     companion object {
+        /** A text longer than this is not a link (a hub link is a few hundred bytes): not parsed at all. */
+        const val MAX_LINK_LENGTH = 4096
+
         /** How often the superadmin's badges are read while the app is in front (`ShellView`). */
         const val BADGE_INTERVAL_MS = 60_000L
     }

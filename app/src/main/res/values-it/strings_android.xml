@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the Android app that the iPhone app's catalogues do not have (the iPhone's paste control labels itself).
+     Not generated: tools/xcstrings2android.py does not touch this file. -->
+<resources>
+    <!-- Button: pastes the link copied on a hub's page or in a message; reads the clipboard only when tapped. Short. -->
+    <string name="android_paste">Incolla</string>
+</resources>
