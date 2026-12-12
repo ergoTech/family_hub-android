@@ -38,7 +38,7 @@ class MainActivity : AppCompatActivity() {
     // Debug builds may run on a fake hub, named by the launch intent's extras; a release build never does.
     private val app: AppViewModel by viewModels {
         viewModelFactory {
-            initializer { AppViewModel(DebugLaunch.from(intent) ?: AppLaunch(LiveAppEnvironment)) }
+            initializer { AppViewModel(DebugLaunch.from(intent) ?: AppLaunch(LiveAppEnvironment(applicationContext))) }
         }
     }
 
