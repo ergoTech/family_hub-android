@@ -112,6 +112,51 @@ class ApiHubConnectorTest {
         )
     }
 
+    @Test
+    fun everyVerdictButOkBlocksTheHub() {
+        val modes = listOf(
+            FakeHub.DiscoveryMode.Missing,
+            FakeHub.DiscoveryMode.ApiLevel(0),
+            FakeHub.DiscoveryMode.ApiLevel(2),
+            FakeHub.DiscoveryMode.NativeSessionsOff,
+        )
+        for (mode in modes) {
+            assertEquals(
+                mode.toString(),
+                Connection.Failed(HubProblem.Blocked),
+                connect(env(Scenario.Default, FakeHub.Conditions(discovery = mode))),
+            )
+        }
+    }
+
+    @Test
+    fun aHubThatAsksForAppAttestIsStillUsable() {
+        val conditions = FakeHub.Conditions(appConnect = true, appAttest = true)
+
+        assertTrue(connect(env(Scenario.Default, conditions)) is Connection.SignedIn)
+    }
+
+    @Test
+    fun aHubAnsweringForAnotherOriginIsBlocked() {
+        val hub = FakeHub(Scenario.Default, origin = "https://other.example.org")
+        val connector = ApiHubConnector(apiFor = { hub }, language = { "en" })
+
+        assertEquals(
+            Connection.Failed(HubProblem.Blocked),
+            runBlocking { connector.connect(SavedHub("https://hub.example.org", "Our family")) },
+        )
+    }
+
+    @Test
+    fun aSavedOriginThatIsNotAnOriginIsUnreachable() {
+        val connector = ApiHubConnector(apiFor = { FakeHub(Scenario.Default) }, language = { "en" })
+
+        assertEquals(
+            Connection.Failed(HubProblem.Unreachable),
+            runBlocking { connector.connect(SavedHub("not a url", "Our family")) },
+        )
+    }
+
     // The rules the shell's reads use.
 
     private fun module(

@@ -53,7 +53,28 @@ class FakeHub(
         val offline: Boolean = false,
         /** Every call throws [HubErrorCode.Unreachable] (a proxy's 502 page). */
         val unreachable: Boolean = false,
+        /** What discovery answers. */
+        val discovery: DiscoveryMode = DiscoveryMode.Current,
+        /** Discovery says `app_connect: true`. */
+        val appConnect: Boolean = false,
+        /** Discovery says `app_attest: true`: App Connect needs an Apple attestation an Android app cannot make. */
+        val appAttest: Boolean = false,
     )
+
+    /** What `discovery()` answers (`FakeHub.DiscoveryMode` on iOS). */
+    sealed interface DiscoveryMode {
+        /** A hub at API and native level 1 with every native feature on. */
+        data object Current : DiscoveryMode
+
+        /** `404`: a hub from before the app ("hub too old"). */
+        data object Missing : DiscoveryMode
+
+        /** A hub whose API level is [level] (above 1: "app too old"; 0: "hub too old"). */
+        data class ApiLevel(val level: Int) : DiscoveryMode
+
+        /** A hub with the native transport off ("not allowed"). */
+        data object NativeSessionsOff : DiscoveryMode
+    }
 
     /** The CSRF header the discovery document names. */
     val csrfHeader = "X-Family-Hub"
@@ -129,20 +150,25 @@ class FakeHub(
 
     override suspend fun discovery(): DiscoveryFetch {
         gate()
+        val conditions = conditions()
+        val mode = conditions.discovery
+        if (mode == DiscoveryMode.Missing) return DiscoveryFetch.Missing
         val gatekeeper = DiscoveryDocument.Gatekeeper(
             nativeLevel = 1,
             publicUrl = origin,
             rpId = origin.substringAfter("://").substringBefore('/').substringBefore(':'),
             csrfHeader = csrfHeader,
-            nativeSessions = true,
+            nativeSessions = mode != DiscoveryMode.NativeSessionsOff,
             deviceLinks = true,
             recovery = true,
+            appConnect = conditions.appConnect,
+            appAttest = conditions.appAttest,
         )
         return DiscoveryFetch.Document(
             DiscoveryDocument(
                 name = "Family Hub",
                 version = "1.5.0",
-                apiLevel = 1,
+                apiLevel = (mode as? DiscoveryMode.ApiLevel)?.level ?: 1,
                 gatekeeper = gatekeeper,
                 app = DiscoveryDocument.AppLinks(scheme = "familyhub", appStoreUrl = null),
                 push = true,

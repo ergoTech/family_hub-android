@@ -18,5 +18,8 @@ kotlin {
 }
 
 dependencies {
+    // Reads the discovery document (and, with the client, every other JSON body).
+    implementation(libs.kotlinx.serialization.json)
+
     testImplementation(libs.junit)
 }
