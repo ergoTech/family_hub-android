@@ -2,7 +2,10 @@ package familyhub.fakehub
 
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.discovery.Discovery
 import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.RecoveryState
 import familyhub.hubkit.models.Role
@@ -206,6 +209,33 @@ class FakeHubTest {
         assertEquals(1, gatekeeper.nativeLevel)
         assertTrue(gatekeeper.nativeSessions)
         assertTrue(fetch.document.tabPins)
+    }
+
+    @Test
+    fun discoveryModesGiveEveryVerdict() = runBlocking {
+        val origin = HubOrigin.parse("https://hub.example.org")!!
+        suspend fun verdict(mode: FakeHub.DiscoveryMode): DiscoveryVerdict =
+            Discovery.verdict(hub(Scenario.Default, FakeHub.Conditions(discovery = mode)).discovery(), origin)
+
+        val ok = verdict(FakeHub.DiscoveryMode.Current) as DiscoveryVerdict.Ok
+        assertEquals("X-Family-Hub", ok.document.gatekeeper.csrfHeader)
+        assertEquals(DiscoveryVerdict.HubTooOld(null), verdict(FakeHub.DiscoveryMode.Missing))
+        assertTrue(verdict(FakeHub.DiscoveryMode.ApiLevel(2)) is DiscoveryVerdict.AppTooOld)
+        assertTrue((verdict(FakeHub.DiscoveryMode.ApiLevel(0)) as DiscoveryVerdict.HubTooOld).document != null)
+        assertTrue(verdict(FakeHub.DiscoveryMode.NativeSessionsOff) is DiscoveryVerdict.NotAllowed)
+    }
+
+    @Test
+    fun discoverySaysAppConnectAndAppAttestWhenSwitchedOn() = runBlocking {
+        suspend fun gatekeeper(conditions: FakeHub.Conditions) =
+            (hub(Scenario.Default, conditions).discovery() as DiscoveryFetch.Document).document.gatekeeper
+
+        val plain = gatekeeper(FakeHub.Conditions())
+        assertFalse(plain.appConnect || plain.appAttest || plain.appConnectAvailable)
+        assertTrue(gatekeeper(FakeHub.Conditions(appConnect = true)).appConnectAvailable)
+        val attested = gatekeeper(FakeHub.Conditions(appConnect = true, appAttest = true))
+        assertTrue(attested.appConnect && attested.appAttest)
+        assertFalse(attested.appConnectAvailable)
     }
 
     @Test

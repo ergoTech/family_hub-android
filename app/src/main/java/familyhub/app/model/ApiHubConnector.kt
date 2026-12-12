@@ -3,7 +3,9 @@ package familyhub.app.model
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
-import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.discovery.Discovery
+import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.models.AccountModule
 import familyhub.hubkit.models.Role
 import kotlinx.coroutines.CancellationException
@@ -12,9 +14,11 @@ import familyhub.hubkit.tabs.ModuleTab as HubModuleTab
 /**
  * Reaches a hub through its [HubApi]: discovery, then the person (`ActiveHub.connect` on iOS).
  *
+ * Discovery is decided by [Discovery.verdict] against the saved hub's origin: every verdict but `Ok` (hub too old,
+ * app too old, not allowed, another origin, not a hub) is [HubProblem.Blocked]. The screens that tell the verdicts
+ * apart (G4, G4b, G4c) will need the verdict itself, not only this problem.
+ *
  * Not done yet, and what stands in for it:
- * - The discovery verdicts (hub too old, app too old, not allowed, another origin) come with the discovery task: a
- *   hub that does not answer with a document is refused ([HubProblem.Blocked]), any other document is taken.
  * - There is no session store: the hub says whether this device is signed in, by answering `GET /api/me` or
  *   `401 no_session`.
  *
@@ -27,10 +31,12 @@ class ApiHubConnector(
 ) : HubConnector {
     override suspend fun connect(hub: SavedHub): Connection {
         val api = apiFor(hub) ?: return Connection.Failed(HubProblem.Unreachable)
+        // A saved origin the app cannot read is a hub it has no way to reach.
+        val origin = HubOrigin.parse(hub.origin) ?: return Connection.Failed(HubProblem.Unreachable)
         val document = try {
-            when (val fetch = api.discovery()) {
-                is DiscoveryFetch.Document -> fetch.document
-                DiscoveryFetch.Missing, DiscoveryFetch.NotAHub -> return Connection.Failed(HubProblem.Blocked)
+            when (val verdict = Discovery.verdict(api.discovery(), linkOrigin = origin)) {
+                is DiscoveryVerdict.Ok -> verdict.document
+                else -> return Connection.Failed(HubProblem.Blocked)
             }
         } catch (e: CancellationException) {
             throw e
