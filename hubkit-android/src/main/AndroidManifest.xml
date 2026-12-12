@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- HubClient talks to the hub over HTTPS. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- AndroidClient.isOnline: a failed request without a network is "offline", not "unreachable". -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+</manifest>

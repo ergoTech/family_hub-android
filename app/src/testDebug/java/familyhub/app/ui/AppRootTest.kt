@@ -10,8 +10,8 @@ import familyhub.app.R
 import familyhub.app.model.AppEnvironment
 import familyhub.app.model.AppModel
 import familyhub.app.model.Connection
-import familyhub.app.model.FakeAppEnvironment
-import familyhub.app.model.FakeHubData
+import familyhub.app.model.ScriptedEnvironment
+import familyhub.app.model.ScriptedHub
 import familyhub.app.model.HubConnector
 import familyhub.app.model.HubProblem
 import familyhub.app.model.HubState
@@ -41,24 +41,25 @@ class AppRootTest {
 
     @Test
     fun noSavedHubShowsTheNoHubScreen() {
-        val model = show(FakeAppEnvironment())
+        val model = show(ScriptedEnvironment())
 
         assertNull(model.active)
-        compose.onNodeWithText(text(R.string.ios_placeholder_text)).assertExists()
+        // O1.
+        compose.onNodeWithText(text(R.string.ios_welcome_text)).assertExists()
     }
 
     @Test
     fun aHubStartsBeforeItConnects() {
-        val model = AppModel(FakeAppEnvironment(FakeHubData()), scope)
+        val model = AppModel(ScriptedEnvironment(ScriptedHub()), scope)
 
         assertEquals(HubState.Starting, model.active?.state)
     }
 
     @Test
     fun aHubIsConnectingUntilItAnswers() {
-        val hub = FakeHubData()
+        val hub = ScriptedHub()
         val answer = CompletableDeferred<Connection>()
-        val env = object : AppEnvironment by FakeAppEnvironment(hub) {
+        val env = object : AppEnvironment by ScriptedEnvironment(hub) {
             override val connector = object : HubConnector {
                 override suspend fun connect(hub: SavedHub) = answer.await()
             }
@@ -76,7 +77,7 @@ class AppRootTest {
 
     @Test
     fun aConnectorThatThrowsIsAProblem() {
-        val env = object : AppEnvironment by FakeAppEnvironment(FakeHubData()) {
+        val env = object : AppEnvironment by ScriptedEnvironment(ScriptedHub()) {
             override val connector = object : HubConnector {
                 override suspend fun connect(hub: SavedHub): Connection = throw IllegalStateException("broken")
             }
@@ -88,7 +89,7 @@ class AppRootTest {
 
     @Test
     fun aSignedInPersonGetsTheTabs() {
-        val model = show(FakeAppEnvironment(FakeHubData()))
+        val model = show(ScriptedEnvironment(ScriptedHub()))
 
         assertEquals(HubState.Ready, model.active?.state)
         compose.onNodeWithText(text(R.string.tab_connect)).assertExists()
@@ -96,7 +97,7 @@ class AppRootTest {
 
     @Test
     fun noSessionIsSignedOut() {
-        val model = show(FakeAppEnvironment(FakeHubData(signedIn = false)))
+        val model = show(ScriptedEnvironment(ScriptedHub(signedIn = false)))
 
         assertEquals(HubState.SignedOut(expired = false), model.active?.state)
         compose.onNodeWithText(text(R.string.tab_connect)).assertDoesNotExist()
@@ -104,8 +105,8 @@ class AppRootTest {
 
     @Test
     fun aHubThatDoesNotAnswerIsAProblemUntilItDoes() {
-        val hub = FakeHubData(problem = HubProblem.Unreachable)
-        val model = show(FakeAppEnvironment(hub))
+        val hub = ScriptedHub(problem = HubProblem.Unreachable)
+        val model = show(ScriptedEnvironment(hub))
 
         assertEquals(HubState.Problem(HubProblem.Unreachable), model.active?.state)
         compose.onNodeWithText(text(R.string.offline_title)).assertExists()
@@ -121,8 +122,8 @@ class AppRootTest {
 
     @Test
     fun aHubTheAppDoesNotHoldDoesNotAnswer() {
-        val stranger = FakeHubData(origin = "https://other.example.org")
-        val env = object : AppEnvironment by FakeAppEnvironment() {
+        val stranger = ScriptedHub(origin = "https://other.example.org")
+        val env = object : AppEnvironment by ScriptedEnvironment() {
             override fun savedHubs() = listOf(stranger.saved)
         }
         val model = show(env)
@@ -132,7 +133,7 @@ class AppRootTest {
 
     @Test
     fun aRefusedHubIsAProblem() {
-        val model = show(FakeAppEnvironment(FakeHubData(problem = HubProblem.Blocked)))
+        val model = show(ScriptedEnvironment(ScriptedHub(problem = HubProblem.Blocked)))
 
         assertEquals(HubState.Problem(HubProblem.Blocked), model.active?.state)
         compose.onNodeWithText(text(R.string.offline_retry)).assertExists()

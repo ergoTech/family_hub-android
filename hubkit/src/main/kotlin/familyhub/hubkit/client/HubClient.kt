@@ -1,0 +1,404 @@
+package familyhub.hubkit.client
+
+import familyhub.hubkit.discovery.Discovery
+import familyhub.hubkit.discovery.DiscoveryDocument
+import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AccountJson
+import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.Passkey
+import familyhub.hubkit.models.RotatedSession
+import familyhub.hubkit.models.SessionInfo
+import familyhub.hubkit.models.SessionKind
+import familyhub.hubkit.models.SessionToken
+import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.models.StepUp
+import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.WebAuthnOptions
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+/**
+ * The client of one hub: JSON over HTTPS to the hub's `public_url`, authenticated with `Authorization: Session
+ * <token>`, with no cookies at all (`gk:docs/NATIVE.md` v0.9.0, "Native session transport"). Ported from
+ * `fh:ios/HubKit/Sources/HubKit/Client/HubClient.swift` (family-hub v1.11.0).
+ *
+ * - Every write (`POST`, `PUT`, `PATCH`, `DELETE`) sends `<csrf_header>: 1`; no request sends `Origin` or any
+ *   `Sec-Fetch-*` header (NATIVE.md, "CSRF and same-origin rules"; a finish with the header transport that carries
+ *   them is refused).
+ * - Every request sends `Accept: application/json` and the app's `User-Agent` ([ClientIdentity]).
+ * - The session lives in a [SessionStore] under (origin, person id). Sign-in and registration finishes save it,
+ *   rotations replace it, logout and `no_session` delete it.
+ * - Errors are [HubError]. `no_session` and `step_up_required` are passed to the caller, which signs in again or
+ *   steps up and repeats the request once.
+ *
+ * Only the calls of [HubApi] and the ones that create, rotate or end the session exist yet; the rest of the iOS client
+ * joins with the tasks that need it.
+ *
+ * @param csrfHeader `gatekeeper.csrf_header` from discovery.
+ * @param personId the person whose saved session to use (a saved hub's); null before the first sign-in.
+ * @param http the base OkHttp client, shared by the app's hub clients; cookies, caching and redirects are switched
+ *   off on a copy whatever it says ([HubTransport.hardened]).
+ * @param isOnline whether the device has a network, asked when a request fails: false makes the failure `offline`.
+ */
+class HubClient(
+    val origin: HubOrigin,
+    val csrfHeader: String,
+    val identity: ClientIdentity,
+    private val store: SessionStore,
+    personId: String? = null,
+    http: OkHttpClient = HubTransport.defaultClient,
+    private val isOnline: () -> Boolean = { true },
+) : HubApi {
+    /** The OkHttp client in use: cookies, caching and redirects off. */
+    val http: OkHttpClient = HubTransport.hardened(http)
+
+    private val lock = Any()
+    private var stored: StoredSession? = personId?.let {
+        // As Swift's `try?`: a store that cannot be read is no session. A token that is not well formed could not
+        // even be put into a header: no session either.
+        try {
+            store.session(origin, it)?.takeIf { s -> SessionToken.isWellFormed(s.token) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    init {
+        require(isCsrfHeader(csrfHeader)) { "not a usable CSRF header name: $csrfHeader" }
+    }
+
+    // The session
+
+    /** The session this client sends, if any. */
+    fun currentSession(): StoredSession? = synchronized(lock) { stored }
+
+    /** Drops the session here and in the store. */
+    fun forgetSession() {
+        // The store changes under the same lock as the memory, so a logout and a rotation cannot leave them apart.
+        synchronized(lock) {
+            val s = stored ?: return
+            stored = null
+            store.delete(s.origin, s.personId)
+        }
+    }
+
+    /** Drops the session only if it is still the one with [token]. */
+    private fun forgetSession(token: String) {
+        synchronized(lock) {
+            val s = stored?.takeIf { it.token == token } ?: return
+            stored = null
+            store.delete(s.origin, s.personId)
+        }
+    }
+
+    /** Keeps the session a sign-in or registration handed over, replacing any other person's on this hub. */
+    private fun keep(signedIn: SignedIn, status: Int) {
+        val token = signedIn.session
+        if (token == null || token.kind != SessionKind.App || !SessionToken.isWellFormed(token.token)) {
+            throw HubError.badAnswer(status, "the sign-in answer has no usable session")
+        }
+        val old = currentSession()
+        if (old != null && old.personId != signedIn.person.id) store.delete(old.origin, old.personId)
+        replace(token, signedIn.person.id, status)
+    }
+
+    /** Saves a new token for [personId] and uses it from now on. */
+    private fun replace(token: SessionToken, personId: String, status: Int) {
+        if (!SessionToken.isWellFormed(token.token)) {
+            throw HubError.badAnswer(status, "the answer has a malformed session token")
+        }
+        val s = StoredSession(origin, personId, token.id, token.token, token.expiresAt)
+        synchronized(lock) {
+            stored = s
+            store.save(s)
+        }
+    }
+
+    // Requests
+
+    /**
+     * Builds the request for `method path`. [path] is already percent-encoded (each id through [seg]); OkHttp must not
+     * change it, or the request is refused before it leaves.
+     */
+    internal fun request(
+        method: String,
+        path: String,
+        body: ByteArray? = null,
+        authenticated: Boolean = true,
+    ): Request {
+        val url = HttpUrl.Builder()
+            .scheme("https")
+            .host(origin.host)
+            .port(origin.port ?: HTTPS_PORT)
+            .encodedPath(path)
+            .build()
+        // OkHttp resolves `.` and `..` segments (also escaped): an id must never move the request elsewhere.
+        if (url.encodedPath != path) throw notAnId(path)
+        val write = method != "GET" && method != "HEAD"
+        val requestBody = if (write && body != null) body.toRequestBody(JSON) else null
+        val builder = Request.Builder()
+            .url(url)
+            .method(method, requestBody)
+            .header("Accept", "application/json")
+            .header("User-Agent", identity.userAgent)
+        if (write) builder.header(csrfHeader, "1")
+        if (authenticated) currentSession()?.let { builder.header("Authorization", "Session ${it.token}") }
+        return builder.build()
+    }
+
+    /**
+     * Sends a request and returns the answer of a `2xx`; anything else throws [HubError]. A `no_session` answer to a
+     * request that carried the current token drops it.
+     */
+    private suspend fun send(
+        method: String,
+        path: String,
+        body: JsonElement? = null,
+        authenticated: Boolean = true,
+    ): HubAnswer {
+        val payload = when {
+            body != null -> HubJson.json.encodeToString(JsonElement.serializer(), sorted(body)).encodeToByteArray()
+            method == "POST" || method == "PUT" || method == "PATCH" -> EMPTY_OBJECT
+            else -> null
+        }
+        val request = request(method, path, payload, authenticated)
+        val used = if (authenticated) request.header("Authorization")?.removePrefix("Session ") else null
+        val answer = HubTransport.send(http, request, isOnline)
+        if (answer.status !in 200..299) {
+            val error = HubTransport.error(answer)
+            if (error.code == HubErrorCode.NoSession && used != null) forgetSession(used)
+            throw error
+        }
+        return answer
+    }
+
+    /** A call that answers JSON read by [strategy]. */
+    private suspend fun <T> call(
+        strategy: DeserializationStrategy<T>,
+        method: String,
+        path: String,
+        body: JsonElement? = null,
+        authenticated: Boolean = true,
+    ): T = decode(strategy, send(method, path, body = body, authenticated = authenticated))
+
+    /** A call whose answer carries nothing the caller needs (`204`, or a body that is ignored). */
+    private suspend fun perform(method: String, path: String, body: JsonElement? = null) {
+        send(method, path, body = body)
+    }
+
+    private fun <T> decode(strategy: DeserializationStrategy<T>, answer: HubAnswer): T {
+        if (answer.status == 204 || !HubTransport.isJson(answer.headers)) {
+            throw HubError.unreachable(answer.status, "the hub answered without JSON")
+        }
+        return try {
+            HubJson.decode(strategy, answer.body)
+        } catch (_: IllegalArgumentException) {
+            // kotlinx.serialization's SerializationException, and its MissingFieldException. Neither its message nor
+            // the exception itself is kept: either may quote the body, and the body may hold a session token.
+            throw HubError.badAnswer(answer.status, "${strategy.descriptor.serialName}: not the expected shape")
+        }
+    }
+
+    /** A list Go may answer as `null`. */
+    private suspend fun <T> list(item: KSerializer<T>, path: String): List<T> =
+        call(ListSerializer(item).nullable, "GET", path) ?: emptyList()
+
+    /** The options of a ceremony's begin, as raw JSON. */
+    private suspend fun options(path: String, body: JsonElement? = null, authenticated: Boolean = true): WebAuthnOptions {
+        val answer = send("POST", path, body = body, authenticated = authenticated)
+        val options = try {
+            if (HubTransport.isJson(answer.headers)) (HubJson.parse(answer.body) as? JsonObject)?.get("options") else null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        if (options !is JsonObject) throw HubError.badAnswer(answer.status, "a begin without options")
+        return WebAuthnOptions(HubJson.json.encodeToString(JsonElement.serializer(), options).encodeToByteArray())
+    }
+
+    /** The body of a finish: the credential as raw JSON, the session transport and the passkey's name. */
+    private fun finishBody(credential: ByteArray, transport: String?, name: String?): JsonObject {
+        val raw = try {
+            HubJson.parse(credential)
+        } catch (e: IllegalArgumentException) {
+            throw IllegalArgumentException("the credential is not JSON", e)
+        }
+        return JsonObject(
+            buildMap {
+                put("credential", raw)
+                transport?.let { put("session_transport", JsonPrimitive(it)) }
+                name?.let { put("name", JsonPrimitive(it)) }
+            },
+        )
+    }
+
+    // Discovery
+
+    override suspend fun discovery(): DiscoveryFetch = Discovery.fetch(origin, identity, http, isOnline)
+
+    // Auth
+
+    /** `POST /api/auth/token`: what a link is. */
+    suspend fun tokenInfo(token: String): TokenInfo =
+        call(TokenInfo.serializer(), "POST", "/api/auth/token", body = obj("token" to token), authenticated = false)
+
+    /** `POST /api/auth/register/begin` with a link's token. */
+    suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions =
+        options(
+            "/api/auth/register/begin",
+            body = obj("token" to token, "name" to name, "account_name" to accountName),
+            authenticated = false,
+        )
+
+    /** `POST /api/auth/register/finish` with the header transport; keeps the session. */
+    suspend fun registerFinish(credential: ByteArray): SignedIn = finishSignIn("/api/auth/register/finish", credential)
+
+    /** `POST /api/auth/login/begin`. */
+    suspend fun loginBegin(): WebAuthnOptions = options("/api/auth/login/begin", authenticated = false)
+
+    /** `POST /api/auth/login/finish` with the header transport; keeps the session. */
+    suspend fun loginFinish(credential: ByteArray): SignedIn = finishSignIn("/api/auth/login/finish", credential)
+
+    private suspend fun finishSignIn(path: String, credential: ByteArray): SignedIn {
+        val answer = send("POST", path, body = finishBody(credential, transport = "header", name = null), authenticated = false)
+        val signedIn = decode(SignedIn.serializer(), answer)
+        keep(signedIn, answer.status)
+        return signedIn
+    }
+
+    /** `POST /api/auth/stepup/begin`. */
+    suspend fun stepUpBegin(): WebAuthnOptions = options("/api/auth/stepup/begin")
+
+    /** `POST /api/auth/stepup/finish`: the session and its token stay. */
+    suspend fun stepUpFinish(credential: ByteArray): StepUp =
+        call(StepUp.serializer(), "POST", "/api/auth/stepup/finish", body = finishBody(credential, null, null))
+
+    /** `POST /api/auth/logout`; the session is forgotten whatever the answer. */
+    suspend fun logout() {
+        try {
+            if (currentSession() != null) perform("POST", "/api/auth/logout")
+        } finally {
+            forgetSession()
+        }
+    }
+
+    // Me
+
+    override suspend fun me(): Me = call(Me.serializer(), "GET", "/api/me")
+
+    override suspend fun passkeys(): List<Passkey> = list(Passkey.serializer(), "/api/me/passkeys")
+
+    /** `DELETE /api/me/passkeys/{id}`: a rotation, the hub answers this device's new session. */
+    suspend fun deletePasskey(id: String) = rotate("DELETE", "/api/me/passkeys/${seg(id)}")
+
+    /** `POST /api/me/sessions/revoke` ("sign out on other devices"): a rotation. */
+    suspend fun revokeOtherSessions() = rotate("POST", "/api/me/sessions/revoke")
+
+    /** A rotation: the hub ends every session of the person and answers this device's new one. */
+    private suspend fun rotate(method: String, path: String) {
+        val person = currentSession()?.personId
+            ?: throw HubError(HubErrorCode.NoSession, message = "no session on this device")
+        val answer = send(method, path)
+        if (answer.status == 204) return
+        replace(decode(RotatedSession.serializer(), answer).session, person, answer.status)
+    }
+
+    override suspend fun sessions(): List<SessionInfo> =
+        list(SessionInfo.serializer(), "/api/me/sessions")
+
+    /** `DELETE /api/me/sessions/{id}`; ending this device's own session forgets it. */
+    suspend fun deleteSession(id: String) {
+        perform("DELETE", "/api/me/sessions/${seg(id)}")
+        if (currentSession()?.sessionId == id) forgetSession()
+    }
+
+    // Account
+
+    override suspend fun account(): Account = call(AccountJson, "GET", "/api/account")
+
+    companion object {
+        private const val HTTPS_PORT = 443
+        private val JSON = "application/json".toMediaType()
+        private val EMPTY_OBJECT = "{}".encodeToByteArray()
+
+        /**
+         * A client for the hub a discovery document describes (its `public_url` and `csrf_header`). Null when the
+         * document's `public_url` is not an https origin or its `csrf_header` is not usable ([isCsrfHeader]).
+         */
+        fun fromDiscovery(
+            discovery: DiscoveryDocument,
+            identity: ClientIdentity,
+            store: SessionStore,
+            personId: String? = null,
+            http: OkHttpClient = HubTransport.defaultClient,
+            isOnline: () -> Boolean = { true },
+        ): HubClient? {
+            val origin = discovery.origin ?: return null
+            if (!isCsrfHeader(discovery.gatekeeper.csrfHeader)) return null
+            return HubClient(origin, discovery.gatekeeper.csrfHeader, identity, store, personId, http, isOnline)
+        }
+
+        /**
+         * One path segment, percent-encoded (an id from the API): every byte of its UTF-8 but the unreserved
+         * characters and `!$&'()*+,=:@` is escaped, `/`, `;`, `?`, `#` and `%` included. `.`, `..` and the empty
+         * string are not ids: they would name another path, so they are refused with [HubErrorCode.Invalid] before
+         * anything is sent.
+         */
+        fun seg(s: String): String {
+            if (s.isEmpty() || s == "." || s == "..") throw notAnId(s)
+            val out = StringBuilder()
+            for (b in s.encodeToByteArray()) {
+                val c = b.toInt() and 0xFF
+                if (c < 0x80 && c.toChar().let { it.isLetterOrDigit() || it in SEGMENT_MARKS }) {
+                    out.append(c.toChar())
+                } else {
+                    out.append('%').append(HEX[c shr 4]).append(HEX[c and 0xF])
+                }
+            }
+            return out.toString()
+        }
+
+        /**
+         * Whether [name] can be the CSRF header: a header name (RFC 9110 token) that is none of the headers the client
+         * sets itself or must never send. A hub naming `Origin`, a `Sec-Fetch-*` header or `Authorization` would
+         * otherwise make the client send what NATIVE.md forbids, or lose its own header.
+         */
+        fun isCsrfHeader(name: String): Boolean {
+            if (!Discovery.isHeaderName(name)) return false
+            val lower = name.lowercase()
+            return lower !in RESERVED_HEADERS && !lower.startsWith("sec-") && !lower.startsWith("proxy-")
+        }
+
+        private val RESERVED_HEADERS = setOf(
+            "accept", "accept-encoding", "authorization", "connection", "content-length", "content-type", "cookie",
+            "host", "origin", "referer", "te", "transfer-encoding", "upgrade", "user-agent",
+        )
+
+        private const val SEGMENT_MARKS = "-._~!$&'()*+,=:@"
+        private const val HEX = "0123456789ABCDEF"
+
+        /** A JSON object of strings; null values are left out. */
+        private fun obj(vararg pairs: Pair<String, String?>): JsonObject =
+            JsonObject(pairs.mapNotNull { (k, v) -> v?.let { k to JsonPrimitive(it) } }.toMap())
+
+        /** [e] with every object's keys sorted, as Swift's encoder writes request bodies (`.sortedKeys`). */
+        internal fun sorted(e: JsonElement): JsonElement = when (e) {
+            is JsonObject -> JsonObject(e.entries.sortedBy { it.key }.associate { it.key to sorted(it.value) })
+            is JsonArray -> JsonArray(e.map(::sorted))
+            else -> e
+        }
+
+        private fun notAnId(s: String) = HubError(HubErrorCode.Invalid, message = "\"$s\" is not a path the app sends")
+    }
+}

@@ -188,6 +188,13 @@ untracked-файлів — дописав код після ревью, апру
 - `./gradlew :app:testDebugUnitTest --tests 'familyhub.app.ui.*'` — лише Compose UI-тести кореня й
   оболонки на fake-оточенні (Robolectric, без емулятора); входять у `test` і `check`. Тести, яким
   потрібні debug-класи (`FakeAppEnvironment`, активність `ui-test-manifest`), — у `app/src/testDebug/`.
+- `./gradlew :hubkit:test` — тести HubKit, зокрема `HubClient` і `Discovery.fetch` на MockWebServer зі справжнім TLS
+  (test fixture `TestHub` у `hubkit/src/testFixtures/`: сертифікат на `hub.example.org` генерує `keytool` з JDK тесту,
+  `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
+- `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
+  тести `:hubkit-android` на емуляторі (зараз `IdnOnDeviceTest`: IDN хостів на ICU пристрою). Перевірено
+  на AVD `api30_floor` і `medium_phone`. Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
+  ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
 - `./gradlew :vectors:test --tests 'familyhub.vectors.sealed.SealedVectorTest.writeTheKotlinVector'
   -PkotlinVectorOut=vectors/sealed/kotlin-vector.json` — запечатати свіжий `kotlin-vector.json` (шлях — від кореня
   репо). Без `-PkotlinVectorOut` цей тест пропускається. Копії векторів у `vectors/sealed/` і їхні SHA-256 —

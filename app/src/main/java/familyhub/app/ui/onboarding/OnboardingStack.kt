@@ -1,0 +1,314 @@
+package familyhub.app.ui.onboarding
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.ui.NavDisplay
+import familyhub.app.R
+import familyhub.app.model.AddressFlow
+import familyhub.app.model.AppModel
+import familyhub.app.model.InputProblem
+import familyhub.app.model.Onboarding
+import familyhub.app.model.OnboardingStep
+import familyhub.app.theme.FamilyHubTheme
+import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.links.HubLink
+
+/**
+ * An onboarding's navigation stack: O1 at its root, or a link's step over the tabs
+ * (`fh:ios/FamilyHub/UI/Onboarding/OnboardingStack.swift`).
+ */
+@Composable
+fun OnboardingStack(model: AppModel, onboarding: Onboarding, camera: QrCamera) {
+    val steps = onboarding.steps
+    // Over the tabs the root's back closes the whole onboarding; on the app's first screen it leaves the app.
+    BackHandler(enabled = onboarding.isOverTabs && onboarding.path.isEmpty()) { model.close(onboarding) }
+    Box(Modifier.fillMaxSize()) {
+        NavDisplay(
+            backStack = steps,
+            onBack = { onboarding.back() },
+            entryProvider = { step -> NavEntry(step) { StepView(model, onboarding, step, camera) } },
+        )
+        // The scanner has its own «Cancel».
+        if (onboarding.isOverTabs && steps.last() != OnboardingStep.Scanner) {
+            TextButton(
+                onClick = { model.close(onboarding) },
+                modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding(),
+            ) { Text(stringResource(R.string.common_close)) }
+        }
+    }
+}
+
+@Composable
+private fun StepView(model: AppModel, onboarding: Onboarding, step: OnboardingStep, camera: QrCamera) {
+    when (step) {
+        OnboardingStep.Welcome -> Welcome(model, onboarding)
+        OnboardingStep.Scanner -> ScannerScreen(model, camera, onCancel = { onboarding.back() })
+        is OnboardingStep.Address -> AddressView(step.flow)
+        is OnboardingStep.Paste -> PasteLinkView(model, step.hub, step.kind)
+        is OnboardingStep.Link -> LinkFlowStub(step.link)
+        is OnboardingStep.WebOnly -> WebOnlyView(step.url)
+        is OnboardingStep.SignIn -> SignInStub(step.origin)
+    }
+}
+
+// O1
+
+/** O1: the welcome screen. */
+@Composable
+private fun Welcome(model: AppModel, onboarding: Onboarding) {
+    // Hubs this device holds a key for and has not saved (`knownHubs`).
+    val known = remember(model) {
+        val saved = model.env.savedHubs().map { it.origin }.toSet()
+        model.env.knownHubs().filter { it.string !in saved }
+    }
+    OnboardingPage(
+        content = {
+            HaloIcon(size = 88.dp, icon = R.drawable.ic_hub)
+            OnboardingHeading(title = stringResource(R.string.app_name), text = stringResource(R.string.ios_welcome_text))
+            if (known.isNotEmpty()) KnownHubs(known, onboarding)
+        },
+        buttons = {
+            onboarding.problem?.let { ProblemText(it) }
+            PrimaryButton(
+                title = stringResource(R.string.ios_scan_title),
+                icon = R.drawable.ic_qr_scan,
+                onClick = { onboarding.openScanner() },
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                PasteButton(
+                    modifier = Modifier.weight(1f),
+                    onPasted = { text -> model.paste(text, expected = null).also { onboarding.problem = it } },
+                )
+                TextButton(onClick = { onboarding.enterAddress() }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.ios_welcome_signin), textAlign = TextAlign.Center)
+                }
+            }
+            Text(
+                stringResource(R.string.ios_welcome_footnote),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        },
+    )
+}
+
+/** «Your hubs»: one row per hub whose key this device holds. */
+@Composable
+private fun KnownHubs(known: List<HubOrigin>, onboarding: Onboarding) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.ios_welcome_found).uppercase(),
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        known.forEach { origin ->
+            HubRow(
+                name = origin.host,
+                origin = origin.string,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(FamilyHubTheme.colors.surface1)
+                    .clickable { onboarding.signIn(origin) },
+            )
+        }
+    }
+}
+
+/**
+ * «Paste»: reads the clipboard when it is tapped and never before, passes the text on, and empties the clipboard when
+ * the text was a link that opened. [onPasted] answers null for that, else why not.
+ */
+@Composable
+private fun PasteButton(onPasted: (String) -> InputProblem?, modifier: Modifier = Modifier, primary: Boolean = false) {
+    val pasteboard = rememberPasteboard()
+    val onClick = {
+        val text = pasteboard.read().orEmpty()
+        if (onPasted(text) == null) pasteboard.clear()
+    }
+    if (primary) {
+        PrimaryButton(title = stringResource(R.string.android_paste), onClick = onClick, modifier = modifier)
+    } else {
+        Button(
+            onClick = onClick,
+            modifier = modifier,
+            colors = ButtonDefaults.filledTonalButtonColors(),
+        ) { Text(stringResource(R.string.android_paste)) }
+    }
+}
+
+// O1a
+
+/**
+ * O1a: the hub's address, typed. «Continue» opens O7 for it; a pasted `/join` link opens as O1's paste does. When a
+ * `familyhub://open?hub=…&kind=connect` link prefilled it, the screen asks the person to confirm that address.
+ */
+@Composable
+private fun AddressView(flow: AddressFlow) {
+    val focus = remember { FocusRequester() }
+    // A link's address is shown to be read, not edited: no keyboard over it until the person taps the field.
+    LaunchedEffect(flow) {
+        if (!flow.asksToConfirmLink) focus.requestFocus()
+    }
+    val linked = flow.asksToConfirmLink
+    OnboardingPage(
+        content = {
+            HaloIcon(size = 72.dp, icon = R.drawable.ic_globe)
+            if (linked) {
+                OnboardingHeading(stringResource(R.string.ios_address_linked_title), stringResource(R.string.ios_address_linked_text))
+            } else {
+                OnboardingHeading(stringResource(R.string.ios_address_title), stringResource(R.string.ios_address_text))
+            }
+            OutlinedTextField(
+                value = flow.text,
+                onValueChange = { flow.text = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                label = { Text(stringResource(R.string.ios_address_field)) },
+                placeholder = { Text("family.example.com") },
+                textStyle = if (linked) {
+                    TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+                } else {
+                    TextStyle.Default
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(onGo = { flow.goOn() }),
+            )
+            flow.problem?.let { ProblemText(it) }
+        },
+        buttons = {
+            PrimaryButton(
+                title = stringResource(R.string.ios_address_continue),
+                onClick = { flow.goOn() },
+                enabled = flow.canGoOn,
+            )
+        },
+    )
+}
+
+// O2b
+
+/** O2b: paste the link the person copied on a hub's page (after `familyhub://open?hub=…`). Only a link of that hub is taken. */
+@Composable
+private fun PasteLinkView(model: AppModel, hub: HubOrigin, kind: HubLink.Kind?) {
+    var problem: InputProblem? by remember(hub) { mutableStateOf(null) }
+    val title = when (kind) {
+        HubLink.Kind.INVITE -> R.string.ios_paste_title_invite
+        HubLink.Kind.DEVICE -> R.string.ios_paste_title_device
+        HubLink.Kind.RECOVERY -> R.string.ios_paste_title_recovery
+        HubLink.Kind.CONNECT, null -> R.string.ios_paste_title
+    }
+    OnboardingPage(
+        content = {
+            HaloIcon(size = 72.dp, icon = R.drawable.ic_hub)
+            OnboardingHeading(stringResource(title), stringResource(R.string.ios_paste_text))
+            HubAddressLine(hub.string)
+        },
+        buttons = {
+            problem?.let { ProblemText(it) }
+            PasteButton(
+                primary = true,
+                onPasted = { text -> model.paste(text, expected = hub).also { problem = it } },
+            )
+        },
+    )
+}
+
+// Stubs of the screens that belong to T1.8
+
+/**
+ * O3–O6: where a parsed one-time link leads. The flow itself (discovery, the token's redemption, the passkey) is T1.8's;
+ * this screen only shows which hub the link named. The token is not shown.
+ */
+@Composable
+private fun LinkFlowStub(link: HubLink.Join) {
+    StubPage(link.hub.string)
+}
+
+/** O7: sign in to a hub. The screen is T1.8's. */
+@Composable
+private fun SignInStub(origin: HubOrigin) {
+    StubPage(origin.string)
+}
+
+@Composable
+private fun StubPage(origin: String) {
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            stringResource(R.string.ios_placeholder_text),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        HubAddressLine(origin)
+    }
+}
+
+// O9
+
+/** O9: a setup link is web only; the browser gets it unchanged. */
+@Composable
+private fun WebOnlyView(url: String) {
+    val context = LocalContext.current
+    OnboardingPage(
+        content = {
+            HaloIcon(size = 72.dp, icon = R.drawable.ic_globe)
+            OnboardingHeading(stringResource(R.string.ios_link_setup_title), stringResource(R.string.ios_link_setup_text))
+        },
+        buttons = {
+            PrimaryButton(title = stringResource(R.string.ios_link_open_safari), onClick = { openInBrowser(context, url) })
+        },
+    )
+}

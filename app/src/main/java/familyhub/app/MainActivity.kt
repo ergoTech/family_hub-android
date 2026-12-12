@@ -1,5 +1,6 @@
 package familyhub.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -16,22 +17,58 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import familyhub.app.appearance.AppearanceStore
 import familyhub.app.model.AppModel
 import familyhub.app.model.LiveAppEnvironment
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
+import kotlinx.coroutines.launch
 
 /** Keeps the app's state across configuration changes; the hub's reads run in its scope. */
-class AppViewModel : ViewModel() {
-    val model = AppModel(LiveAppEnvironment, viewModelScope).also { it.start() }
+class AppViewModel(appLaunch: AppLaunch) : ViewModel() {
+    val model = AppModel(appLaunch.env, viewModelScope).also { model ->
+        val started = model.start()
+        // The debug launch's `screen`: after the hub has answered, so the app's own launch rule does not undo it.
+        appLaunch.tab?.let { tab -> viewModelScope.launch { started.join(); model.tab = tab } }
+    }
 }
 
 class MainActivity : AppCompatActivity() {
-    private val app: AppViewModel by viewModels()
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLink(intent)
+    }
+
+    /**
+     * `familyhub://open?…` (a hub's page) and a link another app shared as text (Chrome's «Share»). The token of a
+     * `familyhub://` link is never read: the scheme can be claimed by any app. Nothing of the intent is logged.
+     */
+    private fun handleLink(intent: Intent) {
+        // The app brought back from the recents list gets its old launch intent again: not a new link.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.dataString?.let(app.model::openAppLink)
+            Intent.ACTION_SEND -> if (intent.type == "text/plain") {
+                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let(app.model::receiveShared)
+            }
+        }
+    }
+
+    // Debug builds may run on a fake hub, named by the launch intent's extras; a release build never does.
+    // Internal: the activity tests read the app state.
+    internal val app: AppViewModel by viewModels {
+        viewModelFactory {
+            initializer { AppViewModel(DebugLaunch.from(intent) ?: AppLaunch(LiveAppEnvironment)) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A recreated activity (rotation, theme) gets its first intent again: it was handled once already.
+        if (savedInstanceState == null) handleLink(intent)
         val appearance = AppearanceStore(this).appearance
         setContent {
             val setting by appearance.collectAsState(initial = null)
