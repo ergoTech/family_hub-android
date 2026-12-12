@@ -1,6 +1,6 @@
 # Family Hub для Android: аналіз і план
 
-Статус: чернетка, чекає на затвердження користувача.
+Статус: затверджено користувачем 12.12.2026.
 
 Станом на 2026-12-12.
 
@@ -59,7 +59,7 @@ Android-додаток, майже такий самий, як iPhone-додат
 | **B1** | Пуші: сповіщення модулів, дзвінки, пуш про підтвердження | `fh:internal/notify/devices.go:240-241` (лише `ios`/`watchos`), `:252-253` (лише `iPhone`/`Apple Watch`); `fh:internal/notify/config.go:74-75` (`FH_APP_BUNDLES`); `fh:internal/notify/http_test.go:215` (тест, що `android` відхиляється); relay працює лише через APNs (`fh:cmd/pushrelay/main.go:10-13`, `fh:internal/pushrelay/apns/apns.go:37-38`); маршруту, який можна опитувати замість пушів, немає (`fh:internal/notify/http.go:48-66`) | Платформа `android` з FCM-токеном; `FH_APP_BUNDLES=android:<id>`; FCM HTTP v1 у relay. Формат sealed-пейлоаду лишається; виклик має вміщатися в 4 КБ FCM | Етапи 0–6 без пушів; опитуємо список підтверджень, поки додаток відкритий; у налаштуваннях пишемо чесно, що пушів поки немає |
 | **B2** | Ключі пристрою: підтвердження `requires: device`, конверти для отримувача, форми з `seal: device` | `fh:internal/notify/confirms.go:262`, `:326`, `:800-806` (ключі лише від `ios`); форми блокує `:326`: бандл перевіряється через `HoldsAgreeKey` (`fh:internal/tabs/forms.go:238`), а він бере agree-ключі лише з `ios`-пристроїв | Дозволити `keys` для `android`-пристрою в трьох місцях `confirms.go` (`:262`, `:326`, `:800-806`), бажано без вимоги пуш-токена | Схвалюємо лише `requires: any` (після step-up), відхиляємо будь-яке; для device-форм показуємо «заповніть на iPhone» |
 | **B3** | App connect (вхід через сторінку хаба) на хабі з App Attest | Типове значення `fh:internal/gatekeeper/authconfig.go:30`; перевірка `gk:auth/appconnect.go:166-176` | Альтернатива для Android у `auth.AppAttest`: офлайн-перевірка Android Key Attestation | Додаємо телефон через device link, invite чи recovery: вони працюють без атестації. На хабах з `FH_APP_ATTEST_APP_IDS=none` App connect працює |
-| B4 | Посилання на Google Play у вебі й discovery (лише косметика) | `fh:internal/core/applinks.go:117-130` (лише `apps.apple.com`); `gk:ui/src/features/account/ConnectApp.tsx:24` (на Android кнопки сховано) | Поле для Play URL | Нічого не робимо: додаток працює і без цього |
+| B4 | Посилання на Google Play у вебі й discovery (лише косметика) | `fh:internal/core/applinks.go:117-130` (лише `apps.apple.com`); `gk:ui/src/features/account/ConnectApp.tsx:24` (на Android кнопки сховано) | Поле для Play URL (не виправляємо) | Нічого не робимо: додаток працює і без цього |
 
 **Рішення користувача (12.12.2026).** Листа власнику family-hub не шлемо. Блокери B1, B2 і B3 виправляємо самі в коді
 devXpro/family-hub і devXpro/mcp-gatekeeper, потім подаємо туди PR. Над цим працюють окремі агенти в окремих
@@ -70,8 +70,7 @@ worktree, у гілках `android-devices` і `android-push` (family-hub) та 
 - `android-key-attestation` (mcp-gatekeeper) виправляє B3; після релізу gatekeeper у family-hub потрібна ще невелика
   зміна конфігурації.
 
-Це серверна робота: вона окрема і **не входить у години цього
-плану**. Форк, пуш чи PR в ті репозиторії робимо лише за прямим словом користувача.
+Це серверна робота: вона окрема і **не входить у години цього плану**. Форк, пуш чи PR в ті репозиторії робимо лише за прямим словом користувача.
 
 **Від чого етапи 7–9 залежать насправді.** Написати виправлення мало: Android-функція запрацює, коли виконано все:
 1. PR прийнято власником відповідного репозиторію (рішення за ним, строку ми не знаємо).
@@ -96,6 +95,9 @@ worktree, у гілках `android-devices` і `android-push` (family-hub) та 
 | D4 | Вигляд | **Material 3** з кольорами бренду з веб-токенів; IA, тексти й поведінка 1:1 з `ios/design/IA.md` | Liquid Glass на Android не відтворити; Android-люди чекають Android-патернів; менше коду |
 | D5 | minSdk | **30** (88,2 % пристроїв); ключі пристрою вмикаємо лише на API 31+ | API 30 дає ключ, який вимагає біометрію чи PIN на кожне використання, з `CryptoObject` (як iOS `deviceOwnerAuthentication`); апаратний ECDH з'являється лише з API 31 |
 | D6 | Синхронізація ключів входу | Ключі не виходять за межі пристрою: Keystore без експорту | На iOS ключ синхронізується iCloud-ом, на Android такого аналога немає. Новий телефон підключають device link-ом зі старого або recovery link-ом. Block Store дав би синхронізацію лише ціною програмного ключа |
+
+**Користувач затвердив рекомендації D1–D6 (12.12.2026).** Точне значення `applicationId` (D1) ще не назване; до цього
+в `gradle.properties` стоїть тимчасове, і його треба замінити до першого релізу в Play.
 
 ### Етапи й оцінка
 
