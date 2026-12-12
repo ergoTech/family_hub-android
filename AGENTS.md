@@ -196,7 +196,8 @@ untracked-файлів — дописав код після ревью, апру
   `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.11.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
   cp vectors/sealed/kotlin-vector.json "$T/fh/pkg/contract/sealed/testdata/swift-vector.json" &&
   (cd "$T/fh" && go test ./pkg/contract/sealed -run TestSwiftVector -count=1 -v); rm -rf "$T"`.
-  Потрібен Go з `go.mod` family-hub (перевірено на 1.26.2). Той самий тест ганяє CI job `reference`.
+  Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.11.0) і за `GOTOOLCHAIN=auto` сам його
+  завантажує. Той самий тест ганяє CI job `reference`.
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.

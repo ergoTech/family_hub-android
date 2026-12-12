@@ -1,5 +1,6 @@
 package familyhub.hubkit.sealed
 
+import java.nio.ByteBuffer
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.security.GeneralSecurityException
@@ -156,11 +157,19 @@ object Sealed {
             .onMalformedInput(CodingErrorAction.REPLACE)
             .onUnmappableCharacter(CodingErrorAction.REPLACE)
             .replaceWith(REPLACEMENT_CHARACTER)
-        val buffer = encoder.encode(CharBuffer.wrap(text))
-        val bytes = ByteArray(buffer.remaining())
-        buffer.get(bytes)
-        if (buffer.hasArray()) buffer.array().fill(0)
-        return bytes
+        // One buffer big enough for any text (a UTF-16 unit is at most 3 bytes of UTF-8, a surrogate pair 4 for 2), so
+        // the encoder never grows it and leaves no partial copy of the plaintext behind.
+        val buffer = ByteBuffer.allocate(text.length * 3)
+        try {
+            check(!encoder.encode(CharBuffer.wrap(text), buffer, true).isOverflow) { "UTF-8: the buffer is too small" }
+            check(!encoder.flush(buffer).isOverflow) { "UTF-8: the buffer is too small" }
+            buffer.flip()
+            val bytes = ByteArray(buffer.remaining())
+            buffer.get(bytes)
+            return bytes
+        } finally {
+            buffer.array().fill(0)
+        }
     }
 
     private val REPLACEMENT_CHARACTER = byteArrayOf(0xEF.toByte(), 0xBF.toByte(), 0xBD.toByte())

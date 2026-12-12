@@ -142,6 +142,9 @@ class SealKeyTest {
             "a 3-byte length" to bytes(0x30, 0x83, 0x00, 0x01, 0xA2) + tail,
             "unused bits in the BIT STRING" to spki(unusedBits = 1),
             "an empty BIT STRING" to sequence(DerBuilder.rsaEncryption + DerBuilder.element(0x03, byteArrayOf())),
+            "more after the BIT STRING" to sequence(
+                DerBuilder.rsaEncryption + DerBuilder.element(0x03, byteArrayOf(0) + DerBuilder.rsaPublicKey(n, e)) + nul,
+            ),
             "the RSASSA-PSS algorithm" to spki(sequence(pss + nul)),
             "no parameters" to spki(sequence(oid)),
             "parameters that are not NULL" to spki(sequence(oid + bytes(0x04, 0x00))),
