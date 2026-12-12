@@ -68,11 +68,11 @@ class IconCacheTest {
         assertArrayEquals(school, first)
         first[1] = 0 // and the one it got back
         assertArrayEquals(school, cache.icon(schoolHash))
-        // The same from disk.
-        val onDisk = IconCache(dir)
-        onDisk.store(school)
-        IconCache(dir).icon(schoolHash)!![2] = 0
-        assertArrayEquals(school, IconCache(dir).icon(schoolHash))
+        // The same for an icon read from disk: the second call is served from the memory the first one filled.
+        IconCache(dir).store(school)
+        val fromDisk = IconCache(dir)
+        fromDisk.icon(schoolHash)!![2] = 0
+        assertArrayEquals(school, fromDisk.icon(schoolHash))
     }
 
     @Test
