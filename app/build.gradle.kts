@@ -90,6 +90,8 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
 
     testImplementation(libs.junit)
+    // A hub over TLS on MockWebServer, for the connector over the real HubClient.
+    testImplementation(testFixtures(project(":hubkit")))
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
