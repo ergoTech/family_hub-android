@@ -188,6 +188,10 @@ untracked-файлів — дописав код після ревью, апру
 - `./gradlew :app:testDebugUnitTest --tests 'familyhub.app.ui.*'` — лише Compose UI-тести кореня й
   оболонки на fake-оточенні (Robolectric, без емулятора); входять у `test` і `check`. Тести, яким
   потрібні debug-класи (`FakeAppEnvironment`, активність `ui-test-manifest`), — у `app/src/testDebug/`.
+- `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
+  тести `:hubkit-android` на емуляторі (зараз `IdnOnDeviceTest`: IDN хостів на ICU пристрою). Перевірено
+  на AVD `api30_floor` і `medium_phone`. Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
+  ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
