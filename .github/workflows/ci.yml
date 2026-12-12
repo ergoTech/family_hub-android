@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         # check runs the unit tests, lint and any verification task a module attaches to it.
-        task: [assembleDebug, check]
+        # assembleDebugAndroidTest compiles the on-device tests, which need an emulator to run.
+        task: [assembleDebug, check, assembleDebugAndroidTest]
     steps:
       - uses: actions/checkout@v7
         with:
