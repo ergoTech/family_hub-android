@@ -1,0 +1,30 @@
+# Test vectors
+
+`:vectors` holds tests only: they read the copies here and compare them with what the Kotlin code in `:hubkit` gives.
+Every copied file is pinned by its SHA-256 in `src/test/kotlin/familyhub/vectors/sealed/VectorCopiesTest.kt`, so a
+changed copy fails `./gradlew check`. Copy a file again only from the reference tag below, and update its hash in both
+places.
+
+## Sealed fields (`sealed/`)
+
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.11.0` (`bc9d1e6`).
+
+| File | Copied from | SHA-256 |
+|---|---|---|
+| `oaep-known-answers.json` | `ios/HubKit/Tests/HubKitTests/Sealed/Fixtures/oaep-known-answers.json` | `4a948e80fc77882b131bcb204181bb0ec76e3eec8e241b18b0bfdb78f9412f51` |
+| `sealed-form-vector.json` | `docs/snippets/sealed-form-vector.json` | `9c50b944d38f51f223ee40d578c461f11293ff69c040aa73c87d967db1a45c27` |
+| `webcrypto-vector.json` | `pkg/contract/sealed/testdata/webcrypto-vector.json` | `23e70314a81100a6654ccbb653d970162568831394f993b00ccdfffead8137e2` |
+| `test-key.json` | `pkg/contract/sealed/testdata/test-key.json` | `58dd033dff020bf21699b1970b3fc0eaccdbad8da7523faf6f6579fdb9e857b1` |
+
+`test-key.json` is the TEST-ONLY RSA 3072 key pair every sealed vector is sealed to; it is public in family-hub and
+must never seal anything real.
+
+`kotlin-vector.json` is ours, not a copy: a value sealed by `Sealed.seal` of `:hubkit` to the test key, in the format
+of family-hub's `pkg/contract/sealed/testdata/swift-vector.json`. Go's `TestSwiftVector` opens it in place of that
+file (CI job `reference`). It is not pinned: every regeneration gives another ciphertext. To make it again, from the
+repository's root:
+
+```sh
+./gradlew :vectors:test --tests 'familyhub.vectors.sealed.SealedVectorTest.writeTheKotlinVector' \
+    -PkotlinVectorOut=vectors/sealed/kotlin-vector.json
+```

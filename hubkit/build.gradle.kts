@@ -2,6 +2,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    // Test helpers shared with :vectors (sealed values opened as the module opens them).
+    `java-test-fixtures`
 }
 
 java {

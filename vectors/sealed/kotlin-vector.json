@@ -1,0 +1,9 @@
+{
+  "module": "school",
+  "account": "acc_kotlin",
+  "person": "per_kotlin",
+  "field": "pin",
+  "kid": "test-only-key-1",
+  "plaintext": "sealed in Kotlin: zażółć gęślą jaźń ✓ 🔑",
+  "value": "sealed.v1.test-only-key-1.MNImth-H2_ktb4fdJg9b6iQS1vXwpGxikoZ7wqonLbP2GCuJA5ws0jXQQ9-UnIBy8YaQ7ZSbxR509uj-Q2kpgeHzZEFDEa2zAGFdfVEvmSrecPBQbnN7lxYA5wNOr5v7TNF3w2W-t4NAmuxz61tlrsQEOYtQ5gWtIRjp6Cm1RzNWxgeX0SspZq--0PQVft3xXFb3MVmFSfXwvqtxY0YGGyiO_PQ8ZeXwGzv0a-ZSbX7v665_rZIutS7-CFUk3MYChvZGg8ZMbSPtL0CzRmwrXUu8Jbde5y8nDGyJKsjpoWZ6nCr8hQK04lvD9aLs1QkRhCqVUmLtFALK-KmLaeO_BWRAX3Aqx7SP-x-0TJw2rq1ZVVN2hRoAc5DYPrIgJEs66qk--g81linSSRIpitp8T7T6e9nrEFpN0Woyc_VkLMxEQYq4J5pUhaeFjSUkf2e1Pu9uylUkaTy7aEwN30Lqwfm2cfbGg8_FzIJ_Eng78tmzI1H1-HAkopMubqWMIX6T"
+}

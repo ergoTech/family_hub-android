@@ -188,6 +188,15 @@ untracked-файлів — дописав код після ревью, апру
 - `./gradlew :app:testDebugUnitTest --tests 'familyhub.app.ui.*'` — лише Compose UI-тести кореня й
   оболонки на fake-оточенні (Robolectric, без емулятора); входять у `test` і `check`. Тести, яким
   потрібні debug-класи (`FakeAppEnvironment`, активність `ui-test-manifest`), — у `app/src/testDebug/`.
+- `./gradlew :vectors:test --tests 'familyhub.vectors.sealed.SealedVectorTest.writeTheKotlinVector'
+  -PkotlinVectorOut=vectors/sealed/kotlin-vector.json` — запечатати свіжий `kotlin-vector.json` (шлях — від кореня
+  репо). Без `-PkotlinVectorOut` цей тест пропускається. Копії векторів у `vectors/sealed/` і їхні SHA-256 —
+  `vectors/README.md`.
+- Звірка Kotlin-вектора з Go (`TestSwiftVector`), лише на тимчасовій копії, клон еталона не змінюй:
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.11.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  cp vectors/sealed/kotlin-vector.json "$T/fh/pkg/contract/sealed/testdata/swift-vector.json" &&
+  (cd "$T/fh" && go test ./pkg/contract/sealed -run TestSwiftVector -count=1 -v); rm -rf "$T"`.
+  Потрібен Go з `go.mod` family-hub (перевірено на 1.26.2). Той самий тест ганяє CI job `reference`.
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
