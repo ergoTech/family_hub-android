@@ -185,6 +185,9 @@ untracked-файлів — дописав код після ревью, апру
   переглянь очима.
 - `./gradlew :app:verifyRoborazziDebug` — лише звірка знімків (входить у `check`). Картинки
   розходжень — у `app/build/outputs/roborazzi/`.
+- `./gradlew :app:testDebugUnitTest --tests 'familyhub.app.ui.*'` — лише Compose UI-тести кореня й
+  оболонки на fake-оточенні (Robolectric, без емулятора); входять у `test` і `check`. Тести, яким
+  потрібні debug-класи (`FakeAppEnvironment`, активність `ui-test-manifest`), — у `app/src/testDebug/`.
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
