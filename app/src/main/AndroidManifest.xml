@@ -1,18 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The QR scanner (O2). The only permission the app asks for. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Without these Play takes the permission as "needs a camera" and hides the app from devices without one; the
+         app works without (a hub's link can be tapped, pasted or shared). -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.FamilyHub">
+        <!-- singleTask: a link that arrives while the app runs reaches the open activity (onNewIntent), not a second one with a
+             second app state. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- familyhub://open?hub=<origin>[&kind=…]: a hub's page opens the app. It names a hub and never carries a
+                 token. The app has no App Links: an https /join link is not registered. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="familyhub" android:host="open" />
+            </intent-filter>
+
+            <!-- «Share» of a link as text (Chrome hands a page's address over this way). -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 
