@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  # No branch filter: PRs are stacked and target the branch of the previous task.
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [assembleDebug, test, lint]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install the Android platform for compileSdk
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1"'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # The open-source cache; the default "enhanced" one is proprietary.
+          cache-provider: basic
+      - run: ./gradlew ${{ matrix.task }}
+
+  # Reference clones used by later tasks to compare behavior with the iPhone app and server.
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone family-hub and mcp-gatekeeper
+        run: |
+          git clone --depth 1 --branch v1.11.0 https://github.com/devXpro/family-hub "$RUNNER_TEMP/family-hub"
+          git clone --depth 1 --branch v0.9.0 https://github.com/devXpro/mcp-gatekeeper "$RUNNER_TEMP/mcp-gatekeeper"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: ${{ runner.temp }}/family-hub/go.mod
+          cache: false
+      - name: Print reference revisions
+        run: |
+          git -C "$RUNNER_TEMP/family-hub" rev-parse --short HEAD
+          git -C "$RUNNER_TEMP/mcp-gatekeeper" rev-parse --short HEAD
+          go version
