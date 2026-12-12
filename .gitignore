@@ -1,0 +1,41 @@
+# Gradle and build output
+.gradle
+build/
+.kotlin/
+.externalNativeBuild
+.cxx
+/captures
+
+# IDE
+*.iml
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.vscode/
+.DS_Store
+
+# Local SDK path
+local.properties
+
+# Secrets: signing and Firebase config never go into git
+keystore.properties
+*.keystore
+*.jks
+google-services.json
+
+# Release artifacts
+*.apk
+*.aab
+app/release/
+
+# Claude: ignore the contents, not the directory — git cannot un-ignore a path
+# inside an excluded directory, so `.claude/` would make the negations dead.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+
+# Python bytecode from the hook tests
+__pycache__/
