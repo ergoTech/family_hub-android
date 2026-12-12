@@ -1,6 +1,7 @@
 package familyhub.app.model
 
 import familyhub.fakehub.FakeHub
+import familyhub.hubkit.client.HubOrigin
 import java.util.Locale
 
 /**
@@ -12,9 +13,13 @@ import java.util.Locale
  */
 class FakeAppEnvironment(
     val hubs: List<FakeHub>,
+    /** The hubs this fake device holds a key for (`knownHubs`). */
+    private val known: List<HubOrigin> = emptyList(),
     language: () -> String = { Locale.getDefault().toLanguageTag() },
 ) : AppEnvironment {
     constructor(vararg hubs: FakeHub) : this(hubs.toList())
+
+    override fun knownHubs(): List<HubOrigin> = known
 
     override fun savedHubs(): List<SavedHub> = hubs.mapNotNull { hub ->
         hub.viewerFamilyName()?.let { SavedHub(origin = hub.origin, name = it) }

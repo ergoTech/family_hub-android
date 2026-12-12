@@ -191,6 +191,10 @@ untracked-файлів — дописав код після ревью, апру
 - `./gradlew :hubkit:test` — тести HubKit, зокрема `HubClient` і `Discovery.fetch` на MockWebServer зі справжнім TLS
   (test fixture `TestHub` у `hubkit/src/testFixtures/`: сертифікат на `hub.example.org` генерує `keytool` з JDK тесту,
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
+- `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
+  тести `:hubkit-android` на емуляторі (зараз `IdnOnDeviceTest`: IDN хостів на ICU пристрою). Перевірено
+  на AVD `api30_floor` і `medium_phone`. Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
+  ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
