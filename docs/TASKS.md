@@ -1,0 +1,730 @@
+# Family Hub для Android: картки для Paseo Dash
+
+Картки впорядковані. Усі виконуються в репозиторії **ergoTech/family_hub-android** (trunk `main`).
+
+**Еталон.** Обидва репозиторії публічні, лише для читання. Клонуйте їх у тимчасову теку на тегах і нічого туди не
+пушіть:
+- `fh:` — devXpro/family-hub **v1.11.0** (`bc9d1e6`): `git clone --depth 1 --branch v1.11.0 https://github.com/devXpro/family-hub`.
+- `gk:` — devXpro/mcp-gatekeeper **v0.9.0** (`7bf8229`): `git clone --depth 1 --branch v0.9.0 https://github.com/devXpro/mcp-gatekeeper`.
+
+**Що спершу прочитати агентові.**
+- `AGENTS.md` у корені репозиторію.
+- [PLAN.md](PLAN.md): розділи 6 (архітектура) і 4 (блокери).
+- Специфікацію екранів `fh:ios/design/IA.md` за ID екрана (O1, F5, A10…).
+
+**Правила для всіх карток.**
+- Поведінку й тексти беремо з iOS-коду еталона, з вказаних у картці файлів.
+- На Android додаток погашає посилання напряму і **ніколи** не реєструється як `ios` (PLAN, розділ 4).
+- Кожна картка закінчується зеленим `./gradlew check` і PR у `main`.
+
+**Етапи.** Оцінка — години роботи агента.
+
+| Етап | Год | Блокер |
+|---|---|---|
+| E0 | 28 | — |
+| E1 | 62 | — |
+| E2 | 46 | — |
+| E3 | 52 | — |
+| E4 | 36 | — |
+| E5 | 16 | — |
+| E6 | 32 | — |
+| E7 | 58 | B1 |
+| E8 | 42 | B2 |
+| E9 | 16 | B3 |
+
+Картки з позначкою «можна до відповіді» в E7–E9 не залежать від блокера.
+
+---
+
+## E0. Каркас і FakeHub
+
+### T0.1 Каркас Gradle-проєкту
+- **Бриф.**
+  - Створи модулі `:app`, `:hubkit` (чистий Kotlin/JVM), `:hubkit-android`, `:fakehub`, `:vectors`, з version
+    catalog. Версії: Kotlin 2.5.0, AGP 9.5.3 (Gradle 9.6.0, JDK 17), Compose BOM 2026.12.00, Navigation 3 1.2.2,
+    OkHttp 5.5.1, kotlinx.serialization 1.13.0, coroutines 1.11.0.
+  - SDK: `minSdk 30`, `targetSdk 36`, `compileSdk 36`.
+  - `applicationId` бери з `gradle.properties` (`fh.applicationId`); debug-збірка має суфікс `.debug`.
+  - У маніфесті: `allowBackup=false`; `dataExtractionRules` виключають усе.
+  - Release-збірка не залежить від `:fakehub`.
+- **Критерії.**
+  - `./gradlew assembleDebug assembleRelease test lint` зелений.
+  - `apkanalyzer dex packages` для release-APK не містить пакета `fakehub`.
+  - Debug-APK встановлюється на емулятор API 30 і API 36.
+- **Залежності:** —. **Етап:** E0. **Оцінка:** 6 год.
+
+### T0.2 CI
+- **Бриф.**
+  - GitHub Actions на `ubuntu-latest`. На PR і на `main`: `assembleDebug`, `test`, `lint`.
+  - Кешуй Gradle.
+  - Окремий job `reference`: клонує `fh:` v1.11.0 і `gk:` v0.9.0 у `$RUNNER_TEMP` і ставить Go за `fh:go.mod`. Його
+    використають T1.4, T3.3, T8.1, T8.2.
+- **Критерії.**
+  - Перший прогін на `main` зелений.
+  - Job `reference` виводить `git rev-parse --short HEAD` обох клонів: `bc9d1e6` і `7bf8229`.
+- **Залежності:** T0.1. **Етап:** E0. **Оцінка:** 2 год.
+
+### T0.3 Тема M3 і токени
+- **Бриф.**
+  - Material 3 зі світлою й темною схемами.
+  - Кольори з `fh:ios/README.md:474-482` і `fh:ios/FamilyHub/Resources/Assets.xcassets/*.colorset`: Accent,
+    AccentFill, Danger/Warning/SuccessText, LaunchBackground. Динамічного кольору немає.
+  - Налаштування вигляду «Система / Світлий / Темний» зберігай у DataStore (аналог `@AppStorage`,
+    `fh:ios/FamilyHub/UI/Family/AppearanceView.swift:31`).
+- **Критерії.**
+  - Roborazzi-знімки зразкового екрана у світлій і темній темах записані й перевіряються в CI.
+  - Контраст тексту статусу ≥ 4.5:1 в обох темах; це перевіряє unit-тест над токенами.
+- **Залежності:** T0.1. **Етап:** E0. **Оцінка:** 3 год.
+
+### T0.4 Конвертер рядків `.xcstrings` → Android
+- **Бриф.**
+  - Скрипт `tools/xcstrings2android.py` бере `fh:ios/FamilyHub/Resources/*.xcstrings`, крім `Watch` і `InfoPlist`.
+  - Перетворення:
+    - ключ: `.` стає `_`;
+    - `%@` стає `%s`, `%lld` стає `%d`; позиційні аргументи зберігаються;
+    - `variations.plural` стає `<plurals>`;
+    - коментар перекладача стає XML-коментарем.
+  - Папки мов: `values` (en), `values-ru`, `-uk`, `-de`, `-pl`, `-es`, `-fr`, `-it`, `-pt-rBR`, `-nl`, `-tr`, `-ar`,
+    `-b+zh+Hans`, `-b+zh+Hant`.
+  - Згенеровані файли комітимо. Скрипт пише в шапку тег еталона.
+  - Мову обирає сам додаток: `generateLocaleConfig = true` і AppCompat 1.8.0.
+- **Критерії.**
+  - Скрипт детермінований: повторний запуск не дає diff.
+  - усі 837 ключів (857 без `Watch` 17 і `InfoPlist` 3) є в `values` і в усіх 13 мовах.
+  - JVM-тест перевіряє: кожен ключ є в кожній мові; плейсхолдери збігаються з en; категорії plurals відповідають
+    CLDR мови. Це аналог `fh:ios/FamilyHubTests/LocalizationTests.swift`.
+- **Залежності:** T0.1. **Етап:** E0. **Оцінка:** 4 год.
+
+### T0.5 Навігація й оболонка
+- **Бриф.**
+  - Navigation 3.
+  - `AppRoot` з автоматом станів активного хаба: starting, connecting, problem, signedOut, ready
+    (`fh:ios/FamilyHub/App/RootView.swift:64-102`).
+  - `Shell` з `NavigationBar`: закріплені вкладки модулів, Сервіси, Сім'я, Адмін (лише суперадмін); бейджі
+    (`fh:ios/FamilyHub/UI/Shell/ShellView.swift:6-88`).
+  - `AppEnvironment` — інтерфейс із реалізаціями live і fake (`fh:ios/FamilyHub/Model/AppEnvironment.swift`,
+    `FakeEnvironment.swift`). Корені вкладок поки заглушки.
+- **Критерії.**
+  - Compose UI-тест на fake-оточенні: член сім'ї бачить три вкладки, суперадмін — чотири.
+  - Коли суперадмін втрачає роль, вибір вкладки переходить на Сервіси.
+- **Залежності:** T0.3. **Етап:** E0. **Оцінка:** 5 год.
+
+### T0.6 FakeHub: ядро й запуск із debug-extras
+- **Бриф.**
+  - У `:hubkit` інтерфейс `HubApi`; поки лише discovery, `me`, `account`, `passkeys`, `sessions`.
+  - У `:fakehub` клас `FakeHub : HubApi`.
+  - Сценарії `default`, `member`, `signed-out`, `fresh`, `trouble` перенеси з
+    `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubSeed.swift`.
+  - Умови `offline` і `unreachable`: `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHub.swift:12-62`.
+  - Debug-збірка читає extras `fakeHub`, `fakeState`, `screen`, `fakeLatency` (`fh:ios/FamilyHub/App/DebugLaunch.swift:6-145`).
+- **Критерії.**
+  - `adb shell am start -n <id>.debug/.MainActivity --es fakeHub default` відкриває оболонку з іменем Alice.
+  - `--es fakeHub signed-out` відкриває екран O1.
+  - `--es fakeState offline` показує проблему «немає мережі».
+  - Unit-тести сценаріїв зелені.
+- **Залежності:** T0.5. **Етап:** E0. **Оцінка:** 8 год.
+
+---
+
+## E1. Вхід у справжній хаб
+
+### T1.1 Origin, посилання, адреса
+- **Бриф.**
+  - Побайтовий порт таких файлів:
+    - `fh:ios/HubKit/Sources/HubKit/Client/HubOrigin.swift`;
+    - `fh:ios/HubKit/Sources/HubKit/Links/HubLink.swift`;
+    - `fh:ios/HubKit/Sources/HubKit/Links/LinkHost.swift`;
+    - `fh:ios/FamilyHub/Model/HubAddress.swift`;
+    - `fh:ios/FamilyHub/Model/LinkInput.swift`.
+  - Для origin і посилань не використовуй `java.net.URI`: це байтова логіка.
+  - Правила посилань: `gk:docs/NATIVE.md`, «One parser in the app».
+- **Критерії.** Перенесено всі кейси з тестів еталона, і всі зелені:
+  - `HubOriginTests`;
+  - `HubLinkTests`;
+  - `LinkHostTests`;
+  - розбір адреси з `fh:ios/FamilyHubTests/AppConnectTests.swift`.
+- **Залежності:** T0.1. **Етап:** E1. **Оцінка:** 6 год.
+
+### T1.2 Discovery і вердикт
+- **Бриф.**
+  - Перенеси `fh:ios/HubKit/Sources/HubKit/Discovery/Discovery.swift`: поля, `api_level` і `native_level`, перевірку
+    `rp_id` щодо `public_url`, вердикти «хаб застарий», «додаток застарий», «сюди не можна».
+  - Поле `app_attest: true` означає для Android, що App Connect недоступний (PLAN, B3).
+- **Критерії.**
+  - Перенесено кейси `fh:ios/HubKit/Tests/HubKitTests/Discovery/DiscoveryTests.swift`.
+  - Розбирається справжня відповідь хаба v1.11.0, записана у фікстуру.
+- **Залежності:** T1.1. **Етап:** E1. **Оцінка:** 4 год.
+
+### T1.3 HubClient, помилки, ідентичність клієнта
+- **Бриф.**
+  - OkHttp без cookie, кешу й редиректів.
+  - Заголовки:
+    - `Accept: application/json`;
+    - `User-Agent: FamilyHub/<версія> (<Build.MODEL>; Android <RELEASE>)`, очищений за
+      `fh:ios/HubKit/Sources/HubKit/Client/ClientIdentity.swift:34-66` і regex `gk:docs/NATIVE.md`, «Kind and label»;
+    - `<csrf_header>: 1` на кожен запис;
+    - `Authorization: Session <token>`;
+    - **жодного `Origin` чи `Sec-Fetch-*`**.
+  - Мапінг помилок: `fh:ios/HubKit/Sources/HubKit/Client/HubTransport.swift:47-62`. `401 no_session` скидає токен.
+  - Моделі auth і `me` — kotlinx.serialization з явними іменами.
+- **Критерії.**
+  - Тести на MockWebServer, аналоги `fh:ios/HubKit/Tests/HubKitTests/Client/HubClientTests.swift`:
+    - заголовки;
+    - відмова від 3xx;
+    - не-JSON відповідь означає `unreachable`;
+    - `Retry-After`;
+    - кодування сегментів шляху.
+  - User-Agent відповідає regex сервера для 20 різних `Build.MODEL`, зокрема з Unicode.
+- **Залежності:** T1.2. **Етап:** E1. **Оцінка:** 10 год.
+
+### T1.4 WebAuthnWire і вектор автентифікатора
+- **Бриф.**
+  - Чистий порт `fh:ios/HubKit/Sources/HubKit/Auth/WebAuthnWire.swift`:
+    - `clientDataJSON` вручну;
+    - authData на 164 і 37 байтів;
+    - COSE на 77 байтів;
+    - attestationObject на 194 байти;
+    - credential JSON з відсортованими ключами й `/` без екранування.
+  - AAGUID `ea9ba5e2-db21-4c93-aa9f-5bff64a5b17f`, поки власник не відповів інакше (QUESTIONS-OWNER, пункт 4a).
+  - Скопіюй `gk:auth/testdata/app-authenticator.json` у `vectors/`; у `vectors/SOURCES.md` запиши шлях, тег і
+    SHA-256.
+  - Тест будує все з входів вектора і пише власний файл того ж формату зі своїм підписом.
+- **Критерії.**
+  - Усі поля, крім `signature`, побайтово збігаються з вектором.
+  - Тест падає, якщо SHA-256 копії не збігається з записаним у `SOURCES.md`.
+  - CI job `reference` запускає `GK_APP_AUTH_VECTOR=<наш файл> go test ./auth -run TestAppAuthenticatorVector` у
+    клоні `gk:` v0.9.0, і той зелений.
+- **Залежності:** T0.2, T1.3. **Етап:** E1. **Оцінка:** 8 год.
+
+### T1.5 Ключ входу в Keystore і BiometricPrompt
+- **Бриф.** Реалізуй `KeystoreAppKeyStore` і `UserVerifier` у `:hubkit-android` (PLAN 6.5).
+  - Ключ: P-256 з `PURPOSE_SIGN`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG or AUTH_DEVICE_CREDENTIAL)`.
+    StrongBox, якщо є; інакше TEE.
+  - Запис ключа: credential id, RP ID, origin, user handle, `pending` (`fh:ios/HubKit/Sources/HubKit/Auth/KeychainAppKeyStore.swift:8-20`).
+  - Підпис через `BiometricPrompt` з `CryptoObject(Signature)`.
+  - Реєстрація: окремий BiometricPrompt без `CryptoObject`.
+  - Стани pending, commit і discard: `fh:ios/FamilyHub/Model/SignInCoordinator.swift:9-11,57-75`.
+  - Для тестів є програмна реалізація; Robolectric Keystore не має.
+  - Додаток бере знайомі хаби для O1 з цього сховища.
+- **Критерії.**
+  - Instrumented-тест на емуляторі API 30 і API 36: створення ключа, підпис через тестовий BiometricPrompt,
+    commit, discard.
+  - Unit-тест: підпис програмним ключем проходить перевірку вектором T1.4.
+  - Якщо прибрати блокування екрана, ключ стає недійсним; додаток показує «ключ втрачено», а не падає.
+- **Залежності:** T1.4. **Етап:** E1. **Оцінка:** 10 год.
+
+### T1.6 Сховище сесій і збережених хабів
+- **Бриф.**
+  - `StoredSession` (origin, person, session id, token, expires) зберігай файлом у `noBackupFilesDir`, зашифрованим
+    AES-256-GCM-ключем Keystore з `setUnlockedDeviceRequired(true)`.
+  - `SavedHubs` зберігай у DataStore (`fh:ios/HubKit/Sources/HubKit/Client/SessionStore.swift:6-30`, `SavedHubs.swift:5-43`).
+- **Критерії.**
+  - Перенесено тести `fh:ios/HubKit/Tests/HubKitTests/Client/SessionStoreTests.swift`.
+  - Файл на диску не містить токена у відкритому вигляді (тест шукає байти токена).
+- **Залежності:** T1.3. **Етап:** E1. **Оцінка:** 4 год.
+
+### T1.7 Онбординг O1, O1a, O2, O2b
+- **Бриф.** Екрани за `fh:ios/FamilyHub/UI/Onboarding/OnboardingStack.swift` і `fh:ios/design/IA.md` §3.
+  - **O1:** «Ваші хаби» з T1.5.
+  - **O2:** сканер на CameraX 1.7.0 і ML Kit bundled 17.3.0, лише QR. Дозвіл камери; при відмові — кнопка
+    налаштувань (`fh:ios/FamilyHub/UI/Onboarding/ScannerSheet.swift`).
+  - **Вставка:** буфер читаємо лише після натискання; після використання `clearPrimaryClip()`.
+  - **Вхідні посилання:**
+    - `ACTION_SEND` із текстом посилання — так приходить «Поділитися» з Chrome;
+    - `intent-filter` на `familyhub://open`.
+  - Посилання `/join` у вигляді https як App Link не реєструємо.
+- **Критерії.**
+  - UI-тести на FakeHub:
+    - QR із `/join#t=…` веде в LinkFlow;
+    - `/setup#t=` показує «лише у вебі»;
+    - `familyhub://open?hub=X&kind=device` відкриває вставку лише для X.
+  - `familyhub://…?t=…` токена не передає.
+- **Залежності:** T1.1, T0.6. **Етап:** E1. **Оцінка:** 8 год.
+
+### T1.8 LinkFlow O3–O6, вхід O7, екрани проблем
+- **Бриф.**
+  - Кроки welcome, name, family, passkey, done для видів invite, owner, device, recovery
+    (`fh:ios/FamilyHub/UI/Onboarding/LinkFlowView.swift`, `fh:ios/FamilyHub/Model/Onboarding.swift:235-256`).
+  - Погашення: `POST /api/auth/token`, `register/begin`, `register/finish` з `"session_transport":"header"`.
+  - Незнайомий хаб: спочатку крок confirmHub.
+  - O7: `login/begin` і `login/finish`. Якщо ключа немає, показати «Підключіть цей телефон: Сім'я → Ключі входу →
+    Підключити пристрій на іншому пристрої чи у вебі».
+  - Проблеми G3, G4–G4c (`LinkFlowView.swift:248-398`) без `cannotAttest`.
+  - **Навіть коли discovery каже `app_connect`, погашати напряму.**
+  - 429 блокує кнопку на `Retry-After` (`Onboarding.swift:579-588`).
+- **Критерії.**
+  - UI-тести на FakeHub для всіх чотирьох видів посилань, «мертвого» посилання, 429 і «хаб застарий».
+  - **Ручна перевірка на справжньому хабі v1.11.0 з типовим App Attest:** у вебі створено device link, телефон
+    сканує QR і входить. Сеанс у вебі називається «Family Hub AI on <модель>». Скриншот додається до PR.
+- **Залежності:** T1.5, T1.6, T1.7. **Етап:** E1. **Оцінка:** 8 год.
+
+### T1.9 HubCaller: step-up, повторний вхід, вибір акаунта
+- **Бриф.**
+  - Один виклик хаба з такою поведінкою (`fh:ios/FamilyHub/Model/ActiveHub.swift:139-167,561-634`):
+    - на `403 step_up_required` — один step-up зі спільною церемонією для паралельних викликів, потім повтор;
+    - на `401 no_session` — один повторний вхід;
+    - скасування мовчки відкочує дію.
+  - Вибір акаунта, коли тут ключі кількох людей: `fh:ios/FamilyHub/Model/Ceremonies.swift:52-62`.
+- **Критерії.** Перенесено кейси `fh:ios/FamilyHubTests/StepUpHelperTests.swift` (11 штук) на FakeHub, і всі зелені.
+- **Залежності:** T1.8. **Етап:** E1. **Оцінка:** 4 год.
+
+---
+
+## E2. Сім'я, хаби, офлайн
+
+### T2.1 Банер зв'язку й оновлення при поверненні
+- **Бриф.**
+  - `NetworkCallback` і розклад повторів 2, 5, 10, 30 с (`fh:ios/FamilyHub/Model/HubConnection.swift:6-150`).
+  - Банер «Немає з'єднання» або «Хаб не відповідає»; поки немає мережі, вміст притемнений і не реагує на дотики.
+  - На `ON_START` з `ProcessLifecycleOwner`:
+    - збільшити `refreshEpoch`;
+    - перечитати discovery, якщо додаток був у фоні понад 300 с (`fh:ios/FamilyHub/Model/ActiveHub.swift:237-255`).
+- **Критерії.**
+  - Перенесено кейси `fh:ios/FamilyHubTests/Connection/*` (14), і всі зелені.
+  - UI-тест `fakeBreak offline`: банер з'являється, а після відновлення зникає.
+- **Залежності:** T1.9. **Етап:** E2. **Оцінка:** 6 год.
+
+### T2.2 Знімок і запуск зі знімка
+- **Бриф.**
+  - Порт `fh:ios/HubKit/Sources/HubKit/Snapshot/*`: ≤4 МіБ, ≤16 файлів, імена файлів з HMAC.
+  - Файли шифруємо AES-GCM-ключем Keystore у `noBackupFilesDir`.
+  - Запуск зі знімка й сесії одразу дає стан `ready`, але **жоден виклик не йде до вердикту discovery**.
+  - Знімок стираємо, коли людина виходить, змінюється чи прибирає хаб.
+- **Критерії.**
+  - Перенесено кейси `SnapshotStoreTests` і `SnapshotHardeningTests`.
+  - Перенесено кейси `fh:ios/FamilyHubTests/Snapshot/*`, тобто `SnapshotLaunchTests` і `SnapshotReviewTests`.
+- **Залежності:** T2.1. **Етап:** E2. **Оцінка:** 8 год.
+
+### T2.3 Кілька хабів і S1
+- **Бриф.**
+  - Активація й видалення хаба: `fh:ios/FamilyHub/Model/AppModel.swift:99-147`.
+  - Після перемикання хаба відкривається крайня ліва вкладка.
+  - Екран S1 «Хаб»: `fh:ios/FamilyHub/UI/Hubs/HubSettingsView.swift`.
+- **Критерії.** UI-тест `fakeSecondHub YES`:
+  - перемикання хабів працює;
+  - видалення хаба з підтвердженням працює;
+  - відповідь старого хаба після перемикання відкидається (юніт-тест).
+- **Залежності:** T2.2. **Етап:** E2. **Оцінка:** 6 год.
+
+### T2.4 F1 Сім'я, F10 Вигляд, мова
+- **Бриф.** Корінь вкладки Сім'я за `fh:ios/FamilyHub/UI/Family/FamilyTab.swift`.
+  - Пункт «Мова» відкриває `Settings.ACTION_APP_LOCALE_SETTINGS`.
+  - Пункт «Сповіщення» видно лише за умови `push`; без B1 він веде на пояснення (T5.3).
+- **Критерії.**
+  - Перенесено кейси `fh:ios/FamilyHubTests/Family/FamilyModelTests.swift`.
+  - Roborazzi-знімки у трьох станах: завантаження, дані, помилка.
+- **Залежності:** T1.9. **Етап:** E2. **Оцінка:** 6 год.
+
+### T2.5 F2 Запрошення, F3 Людина, F4 Відновлення, O10
+- **Бриф.**
+  - Екрани за таким кодом:
+    - `fh:ios/FamilyHub/UI/Family/InviteSheet.swift`;
+    - `PersonSheet.swift`;
+    - `RecoveryView.swift`;
+    - `RecoveryNoticeSheet.swift`.
+  - QR генерує ZXing core.
+  - «Поділитися» відкриває `Intent.createChooser`.
+  - Копіювання ставить `ClipDescription.EXTRA_IS_SENSITIVE`.
+- **Критерії.** Перенесено кейси `RecoveryModelTests` і `NoticeAndPartsTests`. Посилання з'являється один раз і не
+  потрапляє в логи; це перевіряє тест логера.
+- **Залежності:** T2.4. **Етап:** E2. **Оцінка:** 8 год.
+
+### T2.6 F5–F7 Ключі входу й «Підключити пристрій»
+- **Бриф.** Екрани за `fh:ios/FamilyHub/UI/Family/PasskeysView.swift:19,191,332`.
+  - Додати ключ: `me/passkeys/begin` і `finish`.
+  - Перейменувати ключ.
+  - Видалити ключ. Якщо це ключ цього телефона, прибрати його і з Keystore.
+  - Device link: QR, копіювати, поділитися, «Новий» після закінчення терміну, 409 при ліміті.
+- **Критерії.** Перенесено кейси `fh:ios/FamilyHubTests/Family/SignInScreensTests.swift` «Passkeys» (21), і всі
+  зелені.
+- **Залежності:** T2.4. **Етап:** E2. **Оцінка:** 6 год.
+
+### T2.7 F8 Сеанси, F11 Журнал, F12/F13 Видалення
+- **Бриф.**
+  - Екрани за такими файлами:
+    - `fh:ios/FamilyHub/UI/Family/SessionsView.swift`;
+    - `AuditView.swift`;
+    - `DeleteView.swift`.
+  - Журнал підвантажує сторінки по 50.
+  - `502 upstream` у видаленні називає модуль.
+  - Farewell не закривається.
+- **Критерії.** Перенесено кейси `fh:ios/FamilyHubTests/Family/LogAndDeleteTests.swift`.
+- **Залежності:** T2.4. **Етап:** E2. **Оцінка:** 6 год.
+
+---
+
+## E3. Сервіси й вкладки модулів
+
+### T3.1 Моделі модулів, іконки, палітра
+- **Бриф.**
+  - Моделі й клієнт `account/modules/*` та `icons`.
+  - Перевірка PNG: ≤128 КіБ, квадрат 64–512, CRC, нічого після IEND (`fh:ios/HubKit/Sources/HubKit/Icons/PNGCheck.swift`).
+  - Кеш іконок у `cacheDir`.
+  - `TilePalette`: FNV-1a над UTF-16.
+- **Критерії.** Перенесено кейси `fh:ios/HubKit/Tests/HubKitTests/Icons/IconTests.swift`.
+- **Залежності:** T1.3. **Етап:** E3. **Оцінка:** 8 год.
+
+### T3.2 C1 Сервіси, C2 Сервіс, доступ
+- **Бриф.**
+  - Екрани за такими файлами:
+    - `fh:ios/FamilyHub/UI/Services/ServicesTab.swift`;
+    - `ServiceView.swift`;
+    - `AccessSheet.swift`;
+    - `ServicesModel.swift:68-69` (хто що бачить).
+  - Закріплення вкладки: `PUT /api/me/tabs/{id}`, оптимістично.
+- **Критерії.** Перенесено кейси `ServicesModelTests` і `ModuleAccessTests`.
+- **Залежності:** T3.1, T2.1. **Етап:** E3. **Оцінка:** 10 год.
+
+### T3.3 Sealed-поля: OAEP, DER, ключ
+- **Бриф.**
+  - Порт `fh:ios/HubKit/Sources/HubKit/Sealed/*`. EME-OAEP SHA-256 / MGF1-SHA-256 з label — власний код над
+    `RSA/ECB/NoPadding`.
+  - Сувора перевірка SPKI.
+  - Мітки форм: `fh:pkg/contract/sealed/sealed.go:75-84`.
+- **Критерії.**
+  - Зелені `oaep-known-answers.json`, `sealed-form-vector.json` і `webcrypto-vector.json`; вони скопійовані у
+    `vectors/` з SHA-256.
+  - CI job `reference`: наш `kotlin-vector.json`, підкладений замість `testdata/swift-vector.json` у клоні `fh:`,
+    проходить `go test ./pkg/contract/sealed -run TestSwiftVector`.
+- **Залежності:** T0.2. **Етап:** E3. **Оцінка:** 8 год.
+
+### T3.4 C3 Налаштування модуля
+- **Бриф.**
+  - Форма налаштувань за такими файлами:
+    - `fh:ios/FamilyHub/UI/Services/SetupSheet.swift`;
+    - `SetupForm.swift`;
+    - `FieldRow.swift`.
+  - Типи полів:
+    - text;
+    - secret;
+    - sealed (T3.3);
+    - datetime — у часовому поясі людини, у форматі RFC 3339;
+    - невідомий тип показує «оновіть додаток».
+  - `key_expired` перечитує форму.
+  - Кнопка дії стоїть над клавіатурою (`imePadding`).
+- **Критерії.**
+  - Перенесено кейси `SetupFormTests`.
+  - UI-тест `fakeLongForms YES`: усі поля досяжні з відкритою клавіатурою.
+- **Залежності:** T3.2, T3.3. **Етап:** E3. **Оцінка:** 8 год.
+
+### T3.5 Вкладки модулів
+- **Бриф.**
+  - Список вкладок і закріплення (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabList.swift`).
+  - Екран документа: секції, бейджі, посилання з хостом, до двох дій у шапці.
+  - Свайп-дії, деструктивні справа, і меню довгим натисканням.
+  - `confirm` перед дією; `refresh_after`.
+  - `422` показує речення модуля.
+  - Іконки модулів — з колонки lucide `fh:docs/snippets/tab-icons.json`.
+- **Критерії.**
+  - Перенесено кейси `ModuleTabListTests`, `ModuleTabModelTests` і `TabPinTests`.
+  - Тест: кожна іконка з `tab-icons.json` має Android-ресурс.
+- **Залежності:** T3.2. **Етап:** E3. **Оцінка:** 10 год.
+
+### T3.6 Форми модулів (без `seal: device`)
+- **Бриф.**
+  - Форма модуля за `fh:ios/FamilyHub/UI/ModuleTabs/ModuleFormSheet.swift` і `ModuleFormModel.swift`.
+  - `form_refused` показуємо біля названого поля.
+  - На `key_expired` повторюємо один раз.
+  - Підказки автозаповнення беремо з `fh:docs/snippets/autocomplete.json` і зіставляємо з Android autofill hints.
+  - Поля `seal: device` поки показують «заповніть на iPhone» (B2).
+- **Критерії.** Перенесено кейси `ModuleFormTests` і `FormModelsTests` (крім device-форм).
+- **Залежності:** T3.5, T3.3. **Етап:** E3. **Оцінка:** 6 год.
+
+### T3.7 C4 Підключення асистента
+- **Бриф.**
+  - Порт `fh:ios/FamilyHub/UI/Services/AssistantConnect.swift` і `BrowserKeyStep.swift`.
+  - ChatGPT відкриваємо в Custom Tab, Claude — через `ACTION_VIEW`.
+  - Повернення ловимо на `ON_RESUME`.
+  - Крок «ключ браузера» відкриває `/join#t=…` у Custom Tab.
+- **Критерії.**
+  - Перенесено кейси `AssistantConnectTests`.
+  - Ручна перевірка на справжньому хабі: після кроку браузерний ключ з'являється в списку F5.
+- **Залежності:** T3.2, T2.6. **Етап:** E3. **Оцінка:** 2 год.
+
+---
+
+## E4. Адмінка
+
+### T4.1 Модель адмінки й A1
+- **Бриф.**
+  - Клієнт `api/admin/*` і `AdminStore` зі знімком.
+  - Головна адмінки (`fh:ios/FamilyHub/UI/Admin/AdminTab.swift`).
+  - Модулі й тривоги опитуємо кожні 60 с, поки вкладка на передньому плані.
+  - `403` показує `NoAccessView`.
+- **Критерії.** Перенесено кейси `AdminLogicTests` і `AdminStoreTests`.
+- **Залежності:** T2.2. **Етап:** E4. **Оцінка:** 8 год.
+
+### T4.2 A2–A4 Сім'ї й збережені дані
+- **Бриф.** Екрани за `fh:ios/FamilyHub/UI/Admin/AdminFamilies.swift:9,120,253`: створення сім'ї з QR власника,
+  аркуш сім'ї, видалення з набором назви, очищення збережених даних.
+- **Критерії.** UI-тести на FakeHub для створення й видалення сім'ї.
+- **Залежності:** T4.1. **Етап:** E4. **Оцінка:** 8 год.
+
+### T4.3 A5 Розгортання, A10 Задача
+- **Бриф.**
+  - План розгортання й деплой за `fh:ios/FamilyHub/UI/Admin/AdminDeploy.swift`.
+  - Сторінка задачі за `AdminJobs.swift`: опитування кожну секунду до завершення.
+- **Критерії.** Перенесено кейси `DeployModelTests`.
+- **Залежності:** T4.1. **Етап:** E4. **Оцінка:** 10 год.
+
+### T4.4 A6–A9 Сторінка модуля
+- **Бриф.**
+  - Сторінка модуля за `fh:ios/FamilyHub/UI/Admin/AdminModulePage.swift`: start, stop, rollback, видимість, видалення
+    з keep чи wipe.
+  - Секрети з правилом імені `[A-Z][A-Z0-9_]{0,63}`, крім `HUB_KEK` і `HUB_DB_URL`.
+- **Критерії.** Unit-тест правил імен секретів, UI-тест видалення.
+- **Залежності:** T4.3. **Етап:** E4. **Оцінка:** 6 год.
+
+### T4.5 A11–A13 Тривоги, Telegram, allowlist, журнал хаба
+- **Бриф.** Екрани за `fh:ios/FamilyHub/UI/Admin/AdminSystem.swift`. Журнал хаба повторно використовує T2.7.
+- **Критерії.** UI-тест Telegram: тестове повідомлення і помилка.
+- **Залежності:** T4.1, T2.7. **Етап:** E4. **Оцінка:** 4 год.
+
+---
+
+## E5. Підтвердження без пушу
+
+### T5.1 Список і банер підтверджень
+- **Бриф.**
+  - `GET /api/me/confirms` кожні 20 с, поки оболонка на передньому плані (`fh:ios/FamilyHub/Confirm/ConfirmViews.swift:5-55`).
+  - Банер у верхній частині оболонки.
+  - Моделі за `fh:ios/HubKit/Sources/HubKit/Confirm/ConfirmModels.swift`.
+- **Критерії.**
+  - Опитування зупиняється на `ON_STOP`; це перевіряє тест.
+  - Відповідь `404` старого хаба означає «немає».
+- **Залежності:** T2.1. **Етап:** E5. **Оцінка:** 5 год.
+
+### T5.2 Аркуш для `requires: any`
+- **Бриф.**
+  - На аркуші: мітка модуля, title, lines як звичайний текст, великий код і відлік до `expires_at`.
+  - «Схвалити» — це `POST /api/me/confirms/{id}` з `{"decision":"approved"}`, через HubCaller зі step-up
+    (`fh:docs/PUSH.md:481-486`).
+  - «Відхилити» — це `{"decision":"denied"}`, без біометрії.
+  - Обробка відповідей: `409` показує, хто вирішив; `410` означає «прострочено»; `403 device_required` означає
+    «підтвердьте на iPhone».
+  - Для `requires: device` або бандла (поле `web: false` у списку) показуємо лише «Відхилити» і пояснення.
+- **Критерії.**
+  - FakeHub-тести:
+    - схвалити;
+    - відхилити;
+    - 409;
+    - 410;
+    - `device_required`.
+  - Ручна перевірка на справжньому хабі з модулем, що створює `requires: any`.
+- **Залежності:** T5.1, T1.9. **Етап:** E5. **Оцінка:** 8 год.
+
+### T5.3 «Сповіщення й дзвінки» без пушів
+- **Бриф.**
+  - Перемикачі модулів: `GET/PUT /api/me/notify*` (маршрут не вимагає сесії додатка, `fh:internal/notify/switches.go:118`).
+  - Чесний текст: «Сповіщення й дзвінки на Android з'являться пізніше; поки відкривайте додаток, щоб побачити
+    підтвердження».
+  - Новий рядок `android.*` перекладено 14 мовами.
+- **Критерії.** UI-тест: перемикач оптимістичний, а при помилці відкочується.
+- **Залежності:** T2.4. **Етап:** E5. **Оцінка:** 3 год.
+
+---
+
+## E6. Мови, доступність, реліз
+
+### T6.1 Android-рядки й переклади
+- **Бриф.**
+  - Знайди ~65 рядків, які згадують iPhone, Face ID, Safari, iCloud чи Settings; заміни їх ключами `android.*`.
+  - Переклади всі `android.*` 14 мовами за правилами `fh:ios/scripts/l10n/translator-instructions.md`.
+- **Критерії.**
+  - Тест T0.4 зелений для всіх мов.
+  - grep по `values*/strings.xml` не знаходить «iPhone», «Face ID» і «Safari» поза ключами, де їх згадують навмисно
+    (список виключень лежить у тесті).
+- **Залежності:** T5.3. **Етап:** E6. **Оцінка:** 10 год.
+
+### T6.2 Доступність і RTL
+- **Бриф.**
+  - TalkBack: підписи й ролі.
+  - Масштаб шрифту до 200 % без обрізання: аналог `AdaptiveHStack`, `fh:ios/FamilyHub/UI/Common/AdaptiveLayout.swift`.
+  - Арабська з дзеркаленням.
+  - `ANIMATOR_DURATION_SCALE`.
+  - Хаптика за `fh:ios/README.md:213-237`.
+- **Критерії.**
+  - Roborazzi-знімки ключових екранів з `ar` і `fontScale 2.0`.
+  - Accessibility Scanner (або Compose `assertAccessibility`) без помилок на O1, F1 і C1.
+- **Залежності:** T6.1. **Етап:** E6. **Оцінка:** 8 год.
+
+### T6.3 Реліз
+- **Бриф.**
+  - Ключ завантаження; Play App Signing; R8 з правилами для kotlinx.serialization.
+  - `./gradlew bundleRelease`.
+  - Внутрішнє тестування Play з target API 36.
+  - Data safety. Мережа йде лише до хабів, які обрала людина; аналітики немає.
+- **Критерії.**
+  - AAB завантажено у внутрішній трек.
+  - Release-збірка проходить T1.8 вручну на справжньому хабі.
+- **Залежності:** T6.2. **Етап:** E6. **Оцінка:** 8 год.
+
+### T6.4 UI-тести на FakeHub
+- **Бриф.** Перенеси сценарії з `fh:ios/FamilyHubUITests/*`: ServicePage, ModuleTabAction, ModuleForm, KeyboardSafeForm,
+  HubRemove. Сценарії Confirm і DeviceForm — лише ті, що не потребують B2.
+- **Критерії.** Сценарії зелені в CI на емуляторі (Gradle Managed Devices, API 34).
+- **Залежності:** T6.2. **Етап:** E6. **Оцінка:** 6 год.
+
+---
+
+## E7. Пуші й дзвінки (B1)
+
+### T7.1 Формат пушу (можна до відповіді)
+- **Бриф.** Порт `fh:ios/HubKit/Sources/HubKit/Push/PushPayload.swift` і `PushSeen.swift`:
+  - ChaCha20-Poly1305;
+  - AAD `fhpush1|<bundle>|<device>`;
+  - паддинг 256;
+  - перевірки після відкриття.
+- **Критерії.** `fh:docs/snippets/push-vector.json` зелений: 3 випадки й 4 відмови.
+- **Залежності:** T0.2. **Етап:** E7. **Оцінка:** 6 год.
+
+### T7.2 Публічний клієнт сповіщень і пуші FakeHub (можна до відповіді)
+- **Бриф.**
+  - Перенеси `PublicNotifyClient` і `CallRetry`: 1 с з подвоєнням, `Retry-After` до 60 с, до `exp + 15 с`.
+  - Перенеси `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubPush.swift`.
+- **Критерії.** Перенесено кейси `PublicNotifyClientTests` і `FakeHubPushTests`.
+- **Залежності:** T7.1. **Етап:** E7. **Оцінка:** 6 год.
+
+### T7.3 FCM і реєстрація пристрою
+- **Бриф.**
+  - Firebase BoM 35.3.0 і messaging.
+  - Реєстрація за контрактом, який дасть власник у відповідь на B1 (поля, назва, `FH_APP_BUNDLES`).
+  - Seal-ключ шифрується ключем Keystore без `setUnlockedDeviceRequired`.
+  - Ідентифікатор пристрою: 18 випадкових байтів у b64u.
+  - Цикл реєстрації такий самий, як у `fh:ios/Shared/PushRegistrar.swift`: послідовний, повтори 5, 20, 60 с,
+    видалення під час виходу.
+- **Критерії.**
+  - Хаб власника з Android-платформою приймає реєстрацію.
+  - Тестовий пуш з налаштувань доходить.
+- **Залежності:** T7.2, **B1**. **Етап:** E7. **Оцінка:** 10 год.
+
+### T7.4 Сповіщення
+- **Бриф.**
+  - `onMessageReceived` розшифровує пуш і будує сповіщення: група = модуль, відправник = `module_name`.
+  - Термінові йдуть у канал `IMPORTANCE_HIGH`; повтори протягом 24 год — тихо.
+  - Натискання маршрутизуємо як `fh:ios/FamilyHub/Push/PushCenter.swift:275-301`: чужий https-хост спершу питає.
+  - Кожен high-priority пуш закінчується видимим сповіщенням.
+- **Критерії.** Перенесено кейси `AlertContentTests`, і всі зелені. Ручна перевірка: пуш приходить на заблокований
+  телефон.
+- **Залежності:** T7.3. **Етап:** E7. **Оцінка:** 10 год.
+
+### T7.5 Дзвінки
+- **Бриф.**
+  - Core-Telecom 1.1.0: `CallsManager.addCall`, CallStyle протягом 5 с, FGS `phoneCall`, `MANAGE_OWN_CALLS`.
+  - Стан дзвінка опитуємо кожні 3 ± 0,5 с.
+  - Відповідь і відхилення: через `CallRetry`.
+  - Озвучення через `TextToSpeech` з визначенням мови (`fh:ios/Shared/CallCoordinator.swift`, `CallSpeaker.swift`).
+  - Full-screen intent лише з `canUseFullScreenIntent()`; якщо його немає — heads-up.
+- **Критерії.** Перенесено кейси `CallCoordinatorTests` (21). Ручна перевірка: дзвінок на заблокованому телефоні;
+  відповідь із годинника, якщо він є.
+- **Залежності:** T7.4. **Етап:** E7. **Оцінка:** 16 год.
+
+### T7.6 Налаштування й декларації Play
+- **Бриф.**
+  - Повний екран «Сповіщення й дзвінки»: пристрої, «дзвонити на цей пристрій», тест.
+  - Дозвіл `POST_NOTIFICATIONS` — один раз, після першого хаба з `push`.
+  - Декларації FGS `phoneCall` (відео) і full-screen intent у Play Console.
+- **Критерії.**
+  - Перенесено кейси `NotifySettingsModelTests` і `PushFlowTests`.
+  - Декларації в Play Console прийняті.
+- **Залежності:** T7.5. **Етап:** E7. **Оцінка:** 10 год.
+
+---
+
+## E8. Ключі пристрою (B2)
+
+### T8.1 Формат підтверджень (можна до відповіді)
+- **Бриф.**
+  - Порт `fh:ios/HubKit/Sources/HubKit/Confirm/ConfirmFormat.swift` і `ConfirmCrypto.swift`, крім HPKE:
+    - Tuple, `kid`, відбиток;
+    - X9.63;
+    - перетворення DER ↔ r‖s;
+    - хеш запиту;
+    - рішення.
+- **Критерії.**
+  - `fh:docs/snippets/confirm-vector.json` (частини без HPKE) зелений.
+  - CI: наш `kotlin-vector.json`, підкладений у клон `fh:`, проходить `go test ./pkg/contract/confirm -run TestSwiftVector`.
+- **Залежності:** T0.2. **Етап:** E8. **Оцінка:** 8 год.
+
+### T8.2 HPKE (можна до відповіді)
+- **Бриф.**
+  - Запечатування конверта: Tink 1.24.0, DHKEM(P-256), HKDF-SHA256, AES-256-GCM, порожній AAD.
+  - Відкриття бандла: власний DHKEM-decap поверх `KeyAgreement("ECDH")`. У тесті ключ програмний; у T8.3 це буде
+    Keystore.
+  - Обмеження й паддинг: `fh:pkg/contract/confirm/dsealed.go`, `envelope.go`.
+- **Критерії.**
+  - Бандл, конверт і відмови з `confirm-vector.json` зелені.
+  - Go відкриває наш конверт (зворотна перевірка в CI).
+- **Залежності:** T8.1. **Етап:** E8. **Оцінка:** 10 год.
+
+### T8.3 Ключі пристрою в Keystore
+- **Бриф.** Ключі за PLAN 6.5:
+  - **sign:** біометрія на кожне використання, недійсний після нової біометрії;
+  - **agree:** `PURPOSE_AGREE_KEY`, тайм-аут кілька секунд;
+  - **bundle:** без автентифікації.
+  - Лише на API 31+; нижче — «недоступно на цьому телефоні».
+  - Доказ `fh-device-keys/v1`.
+  - Реєстрація за контрактом, який дасть власник у відповідь на B2.
+  - Якщо біометрія змінилася, ключі вважаються втраченими і їх треба створити знову.
+- **Критерії.**
+  - Instrumented-тест: один BiometricPrompt відмикає sign і agree.
+  - Хаб власника приймає `keys` від Android.
+- **Залежності:** T8.2, **B2**. **Етап:** E8. **Оцінка:** 8 год.
+
+### T8.4 Рушій і аркуш для `requires: device`
+- **Бриф.**
+  - Порт `ConfirmEngine` і `ReceiverPins`.
+  - Аркуш за `fh:ios/FamilyHub/Confirm/ConfirmSheet.swift`:
+    - бандл перевіряємо до біометрії;
+    - крок «Довіряти X?»;
+    - конверт ≤4 КіБ;
+    - значення `show` під `FLAG_SECURE` і ховаються на `onPause`.
+  - Список довірених отримувачів.
+  - Відповідь іде через публічний маршрут із `cap` з `GET /api/me/confirms/{id}?device=`.
+- **Критерії.** Перенесено кейси `ConfirmEngineTests` і `ConfirmSheetModelTests` (21), і всі зелені.
+- **Залежності:** T8.3. **Етап:** E8. **Оцінка:** 10 год.
+
+### T8.5 Форми з `seal: device`
+- **Бриф.**
+  - `DeviceGate` і запечатування бандла для форми: `fh:docs/PUSH.md`, «Forms sealed to the device».
+  - Піни sealed-форм.
+- **Критерії.**
+  - Перенесено кейси `DeviceFormModelTests` і `FormSealPinsTests`.
+  - Ручна перевірка: форма Vault на хабі власника.
+- **Залежності:** T8.4. **Етап:** E8. **Оцінка:** 6 год.
+
+---
+
+## E9. App connect (B3 або хаб з `none`)
+
+### T9.1 App connect у Custom Tab
+- **Бриф.**
+  - Порт `fh:ios/HubKit/Sources/HubKit/Auth/AppConnect.swift` і `fh:ios/FamilyHub/Model/AppConnectFlow.swift`.
+  - PKCE.
+  - Відкриваємо `/connect-app#c=…&s=…` або `/join#t=…&c=…&s=…` у Custom Tab.
+  - `intent-filter` на `familyhub://connect`.
+  - Суворий розбір колбека: `state` і `iss` перевіряємо першими.
+  - Обмін коду, потім погашення device link.
+  - Вмикається лише тоді, коли discovery має `app_connect` і не має `app_attest`.
+- **Критерії.**
+  - Перенесено кейси `AppConnectTests` (колбек), і всі зелені.
+  - Код з іншим `iss` не доходить до обміну.
+- **Залежності:** T1.8. **Етап:** E9. **Оцінка:** 6 год.
+
+### T9.2 Перевірка Chrome на справжньому хабі (можна до відповіді)
+- **Бриф.**
+  - Тестовий хаб v1.11.0 з `FH_APP_ATTEST_APP_IDS=none` і `FH_APP_SCHEME=familyhub`.
+  - Перевір, що Custom Tab отримує `/connect-app`: сторінку віддають лише з `Sec-Fetch-Site: none` чи
+    `same-origin`, `fh:internal/web/web.go:187-200`.
+  - Перевір, що Chrome передає `familyhub://connect` після `fetch` (`gk:ui/src/lib/appconnect.ts:45-47`).
+- **Критерії.**
+  - Звіт із результатом на Chrome і ще одному браузері за замовчуванням.
+  - Якщо не працює — картка-блокер із точною причиною.
+- **Залежності:** T9.1. **Етап:** E9. **Оцінка:** 2 год.
+
+### T9.3 Атестація Android
+- **Бриф.**
+  - Ключ Keystore з `setAttestationChallenge(SHA-256(clientData))` за рядком `mcp-gatekeeper-app-connect-v1` (`gk:docs/NATIVE.md`, «App Attest»).
+  - Ланцюжок сертифікатів передаємо в обмін за форматом, який визначить власник.
+- **Критерії.** Хаб власника з Android-атестацією приймає обмін, а підроблений пакет відхиляє.
+- **Залежності:** T9.2, **B3**. **Етап:** E9. **Оцінка:** 8 год.
