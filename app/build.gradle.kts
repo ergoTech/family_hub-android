@@ -21,6 +21,11 @@ android {
         versionName = "0.1.0"
     }
 
+    androidResources {
+        // The system's per-app language list, from the values-* folders (res/resources.properties names the default).
+        generateLocaleConfig = true
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -44,6 +49,12 @@ kotlin {
     }
 }
 
+// The localization test reads the resource XML itself, which Gradle does not see as its input: without this a changed
+// translation would leave the test up to date.
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/main/res").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("resourceXml")
+}
+
 dependencies {
     implementation(project(":hubkit"))
     implementation(project(":hubkit-android"))
@@ -52,6 +63,7 @@ dependencies {
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.foundation)
 
     testImplementation(libs.junit)

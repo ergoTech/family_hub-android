@@ -179,6 +179,9 @@ untracked-файлів — дописав код після ревью, апру
   її вимагає Compose BOM 2026.12.00.
 - `./gradlew assembleDebug assembleRelease test lint` — APK обох збірок, unit-тести, lint.
 - `./gradlew check` — тести й lint; обов'язкова перед кожним PR.
+- `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
+  `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
+  залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
 - `$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer dex packages
   app/build/outputs/apk/release/app-release-unsigned.apk | grep fakehub` — мусить не вивести нічого:
   `:fakehub` є лише в debug-збірці.
