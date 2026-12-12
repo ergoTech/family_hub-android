@@ -173,9 +173,20 @@ untracked-файлів — дописав код після ревью, апру
 
 ## Команди
 
-Команд збірки ще немає: Gradle-проекту в репозиторії поки нема. Їх додає задача, яка створює
-Gradle-проект, — лише ті, що перевірені запуском, разом із `compileSdk`/`minSdk`/`targetSdk`.
-До того не пиши тут і не виконуй `./gradlew …` як «звірені».
+Усі команди нижче перевірені запуском на JDK 25.0.2; байткод — Java 17.
+
+- `compileSdk` 37.1, `targetSdk` 36, `minSdk` 30. Потрібна платформа `platforms;android-37.1` у SDK:
+  її вимагає Compose BOM 2026.12.00.
+- `./gradlew assembleDebug assembleRelease test lint` — APK обох збірок, unit-тести, lint.
+- `./gradlew check` — тести й lint; обов'язкова перед кожним PR.
+- `$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer dex packages
+  app/build/outputs/apk/release/app-release-unsigned.apk | grep fakehub` — мусить не вивести нічого:
+  `:fakehub` є лише в debug-збірці.
+- Встановити й запустити debug-збірку (клас повністю, бо пакет коду не збігається з `applicationId`):
+  `adb install -r app/build/outputs/apk/debug/app-debug.apk`, далі
+  `adb shell am start -W -n <fh.applicationId>.debug/familyhub.app.MainActivity`.
+
+`applicationId` — це `fh.applicationId` у `gradle.properties`, зараз тимчасовий.
 
 ## Конвенції Android
 
