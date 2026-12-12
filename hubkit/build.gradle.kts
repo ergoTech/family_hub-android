@@ -2,6 +2,9 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    // A hub over real TLS on MockWebServer, shared by the client's tests here and the app's.
+    `java-test-fixtures`
 }
 
 java {
@@ -18,8 +21,17 @@ kotlin {
 }
 
 dependencies {
-    // Reads the discovery document (and, with the client, every other JSON body).
-    implementation(libs.kotlinx.serialization.json)
+    // Reads and writes every JSON body: discovery and the hub's answers. Part of the API: `HubError.details` is a
+    // `JsonObject`.
+    api(libs.kotlinx.serialization.json)
+    // The HTTP client: `HubClient` takes a base `OkHttpClient`, so it is part of the API.
+    api(libs.okhttp)
+    // Suspends on OkHttp's calls and cancels them with the coroutine.
+    implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.core)
+
+    testFixturesApi(libs.okhttp)
+    testFixturesApi(libs.okhttp.mockwebserver)
 }

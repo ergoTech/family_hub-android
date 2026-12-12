@@ -1,6 +1,11 @@
 package familyhub.hubkit.discovery
 
+import familyhub.hubkit.client.ClientIdentity
+import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.client.HubTransport
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * `GET /.well-known/family-hub`: the hub's public description for its app (`gk:docs/NATIVE.md`, "Discovery";
@@ -133,7 +138,7 @@ sealed interface DiscoveryVerdict {
     }
 }
 
-/** The discovery check: reading the document and the decision. The fetch itself is `HubClient`'s. */
+/** The discovery check: the fetch (no session, no cookies), reading the document and the decision. */
 object Discovery {
     /** The document's path. */
     const val PATH = "/.well-known/family-hub"
@@ -173,9 +178,45 @@ object Discovery {
     }
 
     /**
-     * The body of a `2xx` answer as a [DiscoveryFetch]: the document, or [DiscoveryFetch.NotAHub] when the bytes are
-     * not UTF-8 JSON of the document's shape. The `404` (`Missing`), the content-type check and the errors of any
-     * other status belong to the client that sends the request.
+     * Fetches `<origin>/.well-known/family-hub` (`Discovery.fetch` in `Discovery.swift`): `GET` with `Accept` and the
+     * app's `User-Agent`, and no session. A `404` is [DiscoveryFetch.Missing], whatever its body; a `2xx` that is not
+     * JSON, or not a document, is [DiscoveryFetch.NotAHub]; no answer, a redirect, a proxy's page or any other status
+     * throws [HubError] (`offline`, `unreachable`, or the hub's code).
+     *
+     * @param http the base OkHttp client; cookies, caching and redirects are switched off on a copy.
+     * @param isOnline whether the device has a network, asked when the request fails.
+     */
+    suspend fun fetch(
+        origin: HubOrigin,
+        identity: ClientIdentity,
+        http: OkHttpClient = HubTransport.defaultClient,
+        isOnline: () -> Boolean = { true },
+    ): DiscoveryFetch {
+        val request = Request.Builder()
+            .url(origin.string + PATH)
+            .get()
+            .header("Accept", "application/json")
+            .header("User-Agent", identity.userAgent)
+            .build()
+        val answer = HubTransport.send(HubTransport.hardened(http), request, isOnline)
+        if (answer.status == 404) return DiscoveryFetch.Missing
+        if (answer.status !in 200..299) throw HubTransport.error(answer)
+        if (!HubTransport.isJson(answer.headers)) return DiscoveryFetch.NotAHub
+        return read(answer.body)
+    }
+
+    /** Fetches and decides in one step, for a hub reached through [linkOrigin]. */
+    suspend fun check(
+        linkOrigin: HubOrigin,
+        identity: ClientIdentity,
+        requirements: DiscoveryRequirements = DiscoveryRequirements.Current,
+        http: OkHttpClient = HubTransport.defaultClient,
+        isOnline: () -> Boolean = { true },
+    ): DiscoveryVerdict = verdict(fetch(linkOrigin, identity, http, isOnline), linkOrigin, requirements)
+
+    /**
+     * The body of a `2xx` JSON answer as a [DiscoveryFetch]: the document, or [DiscoveryFetch.NotAHub] when the bytes
+     * are not UTF-8 JSON of the document's shape.
      */
     fun read(body: ByteArray): DiscoveryFetch = parse(body)?.let(DiscoveryFetch::Document) ?: DiscoveryFetch.NotAHub
 

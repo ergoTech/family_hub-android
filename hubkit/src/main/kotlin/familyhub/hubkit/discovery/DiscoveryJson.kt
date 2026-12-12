@@ -1,41 +1,33 @@
 package familyhub.hubkit.discovery
 
-import kotlinx.serialization.json.Json
+import familyhub.hubkit.client.HubJson
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.CodingErrorAction
 
 /**
  * Reads the discovery document's JSON key by key, with explicit wire names, by the same required, optional, `null` and
- * type rules as the iOS `Codable` (`Discovery.swift`); the JSON syntax itself is kotlinx.serialization's, a little
- * laxer than Foundation's on text that is not valid JSON. A required key must be there with its type; an optional one
- * that is missing or `null` takes its default; a key of the wrong type, or text that is not JSON, makes the whole
- * document unreadable (null).
+ * type rules as the iOS `Codable` (`Discovery.swift`); the JSON syntax and the UTF-8 rules are [HubJson]'s. A required
+ * key must be there with its type; an optional one that is missing or `null` takes its default; a key of the wrong
+ * type, or text that is not JSON, makes the whole document unreadable (null).
  */
 internal object DiscoveryJson {
     private class Unreadable : Exception()
 
     fun parse(body: ByteArray): DiscoveryDocument? {
         val text = try {
-            Charsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(body))
-                .toString()
-        } catch (_: CharacterCodingException) {
+            HubJson.utf8(body)
+        } catch (_: IllegalArgumentException) {
             return null
         }
         return parse(text)
     }
 
     fun parse(text: String): DiscoveryDocument? = try {
-        document(Json.parseToJsonElement(text))
+        document(HubJson.parse(text))
     } catch (_: Unreadable) {
         null
     } catch (_: IllegalArgumentException) {

@@ -1,5 +1,7 @@
 package familyhub.hubkit.client
 
+import kotlinx.serialization.json.JsonObject
+
 /**
  * An error code: the hub's `error` field, or one of HubKit's own for when no JSON answer came
  * (`fh:ios/HubKit/Sources/HubKit/Client/HubError.swift`, `HubErrorCode`).
@@ -62,25 +64,52 @@ sealed interface HubErrorCode {
 }
 
 /**
- * A failed hub request. [code] decides what the app does. The codes of the contract the app does not meet yet
+ * A failed hub request (`fh:ios/HubKit/Sources/HubKit/Client/HubError.swift`). [code] decides what the app does; the
+ * English [message] is for logs, never for the screen. The codes of the contract the app does not meet yet
  * (`app_connect`, the device API, tab actions, forms) join [HubErrorCode] with the calls that return them.
  *
  * @param status the HTTP status, 0 when no answer came.
+ * @param module the module that failed, on `upstream`.
+ * @param reason why it failed, on `upstream` (e.g. `not_deployed`).
+ * @param retryAfter seconds to wait, on `rate_limited` (the `Retry-After` header); null when not said.
+ * @param details every other key of the error body besides `error` and `message`.
  */
 class HubError(
     val code: HubErrorCode,
     val status: Int = 0,
     message: String = code.wire,
-) : Exception(message) {
+    val module: String? = null,
+    val reason: String? = null,
+    val retryAfter: Int? = null,
+    val details: JsonObject = JsonObject(emptyMap()),
+    cause: Throwable? = null,
+) : Exception(message, cause) {
+    /** The caller should sign in again. */
+    val needsSignIn: Boolean get() = code == HubErrorCode.NoSession
+
+    /** The caller should step up and repeat the request once. */
+    val needsStepUp: Boolean get() = code == HubErrorCode.StepUpRequired
+
     /** No network, or no answer the app can read: the hub cannot be reached (`HubError.isConnectivity`). */
     val isConnectivity: Boolean get() = code == HubErrorCode.Offline || code == HubErrorCode.Unreachable
 
+    override fun toString(): String = buildString {
+        append("HubError(").append(code.wire)
+        if (status != 0) append(", ").append(status)
+        if (!message.isNullOrEmpty()) append(": ").append(message)
+        append(")")
+    }
+
     companion object {
         /** The device has no network. */
-        fun offline() = HubError(HubErrorCode.Offline, message = "no network")
+        fun offline(cause: Throwable? = null) = HubError(HubErrorCode.Offline, message = "no network", cause = cause)
 
         /** The hub did not answer with its JSON. */
-        fun unreachable(status: Int = 0, message: String = "the hub did not answer") =
-            HubError(HubErrorCode.Unreachable, status, message)
+        fun unreachable(status: Int = 0, message: String = "the hub did not answer", cause: Throwable? = null) =
+            HubError(HubErrorCode.Unreachable, status, message, cause = cause)
+
+        /** A JSON answer of the right status without the expected shape. */
+        fun badAnswer(status: Int, message: String, cause: Throwable? = null) =
+            HubError(HubErrorCode.BadAnswer, status, message, cause = cause)
     }
 }

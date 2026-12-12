@@ -392,7 +392,7 @@ class DiscoveryTest {
         }
     }
 
-    private companion object {
+    internal companion object {
         /** NATIVE.md's example. */
         val NATIVE = """
             {

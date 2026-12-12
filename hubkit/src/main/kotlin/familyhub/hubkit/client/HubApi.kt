@@ -7,9 +7,9 @@ import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.SessionInfo
 
 /**
- * Everything the app asks a hub, typed (`fh:ios/HubKit/Sources/HubKit/Client/HubAPI.swift`). `HubClient` will
- * implement it over HTTP, `FakeHub` in memory, for debug builds, previews and tests. Every method throws [HubError]
- * (or a cancellation).
+ * Everything the app asks a hub, typed (`fh:ios/HubKit/Sources/HubKit/Client/HubAPI.swift`). [HubClient] implements
+ * it over HTTP, `FakeHub` in memory, for debug builds, previews and tests. Every method throws [HubError] (or a
+ * cancellation).
  *
  * Only the reads of discovery, `me`, the account, passkeys and sessions exist yet; the rest of the iOS interface
  * (auth ceremonies, writes, admin, pushes, tabs) joins with the tasks that need it.
