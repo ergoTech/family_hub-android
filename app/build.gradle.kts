@@ -3,6 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -21,6 +22,11 @@ android {
         versionName = "0.1.0"
     }
 
+    androidResources {
+        // The system's per-app language list, from the values-* folders (res/resources.properties names the default).
+        generateLocaleConfig = true
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -36,12 +42,33 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    testOptions {
+        // Robolectric reads the app's resources.
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+roborazzi {
+    // The golden screenshots are committed, so they live next to the tests, not under build/.
+    outputDir.set(layout.projectDirectory.dir("src/testDebug/screenshots"))
+}
+
+// `test` alone only runs the screenshot tests; `check` also compares them with the goldens.
+tasks.named("check") {
+    dependsOn("verifyRoborazziDebug")
 }
 
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
     }
+}
+
+// The localization test reads the resource XML itself, which Gradle does not see as its input: without this a changed
+// translation would leave the test up to date.
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/main/res").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("resourceXml")
 }
 
 dependencies {
@@ -52,7 +79,13 @@ dependencies {
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
 }
