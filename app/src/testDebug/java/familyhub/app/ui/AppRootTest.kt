@@ -44,7 +44,8 @@ class AppRootTest {
         val model = show(ScriptedEnvironment())
 
         assertNull(model.active)
-        compose.onNodeWithText(text(R.string.ios_placeholder_text)).assertExists()
+        // O1.
+        compose.onNodeWithText(text(R.string.ios_welcome_text)).assertExists()
     }
 
     @Test

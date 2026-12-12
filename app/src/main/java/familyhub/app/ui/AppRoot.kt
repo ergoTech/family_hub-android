@@ -12,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -26,21 +27,34 @@ import familyhub.app.model.ActiveHub
 import familyhub.app.model.AppModel
 import familyhub.app.model.HubProblem
 import familyhub.app.model.HubState
+import familyhub.app.ui.onboarding.CameraXQrCamera
+import familyhub.app.ui.onboarding.HubAddressLine
+import familyhub.app.ui.onboarding.OnboardingStack
+import familyhub.app.ui.onboarding.QrCamera
 import familyhub.app.ui.shell.Shell
 
 /**
  * The app's root (`fh:ios/FamilyHub/App/RootView.swift`): the onboarding when the app has no hub, else the active
- * hub by its state.
+ * hub by its state, with a link's step over it when one arrived.
+ *
+ * @param camera where O2's codes come from; tests put a source of strings in place of the device's camera.
  */
 @Composable
-fun AppRoot(model: AppModel) {
+fun AppRoot(model: AppModel, camera: QrCamera = CameraXQrCamera) {
     val hub = model.active
     if (hub == null) {
-        // O1 comes with the onboarding.
-        Placeholder(text = stringResource(R.string.ios_placeholder_text))
+        OnboardingStack(model, model.rootOnboarding, camera)
     } else {
-        // Another hub starts from scratch: nothing of the last one's screens stays.
-        key(hub.saved.origin) { ActiveHubView(model, hub) }
+        Box(Modifier.fillMaxSize()) {
+            // Another hub starts from scratch: nothing of the last one's screens stays.
+            key(hub.saved.origin) { ActiveHubView(model, hub) }
+            model.overlay?.let { overlay ->
+                // A new onboarding starts from scratch too, and covers the tabs.
+                key(overlay) {
+                    Surface(Modifier.fillMaxSize()) { OnboardingStack(model, overlay, camera) }
+                }
+            }
+        }
     }
 }
 
@@ -94,17 +108,6 @@ private fun Problem(problem: HubProblem, origin: String, retry: () -> Unit) {
         HubAddressLine(origin)
         Button(onClick = retry) { Text(stringResource(R.string.offline_retry)) }
     }
-}
-
-/** The hub's address in a small line (`HubAddressLine`). */
-@Composable
-private fun HubAddressLine(origin: String) {
-    Text(
-        stringResource(R.string.ios_link_hub, origin),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-    )
 }
 
 /** A screen that is not built yet (`TabPlaceholder`): an icon and one sentence. */

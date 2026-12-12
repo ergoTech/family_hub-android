@@ -63,9 +63,9 @@ class AppRootFakeHubTest {
     fun signedOutOpensTheOnboardingNotAHub() {
         val model = show(Scenario.SignedOut)
 
-        // No hub is saved: O1, which is a placeholder yet.
+        // No hub is saved: O1.
         assertNull(model.active)
-        compose.onNodeWithText(text(R.string.ios_placeholder_text)).assertExists()
+        compose.onNodeWithText(text(R.string.ios_welcome_text)).assertExists()
         compose.onAllNodesWithText(text(R.string.tab_connect)).assertCountEquals(0)
     }
 

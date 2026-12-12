@@ -1,9 +1,12 @@
 package familyhub.app.model
 
 import familyhub.hubkit.client.ClientIdentity
+import familyhub.hubkit.client.FileSessionStore
 import familyhub.hubkit.client.HubClient
 import familyhub.hubkit.client.InMemorySessionStore
+import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.client.StoredSession
+import familyhub.hubkit.testing.SoftwareSessionCipher
 import familyhub.hubkit.testing.TestHub
 import familyhub.hubkit.testing.TestHub.Companion.html
 import familyhub.hubkit.testing.TestHub.Companion.json
@@ -12,15 +15,23 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.time.Instant
 
-/** [ApiHubConnector] over the real [HubClient], against a hub on MockWebServer over TLS. */
+/**
+ * [ApiHubConnector] over [LiveHubAccess]: the discovery check, then [HubClient.fromDiscovery] with the saved person's
+ * session from the store, against a hub on MockWebServer over TLS.
+ */
 class ApiHubConnectorClientTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private val hub = TestHub()
-    private val store = InMemorySessionStore()
+    private var store: SessionStore = InMemorySessionStore()
     private val token = "A".repeat(42) + "a"
-    private val saved = SavedHub(origin = hub.origin.string, name = "F")
+    private val saved = SavedHub(origin = hub.origin.string, name = "F", personId = "per_a")
 
     @After
     fun close() = hub.close()
@@ -40,13 +51,10 @@ class ApiHubConnectorClientTest {
                      "tab":{"title":{"en":"Diary"},"icon":"book"}}]}
     """.trimIndent()
 
-    private fun connector(): ApiHubConnector {
-        store.save(StoredSession(hub.origin, "per_a", "ses_a", token, Instant.now().plusSeconds(3600)))
+    private fun connector(signedIn: Boolean = true): ApiHubConnector {
+        if (signedIn) store.save(StoredSession(hub.origin, "per_a", "ses_a", token, Instant.now().plusSeconds(3600)))
         val identity = ClientIdentity(version = "0.1.0", model = "Pixel 9", systemVersion = "16")
-        return ApiHubConnector(
-            apiFor = { HubClient(hub.origin, "X-Family-Hub", identity, store, personId = "per_a", http = hub.http) },
-            language = { "en" },
-        )
+        return ApiHubConnector(LiveHubAccess(identity, store, http = hub.http), language = { "en" })
     }
 
     private fun answer(discoveryAnswer: String = discovery, meAnswer: mockwebserver3.MockResponse = json(200, me)) =
@@ -68,6 +76,35 @@ class ApiHubConnectorClientTest {
         assertEquals(Person("Alice", superadmin = true), shell.person)
         assertEquals(listOf(ModuleTab("school", "Diary")), shell.moduleTabs)
         assertEquals("Session $token", hub.last.headers["Authorization"])
+    }
+
+    @Test
+    fun theSessionComesFromTheSealedFileAndTheClientFromTheDocument() = runBlocking {
+        store = FileSessionStore(folder.newFolder("sessions"), SoftwareSessionCipher())
+        answer()
+        val connection = connector().connect(saved)
+        assertTrue("$connection", connection is Connection.SignedIn)
+        // Discovery first, without the session; then the person, with the session the store sealed.
+        assertEquals(listOf("/.well-known/family-hub", "/api/me"), hub.requests.map { it.url.encodedPath })
+        assertNull(hub.requests[0].headers["Authorization"])
+        assertEquals("Session $token", hub.requests[1].headers["Authorization"])
+        // The shell reads through the same client, with the same session.
+        (connection as Connection.SignedIn).session.shell()
+        assertEquals(listOf("/api/me", "/api/account"), hub.requests.drop(2).map { it.url.encodedPath })
+    }
+
+    @Test
+    fun aSavedHubWithoutASessionHereAsksTheHubWithoutOne() = runBlocking {
+        answer(meAnswer = json(401, """{"error":"no_session","message":"no session"}"""))
+        assertEquals(Connection.SignedOut, connector(signedIn = false).connect(saved))
+        assertNull(hub.last.headers["Authorization"])
+    }
+
+    @Test
+    fun aDocumentWhoseCsrfHeaderTheAppCannotSendIsBlocked() = runBlocking {
+        answer(discoveryAnswer = discovery.replace("X-Family-Hub", "Origin"))
+        assertEquals(Connection.Failed(HubProblem.Blocked), connector().connect(saved))
+        assertEquals(listOf("/.well-known/family-hub"), hub.requests.map { it.url.encodedPath })
     }
 
     @Test

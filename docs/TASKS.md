@@ -179,6 +179,14 @@
     - не-JSON відповідь означає `unreachable`;
     - `Retry-After`;
     - кодування сегментів шляху.
+  - Мережевий крок discovery (`Discovery.fetch` у iOS) поверх готових `Discovery.read` і `Discovery.PATH` з T1.2,
+    тести з `fh:ios/HubKit/Tests/HubKitTests/Discovery/DiscoveryTests.swift` (`theFetch`,
+    `aFetchThatGetsNoAnswerThrows`, `checkAndAClientFromTheDocument`):
+    - `GET /.well-known/family-hub`, без `Authorization`, з `User-Agent`;
+    - `404` (JSON чи text/plain) означає `Missing`;
+    - `2xx` не JSON або не документ означає `NotAHub`;
+    - інший статус чи відсутність відповіді — `HubError` (`unreachable`, `offline`);
+    - `HubClient` з документа бере `origin` і `csrf_header`.
   - User-Agent відповідає regex сервера для 20 різних `Build.MODEL`, зокрема з Unicode.
 - **Залежності:** T1.2. **Етап:** E1. **Оцінка:** 10 год.
 

@@ -1,40 +1,101 @@
 package familyhub.app.model
 
+import familyhub.hubkit.client.ClientIdentity
 import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubClient
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.client.HubTransport
+import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.discovery.Discovery
+import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.models.AccountModule
 import familyhub.hubkit.models.Role
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import familyhub.hubkit.tabs.ModuleTab as HubModuleTab
 
 /**
- * Reaches a hub through its [HubApi]: discovery, then the person (`ActiveHub.connect` on iOS).
+ * The way to a hub (`HubConnector.discover` and `client(for:origin:personID:)` on iOS): its discovery check, then the
+ * client its document describes.
+ */
+interface HubAccess {
+    /**
+     * Fetches the discovery document of the hub at [origin] and decides about it (`Discovery.check`).
+     *
+     * @throws HubError when the hub does not answer.
+     */
+    suspend fun check(origin: HubOrigin): DiscoveryVerdict
+
+    /**
+     * The client of the hub an `Ok` [document] describes, sending the saved session of [personId] (none when null);
+     * null when the document names no client the app can make.
+     */
+    suspend fun client(document: DiscoveryDocument, personId: String?): HubApi?
+}
+
+/**
+ * The real hubs over HTTPS: [Discovery.check], then [HubClient.fromDiscovery] with the document's `public_url` and
+ * `csrf_header` and the person's session from [sessions] (`LiveConnector` on iOS).
  *
- * Discovery is decided by [Discovery.verdict] against the saved hub's origin: every verdict but `Ok` (hub too old,
- * app too old, not allowed, another origin, not a hub) is [HubProblem.Blocked]. The screens that tell the verdicts
- * apart (G4, G4b, G4c) will need the verdict itself, not only this problem.
+ * @param http the base OkHttp client the app's hub clients share.
+ * @param isOnline whether the device has a network, asked when a request fails.
+ */
+class LiveHubAccess(
+    private val identity: ClientIdentity,
+    private val sessions: SessionStore,
+    private val http: OkHttpClient = HubTransport.defaultClient,
+    private val isOnline: () -> Boolean = { true },
+) : HubAccess {
+    override suspend fun check(origin: HubOrigin): DiscoveryVerdict =
+        Discovery.check(origin, identity, http = http, isOnline = isOnline)
+
+    /**
+     * The client reads the session from the store (a file and the Keystore) when it is made: off the main thread.
+     * Its later store calls (a `no_session` answer, a sign-in, a rotation) run where its caller resumes.
+     */
+    override suspend fun client(document: DiscoveryDocument, personId: String?): HubApi? =
+        withContext(Dispatchers.IO) { HubClient.fromDiscovery(document, identity, sessions, personId, http, isOnline) }
+}
+
+/**
+ * Hubs that are [HubApi]s already (`FakeHub`): the discovery is the hub's own, and so is the client; a hub's session
+ * is its own business. [apiFor] gives the hub at an origin, null for one that does not answer.
+ */
+class DirectHubAccess(private val apiFor: (HubOrigin) -> HubApi?) : HubAccess {
+    override suspend fun check(origin: HubOrigin): DiscoveryVerdict =
+        Discovery.verdict(api(origin).discovery(), linkOrigin = origin)
+
+    override suspend fun client(document: DiscoveryDocument, personId: String?): HubApi? =
+        document.origin?.let(apiFor)
+
+    private fun api(origin: HubOrigin): HubApi = apiFor(origin) ?: throw HubError.unreachable()
+}
+
+/**
+ * Reaches a saved hub (`ActiveHub.connect` on iOS): the discovery check against the saved origin, then a client for
+ * the document with the saved person's session, then the person (`GET /api/me`).
  *
- * Not done yet, and what stands in for it:
- * - There is no session store: the hub says whether this device is signed in, by answering `GET /api/me` or
- *   `401 no_session`.
+ * Every verdict but `Ok` (hub too old, app too old, not allowed, another origin, not a hub) is [HubProblem.Blocked],
+ * and so is a document the app can make no client of. The screens that tell the verdicts apart (G4, G4b, G4c) will
+ * need the verdict itself, not only this problem. The hub says whether this device is signed in, by answering
+ * `GET /api/me` or `401 no_session`; a session the store has not got (or cannot read now) is no session.
  *
- * @param apiFor the client of a saved hub, or null for a hub the app has no way to reach.
  * @param language the app's language, a BCP 47 tag, for the module tabs' labels.
  */
 class ApiHubConnector(
-    private val apiFor: (SavedHub) -> HubApi?,
+    private val access: HubAccess,
     private val language: () -> String,
 ) : HubConnector {
     override suspend fun connect(hub: SavedHub): Connection {
-        val api = apiFor(hub) ?: return Connection.Failed(HubProblem.Unreachable)
         // A saved origin the app cannot read is a hub it has no way to reach.
         val origin = HubOrigin.parse(hub.origin) ?: return Connection.Failed(HubProblem.Unreachable)
         val document = try {
-            when (val verdict = Discovery.verdict(api.discovery(), linkOrigin = origin)) {
+            when (val verdict = access.check(origin)) {
                 is DiscoveryVerdict.Ok -> verdict.document
                 else -> return Connection.Failed(HubProblem.Blocked)
             }
@@ -44,6 +105,7 @@ class ApiHubConnector(
             // Whatever the error, a hub that does not answer discovery is not reachable (`ActiveHub.connect`).
             return Connection.Failed(HubProblem.Unreachable)
         }
+        val api = access.client(document, hub.personId) ?: return Connection.Failed(HubProblem.Blocked)
         try {
             api.me()
         } catch (e: CancellationException) {

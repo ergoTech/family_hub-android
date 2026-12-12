@@ -191,6 +191,20 @@ untracked-файлів — дописав код після ревью, апру
 - `./gradlew :hubkit:test` — тести HubKit, зокрема `HubClient` і `Discovery.fetch` на MockWebServer зі справжнім TLS
   (test fixture `TestHub` у `hubkit/src/testFixtures/`: сертифікат на `hub.example.org` генерує `keytool` з JDK тесту,
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
+- `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
+  тести `:hubkit-android` на емуляторі (зараз `IdnOnDeviceTest`: IDN хостів на ICU пристрою). Перевірено
+  на AVD `api30_floor` і `medium_phone`. Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
+  ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
+- `./gradlew :vectors:test --tests 'familyhub.vectors.sealed.SealedVectorTest.writeTheKotlinVector'
+  -PkotlinVectorOut=vectors/sealed/kotlin-vector.json` — запечатати свіжий `kotlin-vector.json` (шлях — від кореня
+  репо). Без `-PkotlinVectorOut` цей тест пропускається. Копії векторів у `vectors/sealed/` і їхні SHA-256 —
+  `vectors/README.md`.
+- Звірка Kotlin-вектора з Go (`TestSwiftVector`), лише на тимчасовій копії, клон еталона не змінюй:
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.11.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  cp vectors/sealed/kotlin-vector.json "$T/fh/pkg/contract/sealed/testdata/swift-vector.json" &&
+  (cd "$T/fh" && go test ./pkg/contract/sealed -run TestSwiftVector -count=1 -v); rm -rf "$T"`.
+  Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.11.0) і за `GOTOOLCHAIN=auto` сам його
+  завантажує. Той самий тест ганяє CI job `reference`.
 - `./gradlew :vectors:test` — тести-вектори: SHA-256 копій у `vectors/` проти `vectors/SOURCES.md` і вектор
   автентифікатора проти копії gatekeeper. Пише наш вектор у `vectors/build/vectors-out/app-authenticator.json`.
   Входить у `test` і `check`.

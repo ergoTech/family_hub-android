@@ -19,14 +19,29 @@ kotlin {
 
 dependencies {
     testImplementation(project(":hubkit"))
+    testImplementation(testFixtures(project(":hubkit")))
     testImplementation(libs.junit)
 }
 
 tasks.test {
-    // The copied vectors and SOURCES.md: the tests read them, so a changed file reruns them.
+    // The tests read the vector copies themselves, which Gradle does not see as their input: without this a changed
+    // copy would leave the tests up to date. They run with this project's directory as the working directory.
+    inputs.files(fileTree("sealed"), "README.md").withPropertyName("vectors")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+
+    // -PkotlinVectorOut=<file> (relative to the repository's root) makes SealedVectorTest.writeTheKotlinVector seal a
+    // fresh kotlin-vector.json there. Such a run writes a file outside the task's outputs, so it is never up to date
+    // and never taken from the build cache.
+    val kotlinVectorOut = providers.gradleProperty("kotlinVectorOut").map { rootDir.resolve(it).absolutePath }
+    inputs.property("kotlinVectorOut", kotlinVectorOut.orElse(""))
+    kotlinVectorOut.orNull?.let { systemProperty("fh.kotlinVectorOut", it) }
+    outputs.upToDateWhen { !kotlinVectorOut.isPresent }
+    outputs.doNotCacheIf("it writes kotlin-vector.json") { kotlinVectorOut.isPresent }
+
+    // The top-level copies (app-authenticator.json) and SOURCES.md: the tests read them, so a change reruns them.
     inputs.files(fileTree(projectDir) { include("SOURCES.md", "*.json") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
-        .withPropertyName("vectors")
+        .withPropertyName("topLevelVectors")
     systemProperty("familyhub.vectors.dir", projectDir.absolutePath)
     // Where the tests write this app's own vectors (app-authenticator.json for the gatekeeper's test). An output, so
     // a test result from the build cache brings the file back with it.

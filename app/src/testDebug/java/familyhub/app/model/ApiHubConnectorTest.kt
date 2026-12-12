@@ -139,7 +139,7 @@ class ApiHubConnectorTest {
     @Test
     fun aHubAnsweringForAnotherOriginIsBlocked() {
         val hub = FakeHub(Scenario.Default, origin = "https://other.example.org")
-        val connector = ApiHubConnector(apiFor = { hub }, language = { "en" })
+        val connector = ApiHubConnector(DirectHubAccess { hub }, language = { "en" })
 
         assertEquals(
             Connection.Failed(HubProblem.Blocked),
@@ -149,7 +149,7 @@ class ApiHubConnectorTest {
 
     @Test
     fun aSavedOriginThatIsNotAnOriginIsUnreachable() {
-        val connector = ApiHubConnector(apiFor = { FakeHub(Scenario.Default) }, language = { "en" })
+        val connector = ApiHubConnector(DirectHubAccess { FakeHub(Scenario.Default) }, language = { "en" })
 
         assertEquals(
             Connection.Failed(HubProblem.Unreachable),

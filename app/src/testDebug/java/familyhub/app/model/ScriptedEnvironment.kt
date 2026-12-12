@@ -1,12 +1,17 @@
 package familyhub.app.model
 
+import familyhub.hubkit.client.HubOrigin
+
 /**
  * Hubs that answer what a test scripts, for the tests of the app's own state (the active hub's states, the tab bar)
  * that need answers no hub scenario gives: any badge, a hub that refuses, a person that changes. A hub it does not
  * hold does not answer. The scenarios of `FakeHub` (`:fakehub`) are what `FakeAppEnvironment` runs on.
  */
-class ScriptedEnvironment(val hubs: List<ScriptedHub>) : AppEnvironment {
+class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<HubOrigin> = emptyList()) :
+    AppEnvironment {
     constructor(vararg hubs: ScriptedHub) : this(hubs.toList())
+
+    override fun knownHubs(): List<HubOrigin> = known
 
     override fun savedHubs(): List<SavedHub> = hubs.map { it.saved }
 

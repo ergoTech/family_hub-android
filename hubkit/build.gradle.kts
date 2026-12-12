@@ -3,7 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
-    // A hub over real TLS on MockWebServer, shared by the client's tests here and the app's.
+    // Test helpers shared with other modules: a hub over real TLS on MockWebServer (the client's tests here and the
+    // app's) and sealed values opened as the module opens them (:vectors).
     `java-test-fixtures`
 }
 
