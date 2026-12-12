@@ -13,6 +13,7 @@ import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.MePerson
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.ModuleStatus
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.PendingRecovery
 import familyhub.hubkit.models.PersonRef
@@ -21,6 +22,9 @@ import familyhub.hubkit.models.RecoveryState
 import familyhub.hubkit.models.Role
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SessionKind
+import familyhub.hubkit.models.SetupField
+import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.models.SetupState
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -31,7 +35,9 @@ import java.time.Instant
  * the hub web's mocks, made-up people included (`FakeHubSeed.kt`). The global states the app must show are switches
  * ([Conditions]). Never part of a release build.
  *
- * Not real: sign-in (there is no ceremony yet), and time: nothing moves on its own.
+ * Not real: sign-in (there is no ceremony yet), and time: nothing moves on its own. The modules follow the hub's rules
+ * for what a person sees (`fh:docs/SECURITY.md`, "Module access"), where the iOS FakeHub is looser: a person left out
+ * of a module gets 404 for its icon and its status, as for a module that does not exist.
  *
  * @param scenario the web mocks' scenario.
  * @param conditions the global states.
@@ -106,6 +112,16 @@ class FakeHub(
     /** Grants a fresh step-up. */
     fun grantStepUp() = synchronized(lock) { db = db.copy(stepUpUntil = now().plus(STEP_UP_WINDOW)) }
 
+    /**
+     * Makes [personId] the viewer, on that person's first seeded session, so that one hub shows what each person of the
+     * family sees after the owner changed something. Not a sign-in: no ceremony is made.
+     */
+    fun signInAs(personId: String) = synchronized(lock) {
+        val session = db.sessions.firstOrNull { it.person == personId }
+            ?: throw IllegalArgumentException("$personId has no session in this seed")
+        db = db.copy(viewer = personId, sessionId = session.id)
+    }
+
     /** Ends the session on the hub's side: the next call answers `no_session`. */
     fun endSession() = synchronized(lock) {
         db = db.copy(sessions = db.sessions.filter { it.id != db.sessionId }, viewer = null, sessionId = null)
@@ -137,10 +153,15 @@ class FakeHub(
 
     private fun fail(status: Int, code: String, message: String) = HubError(HubErrorCode.fromWire(code), status, message)
 
-    /** The rules of a route: a session. Moves the session's last-seen mark. */
-    private fun viewer(): MPerson {
+    /**
+     * The rules of a route: a session, and with [owner] an owner of the account, and with [stepUp] a fresh step-up.
+     * Moves the session's last-seen mark.
+     */
+    private fun viewer(owner: Boolean = false, stepUp: Boolean = false): MPerson {
         val id = db.viewer
         val person = id?.let { v -> db.people.firstOrNull { it.id == v } } ?: throw fail(401, "no_session", "no session")
+        if (owner && person.role != Role.Owner) throw fail(403, "forbidden", "owner only")
+        if (stepUp && db.stepUpUntil < now()) throw fail(403, "step_up_required", "this needs a fresh passkey")
         val session = db.sessionId
         db = db.copy(sessions = db.sessions.map { if (it.id == session) it.copy(lastSeenAt = now()) else it })
         return person
@@ -279,6 +300,19 @@ class FakeHub(
     private fun configured(m: MModule, s: MSwitch): Boolean =
         m.manifest.requiredSetup.all { s.set[it] == true } && s.error == null
 
+    /** Changes the account's switch of a module, making it first if the hub never had one. */
+    private fun updateSwitch(account: String, module: String, change: (MSwitch) -> MSwitch) {
+        val current = switchOf(account, module)
+        val next = change(current)
+        db = db.copy(
+            switches = if (db.switches.any { it.account == account && it.module == module }) {
+                db.switches.map { if (it.account == account && it.module == module) next else it }
+            } else {
+                db.switches + next
+            },
+        )
+    }
+
     private fun accountModule(m: MModule, s: MSwitch): AccountModule = AccountModule(
         id = m.id,
         name = m.manifest.name,
@@ -288,12 +322,168 @@ class FakeHub(
         healthy = s.healthy && m.state == ModuleState.Running,
         mcpUrl = "$origin/mcp/${m.id}",
         setupScope = m.manifest.setupScope,
+        setupSteps = m.manifest.setupSteps,
+        setupErrors = m.manifest.setupErrors,
         // A tab is for the people who see the module among the family's services: on only.
         tab = if (s.enabled) FakeData.tabs[m.id] else null,
     )
 
     private fun allows(access: ModuleAccess, person: MPerson): Boolean =
         person.role == Role.Owner || access.mode == ModuleAccess.Mode.All || person.id in access.people
+
+    // The family's modules
+
+    /** The module the viewer's family sees, for a route that is a 404 for everything else. */
+    private fun visibleModule(v: MPerson, id: String): MModule =
+        visible(v.account).firstOrNull { it.id == id } ?: throw fail(404, "not_found", "no such module")
+
+    /**
+     * The module as the hub answers a person for it: the family sees it, and the person has not been left out of it.
+     * An owner is never left out.
+     */
+    private fun reachable(v: MPerson, m: MModule): Boolean =
+        (m.visibleToAll || v.account in m.visibleTo) && allows(switchOf(v.account, m.id).access, v)
+
+    override suspend fun setModuleEnabled(id: String, enabled: Boolean) {
+        gate()
+        synchronized(lock) {
+            val v = viewer(owner = true, stepUp = true)
+            visibleModule(v, id)
+            updateSwitch(v.account, id) { it.copy(enabled = enabled) }
+        }
+    }
+
+    override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(owner = true, stepUp = true)
+            // Allowed while the module is off, so the owner can prepare the list.
+            visibleModule(v, id)
+            val family = db.people.filter { it.account == v.account }
+            var stored = ModuleAccess.All
+            if (access.mode == ModuleAccess.Mode.Selected) {
+                val owners = family.filter { it.role == Role.Owner }.map { it.id }.toSet()
+                val known = family.map { it.id }.toSet()
+                if (access.people.size > MAX_ACCESS_PEOPLE || !known.containsAll(access.people)) {
+                    throw fail(400, "invalid", "people must be people of the family")
+                }
+                stored = ModuleAccess.selected((access.people.toSet() - owners).sorted())
+            }
+            updateSwitch(v.account, id) { it.copy(access = stored) }
+            db = db.copy(
+                accessChanges = db.accessChanges + "$id:${stored.mode.wire}:${stored.people.joinToString(",")}",
+            )
+            stored
+        }
+    }
+
+    /** Every access change that reached the hub so far, oldest first: `module:mode:person,person`. */
+    fun receivedAccessChanges(): List<String> = synchronized(lock) { db.accessChanges }
+
+    override suspend fun setup(moduleId: String): SetupState {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            // A person left out of the module is answered as for one that does not exist.
+            val m = visibleModule(v, moduleId).takeIf { reachable(v, it) } ?: throw fail(404, "not_found", "no such module")
+            setupState(v, m)
+        }
+    }
+
+    override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(owner = true, stepUp = true)
+            val m = visibleModule(v, moduleId)
+            for ((key, value) in values) {
+                val field = m.manifest.setup.firstOrNull { it.key == key }
+                    ?: throw fail(400, "invalid", "$key is not a setup field of this module")
+                if (field.type == SetupFieldType.Sealed && !isSealedForm(value)) {
+                    throw fail(400, "invalid", "the value of $key must be sealed in the app")
+                }
+            }
+            updateSwitch(v.account, m.id) { s ->
+                val set = s.set + values.mapValues { it.value.isNotEmpty() }
+                // The mock portal refuses the password "wrong", like a real one refusing bad credentials.
+                if (values["password"] == "wrong") {
+                    s.copy(set = set + ("password" to false), error = "invalid_credentials")
+                } else {
+                    s.copy(set = set, error = null, healthy = true)
+                }
+            }
+            setupState(v, m)
+        }
+    }
+
+    private fun setupState(v: MPerson, m: MModule): SetupState {
+        val s = switchOf(v.account, m.id)
+        return SetupState(
+            fields = m.manifest.setup.map { f ->
+                SetupField(f.key, f.label, f.type, f.required, set = s.set[f.key] == true, step = f.step)
+            },
+            configured = configured(m, s),
+            error = s.error,
+            // No account-scoped module of the mocks has steps or a sealed field: there is no step and no key.
+            errorText = s.error?.let { m.manifest.setupErrors[it] },
+        )
+    }
+
+    /** `sealed.v1.<kid>.<base64url of 384 bytes>`, or "": what the hub accepts for a sealed field. */
+    private fun isSealedForm(value: String): Boolean {
+        if (value.isEmpty()) return true
+        val parts = value.split('.')
+        if (parts.size != 4 || parts[0] != "sealed" || parts[1] != "v1" || parts[2].isEmpty() || parts[2].length > 64) {
+            return false
+        }
+        if (value.length > MAX_SEALED_LENGTH) return false
+        return try {
+            java.util.Base64.getUrlDecoder().decode(parts[3]).size == SEALED_BYTES
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
+    override suspend fun moduleStatus(id: String): ModuleStatus {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val m = db.modules.firstOrNull { it.id == id }?.takeIf { reachable(v, it) }
+                ?: throw fail(404, "not_found", "no such module")
+            val s = switchOf(v.account, id)
+            val healthy = s.healthy && m.state == ModuleState.Running
+            ModuleStatus(
+                configured = configured(m, s),
+                healthy = healthy,
+                detail = when {
+                    s.error == "invalid_credentials" -> "The portal refused the saved login."
+                    !healthy -> "The portal does not answer (HTTP 503)."
+                    else -> null
+                },
+            )
+        }
+    }
+
+    /** The modules whose tiles the viewer sees: the superadmin every installed module, anyone else those they reach. */
+    private fun iconModules(v: MPerson): List<MModule> =
+        if (v.superadmin) db.modules else db.modules.filter { reachable(v, it) }
+
+    override suspend fun moduleIcons(): Map<String, String> {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            iconModules(v).mapNotNull { m -> FakeData.icons[m.id]?.let { m.id to it.hash } }.toMap()
+        }
+    }
+
+    override suspend fun moduleIcon(id: String, hash: String): ByteArray {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val icon = iconModules(v).firstOrNull { it.id == id }?.let { FakeData.icons[it.id] }
+                ?: throw fail(404, "not_found", "no such icon")
+            icon.png.copyOf()
+        }
+    }
 
     // Recovery
 
@@ -337,5 +527,12 @@ class FakeHub(
 
         /** A session idle for this long is gone from the list. */
         private val IDLE_TIMEOUT: Duration = Duration.ofHours(12)
+
+        /** The hub's limit on the people of one access list. */
+        private const val MAX_ACCESS_PEOPLE = 100
+
+        /** A sealed value's longest text and its ciphertext's size (RSA 3072). */
+        private const val MAX_SEALED_LENGTH = 4096
+        private const val SEALED_BYTES = 384
     }
 }

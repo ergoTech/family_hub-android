@@ -1,9 +1,12 @@
 package familyhub.fakehub
 
+import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.Role
 import familyhub.hubkit.models.SessionKind
+import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupScope
+import familyhub.hubkit.models.SetupStep
 import familyhub.hubkit.tabs.ModuleTab
 import java.time.Duration
 import java.time.Instant
@@ -13,10 +16,10 @@ import java.time.Instant
  * (itself a port of the hub web's mocks, `web/src/mocks`), made-up people and modules included, so the same names
  * and counts show on both phones.
  *
- * Ported: what `discovery`, `me`, `account`, `passkeys` and `sessions` read: accounts, people, invites, modules,
- * the per-account switches, passkeys and sessions, for the scenarios of [Scenario]. The rest of the iOS state
- * (grants, audit, the allowlist, deployer jobs, alerts, personal setups, pushes) joins FakeHub with the calls that
- * read it.
+ * Ported: what `discovery`, `me`, `account`, `passkeys`, `sessions` and the family's modules read: accounts, people,
+ * invites, modules with their setup fields and icons, the per-account switches, passkeys and sessions, for the
+ * scenarios of [Scenario]. The rest of the iOS state (grants, audit, the allowlist, deployer jobs, alerts, personal
+ * setups, pushes) joins FakeHub with the calls that read it.
  */
 
 /** The web mocks' scenarios (`?mock=<name>`), with the same names. */
@@ -82,14 +85,29 @@ internal data class MModule(
     val manifest: Manifest,
 )
 
+/** A field of a manifest's `setup` (`ManifestSetupField` on iOS). */
+internal data class ManifestSetupField(
+    val key: String,
+    val label: LocalizedText,
+    val type: SetupFieldType,
+    val required: Boolean,
+    val step: String? = null,
+)
+
 /** The part of a module's manifest the account route shows. */
 internal data class Manifest(
     val name: String,
     val description: String,
-    /** The keys of the required setup fields. */
-    val requiredSetup: List<String>,
+    /** The setup form's fields, in order. */
+    val setup: List<ManifestSetupField> = emptyList(),
     val setupScope: SetupScope = SetupScope.Account,
-)
+    val setupSteps: List<SetupStep> = emptyList(),
+    /** The texts of the module's setup error codes. */
+    val setupErrors: Map<String, LocalizedText> = emptyMap(),
+) {
+    /** The keys of the required setup fields. */
+    val requiredSetup: List<String> get() = setup.filter { it.required }.map { it.key }
+}
 
 internal data class MSwitch(
     val account: String,
@@ -136,26 +154,52 @@ internal data class State(
     val switches: List<MSwitch>,
     val passkeys: List<MPasskey>,
     val sessions: List<MSession>,
+    /** Every access change that reached the hub, oldest first: `module:mode:person,person`. */
+    val accessChanges: List<String> = emptyList(),
 )
 
 /** The fixed data of the mocks. */
 internal object FakeData {
+    private fun label(ru: String, en: String) = LocalizedText(mapOf("ru" to ru, "en" to en))
+
     val school = Manifest(
         name = "Школьный дневник",
         description = "Школьный дневник: оценки, расписание и сообщения от учителей.",
-        requiredSetup = listOf("login", "password"),
+        setup = listOf(
+            ManifestSetupField("login", label("Логин дневника", "Diary login"), SetupFieldType.Text, required = true),
+            ManifestSetupField("password", label("Пароль дневника", "Diary password"), SetupFieldType.Secret, required = true),
+        ),
     )
 
     val photos = Manifest(
         name = "Фотоальбом",
         description = "Семейные альбомы и недавние снимки.",
-        requiredSetup = listOf("login", "password"),
+        setup = listOf(
+            ManifestSetupField("login", label("Логин фотосервиса", "Photo service login"), SetupFieldType.Text, required = true),
+            ManifestSetupField(
+                "password", label("Пароль фотосервиса", "Photo service password"), SetupFieldType.Secret, required = true,
+            ),
+        ),
     )
 
     val hello = Manifest(
         name = "Заметки",
         description = "Пример модуля: общие заметки семьи.",
-        requiredSetup = emptyList(),
+    )
+
+    /** An icon of the mocks: the hub's hash of the PNG and the PNG itself. */
+    class MockIcon(val hash: String, private val base64: String) {
+        /** The PNG's bytes. */
+        val png: ByteArray by lazy { java.util.Base64.getDecoder().decode(base64) }
+    }
+
+    /**
+     * The mock modules' `icon.png` (the hub web's `icons.ts`, copied from `FakeData.icons` of the iOS FakeHub): school
+     * and hello have one, photos does not. Both are 128 × 128.
+     */
+    val icons: Map<String, MockIcon> = mapOf(
+        "school" to MockIcon("98f7e2d3ca0c09d2", "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAABo0lEQVR42uzcQU7EMAwFULBmx5FZc2TW5Qwjlfi7fn+NhONXJwWpeV3X9SF9KS0AAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAATA+LwG1fr188YP/37PWNRn+BcybzV9IkYuwC2tz2dIBLi99ckMWQD/2vpMhlrY/cO/awbA+Y6EGPRvQe2N6N2Oann322uo5d1vr6R0v7ce/wta+RaU9vg3VlW631tb6X5vhc6ATWdA/uN/vk4TsGYCpjz+h6s1ATsmYNbjf7JmE7DyL2EBsAlg4gFwrHITYAsCIAAACAAAAgCAAAAgAAAIAAB3ZcoXoy2VmwBbEAB5PsDEY+BMzSZgzRY0awiOVWsCNh3CU4bgZJ0mYNlraP4QHK6wHr/C8NpqyTpjq3IGLDsDYoegq55auOaoSmrtykNqSLkzruUbggT+WrsJhGyAtfMYzDl+3BsK4BSDm3PbGNwd3YDh9nSZ9hYEQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABMDc/AUAAP//UAlq1i+UCBEAAAAASUVORK5CYII="),
+        "hello" to MockIcon("7f4712f6c774af28", "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAA5klEQVR42uzdwQmAMAyG0SA56ZJupkt6tkOUn1J43wKFPNJj2/9zltZ1GAEAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIDm6/gJ97f3hN7LBriCBACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAAEAAAAgAAAEAIAAABACAAAAQAABKl/8/IPz+vg0QAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAagQAAP//HpEFWvuVlbgAAAAASUVORK5CYII="),
     )
 
     /** Modules' own tabs (`FakeData.tabs` in `FakeHubPush.swift`): only the school diary and the notes have one. */
