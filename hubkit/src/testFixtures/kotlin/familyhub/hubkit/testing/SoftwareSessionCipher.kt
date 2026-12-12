@@ -11,7 +11,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * AES-256-GCM with a key in memory: the [SessionCipher] of the tests, in place of the Android Keystore's. The same
- * algorithm and nonce size as `KeystoreSessionCipher`; the key is software and dies with the object.
+ * algorithm and nonce size as `KeystoreSessionKey`; the key is software and dies with the object.
  */
 class SoftwareSessionCipher : SessionCipher {
     /** The key; null when it is gone (a key the Keystore no longer has, or one it invalidated). */

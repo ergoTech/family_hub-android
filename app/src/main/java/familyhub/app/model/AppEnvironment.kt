@@ -16,7 +16,9 @@ interface AppEnvironment {
 
     /**
      * Hubs this device holds a sign-in key for, saved or not: O1's «Your hubs» lists those that are not saved
-     * (`knownHubs`). On iOS they come from the iCloud Keychain; here they will come from the Keystore's keys.
+     * (`knownHubs`). On iOS they come from the iCloud Keychain; here they will come from the Keystore's keys. Until
+     * then the live environment answers its saved hubs: see [LiveAppEnvironment.knownHubs] before reading it as "has a
+     * key".
      */
     fun knownHubs(): List<HubOrigin>
 

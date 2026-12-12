@@ -4,9 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
+import android.security.keystore.KeyProperties
 import android.util.Log
-import familyhub.hubkit.android.KeystoreSessionCipher
+import familyhub.hubkit.android.KeystoreSessionKey
 import familyhub.hubkit.android.KeystoreSessionStore
 import familyhub.hubkit.client.FileSessionStore
 import familyhub.hubkit.client.HubOrigin
@@ -14,6 +16,7 @@ import familyhub.hubkit.client.StoredSession
 import java.io.File
 import java.security.KeyStore
 import java.time.Instant
+import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 
@@ -28,7 +31,8 @@ import javax.crypto.SecretKeyFactory
  * ```
  *
  * Steps: `write` (saves and reads back), `read` (reads, e.g. after a restart or while the device is locked),
- * `corrupt` (changes a byte of the file, then reads), `dropkey` (deletes the key, then reads), `key` (what the Keystore
+ * `corrupt` (changes a byte of the file, then reads), `dropkey` (deletes the key, then reads), `breakkey` (puts a key
+ * GCM cannot use under the alias, a key the Keystore still has but that fails, then reads), `key` (what the Keystore
  * says of the key), `clear` (deletes the file and the key).
  */
 class SessionStoreProbe : BroadcastReceiver() {
@@ -64,16 +68,34 @@ class SessionStoreProbe : BroadcastReceiver() {
                 "last byte changed; " + read(store, file)
             }
             "dropkey" -> {
-                KeystoreSessionCipher(ALIAS).deleteKey()
+                KeystoreSessionKey(ALIAS).delete()
                 "key deleted; " + read(store, file)
+            }
+            "breakkey" -> {
+                breakKey()
+                "key replaced by one GCM cannot use; " + read(store, file)
             }
             "key" -> key()
             "clear" -> {
                 store.delete(ORIGIN, PERSON)
-                KeystoreSessionCipher(ALIAS).deleteKey()
+                KeystoreSessionKey(ALIAS).delete()
                 "file exists=${file.exists()}; key deleted"
             }
             else -> "unknown step"
+        }
+    }
+
+    /** Replaces the key by an AES-CBC one under the same alias: every GCM operation with it fails. */
+    private fun breakKey() {
+        KeystoreSessionKey(ALIAS).delete()
+        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setKeySize(256)
+            .setBlockModes(KeyProperties.BLOCK_MODE_CBC)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_PKCS7)
+            .build()
+        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+            init(spec)
+            generateKey()
         }
     }
 

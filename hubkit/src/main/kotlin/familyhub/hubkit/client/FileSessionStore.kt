@@ -13,8 +13,8 @@ import java.security.MessageDigest
 
 /**
  * Seals and opens the session files of a [FileSessionStore]: an AEAD cipher with a 12-byte nonce and the key out of the
- * app's reach. On Android, AES-256-GCM with a key in the Android Keystore (`KeystoreSessionCipher` in
- * `:hubkit-android`); the tests use a software key.
+ * app's reach. On Android, AES-256-GCM with a key in the Android Keystore (`KeystoreSessionKey` in `:hubkit-android`,
+ * under a [RecoveringSessionCipher]); the tests use a software key.
  */
 interface SessionCipher {
     /** A sealed plaintext: the nonce, and the ciphertext with its tag. */
@@ -47,8 +47,9 @@ class UnreadableSessionException(message: String, cause: Throwable? = null) : Ex
  *
  * A file that can never be read is deleted and read as no session, so the person signs in again (as `session(...)`
  * does on iOS): cut short, of another version, a tag that does not match, a key that is gone or invalidated, JSON of
- * another shape, or a session of another origin or person, or with a malformed token. Any other failure (the device
- * is locked, a disk error) is thrown and deletes nothing.
+ * another shape, or a session of another origin or person, or with a malformed token, or a key that broke while the
+ * device was unlocked ([RecoveringSessionCipher]). Any other failure (the device is locked, a disk error) is thrown and
+ * deletes nothing.
  *
  * Every operation holds the store's lock. One store per [directory]: two on the same one would not share it.
  *
