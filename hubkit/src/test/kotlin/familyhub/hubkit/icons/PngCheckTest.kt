@@ -135,12 +135,12 @@ class PngCheckTest {
     @Test
     fun aLengthOneBeyondTheFileIsRefusedAndTheExactOneIsNot() {
         val ihdr = TestPngs.chunk("IHDR", TestPngs.ihdr(64, 64))
-        val tail = ByteArray(10)
-        // length n needs n + 4 + 4 + ... : the chunk is 12 bytes besides its body.
-        val exact = TestPngs.signature + ihdr + TestPngs.u32(tail.size.toLong() - 12 + 12 - 12 + 0) + "IDAT".toByteArray() + tail
-        // Not a valid file either way (the CRC is zeros), but the failure must say which check stopped it.
-        assertTrue(badChunk(exact).let { it == "length" || it.startsWith("crc") })
-        val over = TestPngs.signature + ihdr + TestPngs.u32(tail.size.toLong() - 11) + "IDAT".toByteArray() + tail
+        // After the type, 6 bytes are left: a body of 2 and its 4-byte CRC fit exactly, a body of 3 does not.
+        val rest = ByteArray(10)
+        val exact = TestPngs.signature + ihdr + TestPngs.u32(2) + "IDAT".toByteArray() + rest.copyOf(6)
+        // The length fits to the byte: the walk goes on to the CRC, which is zeros here.
+        assertEquals("crc of IDAT", badChunk(exact))
+        val over = TestPngs.signature + ihdr + TestPngs.u32(3) + "IDAT".toByteArray() + rest.copyOf(6)
         assertEquals("length", badChunk(over))
     }
 

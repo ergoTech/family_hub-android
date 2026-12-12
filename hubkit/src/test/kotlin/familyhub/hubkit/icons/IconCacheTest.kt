@@ -59,6 +59,23 @@ class IconCacheTest {
     }
 
     @Test
+    fun theCacheKeepsItsOwnCopies() {
+        val cache = IconCache(null)
+        val mine = school.copyOf()
+        cache.store(mine)
+        mine[0] = 0 // the caller changes its array after storing
+        val first = cache.icon(schoolHash)!!
+        assertArrayEquals(school, first)
+        first[1] = 0 // and the one it got back
+        assertArrayEquals(school, cache.icon(schoolHash))
+        // The same from disk.
+        val onDisk = IconCache(dir)
+        onDisk.store(school)
+        IconCache(dir).icon(schoolHash)!![2] = 0
+        assertArrayEquals(school, IconCache(dir).icon(schoolHash))
+    }
+
+    @Test
     fun aHashIsSixteenLowercaseHexCharacters() {
         assertTrue(IconCache.isHash(schoolHash))
         for (bad in listOf("", "98f7e2d3ca0c09d", "98f7e2d3ca0c09d2a", "98F7E2D3CA0C09D2", "98f7e2d3ca0c09dg", "../../etc/passwd", "98f7e2d3ca0c09d\n")) {

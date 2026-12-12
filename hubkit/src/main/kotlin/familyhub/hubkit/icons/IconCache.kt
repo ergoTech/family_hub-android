@@ -14,6 +14,8 @@ import java.util.UUID
  * Ported from `IconCache` in `fh:ios/HubKit/Sources/HubKit/Icons/ModuleIcons.swift` (family-hub v1.11.0). The methods
  * read and write files: call them off the main thread. They are safe to call from several threads.
  *
+ * The arrays go in and out as copies: a caller cannot change what the cache serves (Swift's `Data` is a value).
+ *
  * What is on disk is not trusted either: a file larger than [PngCheck.MAX_BYTES] is dropped without being read, and one
  * whose bytes do not match its name or do not pass [PngCheck] is deleted.
  *
@@ -32,7 +34,7 @@ class IconCache(private val directory: File?, memoryLimit: Int = DEFAULT_MEMORY_
     fun icon(hash: String): ByteArray? {
         if (!isHash(hash)) return null
         synchronized(lock) {
-            memory[hash]?.let { return it }
+            memory[hash]?.let { return it.copyOf() }
             val file = file(hash) ?: return null
             val data = read(file) ?: return null
             if (PngCheck.hash(data) != hash || !PngCheck.isValid(data)) {
@@ -40,7 +42,7 @@ class IconCache(private val directory: File?, memoryLimit: Int = DEFAULT_MEMORY_
                 return null
             }
             remember(hash, data)
-            return data
+            return data.copyOf()
         }
     }
 
@@ -48,9 +50,11 @@ class IconCache(private val directory: File?, memoryLimit: Int = DEFAULT_MEMORY_
     fun store(data: ByteArray): Boolean {
         if (!PngCheck.isValid(data)) return false
         val hash = PngCheck.hash(data)
+        // A copy, so that the caller changing its array cannot change what is served under the hash.
+        val kept = data.copyOf()
         synchronized(lock) {
-            remember(hash, data)
-            file(hash)?.let { write(it, data) }
+            remember(hash, kept)
+            file(hash)?.let { write(it, kept) }
         }
         return true
     }

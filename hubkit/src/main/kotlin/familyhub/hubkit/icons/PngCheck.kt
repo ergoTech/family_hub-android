@@ -6,9 +6,12 @@ import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
 /**
- * The check of a module's icon before the app shows it, no looser than the hub's `contract.ValidateIcon`: a PNG of at
- * most 128 KiB, square, 64 to 512 pixels per side, that decodes in full. HubKit is stricter where it costs nothing:
- * every chunk's CRC must hold, the first chunk is `IHDR`, there is image data, and nothing follows `IEND`.
+ * The check of a module's icon before the app shows it, after the hub's `contract.ValidateIcon`: a PNG of at most
+ * 128 KiB, square, 64 to 512 pixels per side, whose image data inflates to exactly the image. HubKit is stricter where
+ * it costs nothing: every chunk's CRC must hold, the first chunk is `IHDR`, there is image data, and nothing follows
+ * `IEND`. It is looser in the details of the chunk stream that only a full decoder reads: `IDAT` chunks need not be
+ * consecutive and a `PLTE` is not checked for its length or its colour type; the hub checks the bytes again before it
+ * serves them, and the app decodes them with the platform decoder.
  *
  * Ported from `fh:ios/HubKit/Sources/HubKit/Icons/PNGCheck.swift` (family-hub v1.11.0). The bytes come off the network
  * and are untrusted: the check reads them in place and never sizes anything by a length they claim. A chunk's length

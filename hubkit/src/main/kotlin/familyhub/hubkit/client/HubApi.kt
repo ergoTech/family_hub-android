@@ -60,8 +60,8 @@ interface HubApi {
     suspend fun moduleIcons(): Map<String, String>
 
     /**
-     * `GET /api/account/icons/{id}?v=<hash>`: the PNG's bytes, unchecked (see `ModuleIcons`). An answer larger than
-     * `PngCheck.MAX_BYTES` is cut at one byte more, which the check refuses as too large.
+     * `GET /api/account/icons/{id}?v=<hash>`: the PNG's bytes, unchecked (see `ModuleIcons`). [HubClient] reads an
+     * answer only to one byte past `PngCheck.MAX_BYTES`, which the check then refuses as too large.
      */
     suspend fun moduleIcon(id: String, hash: String): ByteArray
 }
