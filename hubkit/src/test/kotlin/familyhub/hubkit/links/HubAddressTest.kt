@@ -64,5 +64,8 @@ class HubAddressTest {
         assertEquals(HubAddress.Outcome.Refused, read("fa\u00DF.de"))
         assertEquals(HubAddress.Outcome.Refused, read("fam\u200Dily.example.com"))
         assertEquals(origin("https://xn--mnchen-3ya.example.com"), read("M\u00DCNCHEN.example.com"))
+        // The Bidi Rule (RFC 5893), as Foundation applies it: refused there, refused here.
+        assertEquals(HubAddress.Outcome.Refused, read("a\u0663b.example.com"))
+        assertEquals(origin("https://xn--4dbc.com"), read("\u05D0\u05D1.com"))
     }
 }

@@ -32,17 +32,21 @@ internal class UrlParts private constructor(
      * name is converted only when IDNA2003 leaves its (lowercased) letters exactly as they are, which leaves nothing
      * for the two to map differently, and never when it holds a default-ignorable code point, which UTS #46 drops
      * and IDNA2003 may keep.
+     *
+     * UTS #46 also refuses names IDNA2003 takes; Foundation applies those checks (CheckHyphens, CheckBidi), so they
+     * are applied here too: see [passesUts46Checks].
      */
     fun asciiHost(): String? {
         if (host.all { it.code < 0x80 }) return host
         if (host.codePoints().anyMatch(::isDefaultIgnorable)) return null
         val lower = host.lowercase(Locale.ROOT)
-        return try {
-            val ascii = IDN.toASCII(lower)
-            if (IDN.toUnicode(ascii) == lower) ascii else null
+        val ascii = try {
+            IDN.toASCII(lower)
         } catch (_: IllegalArgumentException) {
-            null
+            return null
         }
+        if (IDN.toUnicode(ascii) != lower || !passesUts46Checks(lower)) return null
+        return ascii
     }
 
     companion object {
@@ -88,6 +92,76 @@ internal class UrlParts private constructor(
             val pathEnd = text.indexOfAny(charArrayOf('?', '#'), rest).let { if (it < 0) text.length else it }
             return UrlParts(scheme, hasUserInfo, host, port, text.substring(rest, pathEnd))
         }
+
+        /**
+         * UTS #46's validity criteria that IDNA2003 lacks, on a host already in Unicode with `.` between labels:
+         * - CheckHyphens: no label starts or ends with `-`, or has `--` in its third and fourth places;
+         * - a label does not start with a combining mark;
+         * - CheckBidi: in a name with a right-to-left character (Bidi class R, AL or AN), every label follows the Bidi
+         *   Rule of RFC 5893, section 2. So `a` + ARABIC-INDIC DIGIT THREE + `b` is refused, as Foundation does.
+         */
+        private fun passesUts46Checks(host: String): Boolean {
+            val labels = host.split('.').filter { it.isNotEmpty() }.map { it.codePoints().toArray() }
+            val bidiName = labels.any { label -> label.any { isRightToLeft(Character.getDirectionality(it)) } }
+            return labels.all { label ->
+                val hyphensOk = label.first() != HYPHEN && label.last() != HYPHEN &&
+                    !(label.size >= 4 && label[2] == HYPHEN && label[3] == HYPHEN)
+                hyphensOk && !isMark(label.first()) && (!bidiName || followsBidiRule(label))
+            }
+        }
+
+        private const val HYPHEN = '-'.code
+
+        private fun isMark(cp: Int): Boolean = when (Character.getType(cp).toByte()) {
+            Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK -> true
+            else -> false
+        }
+
+        private fun isRightToLeft(direction: Byte): Boolean = direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT ||
+            direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC ||
+            direction == Character.DIRECTIONALITY_ARABIC_NUMBER
+
+        /** RFC 5893, section 2, rules 1 to 6, for one label. */
+        private fun followsBidiRule(label: IntArray): Boolean {
+            val directions = label.map { Character.getDirectionality(it) }
+            val rtl = when (directions.first()) {
+                Character.DIRECTIONALITY_LEFT_TO_RIGHT -> false
+                Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> true
+                else -> return false // rule 1
+            }
+            val allowed = if (rtl) RTL_ALLOWED else LTR_ALLOWED
+            if (!directions.all { it in allowed }) return false // rules 2 and 5
+            if (rtl && Character.DIRECTIONALITY_EUROPEAN_NUMBER in directions &&
+                Character.DIRECTIONALITY_ARABIC_NUMBER in directions
+            ) {
+                return false // rule 4
+            }
+            val last = directions.lastOrNull { it != Character.DIRECTIONALITY_NONSPACING_MARK } ?: return false
+            return last in (if (rtl) RTL_END else LTR_END) // rules 3 and 6
+        }
+
+        private val NEUTRALS = setOf(
+            Character.DIRECTIONALITY_EUROPEAN_NUMBER,
+            Character.DIRECTIONALITY_EUROPEAN_NUMBER_SEPARATOR,
+            Character.DIRECTIONALITY_COMMON_NUMBER_SEPARATOR,
+            Character.DIRECTIONALITY_EUROPEAN_NUMBER_TERMINATOR,
+            Character.DIRECTIONALITY_OTHER_NEUTRALS,
+            Character.DIRECTIONALITY_BOUNDARY_NEUTRAL,
+            Character.DIRECTIONALITY_NONSPACING_MARK,
+        )
+        private val RTL_ALLOWED = NEUTRALS + setOf(
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC,
+            Character.DIRECTIONALITY_ARABIC_NUMBER,
+        )
+        private val LTR_ALLOWED = NEUTRALS + Character.DIRECTIONALITY_LEFT_TO_RIGHT
+        private val RTL_END = setOf(
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC,
+            Character.DIRECTIONALITY_EUROPEAN_NUMBER,
+            Character.DIRECTIONALITY_ARABIC_NUMBER,
+        )
+        private val LTR_END = setOf(Character.DIRECTIONALITY_LEFT_TO_RIGHT, Character.DIRECTIONALITY_EUROPEAN_NUMBER)
 
         /** Unicode's `Default_Ignorable_Code_Point` (DerivedCoreProperties.txt). */
         private fun isDefaultIgnorable(cp: Int): Boolean =

@@ -107,4 +107,28 @@ class LinkHostTest {
         // Names both read the same way keep working, in any case.
         assertEquals("xn--mnchen-3ya.example.com", LinkHost.ascii("https://M\u00DCNCHEN.example.com/"))
     }
+
+    /**
+     * Not in LinkHostTests.swift: UTS #46 checks IDNA2003 lacks (hyphens, a leading combining mark, the Bidi Rule of
+     * RFC 5893). Each expected value is `URLComponents.encodedHost` on macOS, nil there being null here.
+     */
+    @Test
+    fun aNameUts46RefusesIsNone() {
+        val refused = listOf(
+            "https://a\u0663b.com/", // Arabic-Indic digit inside a left-to-right label
+            "https://\u05D0a\u05D1.com/", // Latin letter inside a right-to-left label
+            "https://-\u00FC.com/", // leading hyphen
+            "https://\u00FC-.com/", // trailing hyphen
+            "https://\u0301a.com/", // leading combining mark
+            // Foundation: xn--1-zhc.com. IDNA2003's own bidi check (RFC 3454, section 6) wants a right-to-left
+            // label to end in a right-to-left letter; the name is refused here, never shown as another host.
+            "https://\u05D01.com/",
+        )
+        for (link in refused) assertNull(link, LinkHost.ascii(link))
+        val accepted = listOf(
+            "https://\u05D0\u05D1.com/" to "xn--4dbc.com",
+            "https://\u0645\u062B\u0627\u0644.com/" to "xn--mgbh0fb.com",
+        )
+        for ((link, host) in accepted) assertEquals(link, host, LinkHost.ascii(link))
+    }
 }
