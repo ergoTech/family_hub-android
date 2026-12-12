@@ -14,6 +14,7 @@ android {
 
     defaultConfig {
         minSdk = 30
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -34,4 +35,8 @@ dependencies {
     api(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
+
+    // On-device checks of platform behavior :hubkit relies on (java.net.IDN is ICU there, not the JDK's).
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.junit)
 }

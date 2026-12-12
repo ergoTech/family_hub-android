@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         # check runs the unit tests, lint and any verification task a module attaches to it.
-        task: [assembleDebug, check]
+        # assembleDebugAndroidTest compiles the on-device tests, which need an emulator to run.
+        task: [assembleDebug, check, assembleDebugAndroidTest]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,6 +35,21 @@ jobs:
           cache-provider: basic
       # --continue: a lint or test failure elsewhere must not hide the screenshot comparison.
       - run: ./gradlew ${{ matrix.task }} --continue
+      # A value sealed by this commit's Sealed.seal, for Go's TestSwiftVector in the job reference: proves the code
+      # under review, not only the committed vectors/sealed/kotlin-vector.json.
+      - name: Seal a fresh Kotlin vector
+        if: matrix.task == 'check'
+        run: >-
+          ./gradlew :vectors:test
+          --tests 'familyhub.vectors.sealed.SealedVectorTest.writeTheKotlinVector'
+          -PkotlinVectorOut=vectors/build/kotlin-vector.json
+      - name: Upload the fresh Kotlin vector
+        if: matrix.task == 'check'
+        uses: actions/upload-artifact@v7
+        with:
+          name: kotlin-vector
+          path: vectors/build/kotlin-vector.json
+          if-no-files-found: error
       - name: Upload screenshot diffs
         if: failure()
         uses: actions/upload-artifact@v7
@@ -44,8 +60,13 @@ jobs:
 
   # Reference clones used by later tasks to compare behavior with the iPhone app and server.
   reference:
+    # Waits for the fresh Kotlin vector of the check leg.
+    needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Clone family-hub and mcp-gatekeeper
         run: |
           git clone --depth 1 --branch v1.11.0 https://github.com/devXpro/family-hub "$RUNNER_TEMP/family-hub"
@@ -59,3 +80,17 @@ jobs:
           git -C "$RUNNER_TEMP/family-hub" rev-parse --short HEAD
           git -C "$RUNNER_TEMP/mcp-gatekeeper" rev-parse --short HEAD
           go version
+      - uses: actions/download-artifact@v8
+        with:
+          name: kotlin-vector
+          path: ${{ runner.temp }}/kotlin-vector
+      # Go's TestSwiftVector reads testdata/swift-vector.json only (fh:pkg/contract/sealed/swift_test.go:17): it opens
+      # each Kotlin vector in its place with the TEST-ONLY key, in this throwaway clone.
+      - name: Go opens the Kotlin sealed vectors (TestSwiftVector)
+        working-directory: ${{ runner.temp }}/family-hub
+        run: |
+          for vector in "$RUNNER_TEMP/kotlin-vector/kotlin-vector.json" "$GITHUB_WORKSPACE/vectors/sealed/kotlin-vector.json"; do
+            echo "== $vector"
+            cp "$vector" pkg/contract/sealed/testdata/swift-vector.json
+            go test ./pkg/contract/sealed -run TestSwiftVector -count=1 -v
+          done
