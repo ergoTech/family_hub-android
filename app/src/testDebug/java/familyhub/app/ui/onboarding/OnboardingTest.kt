@@ -196,6 +196,19 @@ class OnboardingTest {
     }
 
     @Test
+    fun aCameraThatCannotStartSaysSoAndOffersNoSettings() {
+        show()
+        compose.onNodeWithText(text(R.string.ios_scan_title)).performClick()
+        compose.waitForIdle()
+
+        compose.runOnUiThread { checkNotNull(camera.fail) { "the scanner is not open" }() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.ios_scan_camera_denied_title)).assertExists()
+        compose.onNodeWithText(text(R.string.ios_scan_open_settings)).assertDoesNotExist()
+    }
+
+    @Test
     fun aRefusedCameraPermissionOffersTheAppSettings() {
         shadowOf(context as Application).denyPermissions(Manifest.permission.CAMERA)
         show()
@@ -543,11 +556,17 @@ class OnboardingTest {
 private class FakeQrCamera(private val available: Boolean = true) : QrCamera {
     var feed: ((String) -> Unit)? = null
 
+    /** What the camera does when it cannot start. */
+    var fail: (() -> Unit)? = null
+
     override fun isAvailable(context: Context) = available
 
     @Composable
-    override fun Preview(modifier: Modifier, onCode: (String) -> Unit) {
-        SideEffect { feed = onCode }
+    override fun Preview(modifier: Modifier, onUnavailable: () -> Unit, onCode: (String) -> Unit) {
+        SideEffect {
+            feed = onCode
+            fail = onUnavailable
+        }
         Box(modifier)
     }
 }

@@ -23,8 +23,13 @@ sealed interface ScanResult {
     /** Not a Family Hub link: the camera keeps reading. */
     data object NotHub : ScanResult
 
-    /** A setup link, which only the hub's website handles: the scanner offers to open it in the browser. */
-    data class Setup(val url: String) : ScanResult
+    /**
+     * A setup link, which only the hub's website handles: the scanner offers to open it in the browser. The URL carries
+     * a token, so this is not a data class: its `toString` never shows it.
+     */
+    class Setup(val url: String) : ScanResult {
+        override fun toString() = "ScanResult.Setup(redacted)"
+    }
 }
 
 /** The app's tabs (`AppTab`). */

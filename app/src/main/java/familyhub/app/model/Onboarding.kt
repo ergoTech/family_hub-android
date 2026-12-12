@@ -73,6 +73,8 @@ class Onboarding internal constructor(private val model: AppModel, val root: Onb
 
     /** O1a, «Your hubs»: O7 for a hub. */
     fun signIn(to: HubOrigin) {
+        // A second tap during the transition must not stack the same step twice.
+        if (path.lastOrNull() == OnboardingStep.SignIn(to)) return
         path += OnboardingStep.SignIn(to)
     }
 

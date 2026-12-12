@@ -70,6 +70,6 @@ class OnboardingScreenshotTest {
         override fun isAvailable(context: android.content.Context) = false
 
         @androidx.compose.runtime.Composable
-        override fun Preview(modifier: Modifier, onCode: (String) -> Unit) = Unit
+        override fun Preview(modifier: Modifier, onUnavailable: () -> Unit, onCode: (String) -> Unit) = Unit
     }
 }

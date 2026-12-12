@@ -115,6 +115,27 @@ class OnboardingModelTest {
     }
 
     @Test
+    fun aSecondTapOnTheSameSignInDoesNotStackItTwice() {
+        val model = AppModel(ScriptedEnvironment(), scope)
+
+        model.rootOnboarding.signIn(hub)
+        model.rootOnboarding.signIn(hub)
+
+        assertEquals(listOf<OnboardingStep>(OnboardingStep.SignIn(hub)), model.rootOnboarding.path.toList())
+    }
+
+    @Test
+    fun aScannedSetupResultDoesNotPrintItsToken() {
+        val model = AppModel(ScriptedEnvironment(), scope)
+
+        val result = model.scan("https://hub.example.org/setup#t=$token")
+
+        assertTrue(result is ScanResult.Setup)
+        assertTrue(!result.toString().contains(token))
+        assertEquals("https://hub.example.org/setup#t=$token", (result as ScanResult.Setup).url)
+    }
+
+    @Test
     fun aTextLongerThanALinkIsNotParsed() {
         val model = AppModel(ScriptedEnvironment(), scope)
         val long = "https://hub.example.org/join#t=$token" + "x".repeat(AppModel.MAX_LINK_LENGTH)

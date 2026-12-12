@@ -76,9 +76,12 @@ interface QrCamera {
     /** The device has a camera at all (no camera: the screen says so without a Settings button). */
     fun isAvailable(context: Context): Boolean
 
-    /** Shows what the camera sees and calls [onCode] on the main thread with each QR code's text it reads. */
+    /**
+     * Shows what the camera sees and calls [onCode] on the main thread with each QR code's text it reads. When no
+     * camera can be started, [onUnavailable] is called (once, on the main thread) and nothing is shown.
+     */
     @Composable
-    fun Preview(modifier: Modifier, onCode: (String) -> Unit)
+    fun Preview(modifier: Modifier, onUnavailable: () -> Unit, onCode: (String) -> Unit)
 }
 
 /** CameraX's preview and analysis, with ML Kit's bundled model, QR codes only (PLAN 6.1). */
@@ -89,10 +92,11 @@ object CameraXQrCamera : QrCamera {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
 
     @Composable
-    override fun Preview(modifier: Modifier, onCode: (String) -> Unit) {
+    override fun Preview(modifier: Modifier, onUnavailable: () -> Unit, onCode: (String) -> Unit) {
         val context = LocalContext.current
         val lifecycleOwner = LocalLifecycleOwner.current
         val currentOnCode by rememberUpdatedState(onCode)
+        val currentOnUnavailable by rememberUpdatedState(onUnavailable)
         val previewView = remember(context) { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
         DisposableEffect(lifecycleOwner, previewView) {
             val mainExecutor = ContextCompat.getMainExecutor(context)
@@ -113,12 +117,27 @@ object CameraXQrCamera : QrCamera {
                         val analysis = ImageAnalysis.Builder()
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                             .build()
-                        analysis.setAnalyzer(analysisExecutor, QrAnalyzer(scanner) { code -> mainExecutor.execute { currentOnCode(code) } })
+                        // A code read after the screen went away (the callback is asynchronous) is dropped.
+                        analysis.setAnalyzer(
+                            analysisExecutor,
+                            QrAnalyzer(scanner) { code -> mainExecutor.execute { if (!disposed) currentOnCode(code) } },
+                        )
+                        // The back camera; a device that has only a front one (a tablet, a Chromebook) uses that.
+                        val selector = when {
+                            cameraProvider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) -> CameraSelector.DEFAULT_BACK_CAMERA
+                            cameraProvider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA) -> CameraSelector.DEFAULT_FRONT_CAMERA
+                            else -> {
+                                currentOnUnavailable()
+                                return@addListener
+                            }
+                        }
                         cameraProvider.unbindAll()
-                        cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                        cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
                     } catch (e: Exception) {
-                        // No camera to bind, or the camera is in use: the preview stays empty. Never log a code.
+                        // The camera cannot be bound (disabled by policy, none usable): the screen says so. A camera that another app holds
+                        // is reported later by CameraX's camera state, not here. Never log a code.
                         Log.w(TAG, "The camera could not start: ${e.javaClass.simpleName}")
+                        currentOnUnavailable()
                     }
                 },
                 mainExecutor,
@@ -188,6 +207,7 @@ fun ScannerScreen(model: AppModel, camera: QrCamera, onCancel: () -> Unit) {
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         access = if (granted) CameraAccess.Allowed else CameraAccess.Denied
     }
+    // Not saved across a recreation: a saved «allowed» would outlive the permission when the process dies.
     LaunchedEffect(Unit) {
         if (access == CameraAccess.NotDetermined) request.launch(Manifest.permission.CAMERA)
     }
@@ -205,7 +225,7 @@ fun ScannerScreen(model: AppModel, camera: QrCamera, onCancel: () -> Unit) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (access) {
-                CameraAccess.Allowed -> Viewfinder(model, camera)
+                CameraAccess.Allowed -> Viewfinder(model, camera, onUnavailable = { access = CameraAccess.Unavailable })
                 CameraAccess.NotDetermined -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 CameraAccess.Denied, CameraAccess.Unavailable -> CameraUnavailable(showsSettings = access == CameraAccess.Denied)
             }
@@ -218,13 +238,13 @@ private fun hasCameraPermission(context: Context): Boolean =
 
 /** The live camera with the hint and the notes over its lower edge. */
 @Composable
-private fun Viewfinder(model: AppModel, camera: QrCamera) {
+private fun Viewfinder(model: AppModel, camera: QrCamera, onUnavailable: () -> Unit) {
     var note: ScanResult? by remember { mutableStateOf(null) }
     // The same code is seen in every frame: it is read once, until another one is in front of the camera.
     var last: String? by remember { mutableStateOf(null) }
     val haptic = LocalHapticFeedback.current
     Box(Modifier.fillMaxSize()) {
-        camera.Preview(Modifier.fillMaxSize()) { payload ->
+        camera.Preview(Modifier.fillMaxSize(), onUnavailable) { payload ->
             if (payload == last) return@Preview
             last = payload
             when (val result = model.scan(payload)) {
