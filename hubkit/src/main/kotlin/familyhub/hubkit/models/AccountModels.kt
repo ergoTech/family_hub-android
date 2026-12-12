@@ -74,10 +74,7 @@ enum class SetupScope(val wire: String) {
     Person("person"),
 }
 
-/**
- * A module of the family (`modules` of `GET /api/account`). The setup steps and the setup error texts
- * (`setup_steps`, `setup_errors`) join with the Services screens.
- */
+/** A module of the family (`modules` of `GET /api/account`). */
 data class AccountModule(
     val id: String,
     val name: String,
@@ -91,6 +88,10 @@ data class AccountModule(
     /** `mcp_url`: the address an assistant connects to. */
     val mcpUrl: String,
     val setupScope: SetupScope = SetupScope.Account,
+    /** The steps of a stepped setup form, each with its note; empty for a setup in one piece. */
+    val setupSteps: List<SetupStep> = emptyList(),
+    /** The manifest's texts for its setup error codes: code → text. */
+    val setupErrors: Map<String, LocalizedText> = emptyMap(),
     /** The module's own tab, when its manifest declares one and the viewer sees it. */
     val tab: ModuleTab? = null,
     /** Who may use it: only in the owner's account, and only on a hub that has per-person access. */

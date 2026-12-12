@@ -11,6 +11,7 @@ import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -53,8 +54,11 @@ object HubTransport {
     /**
      * Sends [request] on [http] and reads the whole answer. A transport failure becomes [HubError]: `offline` when
      * [isOnline] says the device has no network, `unreachable` otherwise. Cancelling the coroutine cancels the call.
+     *
+     * With [maxBody] the body is read only as far as [maxBody] + 1 bytes, however long the hub says it is: a caller
+     * that checks the size itself sees an answer that is too large, and the app never holds more.
      */
-    suspend fun send(http: OkHttpClient, request: Request, isOnline: () -> Boolean): HubAnswer =
+    suspend fun send(http: OkHttpClient, request: Request, isOnline: () -> Boolean, maxBody: Int? = null): HubAnswer =
         suspendCancellableCoroutine { continuation ->
             val call = http.newCall(request)
             // Only the coroutine's own cancellation is a cancellation: OkHttp also cancels a call that runs past the
@@ -71,7 +75,7 @@ object HubTransport {
 
                 override fun onResponse(call: Call, response: Response) {
                     val answer = try {
-                        response.use { HubAnswer(it.code, it.headers, it.body.bytes()) }
+                        response.use { HubAnswer(it.code, it.headers, readBody(it.body, maxBody)) }
                     } catch (e: IOException) {
                         continuation.resumeWithException(failure(cancelled.get(), e, isOnline))
                         return
@@ -80,6 +84,13 @@ object HubTransport {
                 }
             })
         }
+
+    private fun readBody(body: ResponseBody, maxBody: Int?): ByteArray {
+        if (maxBody == null) return body.bytes()
+        val source = body.source()
+        source.request(maxBody.toLong() + 1)
+        return source.readByteArray(minOf(source.buffer.size, maxBody.toLong() + 1))
+    }
 
     private fun failure(cancelled: Boolean, e: IOException, isOnline: () -> Boolean): Exception = when {
         cancelled -> CancellationException("the call was cancelled").apply { initCause(e) }

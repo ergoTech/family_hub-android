@@ -3,14 +3,23 @@ package familyhub.hubkit.client
 import familyhub.hubkit.discovery.Discovery
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.icons.PngCheck
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountJson
+import familyhub.hubkit.models.IconHashesJson
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.ModuleAccessJson
+import familyhub.hubkit.models.ModuleJson
+import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.ModuleStatusJson
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.RotatedSession
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SessionToken
+import familyhub.hubkit.models.SetupState
+import familyhub.hubkit.models.SetupStateJson
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TokenInfo
@@ -149,12 +158,14 @@ class HubClient(
         path: String,
         body: ByteArray? = null,
         authenticated: Boolean = true,
+        query: List<Pair<String, String>> = emptyList(),
     ): Request {
         val url = HttpUrl.Builder()
             .scheme("https")
             .host(origin.host)
             .port(origin.port ?: HTTPS_PORT)
             .encodedPath(path)
+            .apply { query.forEach { (name, value) -> addQueryParameter(name, value) } }
             .build()
         // OkHttp resolves `.` and `..` segments (also escaped): an id must never move the request elsewhere.
         if (url.encodedPath != path) throw notAnId(path)
@@ -179,15 +190,17 @@ class HubClient(
         path: String,
         body: JsonElement? = null,
         authenticated: Boolean = true,
+        query: List<Pair<String, String>> = emptyList(),
+        maxBody: Int? = null,
     ): HubAnswer {
         val payload = when {
             body != null -> HubJson.json.encodeToString(JsonElement.serializer(), sorted(body)).encodeToByteArray()
             method == "POST" || method == "PUT" || method == "PATCH" -> EMPTY_OBJECT
             else -> null
         }
-        val request = request(method, path, payload, authenticated)
+        val request = request(method, path, payload, authenticated, query)
         val used = if (authenticated) request.header("Authorization")?.removePrefix("Session ") else null
-        val answer = HubTransport.send(http, request, isOnline)
+        val answer = HubTransport.send(http, request, isOnline, maxBody)
         if (answer.status !in 200..299) {
             val error = HubTransport.error(answer)
             if (error.code == HubErrorCode.NoSession && used != null) forgetSession(used)
@@ -338,6 +351,34 @@ class HubClient(
     // Account
 
     override suspend fun account(): Account = call(AccountJson, "GET", "/api/account")
+
+    // The family's modules
+
+    override suspend fun setModuleEnabled(id: String, enabled: Boolean) =
+        perform("POST", "/api/account/modules/${seg(id)}/${if (enabled) "enable" else "disable"}")
+
+    override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess =
+        call(ModuleAccessJson, "PUT", "/api/account/modules/${seg(id)}/access", body = ModuleJson.accessBody(access))
+
+    override suspend fun setup(moduleId: String): SetupState =
+        call(SetupStateJson, "GET", "/api/account/modules/${seg(moduleId)}/setup")
+
+    override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState =
+        call(SetupStateJson, "PUT", "/api/account/modules/${seg(moduleId)}/setup", body = ModuleJson.setupBody(values))
+
+    override suspend fun moduleStatus(id: String): ModuleStatus =
+        call(ModuleStatusJson, "GET", "/api/account/modules/${seg(id)}/status")
+
+    override suspend fun moduleIcons(): Map<String, String> = call(IconHashesJson, "GET", "/api/account/icons")
+
+    override suspend fun moduleIcon(id: String, hash: String): ByteArray {
+        // The body is read only as far as one byte past the icon limit: the check refuses an icon that is too large,
+        // and a hub that streams without end costs no more than that.
+        val answer = send("GET", "/api/account/icons/${seg(id)}", query = listOf("v" to hash), maxBody = PngCheck.MAX_BYTES)
+        val type = (answer.headers["Content-Type"] ?: "").lowercase()
+        if (!type.startsWith("image/png")) throw HubError.badAnswer(answer.status, "an icon that is not image/png")
+        return answer.body
+    }
 
     companion object {
         private const val HTTPS_PORT = 443
