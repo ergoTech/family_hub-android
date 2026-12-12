@@ -178,7 +178,13 @@ untracked-файлів — дописав код після ревью, апру
 - `compileSdk` 37.1, `targetSdk` 36, `minSdk` 30. Потрібна платформа `platforms;android-37.1` у SDK:
   її вимагає Compose BOM 2026.12.00.
 - `./gradlew assembleDebug assembleRelease test lint` — APK обох збірок, unit-тести, lint.
-- `./gradlew check` — тести й lint; обов'язкова перед кожним PR.
+- `./gradlew check` — тести, lint і звірка знімків; обов'язкова перед кожним PR. `test` сам
+  знімків не звіряє.
+- `./gradlew :app:recordRoborazziDebug` — перезаписати еталонні знімки в
+  `app/src/testDebug/screenshots/` (вони в git). Лише після свідомої зміни вигляду; нові PNG
+  переглянь очима.
+- `./gradlew :app:verifyRoborazziDebug` — лише звірка знімків (входить у `check`). Картинки
+  розходжень — у `app/build/outputs/roborazzi/`.
 - `$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer dex packages
   app/build/outputs/apk/release/app-release-unsigned.apk | grep fakehub` — мусить не вивести нічого:
   `:fakehub` є лише в debug-збірці.
