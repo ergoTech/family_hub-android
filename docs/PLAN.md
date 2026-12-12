@@ -486,7 +486,8 @@ Play Integrity standard для цього не підходить: токен р
 |---|---|---|
 | Kotlin | 2.5.0 (2026-12-02) | https://kotlinlang.org/docs/releases.html |
 | AGP | 9.5.3; потребує Gradle 9.6.0 і JDK 17; підтримує до API 37 | https://developer.android.com/build/releases/agp-9-5-0-release-notes |
-| compileSdk, targetSdk | 36. Play з 2026-08-31 вимагає API 36 для нових додатків і оновлень. Наступний поріг, API 37 у серпні 2027, згадано лише в блозі; на сторінці вимог його ще немає (не підтверджено) | https://developer.android.com/google/play/requirements/target-sdk |
+| compileSdk | 37.1: Compose BOM 2026.12.00 вимагає ≥ 37.1 | https://developer.android.com/develop/ui/compose/bom/bom-mapping |
+| targetSdk | 36. Play з 2026-08-31 вимагає API 36 для нових додатків і оновлень. Наступний поріг, API 37 у серпні 2027, згадано лише в блозі; на сторінці вимог його ще немає (не підтверджено) | https://developer.android.com/google/play/requirements/target-sdk |
 | minSdk | 30 (D5) | — |
 | Compose BOM | 2026.12.00: material3 1.5.0, ui 1.13.1 | https://developer.android.com/develop/ui/compose/bom/bom-mapping |
 | Navigation 3 | 1.2.2 (stable) | https://developer.android.com/jetpack/androidx/releases/navigation3 |
