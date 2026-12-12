@@ -31,6 +31,8 @@ kotlin {
 
 dependencies {
     api(project(":hubkit"))
+    // The saved hubs (`DataStoreSavedHubs`); the app already keeps its appearance there.
+    api(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
 

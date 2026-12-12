@@ -103,15 +103,27 @@ class HubClient(
         }
     }
 
-    /** Keeps the session a sign-in or registration handed over, replacing any other person's on this hub. */
+    /**
+     * Keeps the session a sign-in or registration handed over, replacing any other person's on this hub. Reading the
+     * session in use, deleting the other person's and saving the new one is one step under the lock: two sign-ins at
+     * once cannot leave a session of the first person behind in the store.
+     */
     private fun keep(signedIn: SignedIn, status: Int) {
         val token = signedIn.session
         if (token == null || token.kind != SessionKind.App || !SessionToken.isWellFormed(token.token)) {
             throw HubError.badAnswer(status, "the sign-in answer has no usable session")
         }
-        val old = currentSession()
-        if (old != null && old.personId != signedIn.person.id) store.delete(old.origin, old.personId)
-        replace(token, signedIn.person.id, status)
+        synchronized(lock) {
+            val old = stored
+            if (old != null && old.personId != signedIn.person.id) {
+                // As Swift's `try?`: a session that cannot be deleted does not stop the new one.
+                try {
+                    store.delete(old.origin, old.personId)
+                } catch (_: Exception) {
+                }
+            }
+            replace(token, signedIn.person.id, status)
+        }
     }
 
     /** Saves a new token for [personId] and uses it from now on. */

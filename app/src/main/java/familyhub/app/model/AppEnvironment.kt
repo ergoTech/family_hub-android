@@ -8,7 +8,7 @@ import familyhub.hubkit.client.HubOrigin
  * `FakeAppEnvironment`, on `FakeHub`s.
  *
  * Only the part the shell needs exists yet: the saved hubs and a way to reach a hub ([ApiHubConnector], over a
- * `HubApi`). The real hub client, the saved hubs' store, keys and pushes join it with the tasks that build them.
+ * [HubAccess]). Keys and pushes join it with the tasks that build them.
  */
 interface AppEnvironment {
     /** The hubs saved on this device, the most recently used first (`SavedHubs`). */
@@ -16,7 +16,9 @@ interface AppEnvironment {
 
     /**
      * Hubs this device holds a sign-in key for, saved or not: O1's «Your hubs» lists those that are not saved
-     * (`knownHubs`). On iOS they come from the iCloud Keychain; here they will come from the Keystore's keys.
+     * (`knownHubs`). On iOS they come from the iCloud Keychain; here they will come from the Keystore's keys. Until
+     * then the live environment answers its saved hubs: see [LiveAppEnvironment.knownHubs] before reading it as "has a
+     * key".
      */
     fun knownHubs(): List<HubOrigin>
 
@@ -67,12 +69,17 @@ enum class HubProblem {
 /** A hub call that failed, and how. */
 class HubCallException(val problem: HubProblem) : Exception(problem.name)
 
-/** A hub saved on this device: the switcher's record (`SavedHub`). */
+/**
+ * A hub saved on this device: the switcher's record (`SavedHub`). The stored record is HubKit's
+ * `familyhub.hubkit.client.SavedHub` ([LiveAppEnvironment] reads it from `SavedHubs`); this is the part the shell uses.
+ */
 data class SavedHub(
     /** The hub's origin, e.g. `https://hub.example.org`. */
     val origin: String,
     /** The family's name on that hub. */
     val name: String,
+    /** The person signed in there, whose session the connector sends; null for a hub that keeps its own (fakes). */
+    val personId: String? = null,
 )
 
 /** The signed-in person, as far as the shell needs it. */

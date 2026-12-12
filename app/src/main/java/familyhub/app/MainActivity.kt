@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
     // Internal: the activity tests read the app state.
     internal val app: AppViewModel by viewModels {
         viewModelFactory {
-            initializer { AppViewModel(DebugLaunch.from(intent) ?: AppLaunch(LiveAppEnvironment)) }
+            initializer { AppViewModel(DebugLaunch.from(intent) ?: AppLaunch(LiveAppEnvironment(applicationContext))) }
         }
     }
 

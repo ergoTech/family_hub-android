@@ -24,8 +24,9 @@ data class StoredSession(
 }
 
 /**
- * Where the app's session tokens live, one per (hub origin, person id) (`SessionStore.swift`). The encrypted store on
- * the device is T1.6's; [InMemorySessionStore] is for tests and the fake hub.
+ * Where the app's session tokens live, one per (hub origin, person id) (`SessionStore.swift`). On the device, files
+ * sealed by a Keystore key ([FileSessionStore], `KeystoreSessionStore` in `:hubkit-android`); [InMemorySessionStore]
+ * is for tests and the fake hub. A store that cannot be read right now (the device is locked) throws.
  */
 interface SessionStore {
     /** The session for this person on this hub, if any. */

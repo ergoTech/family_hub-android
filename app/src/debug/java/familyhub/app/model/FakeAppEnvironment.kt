@@ -26,7 +26,7 @@ class FakeAppEnvironment(
     }
 
     override val connector: HubConnector = ApiHubConnector(
-        apiFor = { saved -> hubs.firstOrNull { it.origin == saved.origin } },
+        access = DirectHubAccess { origin -> hubs.firstOrNull { it.origin == origin.string } },
         language = language,
     )
 }
