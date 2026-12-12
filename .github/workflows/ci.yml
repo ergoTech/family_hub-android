@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  # No branch filter: PRs are stacked and target the branch of the previous task.
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.task }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # check runs the unit tests, lint and any verification task a module attaches to it.
+        task: [assembleDebug, check]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install the Android platform for compileSdk
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1"'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # The open-source cache; the default "enhanced" one is proprietary.
+          cache-provider: basic
+      # --continue: a lint or test failure elsewhere must not hide the screenshot comparison.
+      - run: ./gradlew ${{ matrix.task }} --continue
+      - name: Upload screenshot diffs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-diffs-${{ matrix.task }}
+          path: '**/build/outputs/roborazzi/'
+          if-no-files-found: ignore
+
+  # Reference clones used by later tasks to compare behavior with the iPhone app and server.
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone family-hub and mcp-gatekeeper
+        run: |
+          git clone --depth 1 --branch v1.11.0 https://github.com/devXpro/family-hub "$RUNNER_TEMP/family-hub"
+          git clone --depth 1 --branch v0.9.0 https://github.com/devXpro/mcp-gatekeeper "$RUNNER_TEMP/mcp-gatekeeper"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: ${{ runner.temp }}/family-hub/go.mod
+          cache: false
+      - name: Print reference revisions
+        run: |
+          git -C "$RUNNER_TEMP/family-hub" rev-parse --short HEAD
+          git -C "$RUNNER_TEMP/mcp-gatekeeper" rev-parse --short HEAD
+          go version

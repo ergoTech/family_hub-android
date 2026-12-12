@@ -48,7 +48,7 @@
   - Створи модулі `:app`, `:hubkit` (чистий Kotlin/JVM), `:hubkit-android`, `:fakehub`, `:vectors`, з version
     catalog. Версії: Kotlin 2.5.0, AGP 9.5.3 (Gradle 9.6.0, JDK 17), Compose BOM 2026.12.00, Navigation 3 1.2.2,
     OkHttp 5.5.1, kotlinx.serialization 1.13.0, coroutines 1.11.0.
-  - SDK: `minSdk 30`, `targetSdk 36`, `compileSdk 36`.
+  - SDK: `minSdk 30`, `targetSdk 36`, `compileSdk 37.1` (Compose BOM 2026.12.00 вимагає ≥ 37.1).
   - `applicationId` бери з `gradle.properties` (`fh.applicationId`); debug-збірка має суфікс `.debug`.
   - У маніфесті: `allowBackup=false`; `dataExtractionRules` виключають усе.
   - Release-збірка не залежить від `:fakehub`.
