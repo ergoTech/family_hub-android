@@ -1,0 +1,57 @@
+package familyhub.app.ui.shell
+
+import android.os.Looper
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
+import familyhub.app.model.AppModel
+import familyhub.app.model.Badges
+import familyhub.app.model.FakeAppEnvironment
+import familyhub.app.model.FakeHubData
+import familyhub.app.model.ModuleTab
+import familyhub.app.model.Person
+import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AppRoot
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The superadmin's tab bar with a module tab and both badges, in both themes. */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w360dp-h720dp-xhdpi")
+class ShellScreenshotTest {
+    private val scope = MainScope()
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    @Test
+    fun light() = capture("shell_light", darkTheme = false)
+
+    @Test
+    fun dark() = capture("shell_dark", darkTheme = true)
+
+    private fun capture(name: String, darkTheme: Boolean) {
+        val hub = FakeHubData(
+            person = Person(name = "Alice", superadmin = true),
+            moduleTabs = listOf(ModuleTab("school", "School")),
+            badges = Badges(services = 2, admin = 1),
+        )
+        val model = AppModel(FakeAppEnvironment(hub), scope)
+        model.start()
+        shadowOf(Looper.getMainLooper()).idle()
+        captureRoboImage("src/testDebug/screenshots/$name.png") {
+            FamilyHubTheme(darkTheme = darkTheme) { Surface(Modifier.fillMaxSize()) { AppRoot(model) } }
+        }
+    }
+}
