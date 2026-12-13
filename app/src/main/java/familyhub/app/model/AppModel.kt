@@ -5,12 +5,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.links.HubLink
 import familyhub.hubkit.links.LinkInput
+import familyhub.hubkit.models.SignedIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The app's URL scheme: `familyhub://open?…`. The manifest's intent filter names the same one. */
 const val APP_SCHEME = "familyhub"
@@ -108,6 +113,9 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
     /** Starts the active hub. */
     fun start(): Job = scope.launch { active?.connect() }
 
+    /** Runs [block] in the app's scope, on the main thread: the flows' network calls and ceremonies. */
+    internal fun launch(block: suspend () -> Unit): Job = scope.launch { block() }
+
     /** The problem screen's «Retry»: the screen stays until there is an answer. */
     fun retry(): Job {
         retrying?.takeIf { it.isActive }?.let { return it }
@@ -153,11 +161,102 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
         }
     }
 
+    // Sign-in
+
+    /** O7 as the active hub's signed-out state (G5): one per active hub, kept while it is the active one. */
+    private var hubSignIn: SignInFlow? = null
+
+    /**
+     * The sign-in of the active hub's signed-out state (G5). Not started: the screen starts it from an effect, never
+     * from its composition.
+     */
+    fun signInFlow(hub: ActiveHub): SignInFlow {
+        hubSignIn?.takeIf { it.hub === hub }?.let { return it }
+        hubSignIn?.cancel()
+        return SignInFlow(HubOrigin.parse(hub.saved.origin) ?: error("a saved hub's origin"), hub, this).also {
+            hubSignIn = it
+        }
+    }
+
+    /** O7 for a hub from the onboarding (O1a, «Your hubs»), started. */
+    internal fun signInFlow(origin: HubOrigin): SignInFlow = SignInFlow(origin, hub = null, this).also { it.start() }
+
+    /**
+     * A redemption or a sign-in succeeded at [origin]: the hub is saved for the person, one person per hub on this
+     * device. Another person's session there is forgotten here first (`AppModel.adopt` on iOS).
+     */
+    internal suspend fun remember(origin: HubOrigin, signedIn: SignedIn) {
+        val old = savedHub(origin)
+        if (old != null && old.personId != null && old.personId != signedIn.person.id) env.forgetSession(old)
+        env.saveHub(origin, signedIn)
+    }
+
+    /**
+     * The hub at [origin], where [signedIn]'s person has just signed in and was [remember]ed, becomes the active one:
+     * every onboarding closes and its tabs load. A link's «Open services» opens [tab]; a sign-in follows the launch
+     * rule (the leftmost tab).
+     */
+    internal fun adopt(origin: HubOrigin, signedIn: SignedIn, tab: AppTab? = null) {
+        overlay = null
+        rootOnboarding.path.forEach(::stopFlow)
+        rootOnboarding.path.clear()
+        rootOnboarding.problem = null
+        hubSignIn?.cancel()
+        hubSignIn = null
+        watching?.cancel()
+        watching = null
+        val saved = SavedHub(
+            origin = origin.string,
+            name = signedIn.account.name,
+            personId = signedIn.person.id,
+            personName = signedIn.person.name,
+        )
+        active = ActiveHub(saved, env.connector, ::hubChanged)
+        if (tab != null) {
+            this.tab = tab
+        } else {
+            selected = AppTab.Services
+            landsOnLeftmost = true
+        }
+        start()
+    }
+
+    /**
+     * Signs out of a saved hub on this device before a link replaces its person: `POST /api/auth/logout` there, errors
+     * ignored, and its session forgotten here. The active hub shows its sign-in.
+     */
+    internal suspend fun signOut(hub: SavedHub) {
+        active?.takeIf { it.saved.origin == hub.origin }?.signedOut()
+        val origin = HubOrigin.parse(hub.origin)
+        try {
+            val verdict = origin?.let { env.access.check(it) }
+            if (verdict is DiscoveryVerdict.Ok) env.access.client(verdict.document, hub.personId)?.logout()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // As Swift's `try?`: the session is forgotten here all the same.
+        } finally {
+            // The hub already shows its sign-in: a flow left half-way still forgets the session, or the next launch
+            // would sign straight back in.
+            withContext(NonCancellable) { env.forgetSession(hub) }
+        }
+    }
+
     // Links (IA §3.1)
 
     /** The overlay's close button. */
     fun close(onboarding: Onboarding) {
-        if (overlay === onboarding) overlay = null
+        if (overlay === onboarding) {
+            onboarding.steps.forEach(::stopFlow)
+            overlay = null
+        }
+    }
+
+    /** Closes the onboarding a link's flow is in (the person said no, or the flow ended). */
+    fun closeFlow(flow: LinkFlow) {
+        listOfNotNull(overlay, rootOnboarding)
+            .filter { open -> open.steps.any { it is OnboardingStep.Link && it.flow === flow } }
+            .forEach { open -> open.steps.firstOrNull { it is OnboardingStep.Link && it.flow === flow }?.let(open::drop) }
     }
 
     /**
@@ -229,23 +328,41 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
                     else -> present(OnboardingStep.Paste(link.hub, link.kind))
                 }
             }
-            // Only O3 for now: T1.8 puts the flow behind it.
-            is HubLink.Join -> present(OnboardingStep.Link(link))
+            is HubLink.Join -> {
+                val flow = LinkFlow(link, this)
+                present(OnboardingStep.Link(flow))
+                flow.start()
+            }
         }
     }
 
-    private fun savedHub(origin: HubOrigin): SavedHub? = env.savedHubs().firstOrNull { it.origin == origin.string }
+    /** The saved hub at [origin], if any. */
+    internal fun savedHub(origin: HubOrigin): SavedHub? = env.savedHubs().firstOrNull { it.origin == origin.string }
+
+    /** A step that leaves the screen stops what its flow was doing. */
+    internal fun stopFlow(step: OnboardingStep) {
+        when (step) {
+            is OnboardingStep.Link -> step.flow.cancel()
+            is OnboardingStep.SignIn -> step.flow.cancel()
+            else -> Unit
+        }
+    }
 
     /** Shows a step: on the root onboarding when the app has no hub, else over the tabs. */
     private fun present(step: OnboardingStep) {
         if (active == null) {
             val root = rootOnboarding
             // A new link replaces the open link's step and the scanner; a paste screen stands alone.
-            if (step is OnboardingStep.Paste) root.path.clear()
+            if (step is OnboardingStep.Paste) {
+                root.path.forEach(::stopFlow)
+                root.path.clear()
+            }
+            root.path.filter { it is OnboardingStep.Link }.forEach(::stopFlow)
             root.path.removeAll { it is OnboardingStep.Link || it == OnboardingStep.Scanner }
             root.path += step
             root.problem = null
         } else {
+            overlay?.steps?.forEach(::stopFlow)
             overlay = Onboarding(this, step)
         }
     }
@@ -253,6 +370,7 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
     /** Shows O1a prefilled with [text]. */
     private fun presentAddress(text: String) {
         val target = if (active == null) rootOnboarding else Onboarding(this).also { overlay = it }
+        target.path.forEach(::stopFlow)
         target.path.clear()
         target.problem = null
         target.enterAddress(text)
@@ -261,14 +379,18 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
     /** Puts a note under O1's buttons, back on O1. */
     private fun noteOnWelcome(problem: InputProblem) {
         val target = if (active == null) rootOnboarding else Onboarding(this).also { overlay = it }
+        target.path.forEach(::stopFlow)
         target.path.clear()
         target.problem = problem
     }
 
     /** Switches to a hub saved here (the active one stays). */
     private fun activate(saved: SavedHub) {
+        overlay?.steps?.forEach(::stopFlow)
         overlay = null
         if (active?.saved?.origin == saved.origin) return
+        hubSignIn?.cancel()
+        hubSignIn = null
         watching?.cancel()
         watching = null
         selected = AppTab.Services

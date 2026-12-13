@@ -41,7 +41,10 @@ class LiveAppEnvironmentStoreTest {
         }
 
         assertEquals(
-            listOf(SavedHub(b.string, "Demo", personId = "per_d"), SavedHub(a.string, "Our family", personId = "per_a")),
+            listOf(
+                SavedHub(b.string, "Demo", personId = "per_d", personName = "Dana"),
+                SavedHub(a.string, "Our family", personId = "per_a", personName = "Alice"),
+            ),
             env.savedHubs(),
         )
         // A saved hub had a session here, not necessarily a key: only a key makes a hub known.

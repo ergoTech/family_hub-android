@@ -98,7 +98,7 @@ class OnboardingTest {
         compose.onNodeWithText("https://home.example.org").performScrollTo().performClick()
         compose.waitForIdle()
 
-        assertEquals(OnboardingStep.SignIn(known), model.rootOnboarding.path.last())
+        assertEquals(known, (model.rootOnboarding.path.last() as OnboardingStep.SignIn).origin)
     }
 
     @Test
@@ -115,7 +115,7 @@ class OnboardingTest {
         compose.onNodeWithText("https://home.example.org").performScrollTo().performClick()
         compose.waitForIdle()
 
-        assertEquals(OnboardingStep.SignIn(lost), model.rootOnboarding.path.last())
+        assertEquals(lost, (model.rootOnboarding.path.last() as OnboardingStep.SignIn).origin)
     }
 
     // O2: the scanner
@@ -447,7 +447,7 @@ class OnboardingTest {
         compose.onNodeWithText(text(R.string.ios_address_continue)).performClick()
         compose.waitForIdle()
 
-        assertEquals(OnboardingStep.SignIn(HubOrigin.parse("https://hub.example.org")!!), model.rootOnboarding.path.last())
+        assertEquals(HubOrigin.parse("https://hub.example.org")!!, (model.rootOnboarding.path.last() as OnboardingStep.SignIn).origin)
     }
 
     @Test
@@ -466,7 +466,7 @@ class OnboardingTest {
         compose.onNodeWithText(text(R.string.ios_address_continue)).performClick()
         compose.waitForIdle()
 
-        assertEquals(OnboardingStep.SignIn(HubOrigin.parse("https://hub.example.org")!!), model.rootOnboarding.path.last())
+        assertEquals(HubOrigin.parse("https://hub.example.org")!!, (model.rootOnboarding.path.last() as OnboardingStep.SignIn).origin)
     }
 
     @Test

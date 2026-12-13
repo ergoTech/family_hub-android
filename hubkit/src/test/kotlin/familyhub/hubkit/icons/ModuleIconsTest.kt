@@ -11,6 +11,9 @@ import familyhub.hubkit.models.ModuleStatus
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
+import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.WebAuthnOptions
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -37,6 +40,13 @@ class ModuleIconsTest {
         }
 
         override suspend fun discovery(): DiscoveryFetch = error("not used")
+        override suspend fun tokenInfo(token: String): TokenInfo = error("not used")
+        override suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions =
+            error("not used")
+        override suspend fun registerFinish(credential: ByteArray): SignedIn = error("not used")
+        override suspend fun loginBegin(): WebAuthnOptions = error("not used")
+        override suspend fun loginFinish(credential: ByteArray): SignedIn = error("not used")
+        override suspend fun logout() = error("not used")
         override suspend fun me(): Me = error("not used")
         override suspend fun account(): Account = error("not used")
         override suspend fun passkeys(): List<Passkey> = error("not used")

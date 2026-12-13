@@ -8,18 +8,45 @@ import familyhub.hubkit.models.ModuleStatus
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
+import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.WebAuthnOptions
 
 /**
  * Everything the app asks a hub, typed (`fh:ios/HubKit/Sources/HubKit/Client/HubAPI.swift`). [HubClient] implements
  * it over HTTP, `FakeHub` in memory, for debug builds, previews and tests. Every method throws [HubError] (or a
  * cancellation).
  *
- * Only discovery, `me`, the account, passkeys and sessions, and the family's modules and their icons exist yet; the
- * rest of the iOS interface (auth ceremonies, other writes, admin, pushes, tabs) joins with the tasks that need it.
+ * Only discovery, a link's redemption and the sign-in, `me`, the account, passkeys and sessions, and the family's
+ * modules and their icons exist yet; the rest of the iOS interface (step-up, other writes, admin, pushes, tabs) joins
+ * with the tasks that need it.
  */
 interface HubApi {
     /** `GET /.well-known/family-hub` of this hub. */
     suspend fun discovery(): DiscoveryFetch
+
+    // Auth (`gk:docs/NATIVE.md`, "One-time links" and "Getting a token")
+
+    /** `POST /api/auth/token`: what a one-time link is, before anything is redeemed. */
+    suspend fun tokenInfo(token: String): TokenInfo
+
+    /**
+     * `POST /api/auth/register/begin` with a link's token: the creation options. [name] and [accountName] are the
+     * invitee's and the new family's (the hub ignores them for `device` and `recovery`); null ones are left out.
+     */
+    suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions
+
+    /** `POST /api/auth/register/finish` with `"session_transport": "header"`: the client keeps the session. */
+    suspend fun registerFinish(credential: ByteArray): SignedIn
+
+    /** `POST /api/auth/login/begin`: discoverable request options. */
+    suspend fun loginBegin(): WebAuthnOptions
+
+    /** `POST /api/auth/login/finish` with `"session_transport": "header"`: the client keeps the session. */
+    suspend fun loginFinish(credential: ByteArray): SignedIn
+
+    /** `POST /api/auth/logout`; the session is forgotten on this device whatever the answer. */
+    suspend fun logout()
 
     /** `GET /api/me`. */
     suspend fun me(): Me

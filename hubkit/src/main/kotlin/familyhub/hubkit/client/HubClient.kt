@@ -275,11 +275,11 @@ class HubClient(
     // Auth
 
     /** `POST /api/auth/token`: what a link is. */
-    suspend fun tokenInfo(token: String): TokenInfo =
+    override suspend fun tokenInfo(token: String): TokenInfo =
         call(TokenInfo.serializer(), "POST", "/api/auth/token", body = obj("token" to token), authenticated = false)
 
     /** `POST /api/auth/register/begin` with a link's token. */
-    suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions =
+    override suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions =
         options(
             "/api/auth/register/begin",
             body = obj("token" to token, "name" to name, "account_name" to accountName),
@@ -287,13 +287,13 @@ class HubClient(
         )
 
     /** `POST /api/auth/register/finish` with the header transport; keeps the session. */
-    suspend fun registerFinish(credential: ByteArray): SignedIn = finishSignIn("/api/auth/register/finish", credential)
+    override suspend fun registerFinish(credential: ByteArray): SignedIn = finishSignIn("/api/auth/register/finish", credential)
 
     /** `POST /api/auth/login/begin`. */
-    suspend fun loginBegin(): WebAuthnOptions = options("/api/auth/login/begin", authenticated = false)
+    override suspend fun loginBegin(): WebAuthnOptions = options("/api/auth/login/begin", authenticated = false)
 
     /** `POST /api/auth/login/finish` with the header transport; keeps the session. */
-    suspend fun loginFinish(credential: ByteArray): SignedIn = finishSignIn("/api/auth/login/finish", credential)
+    override suspend fun loginFinish(credential: ByteArray): SignedIn = finishSignIn("/api/auth/login/finish", credential)
 
     private suspend fun finishSignIn(path: String, credential: ByteArray): SignedIn {
         val answer = send("POST", path, body = finishBody(credential, transport = "header", name = null), authenticated = false)
@@ -310,7 +310,7 @@ class HubClient(
         call(StepUp.serializer(), "POST", "/api/auth/stepup/finish", body = finishBody(credential, null, null))
 
     /** `POST /api/auth/logout`; the session is forgotten whatever the answer. */
-    suspend fun logout() {
+    override suspend fun logout() {
         try {
             if (currentSession() != null) perform("POST", "/api/auth/logout")
         } finally {

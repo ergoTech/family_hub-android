@@ -91,6 +91,12 @@ class ActiveHub(
         }
     }
 
+    /** This device's session here ended (it signed out before a link replaced its person): the sign-in (G5). */
+    fun signedOut() {
+        session = null
+        state = HubState.SignedOut(expired = false)
+    }
+
     /**
      * Reads the person, the module tabs and the badges again ([AppModel.shellStarted] calls it). A failed read keeps
      * what the tabs show.

@@ -1,14 +1,20 @@
 package familyhub.app.model
 
+import familyhub.hubkit.auth.AppAuthenticator
+import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.models.SignedIn
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * Everything the app takes from the outside world, so tests, previews and the fake launch swap it
  * (`fh:ios/FamilyHub/Model/AppEnvironment.swift`). [LiveAppEnvironment] is the real one; the debug build also has
  * `FakeAppEnvironment`, on `FakeHub`s.
  *
- * Only the part the shell needs exists yet: the saved hubs, the hubs this device holds a sign-in key for, and a way to
- * reach a hub ([ApiHubConnector], over a [HubAccess]). Pushes join it with the tasks that build them.
+ * Only the part the shell and the onboarding need exists yet: the saved hubs, the hubs this device holds a sign-in key
+ * for, a way to reach a hub ([ApiHubConnector], over a [HubAccess]), and the sign-in keys. Pushes join it with the tasks
+ * that build them.
  */
 interface AppEnvironment {
     /** The hubs saved on this device, the most recently used first (`SavedHubs`). */
@@ -30,6 +36,30 @@ interface AppEnvironment {
 
     /** Where hubs are reached (`HubConnector`). */
     val connector: HubConnector
+
+    /** Discovery and clients of any hub, saved or not: a link's flow and the sign-in reach hubs through it. */
+    val access: HubAccess
+
+    /**
+     * The app authenticator for a hub (`AppEnvironment.ceremony` on iOS): this device's sign-in keys, and the owner's
+     * prompt (strong biometrics or the screen lock) before every ceremony.
+     */
+    fun authenticator(relyingParty: RelyingParty): AppAuthenticator
+
+    /**
+     * Where the [authenticator]'s key work runs: making, signing with, keeping and dropping a key. The Keystore blocks
+     * its caller, so the live app runs it off the main thread; the default runs it where it is called.
+     */
+    val keyContext: CoroutineContext get() = EmptyCoroutineContext
+
+    /** Saves the hub at [origin] for the person who signed in there, replacing its record (`SavedHubs.save`). */
+    suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn)
+
+    /** Whether this device holds a session for the saved hub's person. Asks nobody. */
+    suspend fun hasSession(hub: SavedHub): Boolean
+
+    /** Forgets the saved hub's session on this device, without asking the hub. */
+    suspend fun forgetSession(hub: SavedHub)
 }
 
 /** Reaches a hub: discovery, then this device's session for the saved person. */
@@ -86,6 +116,8 @@ data class SavedHub(
     val name: String,
     /** The person signed in there, whose session the connector sends; null for a hub that keeps its own (fakes). */
     val personId: String? = null,
+    /** That person's name, as the hub said at the sign-in. */
+    val personName: String = "",
 )
 
 /** The signed-in person, as far as the shell needs it. */
