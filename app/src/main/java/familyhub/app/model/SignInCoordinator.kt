@@ -20,9 +20,13 @@ import kotlin.coroutines.EmptyCoroutineContext
  * Errors pass through as they come: [PasskeyException] from the ceremony (nothing was sent), [HubError] from the hub.
  *
  * A new key is pending until the hub's answer. A finish that succeeded keeps it ([AppAuthenticator.commit], which drops
- * the person's older keys for the hub); a refusal (a 4xx answer: the hub did not take it) deletes it
- * ([AppAuthenticator.discard]); no answer, a 5xx or a malformed answer leave it pending, and the next sign-in prefers
- * it.
+ * the person's older keys for the hub). A refused registration (a 4xx answer to `register/finish`: the hub did not take
+ * it) deletes it ([AppAuthenticator.discard]). A sign-in deletes it only on `invalid` ([isUnknownKey]). No answer, a 5xx or a malformed answer leave it pending, and the next sign-in
+ * prefers it.
+ *
+ * Unlike iOS, which deletes a pending key on any 4xx of `login/finish`: a `429`, `access_ended` or `not_found` there says
+ * nothing about the key. The hub may hold it: a recovery the hub took, whose answer never arrived, left the pending key
+ * the only one the hub knows. Deleting it on a `429` would lock this device out.
  *
  * The key work (the ceremony, commit, discard) runs in the given `keys` context ([AppEnvironment.keyContext]); the hub's
  * calls run where the caller is.
@@ -43,7 +47,7 @@ object SignInCoordinator {
     ): SignedIn {
         val options = api.registerBegin(token, name, accountName)
         val registration = withContext(keys) { authenticator.register(options, reason) }
-        return finish(authenticator, registration.key, keys) { api.registerFinish(registration.credential) }
+        return finish(authenticator, registration.key, keys, ::isRefusal) { api.registerFinish(registration.credential) }
     }
 
     /**
@@ -64,7 +68,7 @@ object SignInCoordinator {
             val options = api.loginBegin()
             val assertion = withContext(keys) { authenticator.assert(options, key = null, reason = reason) }
             try {
-                return finish(authenticator, assertion.key, keys) { api.loginFinish(assertion.credential) }
+                return finish(authenticator, assertion.key, keys, ::isUnknownKey) { api.loginFinish(assertion.credential) }
             } catch (e: HubError) {
                 if (e.code != HubErrorCode.Invalid || !assertion.key.isPending || retried) throw e
                 retried = true
@@ -72,17 +76,18 @@ object SignInCoordinator {
         }
     }
 
-    /** Runs a finish and settles the key by its outcome. */
+    /** Runs a finish and settles the key by its outcome: kept on success, deleted when [refused] says the hub refused it. */
     private suspend fun <T> finish(
         authenticator: AppAuthenticator,
         key: AppKey,
         keys: CoroutineContext,
+        refused: (HubError) -> Boolean,
         call: suspend () -> T,
     ): T {
         val value = try {
             call()
         } catch (e: HubError) {
-            if (isRefusal(e)) withContext(keys) { settle(authenticator, key, accepted = false) }
+            if (refused(e)) withContext(keys) { settle(authenticator, key, accepted = false) }
             throw e
         }
         withContext(keys) { settle(authenticator, key, accepted = true) }
@@ -103,4 +108,12 @@ object SignInCoordinator {
      * refusals: the hub may have taken it.
      */
     fun isRefusal(error: HubError): Boolean = error.status in 400..499
+
+    /**
+     * Whether a `login/finish` answer deletes the pending key: only `invalid`. `gk:docs/NATIVE.md` v0.9.0 ("Errors") does
+     * not say which code a credential the hub does not hold gets; `invalid` is the one iOS expects for it
+     * (`SignInCoordinator.swift`) and its client action for a ceremony is "start it again". The contract also answers
+     * `invalid` for a bad `session_transport`, a client bug; then the key is deleted too. Every other answer keeps it.
+     */
+    fun isUnknownKey(error: HubError): Boolean = error.code == HubErrorCode.Invalid
 }
