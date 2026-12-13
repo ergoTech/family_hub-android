@@ -98,16 +98,17 @@ private fun StepView(model: AppModel, onboarding: Onboarding, step: OnboardingSt
 /** O1: the welcome screen. */
 @Composable
 private fun Welcome(model: AppModel, onboarding: Onboarding) {
-    // Hubs this device holds a key for and has not saved (`knownHubs`).
+    // Hubs this device holds a key for and has not saved (`knownHubs`), and those whose key is lost.
     val known = remember(model) {
         val saved = model.env.savedHubs().map { it.origin }.toSet()
         model.env.knownHubs().filter { it.string !in saved }
     }
+    val lost = remember(model, known) { if (known.isEmpty()) emptySet() else model.env.lostKeyHubs() }
     OnboardingPage(
         content = {
             HaloIcon(size = 88.dp, icon = R.drawable.ic_hub)
             OnboardingHeading(title = stringResource(R.string.app_name), text = stringResource(R.string.ios_welcome_text))
-            if (known.isNotEmpty()) KnownHubs(known, onboarding)
+            if (known.isNotEmpty()) KnownHubs(known, lost, onboarding)
         },
         buttons = {
             onboarding.problem?.let { ProblemText(it) }
@@ -135,9 +136,12 @@ private fun Welcome(model: AppModel, onboarding: Onboarding) {
     )
 }
 
-/** «Your hubs»: one row per hub whose key this device holds. */
+/**
+ * «Your hubs»: one row per hub whose key this device holds. A hub whose every key is [lost] says so on its row
+ * (Android only: the screen lock was removed); its row still opens the sign-in, which tells how to connect again.
+ */
 @Composable
-private fun KnownHubs(known: List<HubOrigin>, onboarding: Onboarding) {
+private fun KnownHubs(known: List<HubOrigin>, lost: Set<HubOrigin>, onboarding: Onboarding) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(R.string.ios_welcome_found).uppercase(),
@@ -150,6 +154,7 @@ private fun KnownHubs(known: List<HubOrigin>, onboarding: Onboarding) {
             HubRow(
                 name = origin.host,
                 origin = origin.string,
+                problem = if (origin in lost) stringResource(R.string.android_key_lost) else null,
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .background(FamilyHubTheme.colors.surface1)

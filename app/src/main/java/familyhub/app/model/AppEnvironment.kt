@@ -7,20 +7,26 @@ import familyhub.hubkit.client.HubOrigin
  * (`fh:ios/FamilyHub/Model/AppEnvironment.swift`). [LiveAppEnvironment] is the real one; the debug build also has
  * `FakeAppEnvironment`, on `FakeHub`s.
  *
- * Only the part the shell needs exists yet: the saved hubs and a way to reach a hub ([ApiHubConnector], over a
- * [HubAccess]). Keys and pushes join it with the tasks that build them.
+ * Only the part the shell needs exists yet: the saved hubs, the hubs this device holds a sign-in key for, and a way to
+ * reach a hub ([ApiHubConnector], over a [HubAccess]). Pushes join it with the tasks that build them.
  */
 interface AppEnvironment {
     /** The hubs saved on this device, the most recently used first (`SavedHubs`). */
     fun savedHubs(): List<SavedHub>
 
     /**
-     * Hubs this device holds a sign-in key for, saved or not: O1's «Your hubs» lists those that are not saved
-     * (`knownHubs`). On iOS they come from the iCloud Keychain; here they will come from the Keystore's keys. Until
-     * then the live environment answers its saved hubs: see [LiveAppEnvironment.knownHubs] before reading it as "has a
-     * key".
+     * Hubs this device holds a sign-in key for, saved or not, newest key first: O1's «Your hubs» lists those that are
+     * not saved (`knownHubs`). On iOS they come from the iCloud Keychain; here from the Keystore's keys
+     * (`KeystoreAppKeyStore`), lost ones included ([lostKeyHubs]).
      */
     fun knownHubs(): List<HubOrigin>
+
+    /**
+     * The [knownHubs] whose every key is lost: the Keystore invalidated or deleted them when the screen lock was
+     * removed. O1 says so on their row instead of offering a sign-in that cannot work. Android only (iOS's keys are
+     * not tied to the screen lock). Asks nobody; reads the Keystore.
+     */
+    fun lostKeyHubs(): Set<HubOrigin> = emptySet()
 
     /** Where hubs are reached (`HubConnector`). */
     val connector: HubConnector

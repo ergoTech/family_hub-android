@@ -4,4 +4,7 @@
 <resources>
     <!-- Button: pastes the link copied on a hub's page or in a message; reads the clipboard only when tapped. Short. -->
     <string name="android_paste">Вставити</string>
+    <!-- O1 «Your hubs», under a hub whose every sign-in key is lost: the Keystore invalidates such keys when the screen
+         lock is removed. The person connects the phone again with a device link. -->
+    <string name="android_key_lost">Ключ допуску на цьому телефоні втрачено: блокування екрана зняли. Підключіть цей телефон знову.</string>
 </resources>

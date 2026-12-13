@@ -14,9 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -96,6 +99,23 @@ class OnboardingTest {
         compose.waitForIdle()
 
         assertEquals(OnboardingStep.SignIn(known), model.rootOnboarding.path.last())
+    }
+
+    @Test
+    fun aHubWhoseKeyIsLostSaysSoAndStillOpensItsSignIn() {
+        val lost = HubOrigin.parse("https://home.example.org")!!
+        val fine = HubOrigin.parse("https://demo.example.net")!!
+        val env = FakeAppEnvironment(listOf(FakeHub(Scenario.SignedOut)), known = listOf(lost, fine), lost = setOf(lost))
+        val model = AppModel(env, scope)
+        compose.setContent { FamilyHubTheme(darkTheme = false) { AppRoot(model, camera) } }
+
+        // One note, under the lost hub's row only.
+        compose.onAllNodesWithText(text(R.string.android_key_lost)).assertCountEquals(1)
+        compose.onNodeWithText(text(R.string.android_key_lost)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("https://home.example.org").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(OnboardingStep.SignIn(lost), model.rootOnboarding.path.last())
     }
 
     // O2: the scanner

@@ -192,9 +192,12 @@ untracked-файлів — дописав код після ревью, апру
   (test fixture `TestHub` у `hubkit/src/testFixtures/`: сертифікат на `hub.example.org` генерує `keytool` з JDK тесту,
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
 - `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
-  тести `:hubkit-android` на емуляторі (зараз `IdnOnDeviceTest`: IDN хостів на ICU пристрою). Перевірено
-  на AVD `api30_floor` і `medium_phone`. Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
+  тести `:hubkit-android` на емуляторі: `IdnOnDeviceTest` (IDN хостів на ICU пристрою) і
+  `KeystoreAppKeyStoreTest` (ключ входу в Keystore, справжній BiometricPrompt, commit, discard, втрата ключа).
+  Перевірено на AVD `api30_floor` і `medium_phone`. Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
   ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
+  `KeystoreAppKeyStoreTest` сам ставить PIN `1357` (`cmd lock_settings`), вводить його в промпт через
+  `input text` і знімає наприкінці: емулятор мусить бути без власного блокування екрана, не телефон.
 - `./gradlew :vectors:test --tests 'familyhub.vectors.sealed.SealedVectorTest.writeTheKotlinVector'
   -PkotlinVectorOut=vectors/sealed/kotlin-vector.json` — запечатати свіжий `kotlin-vector.json` (шлях — від кореня
   репо). Без `-PkotlinVectorOut` цей тест пропускається. Копії векторів у `vectors/sealed/` і їхні SHA-256 —
