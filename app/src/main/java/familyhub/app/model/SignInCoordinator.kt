@@ -8,9 +8,16 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.models.WebAuthnOptions
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+
+/**
+ * Asks which person signs in when this device holds keys of several people for one hub; null: cancelled
+ * (`AccountChooser` of `fh:ios/FamilyHub/Model/Ceremonies.swift`).
+ */
+typealias AccountChooser = suspend (List<AppKey>) -> AppKey?
 
 /**
  * The glue between a hub's auth routes and the device owner's prompt (IA O4–O8, G5): begin, the ceremony, finish, and
@@ -51,22 +58,24 @@ object SignInCoordinator {
     }
 
     /**
-     * Signs in (O7): `login/begin` (discoverable), the ceremony, `login/finish`. When the hub refuses a pending key with
-     * `invalid` (its registration's answer was lost and the hub never took it), the key is discarded and the sign-in
-     * runs once more with the older key.
+     * Signs in (O7, and the one-prompt sign-in again of G5): `login/begin` (discoverable), the ceremony, `login/finish`.
+     * When the hub refuses a pending key with `invalid` (its registration's answer was lost and the hub never took it),
+     * the key is discarded and the sign-in runs once more with the older key.
      *
-     * Keys of several people for the hub end in [PasskeyError.ACCOUNT_CHOICE_REQUIRED]: the account chooser is T1.9's.
+     * Keys of several people for the hub: [chooser] asks which person, before the prompt
+     * (`AppKeyCeremony.assert` of `fh:ios/FamilyHub/Model/Ceremonies.swift`).
      */
     suspend fun signIn(
         api: HubApi,
         authenticator: AppAuthenticator,
         reason: String,
         keys: CoroutineContext = EmptyCoroutineContext,
+        chooser: AccountChooser = { null },
     ): SignedIn {
         var retried = false
         while (true) {
             val options = api.loginBegin()
-            val assertion = withContext(keys) { authenticator.assert(options, key = null, reason = reason) }
+            val assertion = assert(authenticator, options, reason, keys, chooser)
             try {
                 return finish(authenticator, assertion.key, keys, ::isUnknownKey) { api.loginFinish(assertion.credential) }
             } catch (e: HubError) {
@@ -74,6 +83,46 @@ object SignInCoordinator {
                 retried = true
             }
         }
+    }
+
+    /**
+     * Steps up (G7): `stepup/begin` (its `allowCredentials` lists the person's keys), the ceremony, `stepup/finish`
+     * (`gk:docs/NATIVE.md` v0.9.0, "What a native client must handle"). The session and its token stay.
+     *
+     * A step-up never deletes a key: its options list only keys the hub holds, so a refusal says nothing about the key.
+     * A pending key the hub listed is one it took, and the finish's success keeps it.
+     */
+    suspend fun stepUp(
+        api: HubApi,
+        authenticator: AppAuthenticator,
+        reason: String,
+        keys: CoroutineContext = EmptyCoroutineContext,
+        chooser: AccountChooser = { null },
+    ) {
+        val options = api.stepUpBegin()
+        val assertion = assert(authenticator, options, reason, keys, chooser)
+        finish(authenticator, assertion.key, keys, refused = { false }) { api.stepUpFinish(assertion.credential) }
+    }
+
+    /**
+     * The assertion of [options]. Keys of several people that fit ([PasskeyError.ACCOUNT_CHOICE_REQUIRED]): [chooser]
+     * picks one of them, on the caller's thread and before the prompt; no choice is [PasskeyError.CANCELLED].
+     */
+    private suspend fun assert(
+        authenticator: AppAuthenticator,
+        options: WebAuthnOptions,
+        reason: String,
+        keys: CoroutineContext,
+        chooser: AccountChooser,
+    ): AppAuthenticator.Assertion {
+        try {
+            return withContext(keys) { authenticator.assert(options, key = null, reason = reason) }
+        } catch (e: PasskeyException) {
+            if (e.error != PasskeyError.ACCOUNT_CHOICE_REQUIRED) throw e
+        }
+        val candidates = withContext(keys) { authenticator.signInCandidates(options) }
+        val key = chooser(candidates) ?: throw PasskeyException(PasskeyError.CANCELLED)
+        return withContext(keys) { authenticator.assert(options, key = key, reason = reason) }
     }
 
     /** Runs a finish and settles the key by its outcome: kept on success, deleted when [refused] says the hub refused it. */

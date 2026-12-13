@@ -9,6 +9,7 @@ import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 
@@ -17,8 +18,8 @@ import familyhub.hubkit.models.WebAuthnOptions
  * it over HTTP, `FakeHub` in memory, for debug builds, previews and tests. Every method throws [HubError] (or a
  * cancellation).
  *
- * Only discovery, a link's redemption and the sign-in, `me`, the account, passkeys and sessions, and the family's
- * modules and their icons exist yet; the rest of the iOS interface (step-up, other writes, admin, pushes, tabs) joins
+ * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, passkeys and sessions, and the
+ * family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
  * with the tasks that need it.
  */
 interface HubApi {
@@ -44,6 +45,12 @@ interface HubApi {
 
     /** `POST /api/auth/login/finish` with `"session_transport": "header"`: the client keeps the session. */
     suspend fun loginFinish(credential: ByteArray): SignedIn
+
+    /** `POST /api/auth/stepup/begin`: request options whose `allowCredentials` lists the person's passkeys. */
+    suspend fun stepUpBegin(): WebAuthnOptions
+
+    /** `POST /api/auth/stepup/finish`: the step-up holds until the answer's time; the session and its token stay. */
+    suspend fun stepUpFinish(credential: ByteArray): StepUp
 
     /** `POST /api/auth/logout`; the session is forgotten on this device whatever the answer. */
     suspend fun logout()

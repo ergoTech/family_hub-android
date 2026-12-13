@@ -51,6 +51,8 @@ class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<H
     override suspend fun forgetSession(hub: SavedHub) {
         hubs.firstOrNull { it.saved.origin == hub.origin }?.signedIn = false
     }
+
+    override fun text(id: Int, vararg args: Any): String = "#$id${args.toList()}"
 }
 
 /**

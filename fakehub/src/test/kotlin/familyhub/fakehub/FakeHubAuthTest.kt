@@ -179,6 +179,39 @@ class FakeHubAuthTest {
     }
 
     @Test
+    fun aStepUpListsOnlyTheViewersKeysAndGrantsAFreshStepUp() = runBlocking {
+        // A key of Bob's, then Alice's: Alice is the viewer.
+        register(hub.issueDeviceLink("per_bob"))
+        register(hub.issueDeviceLink("per_alice"))
+        hub.expireStepUp()
+        assertNull(hub.me().stepUpUntil)
+
+        val options = hub.stepUpBegin()
+        // The authenticator signs with a listed key only: Alice's, without asking whose.
+        val assertion = authenticator.assert(options, reason = "Confirm")
+        assertEquals("Алиса", assertion.key.userName)
+        val stepUp = hub.stepUpFinish(assertion.credential)
+
+        assertEquals(stepUp.stepUpUntil, hub.me().stepUpUntil)
+    }
+
+    @Test
+    fun aStepUpWithAnotherPersonsKeyOrWithoutASessionIsRefused() = runBlocking {
+        register(hub.issueDeviceLink("per_bob"))
+        val bobs = authenticator.assert(hub.stepUpBegin(), reason = "Confirm").credential
+        register(hub.issueDeviceLink("per_alice"))
+        hub.expireStepUp()
+
+        assertEquals(HubErrorCode.Invalid, failure { hub.stepUpFinish(bobs) }.code)
+        assertNull(hub.me().stepUpUntil)
+
+        hub.logout()
+        val error = failure { hub.stepUpBegin() }
+        assertEquals(HubErrorCode.NoSession, error.code)
+        assertEquals(401, error.status)
+    }
+
+    @Test
     fun anUnknownTokenIsDead() {
         val error = failure { hub.tokenInfo("x".repeat(43)) }
         assertEquals(HubErrorCode.NotFound, error.code)

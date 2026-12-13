@@ -136,6 +136,8 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
             }
         }
     }
+
+    override fun text(id: Int, vararg args: Any): String = context.getString(id, *args)
 }
 
 /** The shell's part of a saved hub's record. */

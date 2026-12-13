@@ -152,7 +152,7 @@ class SignInFlow internal constructor(
     private suspend fun signIn(api: HubApi, document: DiscoveryDocument, reason: String) {
         try {
             val authenticator = model.env.authenticator(RelyingParty.of(document))
-            val signedIn = SignInCoordinator.signIn(api, authenticator, reason, model.env.keyContext)
+            val signedIn = SignInCoordinator.signIn(api, authenticator, reason, model.env.keyContext, model::chooseAccount)
             footnote = Footnote.Normal
             model.remember(origin, signedIn)
             model.adopt(origin, signedIn)

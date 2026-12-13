@@ -12,6 +12,7 @@ import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 import kotlinx.coroutines.runBlocking
@@ -46,6 +47,8 @@ class ModuleIconsTest {
         override suspend fun registerFinish(credential: ByteArray): SignedIn = error("not used")
         override suspend fun loginBegin(): WebAuthnOptions = error("not used")
         override suspend fun loginFinish(credential: ByteArray): SignedIn = error("not used")
+        override suspend fun stepUpBegin(): WebAuthnOptions = error("not used")
+        override suspend fun stepUpFinish(credential: ByteArray): StepUp = error("not used")
         override suspend fun logout() = error("not used")
         override suspend fun me(): Me = error("not used")
         override suspend fun account(): Account = error("not used")
