@@ -15,6 +15,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -32,6 +35,25 @@ class AppViewModel(appLaunch: AppLaunch) : ViewModel() {
         val started = model.start()
         // The debug launch's `screen`: after the hub has answered, so the app's own launch rule does not undo it.
         appLaunch.tab?.let { tab -> viewModelScope.launch { started.join(); model.tab = tab } }
+        appLaunch.afterStart?.let { run -> viewModelScope.launch { run(model) } }
+    }
+
+    /** The app's own foreground and background: the process's, not an activity's (a rotation changes no state of it). */
+    private val foreground = object : DefaultLifecycleObserver {
+        override fun onStart(owner: LifecycleOwner) {
+            model.appStarted()
+        }
+
+        override fun onStop(owner: LifecycleOwner) = model.appStopped()
+    }
+
+    init {
+        ProcessLifecycleOwner.get().lifecycle.addObserver(foreground)
+    }
+
+    override fun onCleared() {
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(foreground)
+        model.env.network.stop()
     }
 }
 

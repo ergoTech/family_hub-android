@@ -16,9 +16,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,9 +36,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import familyhub.app.R
 import familyhub.app.model.LinkProblem
+import familyhub.app.model.RetrySchedule
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.LocalNetworkMonitor
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.models.InviteKind
@@ -44,8 +54,8 @@ import kotlinx.coroutines.delay
  * `fh:ios/FamilyHub/UI/Onboarding/LinkFlowView.swift:248-398` (family-hub v1.11.0), without app connect's problems.
  *
  * The "hub offline" screen also tries again by itself, 2, 5 and 10 s after it appeared, then every 30 s
- * (`RetrySchedule`); the network's return and the app's return to the front restarting the schedule come with the
- * connection banner (T2.1).
+ * ([RetrySchedule], which the connection banner's loop uses too: [familyhub.app.model.HubConnection]). The network's
+ * return and the app's return to the front start it over with an immediate try.
  *
  * @param retry tries again; null hides «Retry».
  * @param retryEnabled false while a `429`'s wait lasts.
@@ -62,16 +72,55 @@ fun HubProblemView(
     val context = LocalContext.current
     val tryAgain by rememberUpdatedState(retry)
     // Keyed on being offline, not on the problem: each failed quiet retry brings a new `Offline`, and the schedule
-    // must go on (2, 5, 10, then every 30 seconds) instead of starting over.
+    // must go on (2, 5, 10, then every 30 seconds) instead of starting over. [restarts] starts it over on purpose.
     val offline = problem is LinkProblem.Offline
-    LaunchedEffect(offline) {
+    val dead = problem is LinkProblem.Verdict
+    var restarts by remember { mutableIntStateOf(0) }
+    var retryAtOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(offline, restarts) {
         if (!offline) return@LaunchedEffect
         var attempt = 0
+        var waits = !retryAtOnce
+        retryAtOnce = false
         while (true) {
-            delay(RETRY_DELAYS_MS.getOrElse(attempt) { RETRY_STEADY_MS })
-            attempt += 1
+            if (waits) {
+                delay(RetrySchedule.delay(attempt))
+                attempt += 1
+            }
+            waits = true
             tryAgain?.invoke() ?: return@LaunchedEffect
         }
+    }
+    // The network's return and the app's return to the front: try at once, then go on with the schedule
+    // (`LinkFlowView.swift:286-297`). A hub that was too old may have been updated while the app was away (IA §8.2).
+    val restartAtOnce by rememberUpdatedState {
+        if (offline) {
+            retryAtOnce = true
+            restarts += 1
+        }
+    }
+    val cameBackToFront by rememberUpdatedState {
+        if (offline) restartAtOnce() else if (dead) tryAgain?.invoke()
+    }
+    val online = LocalNetworkMonitor.current?.isOnline ?: true
+    var wasOnline by remember { mutableStateOf(online) }
+    LaunchedEffect(online) {
+        if (online && !wasOnline) restartAtOnce()
+        wasOnline = online
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        var stopped = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                stopped = true
+            } else if (event == Lifecycle.Event.ON_START && stopped) {
+                stopped = false
+                cameBackToFront()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -204,7 +253,3 @@ fun errorText(code: HubErrorCode): String = stringResource(
         else -> R.string.error_generic
     },
 )
-
-/** The retry schedule of the "hub offline" screen (`RetrySchedule` of `HubConnection.swift`). */
-private val RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L)
-private const val RETRY_STEADY_MS = 30_000L

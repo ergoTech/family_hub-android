@@ -70,6 +70,9 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
         emptySet()
     }
 
+    /** The system's network, followed for as long as the app's state lives ([AppViewModel][familyhub.app.AppViewModel] stops it). */
+    override val network: NetworkMonitor = liveNetworkMonitor(this.context)
+
     override val access: HubAccess = LiveHubAccess(
         identity = AndroidClient.identity(BuildConfig.VERSION_NAME),
         sessions = sessions,

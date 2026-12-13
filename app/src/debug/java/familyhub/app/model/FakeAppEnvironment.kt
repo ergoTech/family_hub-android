@@ -55,6 +55,9 @@ class FakeAppEnvironment(
         SavedHub(origin = hub.origin, name = family, personId = hub.viewerId(), personName = hub.viewerName().orEmpty())
     }
 
+    /** The fake device's network: online until a test or `fakeBreak offline` says otherwise. */
+    override val network: NetworkMonitor = NetworkMonitor()
+
     override val access: HubAccess = DirectHubAccess { origin -> hub(origin) }
 
     override val connector: HubConnector = ApiHubConnector(access = access, language = language)

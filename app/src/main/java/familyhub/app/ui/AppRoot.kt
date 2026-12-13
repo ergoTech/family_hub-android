@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -51,6 +52,11 @@ import familyhub.app.ui.shell.Shell
  */
 @Composable
 fun AppRoot(model: AppModel, camera: QrCamera = CameraXQrCamera) {
+    CompositionLocalProvider(LocalNetworkMonitor provides model.env.network) { AppRootContent(model, camera) }
+}
+
+@Composable
+private fun AppRootContent(model: AppModel, camera: QrCamera) {
     val hub = model.active
     if (hub == null) {
         OnboardingStack(model, model.rootOnboarding, camera)
