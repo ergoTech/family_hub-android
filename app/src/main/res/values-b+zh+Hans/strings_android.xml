@@ -4,4 +4,7 @@
 <resources>
     <!-- Button: pastes the link copied on a hub's page or in a message; reads the clipboard only when tapped. Short. -->
     <string name="android_paste">粘贴</string>
+    <!-- O1 «Your hubs», under a hub whose every sign-in key is lost: the Keystore invalidates such keys when the screen
+         lock is removed. The person connects the phone again with a device link. -->
+    <string name="android_key_lost">移除屏幕锁定后，此手机上的通行密钥已丢失。请重新连接此手机。</string>
 </resources>

@@ -45,6 +45,14 @@ class OnboardingScreenshotTest {
         capture("onboarding_welcome_hubs_light", darkTheme = false, known = listOf("https://home.example.org"))
 
     @Test
+    fun welcomeWithALostKeyLight() = capture(
+        "onboarding_welcome_key_lost_light",
+        darkTheme = false,
+        known = listOf("https://home.example.org"),
+        lost = setOf("https://home.example.org"),
+    )
+
+    @Test
     fun linkedAddressLight() = capture("onboarding_address_linked_light", darkTheme = false) { model ->
         model.openAppLink("familyhub://open?hub=https://hub.example.org&kind=connect")
     }
@@ -54,8 +62,18 @@ class OnboardingScreenshotTest {
         model.openAppLink("familyhub://open?hub=https://hub.example.org&kind=device")
     }
 
-    private fun capture(name: String, darkTheme: Boolean, known: List<String> = emptyList(), open: (AppModel) -> Unit = {}) {
-        val env = FakeAppEnvironment(listOf(FakeHub(Scenario.SignedOut)), known = known.map { HubOrigin.parse(it)!! })
+    private fun capture(
+        name: String,
+        darkTheme: Boolean,
+        known: List<String> = emptyList(),
+        lost: Set<String> = emptySet(),
+        open: (AppModel) -> Unit = {},
+    ) {
+        val env = FakeAppEnvironment(
+            listOf(FakeHub(Scenario.SignedOut)),
+            known = known.map { HubOrigin.parse(it)!! },
+            lost = lost.map { HubOrigin.parse(it)!! }.toSet(),
+        )
         val model = AppModel(env, scope)
         open(model)
         shadowOf(Looper.getMainLooper()).idle()

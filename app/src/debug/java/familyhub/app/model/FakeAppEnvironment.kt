@@ -15,11 +15,15 @@ class FakeAppEnvironment(
     val hubs: List<FakeHub>,
     /** The hubs this fake device holds a key for (`knownHubs`). */
     private val known: List<HubOrigin> = emptyList(),
+    /** Those of [known] whose key is lost (`lostKeyHubs`). */
+    private val lost: Set<HubOrigin> = emptySet(),
     language: () -> String = { Locale.getDefault().toLanguageTag() },
 ) : AppEnvironment {
     constructor(vararg hubs: FakeHub) : this(hubs.toList())
 
     override fun knownHubs(): List<HubOrigin> = known
+
+    override fun lostKeyHubs(): Set<HubOrigin> = lost
 
     override fun savedHubs(): List<SavedHub> = hubs.mapNotNull { hub ->
         hub.viewerFamilyName()?.let { SavedHub(origin = hub.origin, name = it) }

@@ -188,7 +188,7 @@ fun HubAddressLine(origin: String, modifier: Modifier = Modifier) {
 
 /** A hub as a row: its icon, its name, its address (`HubRow`). */
 @Composable
-fun HubRow(name: String, origin: String, modifier: Modifier = Modifier) {
+fun HubRow(name: String, origin: String, modifier: Modifier = Modifier, problem: String? = null) {
     Row(modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(32.dp).clip(RoundedCornerShape(7.dp)).background(FamilyHubTheme.colors.accentFill),
@@ -205,6 +205,14 @@ fun HubRow(name: String, origin: String, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
+            problem?.let {
+                Text(
+                    it,
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }

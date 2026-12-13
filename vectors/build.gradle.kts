@@ -21,6 +21,8 @@ dependencies {
     testImplementation(project(":hubkit"))
     testImplementation(testFixtures(project(":hubkit")))
     testImplementation(libs.junit)
+    // AppAuthenticator's ceremonies suspend on the prompt.
+    testImplementation(libs.kotlinx.coroutines.core)
 }
 
 tasks.test {

@@ -4,7 +4,11 @@ import android.content.Context
 import familyhub.app.BuildConfig
 import familyhub.hubkit.android.AndroidClient
 import familyhub.hubkit.android.DataStoreSavedHubs
+import familyhub.hubkit.android.KeystoreAppKeyStore
 import familyhub.hubkit.android.KeystoreSessionStore
+import familyhub.hubkit.auth.AppAuthenticator
+import familyhub.hubkit.auth.AppKeyStore
+import familyhub.hubkit.auth.PasskeyException
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.client.SavedHubs
 import familyhub.hubkit.client.SessionStore
@@ -14,8 +18,8 @@ import familyhub.hubkit.client.SavedHub as StoredHub
 
 /**
  * The real environment (`AppEnvironment.live()` on iOS): the saved hubs in DataStore, the sessions in files sealed by a
- * Keystore key, and the hubs over HTTPS ([LiveHubAccess]: discovery, then a client for the document with the saved
- * person's session).
+ * Keystore key, the sign-in keys in the Keystore, and the hubs over HTTPS ([LiveHubAccess]: discovery, then a client
+ * for the document with the saved person's session).
  *
  * Nothing saves a hub yet (the sign-in screens will), so the app starts on the onboarding (O1).
  */
@@ -34,16 +38,27 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
      */
     override fun savedHubs(): List<SavedHub> = runBlocking { hubs.all() }.map { it.forShell() }
 
+    /** The app authenticator's keys (`KeychainAppKeyStore` on iOS): P-256 in the Keystore, records in files. */
+    val appKeys: AppKeyStore = KeystoreAppKeyStore(this.context)
+
     /**
-     * The saved hubs' origins, the most recently used first: a hub saved here had a sign-in on this device. O1 lists
-     * only the known hubs that are not saved (as iOS does), so these alone add no row there; the Keystore's sign-in
-     * keys (T1.5) will add the hubs whose record is gone.
-     *
-     * Not "this device holds an app key for the hub" yet: a hub saved through a device link or App Connect has a
-     * session and no key. Until T1.5 replaces this with the Keystore's keys, the sign-in flow must not read it as iOS's
-     * `hasKey` (`Onboarding.swift`, «Войти» against «Войти через сайт хаба»).
+     * The hubs this device holds a sign-in key for, newest key first (no prompt: the store is only read). A store that
+     * cannot be read lists none, as on iOS.
      */
-    override fun knownHubs(): List<HubOrigin> = runBlocking { hubs.all() }.map { it.origin }
+    override fun knownHubs(): List<HubOrigin> = try {
+        AppAuthenticator.allKeys(appKeys).map { it.origin }.distinct()
+    } catch (_: PasskeyException) {
+        emptyList()
+    }
+
+    /** The known hubs none of whose keys can still sign. */
+    override fun lostKeyHubs(): Set<HubOrigin> = try {
+        appKeys.allKeys().groupBy { it.origin }
+            .filterValues { keys -> keys.all(appKeys::isLost) }
+            .keys
+    } catch (_: PasskeyException) {
+        emptySet()
+    }
 
     override val connector: HubConnector = ApiHubConnector(
         access = LiveHubAccess(
