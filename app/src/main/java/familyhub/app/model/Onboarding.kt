@@ -24,16 +24,20 @@ sealed interface OnboardingStep {
     data class Paste(val hub: HubOrigin, val kind: HubLink.Kind?) : OnboardingStep
 
     /**
-     * O3–O6, the one-time link's flow. The flow itself is T1.8's: until then this is the point the parsed link leads
-     * to. The step holds the link, token included, in memory only: it is never logged, saved or put in a state bundle.
+     * O3–O6, the one-time link's flow. Its link, token included, is in memory only: it is never logged, saved or put
+     * in a state bundle.
      */
-    class Link(val link: HubLink.Join) : OnboardingStep
+    class Link(val flow: LinkFlow) : OnboardingStep {
+        val link: HubLink.Join get() = flow.link
+    }
 
     /** O9: a setup link, which only the hub's website handles. The URL carries a token: it is never logged or kept. */
     class WebOnly(val url: String) : OnboardingStep
 
-    /** O7: sign in to a hub. The screen is T1.8's. */
-    data class SignIn(val origin: HubOrigin) : OnboardingStep
+    /** O7: sign in to a hub. */
+    class SignIn(val flow: SignInFlow) : OnboardingStep {
+        val origin: HubOrigin get() = flow.origin
+    }
 }
 
 /** Why a typed, pasted or scanned text was not taken; the screens give each its words. */
@@ -74,8 +78,8 @@ class Onboarding internal constructor(private val model: AppModel, val root: Onb
     /** O1a, «Your hubs»: O7 for a hub. */
     fun signIn(to: HubOrigin) {
         // A second tap during the transition must not stack the same step twice.
-        if (path.lastOrNull() == OnboardingStep.SignIn(to)) return
-        path += OnboardingStep.SignIn(to)
+        if ((path.lastOrNull() as? OnboardingStep.SignIn)?.origin == to) return
+        path += OnboardingStep.SignIn(model.signInFlow(to))
     }
 
     /** O1's «Scan QR Code». */
@@ -86,8 +90,18 @@ class Onboarding internal constructor(private val model: AppModel, val root: Onb
     /** Goes back one step; false when the root is already showing. */
     fun back(): Boolean {
         if (path.isEmpty()) return false
-        path.removeAt(path.lastIndex)
+        model.stopFlow(path.removeAt(path.lastIndex))
         return true
+    }
+
+    /** Drops a step and every step after it (a flow that ended without a hub); the root's closes the onboarding. */
+    fun drop(step: OnboardingStep) {
+        val index = path.indexOfFirst { it === step }
+        if (index >= 0) {
+            while (path.size > index) model.stopFlow(path.removeAt(path.lastIndex))
+        } else if (root === step) {
+            model.close(this)
+        }
     }
 }
 

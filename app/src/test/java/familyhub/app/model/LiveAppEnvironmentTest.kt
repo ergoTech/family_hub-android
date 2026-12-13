@@ -17,6 +17,9 @@ class LiveAppEnvironmentTest {
             personName = "Alice",
             lastUsedAt = Instant.ofEpochSecond(1),
         )
-        assertEquals(SavedHub("https://hub.example.org", "Our family", personId = "per_a"), stored.forShell())
+        assertEquals(
+            SavedHub("https://hub.example.org", "Our family", personId = "per_a", personName = "Alice"),
+            stored.forShell(),
+        )
     }
 }

@@ -16,9 +16,9 @@ import java.time.Instant
  * (itself a port of the hub web's mocks, `web/src/mocks`), made-up people and modules included, so the same names
  * and counts show on both phones.
  *
- * Ported: what `discovery`, `me`, `account`, `passkeys`, `sessions` and the family's modules read: accounts, people,
- * invites, modules with their setup fields and icons, the per-account switches, passkeys and sessions, for the
- * scenarios of [Scenario]. The rest of the iOS state (grants, audit, the allowlist, deployer jobs, alerts, personal
+ * Ported: what `discovery`, the links' redemption and the sign-in, `me`, `account`, `passkeys`, `sessions` and the
+ * family's modules read: accounts, people, invites, modules with their setup fields and icons, the per-account
+ * switches, passkeys and sessions, for the scenarios of [Scenario]. The rest of the iOS state (grants, audit, the allowlist, deployer jobs, alerts, personal
  * setups, pushes) joins FakeHub with the calls that read it.
  */
 
@@ -128,6 +128,8 @@ internal data class MPasskey(
     val createdAt: Instant,
     val lastUsedAt: Instant? = null,
     val app: String? = null,
+    /** The WebAuthn credential id (base64url) of a passkey registered on this fake hub; null for a seeded one. */
+    val credentialId: String? = null,
 )
 
 internal data class MSession(
@@ -156,7 +158,12 @@ internal data class State(
     val sessions: List<MSession>,
     /** Every access change that reached the hub, oldest first: `module:mode:person,person`. */
     val accessChanges: List<String> = emptyList(),
+    /** The registration `register/begin` started and `register/finish` ends (one at a time, as one client's). */
+    val pending: PendingRegistration? = null,
 )
+
+/** A registration between its begin and its finish: the link, and the names the begin was given. */
+internal data class PendingRegistration(val token: String, val name: String, val accountName: String?, val userId: String)
 
 /** The fixed data of the mocks. */
 internal object FakeData {

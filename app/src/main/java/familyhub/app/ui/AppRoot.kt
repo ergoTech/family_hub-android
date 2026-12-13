@@ -15,7 +15,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -31,6 +33,7 @@ import familyhub.app.ui.onboarding.CameraXQrCamera
 import familyhub.app.ui.onboarding.HubAddressLine
 import familyhub.app.ui.onboarding.OnboardingStack
 import familyhub.app.ui.onboarding.QrCamera
+import familyhub.app.ui.onboarding.SignInView
 import familyhub.app.ui.shell.Shell
 
 /**
@@ -66,8 +69,12 @@ private fun ActiveHubView(model: AppModel, hub: ActiveHub) {
         HubState.Starting -> Box(Modifier.fillMaxSize())
         HubState.Connecting -> Connecting(hub.saved.origin)
         is HubState.Problem -> Problem(state.problem, hub.saved.origin, retry = { model.retry() })
-        // O7 comes with the sign-in.
-        is HubState.SignedOut -> Placeholder(text = stringResource(R.string.ios_placeholder_text))
+        // G5: the hub's sign-in (O7).
+        is HubState.SignedOut -> {
+            val flow = remember(hub) { model.signInFlow(hub) }
+            LaunchedEffect(flow) { flow.start() }
+            SignInView(flow)
+        }
         HubState.Ready -> Shell(model, hub)
     }
 }

@@ -20,7 +20,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -112,8 +114,8 @@ fun OnboardingHeading(title: String, text: String? = null) {
  * app has no launcher icon yet, so the welcome screen's glyph is a stand-in.
  */
 @Composable
-fun HaloIcon(size: Dp, @DrawableRes icon: Int) {
-    val tint = FamilyHubTheme.colors.accent
+fun HaloIcon(size: Dp, @DrawableRes icon: Int, tint: Color? = null) {
+    val glow = tint ?: FamilyHubTheme.colors.accent
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val mix = if (dark) 0.34f else 0.22f
     Box(Modifier.size(size * 1.6f), contentAlignment = Alignment.Center) {
@@ -123,7 +125,7 @@ fun HaloIcon(size: Dp, @DrawableRes icon: Int) {
                 .drawBehind {
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(tint.copy(alpha = mix), tint.copy(alpha = 0f)),
+                            colors = listOf(glow.copy(alpha = mix), glow.copy(alpha = 0f)),
                             center = Offset(this.size.width / 2, this.size.height / 2),
                             radius = this.size.minDimension / 2,
                         ),
@@ -131,7 +133,7 @@ fun HaloIcon(size: Dp, @DrawableRes icon: Int) {
                 },
         )
         Box(
-            Modifier.size(size).clip(RoundedCornerShape(size * 0.225f)).background(FamilyHubTheme.colors.accentFill),
+            Modifier.size(size).clip(RoundedCornerShape(size * 0.225f)).background(tint ?: FamilyHubTheme.colors.accentFill),
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(size * 0.5f), tint = Color.White)
@@ -139,16 +141,29 @@ fun HaloIcon(size: Dp, @DrawableRes icon: Int) {
     }
 }
 
-/** The filled button at the bottom of an onboarding screen (`PrimaryButton`). */
+/**
+ * The filled button at the bottom of an onboarding screen (`PrimaryButton`). While [busy] it shows a spinner and does
+ * not take taps.
+ */
 @Composable
-fun PrimaryButton(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, enabled: Boolean = true) {
+fun PrimaryButton(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+) {
     Button(
-        onClick = onClick,
+        onClick = { if (!busy) onClick() },
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
         enabled = enabled,
         colors = accentFilledButtonColors(),
     ) {
-        if (icon != null) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(20.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+            Box(Modifier.size(8.dp))
+        } else if (icon != null) {
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
             Box(Modifier.size(8.dp))
         }

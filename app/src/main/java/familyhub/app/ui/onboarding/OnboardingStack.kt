@@ -87,9 +87,9 @@ private fun StepView(model: AppModel, onboarding: Onboarding, step: OnboardingSt
         OnboardingStep.Scanner -> ScannerScreen(model, camera, onCancel = { onboarding.back() })
         is OnboardingStep.Address -> AddressView(step.flow)
         is OnboardingStep.Paste -> PasteLinkView(model, step.hub, step.kind)
-        is OnboardingStep.Link -> LinkFlowStub(step.link)
+        is OnboardingStep.Link -> LinkFlowView(onboarding, step)
         is OnboardingStep.WebOnly -> WebOnlyView(step.url)
-        is OnboardingStep.SignIn -> SignInStub(step.origin)
+        is OnboardingStep.SignIn -> SignInView(step.flow)
     }
 }
 
@@ -266,39 +266,6 @@ private fun PasteLinkView(model: AppModel, hub: HubOrigin, kind: HubLink.Kind?) 
             )
         },
     )
-}
-
-// Stubs of the screens that belong to T1.8
-
-/**
- * O3–O6: where a parsed one-time link leads. The flow itself (discovery, the token's redemption, the passkey) is T1.8's;
- * this screen only shows which hub the link named. The token is not shown.
- */
-@Composable
-private fun LinkFlowStub(link: HubLink.Join) {
-    StubPage(link.hub.string)
-}
-
-/** O7: sign in to a hub. The screen is T1.8's. */
-@Composable
-private fun SignInStub(origin: HubOrigin) {
-    StubPage(origin.string)
-}
-
-@Composable
-private fun StubPage(origin: String) {
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(R.string.ios_placeholder_text),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        HubAddressLine(origin)
-    }
 }
 
 // O9

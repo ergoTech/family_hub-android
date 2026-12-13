@@ -57,6 +57,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        promptHost(this)
+    }
+
+    override fun onDestroy() {
+        if ((app.model.env as? LiveAppEnvironment)?.promptHost === this) promptHost(null)
+        super.onDestroy()
+    }
+
+    /** The owner's prompt (BiometricPrompt) shows over this activity while it is the one in front. */
+    private fun promptHost(activity: MainActivity?) {
+        (app.model.env as? LiveAppEnvironment)?.promptHost = activity
+    }
+
     // Debug builds may run on a fake hub, named by the launch intent's extras; a release build never does.
     // Internal: the activity tests read the app state.
     internal val app: AppViewModel by viewModels {
@@ -67,6 +82,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        promptHost(this)
         // A recreated activity (rotation, theme) gets its first intent again: it was handled once already.
         if (savedInstanceState == null) handleLink(intent)
         val appearance = AppearanceStore(this).appearance

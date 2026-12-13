@@ -1,11 +1,21 @@
 package familyhub.app.model
 
+import familyhub.hubkit.auth.AppAuthenticator
+import familyhub.hubkit.auth.InMemoryAppKeyStore
+import familyhub.hubkit.auth.RelyingParty
+import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.discovery.DiscoveryDocument
+import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.models.SignedIn
 
 /**
  * Hubs that answer what a test scripts, for the tests of the app's own state (the active hub's states, the tab bar)
  * that need answers no hub scenario gives: any badge, a hub that refuses, a person that changes. A hub it does not
  * hold does not answer. The scenarios of `FakeHub` (`:fakehub`) are what `FakeAppEnvironment` runs on.
+ *
+ * No hub of it answers a link or a sign-in ([access] finds none): the link flow's tests run on `FakeHub`.
  */
 class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<HubOrigin> = emptyList()) :
     AppEnvironment {
@@ -22,6 +32,24 @@ class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<H
             fake.problem?.let { return Connection.Failed(it) }
             return if (fake.signedIn) Connection.SignedIn(fake.session) else Connection.SignedOut
         }
+    }
+
+    override val access: HubAccess = object : HubAccess {
+        override suspend fun check(origin: HubOrigin): DiscoveryVerdict = throw HubError.unreachable()
+
+        override suspend fun client(document: DiscoveryDocument, personId: String?): HubApi? = null
+    }
+
+    override fun authenticator(relyingParty: RelyingParty): AppAuthenticator =
+        AppAuthenticator(relyingParty, InMemoryAppKeyStore(), verifier = FakeUserVerifier())
+
+    override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = Unit
+
+    override suspend fun hasSession(hub: SavedHub): Boolean =
+        hubs.firstOrNull { it.saved.origin == hub.origin }?.signedIn == true
+
+    override suspend fun forgetSession(hub: SavedHub) {
+        hubs.firstOrNull { it.saved.origin == hub.origin }?.signedIn = false
     }
 }
 

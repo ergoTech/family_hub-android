@@ -1,8 +1,10 @@
 package familyhub.fakehub
 
+import familyhub.hubkit.auth.WebAuthnWire
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.client.HubJson
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
@@ -25,9 +27,22 @@ import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SetupField
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupState
+import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.WebAuthnOptions
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
+import familyhub.hubkit.models.InviteKind as WireInviteKind
+import familyhub.hubkit.models.SessionToken as WireSessionToken
 
 /**
  * A whole hub in memory, for debug builds, previews and tests (`fh:ios/HubKit/Sources/HubKit/Fakes/FakeHub.swift`):
@@ -35,7 +50,8 @@ import java.time.Instant
  * the hub web's mocks, made-up people included (`FakeHubSeed.kt`). The global states the app must show are switches
  * ([Conditions]). Never part of a release build.
  *
- * Not real: sign-in (there is no ceremony yet), and time: nothing moves on its own. The modules follow the hub's rules
+ * Not real: the ceremonies' signatures (a registration keeps the credential's id, and a sign-in is any credential whose
+ * id this hub registered: nothing is verified), and time: nothing moves on its own. The modules follow the hub's rules
  * for what a person sees (`fh:docs/SECURITY.md`, "Module access"), where the iOS FakeHub is looser: a person left out
  * of a module gets 404 for its icon and its status, as for a module that does not exist.
  *
@@ -65,6 +81,15 @@ class FakeHub(
         val appConnect: Boolean = false,
         /** Discovery says `app_attest: true`: App Connect needs an Apple attestation an Android app cannot make. */
         val appAttest: Boolean = false,
+        /**
+         * The sign-in routes (`/api/auth/token`, `register/begin` and `/finish`, `login/begin` and `/finish`) answer `429 rate_limited`, with
+         * `Retry-After: <retryAfter>` when that is set.
+         */
+        val rateLimited: Boolean = false,
+        /** The seconds of `Retry-After` while [rateLimited]; null: no header. */
+        val retryAfter: Int? = null,
+        /** `login/finish` answers `403 access_ended`: the person's term has ended. */
+        val accessEnded: Boolean = false,
     )
 
     /** What `discovery()` answers (`FakeHub.DiscoveryMode` on iOS). */
@@ -84,6 +109,9 @@ class FakeHub(
 
     /** The CSRF header the discovery document names. */
     val csrfHeader = "X-Family-Hub"
+
+    /** The RP ID the discovery document names: the origin's host. */
+    val rpId: String = origin.substringAfter("://").substringBefore('/').substringBefore(':')
 
     private val lock = Any()
     private var conditions = conditions
@@ -177,7 +205,7 @@ class FakeHub(
         val gatekeeper = DiscoveryDocument.Gatekeeper(
             nativeLevel = 1,
             publicUrl = origin,
-            rpId = origin.substringAfter("://").substringBefore('/').substringBefore(':'),
+            rpId = rpId,
             csrfHeader = csrfHeader,
             nativeSessions = mode != DiscoveryMode.NativeSessionsOff,
             deviceLinks = true,
@@ -199,6 +227,315 @@ class FakeHub(
             ),
         )
     }
+
+
+    // Auth (`gk:docs/NATIVE.md`, "One-time links", "Getting a token"; `FakeHub.swift`'s auth, family-hub v1.11.0)
+
+    /**
+     * Makes a member invite into the account [accountId] for [name], as an owner's «Invite» would, and answers its
+     * token (43 characters, as a real link's). The seed's accounts: `acc_family` (Alice's), `acc_kowalscy`, and
+     * `acc_nowak`, which has nobody yet. Not a [HubApi] call: the app never makes one yet.
+     */
+    fun issueMemberInvite(accountId: String, name: String): String = synchronized(lock) {
+        issue(InviteKind.Member, accountId, name, personId = null, createdBy = null)
+    }
+
+    /**
+     * Makes an owner invite into the account [accountId] for [name], as the superadmin would: an account that has an
+     * owner gets a co-owner. Answers its token.
+     */
+    fun issueOwnerInvite(accountId: String, name: String): String = synchronized(lock) {
+        issue(InviteKind.Owner, accountId, name, personId = null, createdBy = null)
+    }
+
+    /**
+     * Makes a device link for [personId] ("Connect a device"), as `POST /api/me/device-links` would, and answers its
+     * token. Not a [HubApi] call: the app never makes one yet.
+     */
+    fun issueDeviceLink(personId: String): String = synchronized(lock) {
+        val person = db.people.firstOrNull { it.id == personId } ?: throw IllegalArgumentException("no $personId")
+        issue(InviteKind.Device, person.account, person.name, personId = person.id, createdBy = person.id)
+    }
+
+    /** Makes a recovery link for [personId] by [issuerId], as the hub's recovery route would, and answers its token. */
+    fun issueRecoveryLink(personId: String, issuerId: String): String = synchronized(lock) {
+        val person = db.people.firstOrNull { it.id == personId } ?: throw IllegalArgumentException("no $personId")
+        issue(InviteKind.Recovery, person.account, person.name, personId = person.id, createdBy = issuerId)
+    }
+
+    private fun issue(kind: InviteKind, account: String?, name: String, personId: String?, createdBy: String?): String {
+        val t = now()
+        val invite = MInvite(
+            id = newId("inv"), token = newToken(), kind = kind, account = account, name = name, createdAt = t,
+            expiresAt = t.plus(LINK_LIFETIME), personId = personId, createdBy = createdBy,
+        )
+        db = db.copy(invites = db.invites + invite)
+        return invite.token
+    }
+
+    /** The passkeys of [personId] on the hub. */
+    fun passkeyCount(personId: String): Int = synchronized(lock) { db.passkeys.count { it.person == personId } }
+
+    /** The id of the person signed in on this hub, if any. */
+    fun viewerId(): String? = synchronized(lock) { db.viewer }
+
+    /** The name of the person signed in on this hub, if any. */
+    fun viewerName(): String? = synchronized(lock) { db.people.firstOrNull { it.id == db.viewer }?.name }
+
+    /** The sign-in routes' rate limit (`Conditions.rateLimited`). */
+    private fun authGate() {
+        val c = conditions()
+        if (c.rateLimited) {
+            throw HubError(HubErrorCode.RateLimited, 429, "too many requests", retryAfter = c.retryAfter?.takeIf { it > 0 })
+        }
+    }
+
+    /** The hub's answer for a link that is unknown, used, withdrawn or expired, or whose rules no longer hold. */
+    private fun deadLink() = fail(404, "not_found", "invalid or expired token")
+
+    private fun liveInvite(token: String): MInvite? {
+        val t = now()
+        return db.invites.firstOrNull { it.token == token && !it.used && it.expiresAt > t }
+    }
+
+    override suspend fun tokenInfo(token: String): TokenInfo {
+        gate()
+        return synchronized(lock) {
+            authGate()
+            val inv = liveInvite(token) ?: throw deadLink()
+            val accountName = inv.account?.let { a -> db.accounts.firstOrNull { it.id == a }?.name }
+            when (inv.kind) {
+                InviteKind.Device, InviteKind.Recovery -> {
+                    val person = linkTarget(inv) ?: throw deadLink()
+                    val issuer = if (inv.kind == InviteKind.Recovery) {
+                        inv.createdBy?.let { b -> db.people.firstOrNull { it.id == b }?.name }
+                    } else {
+                        null
+                    }
+                    TokenInfo(inv.kind.wire, person.name, accountName, issuedBy = issuer)
+                }
+                InviteKind.Owner -> TokenInfo(inv.kind.wire, inv.name, accountName, coOwner = hasOwner(inv.account))
+                InviteKind.Member, InviteKind.Setup -> TokenInfo(inv.kind.wire, inv.name, accountName)
+            }
+        }
+    }
+
+    /** An owner invite into an account that has an owner already makes a co-owner. */
+    private fun hasOwner(account: String?): Boolean = db.people.any { it.account == account && it.role == Role.Owner }
+
+    override suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions {
+        gate()
+        return synchronized(lock) {
+            authGate()
+            val inv = liveInvite(token) ?: throw deadLink()
+            val trimmed = name?.trim().orEmpty()
+            val family = accountName?.trim()?.takeIf { it.isNotEmpty() }
+            val pending: PendingRegistration
+            val excluded: List<String>
+            when (inv.kind) {
+                InviteKind.Device, InviteKind.Recovery -> {
+                    // Nothing is renamed: the hub ignores both names.
+                    val person = linkTarget(inv) ?: throw deadLink()
+                    pending = PendingRegistration(token, person.name, null, person.id)
+                    // The person's passkeys for a device link (an authenticator that holds one says so); none for a
+                    // recovery link, whose redemption deletes them.
+                    excluded = if (inv.kind == InviteKind.Device) {
+                        db.passkeys.filter { it.person == person.id }.mapNotNull { it.credentialId }
+                    } else {
+                        emptyList()
+                    }
+                }
+                InviteKind.Owner, InviteKind.Member -> {
+                    if (trimmed.isEmpty()) throw fail(400, "invalid", "name is required")
+                    val needsFamily = inv.kind == InviteKind.Owner && !hasOwner(inv.account)
+                    if (needsFamily && family == null) throw fail(400, "invalid", "account_name is required")
+                    pending = PendingRegistration(token, trimmed, if (needsFamily) family else null, newId("per"))
+                    excluded = emptyList()
+                }
+                // The first run is the website's (O9): the app never redeems a setup link.
+                InviteKind.Setup -> throw deadLink()
+            }
+            db = db.copy(pending = pending)
+            creationOptions(pending, excluded)
+        }
+    }
+
+    override suspend fun registerFinish(credential: ByteArray): SignedIn {
+        gate()
+        return synchronized(lock) {
+            authGate()
+            val credentialId = credentialId(credential)
+            val p = db.pending ?: throw fail(400, "invalid", "no registration in progress")
+            val inv = db.invites.firstOrNull { it.token == p.token && !it.used && it.expiresAt > now() } ?: run {
+                db = db.copy(pending = null)
+                throw deadLink()
+            }
+            if (db.passkeys.any { it.credentialId == credentialId }) {
+                throw fail(409, "conflict", "this credential is already registered")
+            }
+            val t = now()
+            db = db.copy(pending = null, invites = db.invites.map { if (it.id == inv.id) it.copy(used = true) else it })
+            val person = when (inv.kind) {
+                InviteKind.Device -> linkTarget(inv) ?: throw deadLink()
+                InviteKind.Recovery -> {
+                    val target = linkTarget(inv) ?: throw deadLink()
+                    // Every old passkey, session and live link of the person goes (NATIVE.md, "Redeeming").
+                    db = db.copy(
+                        passkeys = db.passkeys.filter { it.person != target.id },
+                        sessions = db.sessions.filter { it.person != target.id },
+                        invites = db.invites.map {
+                            if (!it.used && (it.personId == target.id || it.createdBy == target.id)) it.copy(used = true) else it
+                        },
+                        viewer = db.viewer.takeIf { it != target.id },
+                        sessionId = db.sessionId.takeIf { db.viewer != target.id },
+                    )
+                    target
+                }
+                InviteKind.Owner, InviteKind.Member -> {
+                    val account = inv.account ?: throw deadLink()
+                    p.accountName?.let { name ->
+                        db = db.copy(accounts = db.accounts.map { if (it.id == account) it.copy(name = name) else it })
+                    }
+                    val role = if (inv.kind == InviteKind.Member) Role.Member else Role.Owner
+                    MPerson(p.userId, account, p.name, role, superadmin = false, joinedAt = t).also {
+                        db = db.copy(people = db.people + it)
+                    }
+                }
+                InviteKind.Setup -> throw deadLink()
+            }
+            db = db.copy(
+                passkeys = db.passkeys + MPasskey(
+                    newId("pk"), person.id, APP, createdAt = t, lastUsedAt = t, app = APP, credentialId = credentialId,
+                ),
+            )
+            signIn(person)
+        }
+    }
+
+    override suspend fun loginBegin(): WebAuthnOptions {
+        gate()
+        return synchronized(lock) {
+            authGate()
+            options(
+                buildJsonObject {
+                    put("challenge", challenge())
+                    put("rpId", rpId)
+                    put("timeout", CEREMONY_TIMEOUT_MS)
+                    put("userVerification", "required")
+                    putJsonArray("allowCredentials") {}
+                },
+            )
+        }
+    }
+
+    override suspend fun loginFinish(credential: ByteArray): SignedIn {
+        gate()
+        return synchronized(lock) {
+            authGate()
+            val credentialId = credentialId(credential)
+            val passkey = db.passkeys.firstOrNull { it.credentialId == credentialId }
+                ?: throw fail(400, "invalid", "unknown passkey")
+            val person = db.people.firstOrNull { it.id == passkey.person } ?: throw fail(400, "invalid", "unknown passkey")
+            if (conditions().accessEnded) throw fail(403, "access_ended", "your access has ended")
+            val t = now()
+            db = db.copy(passkeys = db.passkeys.map { if (it.id == passkey.id) it.copy(lastUsedAt = t) else it })
+            signIn(person)
+        }
+    }
+
+    override suspend fun logout() {
+        synchronized(lock) {
+            db = db.copy(
+                sessions = db.sessions.filter { it.id != db.sessionId },
+                viewer = null,
+                sessionId = null,
+                stepUpUntil = Instant.MIN,
+            )
+        }
+        gate()
+    }
+
+    /** Opens an app session for [person], who becomes the viewer, and answers it as a header-transport finish. */
+    private fun signIn(person: MPerson): SignedIn {
+        val t = now()
+        val session = MSession(newId("ses"), person.id, SessionKind.App, APP, PLATFORM, t, t, t.plus(SESSION_LIFETIME))
+        // A sign-in counts as a step-up for its window.
+        db = db.copy(
+            sessions = db.sessions + session,
+            viewer = person.id,
+            sessionId = session.id,
+            stepUpUntil = t.plus(STEP_UP_WINDOW),
+        )
+        val me = me(person)
+        val token = WireSessionToken(
+            session.id, newToken(), SessionKind.App, session.expiresAt, IDLE_TIMEOUT.seconds.toInt(),
+        )
+        return SignedIn(me.person, me.account, token)
+    }
+
+    /** `PublicKeyCredentialCreationOptionsJSON` as the hub answers `register/begin` (NATIVE.md). */
+    private fun creationOptions(p: PendingRegistration, excluded: List<String>): WebAuthnOptions = options(
+        buildJsonObject {
+            putJsonObject("rp") {
+                put("name", "Family Hub")
+                put("id", rpId)
+            }
+            putJsonObject("user") {
+                put("id", WebAuthnWire.base64Url(p.userId.encodeToByteArray()))
+                put("name", p.name)
+                put("displayName", p.name)
+            }
+            put("challenge", challenge())
+            putJsonArray("pubKeyCredParams") {
+                addJsonObject { put("type", "public-key"); put("alg", ES256) }
+                addJsonObject { put("type", "public-key"); put("alg", RS256) }
+            }
+            put("timeout", CEREMONY_TIMEOUT_MS)
+            put("attestation", "none")
+            putJsonObject("authenticatorSelection") {
+                put("residentKey", "required")
+                put("requireResidentKey", true)
+                put("userVerification", "required")
+            }
+            putJsonArray("excludeCredentials") {
+                excluded.forEach { id -> addJsonObject { put("type", "public-key"); put("id", id) } }
+            }
+        },
+    )
+
+    private fun options(json: JsonObject): WebAuthnOptions =
+        WebAuthnOptions(HubJson.json.encodeToString(JsonObject.serializer(), json).encodeToByteArray())
+
+    /** The credential's `id`; a credential that has none did not verify (`400 invalid`). */
+    private fun credentialId(credential: ByteArray): String {
+        val id = try {
+            (HubJson.parse(credential) as? JsonObject)?.get("id") as? JsonPrimitive
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        return id?.takeIf { it.isString && it.content.isNotEmpty() }?.content
+            ?: throw fail(400, "invalid", "the credential did not verify")
+    }
+
+    private fun challenge(): String = WebAuthnWire.base64Url(ByteArray(CHALLENGE_BYTES).also(random::nextBytes))
+
+    private fun newToken(): String = WebAuthnWire.base64Url(ByteArray(TOKEN_BYTES).also(random::nextBytes))
+
+    private fun newId(prefix: String): String {
+        val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+        return prefix + "_" + (1..ID_LENGTH).map { alphabet[random.nextInt(alphabet.length)] }.joinToString("")
+    }
+
+    private val random = SecureRandom()
+
+    private val InviteKind.wire: WireInviteKind
+        get() = when (this) {
+            InviteKind.Setup -> WireInviteKind.Setup
+            InviteKind.Owner -> WireInviteKind.Owner
+            InviteKind.Member -> WireInviteKind.Member
+            InviteKind.Device -> WireInviteKind.Device
+            InviteKind.Recovery -> WireInviteKind.Recovery
+        }
 
     // Me
 
@@ -527,6 +864,25 @@ class FakeHub(
 
         /** A session idle for this long is gone from the list. */
         private val IDLE_TIMEOUT: Duration = Duration.ofHours(12)
+
+        /** A session's absolute end. */
+        private val SESSION_LIFETIME: Duration = Duration.ofDays(7)
+
+        /** A device or recovery link's lifetime. */
+        private val LINK_LIFETIME: Duration = Duration.ofHours(24)
+
+        /** The app's name, as `auth.Options.Apps` names it, and the platform its User-Agent gives. */
+        private const val APP = "Family Hub AI"
+        private const val PLATFORM = "Android"
+
+        private const val ES256 = -7
+        private const val RS256 = -257
+        private const val CEREMONY_TIMEOUT_MS = 300_000
+        private const val CHALLENGE_BYTES = 32
+
+        /** 32 bytes: 43 characters of base64url, as the hub's tokens. */
+        private const val TOKEN_BYTES = 32
+        private const val ID_LENGTH = 16
 
         /** The hub's limit on the people of one access list. */
         private const val MAX_ACCESS_PEOPLE = 100

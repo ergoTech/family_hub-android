@@ -72,7 +72,10 @@ class ApiHubConnectorTest {
 
     @Test
     fun savedHubIsNamedByTheViewersFamilyAndTheHubsOrigin() {
-        assertEquals(listOf(SavedHub("https://hub.example.org", "Наша семья")), env(Scenario.Default).savedHubs())
+        assertEquals(
+            listOf(SavedHub("https://hub.example.org", "Наша семья", personId = "per_alice", personName = "Алиса")),
+            env(Scenario.Default).savedHubs(),
+        )
     }
 
     @Test

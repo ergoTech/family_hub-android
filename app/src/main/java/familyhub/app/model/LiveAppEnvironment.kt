@@ -1,19 +1,28 @@
 package familyhub.app.model
 
+import android.app.Activity
 import android.content.Context
 import familyhub.app.BuildConfig
 import familyhub.hubkit.android.AndroidClient
+import familyhub.hubkit.android.BiometricUserVerifier
 import familyhub.hubkit.android.DataStoreSavedHubs
 import familyhub.hubkit.android.KeystoreAppKeyStore
 import familyhub.hubkit.android.KeystoreSessionStore
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.AppKeyStore
 import familyhub.hubkit.auth.PasskeyException
+import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.client.SavedHubs
 import familyhub.hubkit.client.SessionStore
+import familyhub.hubkit.models.SignedIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
+import java.time.Instant
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 import familyhub.hubkit.client.SavedHub as StoredHub
 
 /**
@@ -21,7 +30,8 @@ import familyhub.hubkit.client.SavedHub as StoredHub
  * Keystore key, the sign-in keys in the Keystore, and the hubs over HTTPS ([LiveHubAccess]: discovery, then a client
  * for the document with the saved person's session).
  *
- * Nothing saves a hub yet (the sign-in screens will), so the app starts on the onboarding (O1).
+ * A hub is saved once a link's redemption or a sign-in succeeded ([saveHub]); until then the app starts on the
+ * onboarding (O1).
  */
 class LiveAppEnvironment(context: Context) : AppEnvironment {
     private val context = context.applicationContext
@@ -60,15 +70,74 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
         emptySet()
     }
 
+    override val access: HubAccess = LiveHubAccess(
+        identity = AndroidClient.identity(BuildConfig.VERSION_NAME),
+        sessions = sessions,
+        isOnline = AndroidClient.isOnline(this.context),
+    )
+
     override val connector: HubConnector = ApiHubConnector(
-        access = LiveHubAccess(
-            identity = AndroidClient.identity(BuildConfig.VERSION_NAME),
-            sessions = sessions,
-            isOnline = AndroidClient.isOnline(this.context),
-        ),
+        access = access,
         language = { Locale.getDefault().toLanguageTag() },
     )
+
+    /**
+     * The activity the owner's prompt shows over: the one in front ([MainActivity][familyhub.app.MainActivity] sets
+     * it). Held weakly: a closed activity is never kept alive by the environment.
+     */
+    var promptHost: Activity?
+        get() = host.get()
+        set(value) {
+            host = WeakReference(value)
+        }
+
+    @Volatile
+    private var host = WeakReference<Activity>(null)
+
+    private val verifier = BiometricUserVerifier { promptHost }
+
+    override fun authenticator(relyingParty: RelyingParty): AppAuthenticator =
+        AppAuthenticator(relyingParty, appKeys, verifier)
+
+    /** The prompt moves itself to the UI thread ([BiometricUserVerifier]); the Keystore calls stay off it. */
+    override val keyContext: CoroutineContext = Dispatchers.IO
+
+    override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = hubs.save(
+        StoredHub(
+            origin = origin,
+            name = signedIn.account.name,
+            personId = signedIn.person.id,
+            personName = signedIn.person.name,
+            lastUsedAt = Instant.now(),
+        ),
+    )
+
+    /** A session the store cannot read now is no session, as on iOS (`try?`). */
+    override suspend fun hasSession(hub: SavedHub): Boolean {
+        val origin = HubOrigin.parse(hub.origin) ?: return false
+        val person = hub.personId ?: return false
+        return withContext(Dispatchers.IO) {
+            try {
+                sessions.session(origin, person) != null
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    override suspend fun forgetSession(hub: SavedHub) {
+        val origin = HubOrigin.parse(hub.origin) ?: return
+        val person = hub.personId ?: return
+        withContext(Dispatchers.IO) {
+            // As Swift's `try?`: a session that cannot be deleted does not stop what comes next.
+            try {
+                sessions.delete(origin, person)
+            } catch (_: Exception) {
+            }
+        }
+    }
 }
 
 /** The shell's part of a saved hub's record. */
-internal fun StoredHub.forShell(): SavedHub = SavedHub(origin = origin.string, name = name, personId = personId)
+internal fun StoredHub.forShell(): SavedHub =
+    SavedHub(origin = origin.string, name = name, personId = personId, personName = personName)

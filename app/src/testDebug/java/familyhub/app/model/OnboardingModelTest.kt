@@ -121,7 +121,7 @@ class OnboardingModelTest {
         model.rootOnboarding.signIn(hub)
         model.rootOnboarding.signIn(hub)
 
-        assertEquals(listOf<OnboardingStep>(OnboardingStep.SignIn(hub)), model.rootOnboarding.path.toList())
+        assertEquals(listOf(hub), model.rootOnboarding.path.map { (it as OnboardingStep.SignIn).origin })
     }
 
     @Test

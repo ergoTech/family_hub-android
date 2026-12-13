@@ -1,7 +1,16 @@
 package familyhub.app.model
 
 import familyhub.fakehub.FakeHub
+import familyhub.hubkit.auth.AppAuthenticator
+import familyhub.hubkit.auth.AppKeyStore
+import familyhub.hubkit.auth.InMemoryAppKeyStore
+import familyhub.hubkit.auth.PasskeyError
+import familyhub.hubkit.auth.PasskeyException
+import familyhub.hubkit.auth.RelyingParty
+import familyhub.hubkit.auth.UserVerifier
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.models.SignedIn
+import java.security.Signature
 import java.util.Locale
 
 /**
@@ -9,28 +18,82 @@ import java.util.Locale
  * hub it does not hold does not answer. Debug builds only.
  *
  * Only a hub with somebody signed in is a saved hub, as on iOS (`seedFake`): a `signed-out` hub leaves the app with no
- * hub, on the onboarding.
+ * hub, on the onboarding. A redemption or a sign-in makes its person the hub's viewer, so the hub is saved from then
+ * on ([saveHub] has nothing more to keep).
+ *
+ * The sign-in keys are the app authenticator's own, in memory ([keys]): a registration makes a real P-256 key and a
+ * real credential, which `FakeHub` takes without checking its signature. The owner's prompt is [verifier], which
+ * answers at once unless told to fail.
  */
 class FakeAppEnvironment(
     val hubs: List<FakeHub>,
-    /** The hubs this fake device holds a key for (`knownHubs`). */
+    /** The hubs this fake device holds a key for (`knownHubs`), besides those of [keys]. */
     private val known: List<HubOrigin> = emptyList(),
-    /** Those of [known] whose key is lost (`lostKeyHubs`). */
+    /** Those of the known hubs whose key is lost (`lostKeyHubs`). */
     private val lost: Set<HubOrigin> = emptySet(),
     language: () -> String = { Locale.getDefault().toLanguageTag() },
+    /** This fake device's sign-in keys. */
+    val keys: AppKeyStore = InMemoryAppKeyStore(),
+    /** The owner's prompt. */
+    val verifier: FakeUserVerifier = FakeUserVerifier(),
 ) : AppEnvironment {
     constructor(vararg hubs: FakeHub) : this(hubs.toList())
 
-    override fun knownHubs(): List<HubOrigin> = known
+    override fun knownHubs(): List<HubOrigin> =
+        (known + AppAuthenticator.allKeys(keys).map { it.origin }).distinct()
 
     override fun lostKeyHubs(): Set<HubOrigin> = lost
 
     override fun savedHubs(): List<SavedHub> = hubs.mapNotNull { hub ->
-        hub.viewerFamilyName()?.let { SavedHub(origin = hub.origin, name = it) }
+        val family = hub.viewerFamilyName() ?: return@mapNotNull null
+        SavedHub(origin = hub.origin, name = family, personId = hub.viewerId(), personName = hub.viewerName().orEmpty())
     }
 
-    override val connector: HubConnector = ApiHubConnector(
-        access = DirectHubAccess { origin -> hubs.firstOrNull { it.origin == origin.string } },
-        language = language,
-    )
+    override val access: HubAccess = DirectHubAccess { origin -> hub(origin) }
+
+    override val connector: HubConnector = ApiHubConnector(access = access, language = language)
+
+    override fun authenticator(relyingParty: RelyingParty): AppAuthenticator =
+        AppAuthenticator(relyingParty, keys, verifier)
+
+    override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = Unit
+
+    override suspend fun hasSession(hub: SavedHub): Boolean =
+        hub.personId != null && hub(hub.origin)?.viewerId() == hub.personId
+
+    override suspend fun forgetSession(hub: SavedHub) {
+        val fake = hub(hub.origin) ?: return
+        // Only that person's: another one may have signed in on the hub meanwhile.
+        if (hub.personId != null && fake.viewerId() == hub.personId) fake.forgetSession()
+    }
+
+    private fun hub(origin: HubOrigin): FakeHub? = hub(origin.string)
+
+    private fun hub(origin: String): FakeHub? = hubs.firstOrNull { it.origin == origin }
+}
+
+/**
+ * The owner's prompt of the fake device: it answers at once, as if the person had confirmed, or fails with [failure].
+ * Counts the prompts and keeps their titles.
+ */
+class FakeUserVerifier(
+    /** The error the next prompts end in, if any. */
+    @Volatile var failure: PasskeyError? = null,
+) : UserVerifier {
+    /** The titles of the prompts shown, in order. */
+    val reasons: MutableList<String> = mutableListOf()
+
+    override suspend fun verifyUser(reason: String) {
+        answer(reason)
+    }
+
+    override suspend fun verifyUser(reason: String, signature: Signature): Signature {
+        answer(reason)
+        return signature
+    }
+
+    private fun answer(reason: String) {
+        synchronized(reasons) { reasons += reason }
+        failure?.let { throw PasskeyException(it) }
+    }
 }

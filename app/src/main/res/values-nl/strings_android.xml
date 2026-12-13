@@ -7,4 +7,8 @@
     <!-- O1 «Your hubs», under a hub whose every sign-in key is lost: the Keystore invalidates such keys when the screen
          lock is removed. The person connects the phone again with a device link. -->
     <string name="android_key_lost">De passkey op deze telefoon is verloren gegaan toen de schermvergrendeling werd verwijderd. Koppel deze telefoon opnieuw.</string>
+    <!-- O5, the passkey step of an invite or a device link: where the app keeps the new sign-in key. Android only: the
+         key is a Keystore key of this phone, behind the screen lock, and is not synced (the iPhone's text names the
+         iCloud Keychain). -->
+    <string name="android_passkey_text_app">Er is geen wachtwoord. De sleutel wordt door deze app op deze telefoon bewaard, beschermd door de schermvergrendeling, en verlaat hem nooit.</string>
 </resources>
