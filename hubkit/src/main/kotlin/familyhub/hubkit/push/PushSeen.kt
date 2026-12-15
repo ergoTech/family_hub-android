@@ -112,7 +112,8 @@ class FilePushSeenStore(private val file: File) : PushSeenStore {
         if (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) {
             throw IOException("cannot create the directory")
         }
-        val temp = File.createTempFile(file.name, ".tmp", directory)
+        // The prefix is never shorter than the 3 characters createTempFile needs.
+        val temp = File.createTempFile("${file.name}.seen", ".tmp", directory)
         try {
             FileOutputStream(temp).use { out ->
                 out.write(HubJson.json.encodeToString(SERIALIZER, list).encodeToByteArray())

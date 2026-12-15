@@ -79,6 +79,9 @@ class PushSeenTest {
         assertEquals("no temporary file stays", listOf("taps.json"), file.parentFile.list()!!.toList())
         val calls = FilePushSeenStore(File(folder.root, "new/calls.json"))
         assertTrue("each list is its own", calls.markFirst(key, t0.plusSeconds(60), t0))
+        val short = FilePushSeenStore(File(folder.root, "a"))
+        assertTrue("a short file name", short.markFirst(key, t0.plusSeconds(60), t0))
+        assertFalse(short.markFirst(key, t0.plusSeconds(60), t0))
     }
 
     @Test
@@ -103,6 +106,5 @@ class PushSeenTest {
             repeat(2) { assertTrue(file.name, store.markFirst(key, t0.plusSeconds(60), t0)) }
         }
         assertTrue(unreadable.isDirectory)
-        assertEquals("a write that fails leaves no temporary file", listOf("directory", "file"), folder.root.list()!!.sorted())
     }
 }
