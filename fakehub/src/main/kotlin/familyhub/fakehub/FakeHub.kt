@@ -1180,10 +1180,13 @@ class FakeHub(
 
     /**
      * Whether the owner left the call's person out of its module since it rang (`fh:internal/notify/calls.go`,
-     * `getCall`): the call reads `missed` and takes no answer. The module switched off for the family changes nothing.
+     * `getCall`): the call reads `missed` and takes no answer. The module switched off for the family changes nothing,
+     * and so does a person the hub no longer has (`leftOutOf` in `fh:internal/notify/access.go`). Not real: the hub
+     * would also end such a call on its next round; the fake has no rounds, so the call rings again once the person is
+     * let back in before its end.
      */
     private fun leftOut(c: MCall): Boolean {
-        val p = db.people.firstOrNull { it.id == c.person } ?: return true
+        val p = db.people.firstOrNull { it.id == c.person } ?: return false
         return !allows(switchOf(p.account, c.module).access, p)
     }
 

@@ -223,8 +223,14 @@ class FakeHubPushTest {
         assertEquals(CallState(CallPhase.Missed), hub.callState(call))
         assertEquals(HubErrorCode.NotFound, code { hub.answer(call) })
         assertEquals("nothing changed", CallPhase.Ringing, hub.callPhase(call.id)?.state)
-        // Let back in, the call rings and answers again; the module switched off changes nothing.
-        hub.setModuleAccess("school", ModuleAccess.All)
+    }
+
+    @Test
+    fun aModuleSwitchedOffForTheFamilyStillAnswersItsRingingCall() = runBlocking {
+        val hub = hub(stepUpFresh = true)
+        add(hub)
+        hub.notify("school", NotifyKind.CALL, "Hi")
+        val call = callOf(hub.takePushes().single())
         hub.setModuleEnabled("school", false)
         assertEquals(CallPhase.Ringing, hub.callState(call).state)
         hub.answer(call)
