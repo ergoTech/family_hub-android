@@ -7,6 +7,8 @@ import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupScope
 import familyhub.hubkit.models.SetupStep
+import familyhub.hubkit.push.CallPhase
+import familyhub.hubkit.push.NotifyKind
 import familyhub.hubkit.tabs.ModuleTab
 import java.time.Duration
 import java.time.Instant
@@ -18,8 +20,9 @@ import java.time.Instant
  *
  * Ported: what `discovery`, the links' redemption and the sign-in, `me`, `account`, `passkeys`, `sessions` and the
  * family's modules read: accounts, people, invites, modules with their setup fields and icons, the per-account
- * switches, passkeys and sessions, for the scenarios of [Scenario]. The rest of the iOS state (grants, audit, the allowlist, deployer jobs, alerts, personal
- * setups, pushes) joins FakeHub with the calls that read it.
+ * switches, passkeys and sessions, for the scenarios of [Scenario]; and of the pushes, the devices, the modules'
+ * notifications and calls ([PushState]). The rest of the iOS state (grants, audit, the allowlist, deployer jobs, alerts,
+ * personal setups, the push switches' API, tabs) joins FakeHub with the calls that read it.
  */
 
 /** The web mocks' scenarios (`?mock=<name>`), with the same names. */
@@ -160,7 +163,78 @@ internal data class State(
     val accessChanges: List<String> = emptyList(),
     /** The registration `register/begin` started and `register/finish` ends (one at a time, as one client's). */
     val pending: PendingRegistration? = null,
+    /** The devices, the push switches, the calls and the pushes sent. */
+    val push: PushState = PushState(),
 )
+
+/**
+ * A device of a person on the hub (`MDevice` of `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubPush.swift`): what the hub
+ * keeps of it. The tokens are lowercase hex, as the hub stores them.
+ */
+internal class MDevice(
+    val id: String,
+    val person: String,
+    /** The app id the device registered with: its pushes are sealed for it. */
+    val bundle: String,
+    val voipToken: String?,
+    val alertToken: String?,
+    val sealKey: ByteArray,
+    val name: String,
+    val ring: Boolean,
+    /** SHA-256 of the device's secret. */
+    val secretHash: ByteArray,
+    val createdAt: Instant,
+    val lastUsedAt: Instant?,
+) {
+    fun copy(
+        voipToken: String? = this.voipToken,
+        alertToken: String? = this.alertToken,
+        lastUsedAt: Instant? = this.lastUsedAt,
+    ) = MDevice(id, person, bundle, voipToken, alertToken, sealKey, name, ring, secretHash, createdAt, lastUsedAt)
+}
+
+/** A person's switch of a module's notifications; a kind never set is on. */
+internal data class MNotifySwitch(val person: String, val module: String, val alert: Boolean? = null, val call: Boolean? = null)
+
+/**
+ * A call: whose it is and of which module, device id → its capability, when it stops ringing, its state and the device
+ * that decided it.
+ */
+internal data class MCall(
+    val id: String,
+    val person: String,
+    val module: String,
+    val caps: Map<String, String>,
+    val exp: Instant,
+    val state: CallPhase = CallPhase.Ringing,
+    val by: String? = null,
+)
+
+/** The part of the fake hub's state that belongs to pushes (`PushState` of `FakeHubPush.swift`). */
+internal data class PushState(
+    val devices: List<MDevice> = emptyList(),
+    val switches: List<MNotifySwitch> = emptyList(),
+    val calls: List<MCall> = emptyList(),
+    val pushes: List<FakeHub.FakePush> = emptyList(),
+) {
+    companion object {
+        /**
+         * Alice turned the photo album's alerts off. Her old iPhone has no alert token and does not ring, so it takes
+         * no pushes: every push the fake sends goes to devices added since.
+         */
+        fun seed(now: Instant) = PushState(
+            switches = listOf(MNotifySwitch("per_alice", "photos", alert = false)),
+            devices = listOf(
+                MDevice(
+                    id = "seedOldIphone000000000", person = "per_alice", bundle = "com.devxpro.familyhub",
+                    voipToken = "a1".repeat(32), alertToken = null, sealKey = ByteArray(32), name = "iPhone",
+                    ring = false, secretHash = ByteArray(32), createdAt = now.minus(Duration.ofDays(30)),
+                    lastUsedAt = now.minus(Duration.ofDays(2)),
+                ),
+            ),
+        )
+    }
+}
 
 /** A registration between its begin and its finish: the link, and the names the begin was given. */
 internal data class PendingRegistration(val token: String, val name: String, val accountName: String?, val userId: String)
@@ -207,6 +281,13 @@ internal object FakeData {
     val icons: Map<String, MockIcon> = mapOf(
         "school" to MockIcon("98f7e2d3ca0c09d2", "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAABo0lEQVR42uzcQU7EMAwFULBmx5FZc2TW5Qwjlfi7fn+NhONXJwWpeV3X9SF9KS0AAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAATA+LwG1fr188YP/37PWNRn+BcybzV9IkYuwC2tz2dIBLi99ckMWQD/2vpMhlrY/cO/awbA+Y6EGPRvQe2N6N2Oann322uo5d1vr6R0v7ce/wta+RaU9vg3VlW631tb6X5vhc6ATWdA/uN/vk4TsGYCpjz+h6s1ATsmYNbjf7JmE7DyL2EBsAlg4gFwrHITYAsCIAAACAAAAgCAAAAgAAAIAAB3ZcoXoy2VmwBbEAB5PsDEY+BMzSZgzRY0awiOVWsCNh3CU4bgZJ0mYNlraP4QHK6wHr/C8NpqyTpjq3IGLDsDYoegq55auOaoSmrtykNqSLkzruUbggT+WrsJhGyAtfMYzDl+3BsK4BSDm3PbGNwd3YDh9nSZ9hYEQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABMDc/AUAAP//UAlq1i+UCBEAAAAASUVORK5CYII="),
         "hello" to MockIcon("7f4712f6c774af28", "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAA5klEQVR42uzdwQmAMAyG0SA56ZJupkt6tkOUn1J43wKFPNJj2/9zltZ1GAEAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIDm6/gJ97f3hN7LBriCBACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAAEAAAAgAAAEAIAAABACAAAAQAABKl/8/IPz+vg0QAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAagQAAP//HpEFWvuVlbgAAAAASUVORK5CYII="),
+    )
+
+    /** The kinds each mock module's manifest declares in `notify` (`FakeData.notify` in `FakeHubPush.swift`). */
+    val notify: Map<String, List<NotifyKind>> = mapOf(
+        "school" to listOf(NotifyKind.ALERT, NotifyKind.CALL),
+        "photos" to listOf(NotifyKind.ALERT),
+        "hello" to listOf(NotifyKind.ALERT),
     )
 
     /** Modules' own tabs (`FakeData.tabs` in `FakeHubPush.swift`): only the school diary and the notes have one. */
@@ -288,7 +369,7 @@ internal object FakeData {
         )
 
         return when (scenario) {
-            Scenario.Default -> base
+            Scenario.Default -> base.copy(push = PushState.seed(now))
             Scenario.Member -> base.copy(viewer = "per_bob", sessionId = "ses_bobphone22222222")
             Scenario.SignedOut -> base.copy(viewer = null, sessionId = null)
             Scenario.Fresh -> base.copy(

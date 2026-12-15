@@ -293,7 +293,10 @@ class PushOpenerTest {
     fun nothingPrintsTheKeyTheCapabilityOrTheText() {
         val call = open(call("speech" to "a secret text"))
         val confirm = open(confirm("title" to "a secret text"))
-        for (text in listOf("$call", "${call.call}", "${call.payload}", "$confirm", "${confirm.confirm}", "$entry")) {
+        val registered = entry.withSecret("a-secret-of-the-device")
+        for (text in listOf(
+            "$call", "${call.call}", "${call.payload}", "$confirm", "${confirm.confirm}", "$entry", "$registered",
+        )) {
             assertFalse(text, cap in text || "secret" in text || "7, 7" in text)
         }
         val refused = assertThrows(PushOpenException::class.java) { open(call("cap" to "leaked-capability")) }
