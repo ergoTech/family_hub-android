@@ -273,10 +273,10 @@
     <string name="audit_action_auth_login_fail">Невдалий вхід</string>
     <!-- The log's words for the event "auth.logout". Short. -->
     <string name="audit_action_auth_logout">Вихід</string>
-    <!-- The log's words for the event "auth.passkey.add". Short. -->
-    <string name="audit_action_auth_passkey_add">Ключ допуску додано</string>
-    <!-- The log's words for the event "auth.passkey.delete". Short. -->
-    <string name="audit_action_auth_passkey_delete">Ключ допуску вилучено</string>
+    <!-- The log's words for the event "auth.passkey.add". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="audit_action_auth_passkey_add">Ключ доступу додано</string>
+    <!-- The log's words for the event "auth.passkey.delete". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="audit_action_auth_passkey_delete">Ключ доступу вилучено</string>
     <!-- The log's words for the event "auth.recover". Short. -->
     <string name="audit_action_auth_recover">Доступ відновлено</string>
     <!-- The log's words for the event "auth.register". Short. -->
@@ -623,8 +623,8 @@
     <string name="delete_not_deployed">«%s» зараз не інстальовано, але він усе ще може містити дані сім’ї. Сім’ю ще не видалено: попросіть адміністратора хаба стерти дані цього сервісу або інсталювати його знову, а потім повторіть спробу.</string>
     <!-- Extra warning for the hub's administrator. Keep the command in code font as it is. -->
     <string name="delete_superadmin">Ви керуєте хабом: після цього повернути доступ адміністратора можна лише новим посиланням для налаштування з сервера (`hub admin setup-link`).</string>
-    <!-- Text of the warning on the delete-everything page. -->
-    <string name="delete_text">Буде видалено кожну людину з її ключами допуску, підключення до ChatGPT і Claude та всі дані сім’ї в сервісах. Цю дію не можна відмінити.</string>
+    <!-- Text of the warning on the delete-everything page. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="delete_text">Буде видалено кожну людину з її ключами доступу, підключення до ChatGPT і Claude та всі дані сім’ї в сервісах. Цю дію не можна відмінити.</string>
     <!-- Title of the warning on the delete-everything page. Placeholder: the family's name. -->
     <string name="delete_title">Сім’ю «%s» буде видалено повністю</string>
     <!-- Label of the field where the owner types the family's name. Placeholder: the name. -->
@@ -909,22 +909,22 @@
     <string name="ios_loading">Завантаження</string>
     <!-- Title of the list of people to sign in as, when this iPhone holds keys of several people for one hub. -->
     <string name="ios_login_choose">Увійти як</string>
-    <!-- The app holds no sign-in key for this hub on this device (it was removed on the website). Names the website's menu path; keep it close to the web's words for Family, Passkeys and Connect a device. -->
+    <!-- The app holds no sign-in key for this hub on this device (it was removed on the website). Names the website's menu path; keep it close to the web's words for Family, Passkeys and Connect a device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_login_no_key">На цьому пристрої немає ключа для цього хаба. На вебсайті хаба відкрийте Сім’я → Ключі допуску → Підключити пристрій і скануйте код.</string>
     <!-- Plain button: picks another saved hub. Short. -->
     <string name="ios_login_other_hub">Інший хаб</string>
     <!-- The sign-in screen's main button when this iPhone has no key for the hub: opens the hub's own website in a system sheet, where the person signs in with their passkey and confirms connecting the app. -->
     <string name="ios_login_site">Увійти через вебсайт хаба</string>
-    <!-- The sign-in screen's text under the hub's name when this device has no key for the hub yet (the button opens the hub's website). -->
-    <string name="ios_login_site_text">Вебсайт хаба відкриється тут. Увійдіть там за допомогою ключа допуску й підтвердьте — і цей пристрій отримає власний ключ для хаба.</string>
+    <!-- The sign-in screen's text under the hub's name when this device has no key for the hub yet (the button opens the hub's website). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="ios_login_site_text">Вебсайт хаба відкриється тут. Увійдіть там за допомогою ключа доступу й підтвердьте — і цей пристрій отримає власний ключ для хаба.</string>
     <!-- Text of the no-internet screen and of an error when the iPhone has no network. -->
     <string name="ios_offline_device_text">Підключіться до Wi-Fi або мобільних даних. Застосунок перепідключиться сам.</string>
     <!-- Title of the full screen shown when the iPhone itself has no network. -->
     <string name="ios_offline_device_title">Немає підключення до інтернету</string>
-    <!-- The passkey step's text: the app keeps the sign-in key itself, in the iCloud Keychain. -->
+    <!-- The iPhone app's passkey step text: the app keeps the sign-in key itself, in the iCloud Keychain. Android shows android_passkey_text_app instead. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_onboarding_passkey_text_app">Пароля немає. Ключ зберігає цей застосунок у вашій Зв’язці ключів iCloud, тож він є на кожному iPhone з вашим Apple ID.</string>
-    <!-- Extra dialog text when the passkey being removed is the key this app keeps for the hub. The key lives only on this device and is not synced. -->
-    <string name="ios_passkey_remove_app">Цей пристрій втратить цей ключ допуску. На ньому ви залишитеся в системі до завершення сеансу; посилання для пристрою знову підключить його.</string>
+    <!-- Extra dialog text when the passkey being removed is the key this app keeps for the hub. The key lives only on this device and is not synced. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="ios_passkey_remove_app">Цей пристрій втратить цей ключ доступу. На ньому ви залишитеся в системі до завершення сеансу; посилання для пристрою знову підключить його.</string>
     <!-- A red note after a paste that is not a hub's link. -->
     <string name="ios_paste_not_link">Це не посилання Family Hub. Скопіюйте посилання на сторінці хаба ще раз.</string>
     <!-- A red note after pasting a link of another hub than the one the screen was opened for. The placeholder is that other hub's address. -->
@@ -941,7 +941,7 @@
     <string name="ios_paste_title_recovery">Вставте посилання для відновлення</string>
     <!-- A tab whose screens are not built yet (test builds only). One sentence. -->
     <string name="ios_placeholder_text">Цей розділ з’явиться в наступній збірці.</string>
-    <!-- The reason shown with Face ID when the app makes its own sign-in key for a hub. The placeholder is the hub's address. -->
+    <!-- The reason shown with the system's biometric prompt when the app makes its own sign-in key for a hub. The placeholder is the hub's address. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_reason_register">Створити ключ для входу в %s</string>
     <!-- The reason shown with Face ID when the app signs in to a hub with its own key. The placeholder is the hub's address. -->
     <string name="ios_reason_signin">Вхід у %s</string>
@@ -959,11 +959,11 @@
     <string name="ios_scan_open_settings">Відкрити Налаштування</string>
     <!-- Welcome screen's main button and the title of the camera sheet that reads a hub's QR code. Title case in English. -->
     <string name="ios_scan_title">Сканувати QR-код</string>
-    <!-- Button of the browser-key step: opens a one-time sign-in link in the in-app browser, which saves a passkey in Passwords. -->
+    <!-- Button of the browser-key step: opens a one-time sign-in link in a browser, so that the browser gets a passkey of its own. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_services_browser_key_action">Додати ключ для браузера</string>
-    <!-- The one sentence of the browser-key step: why a second passkey is needed before connecting an assistant. -->
-    <string name="ios_services_browser_key_text">ChatGPT і Claude просять вас увійти в хаб у браузері, а ключ, який зберігає цей застосунок, працює лише всередині застосунку, тож спершу додайте ключ допуску, який може використовувати браузер.</string>
-    <!-- Title of the step before connecting an assistant, on a hub whose key only this app holds: the browser needs a passkey of its own. -->
+    <!-- The one sentence of the browser-key step: why a second passkey is needed before connecting an assistant. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="ios_services_browser_key_text">ChatGPT і Claude просять вас увійти в хаб у браузері, а ключ, який зберігає цей застосунок, працює лише всередині застосунку, тож спершу додайте ключ доступу, який може використовувати браузер.</string>
+    <!-- Title of the step before connecting an assistant, on a hub whose key only this app holds: the browser needs a passkey of its own. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_services_browser_key_title">Ключ для браузера</string>
     <!-- Under the connect section's title: the person has not connected the service to any assistant. Short. -->
     <string name="ios_services_connect_none">Не підключено</string>
@@ -1095,14 +1095,14 @@
     <string name="login_cancelled">Вхід скасовано. Торкніться «Увійти», щоб спробувати ще раз.</string>
     <!-- The sign-in screen's footnote when the person's access term is over. -->
     <string name="login_ended">Ваш доступ завершено. Попросіть власника подовжити його.</string>
-    <!-- The sign-in screen's footnote when the hub refused the passkey. -->
-    <string name="login_failed">Цей ключ допуску не відкриває хаб. Спробуйте інший або попросіть у сім’ї нове посилання.</string>
-    <!-- The sign-in screen's footnote: the system's prompt accepts a fingerprint, the face or the screen lock (PIN, pattern or password). -->
-    <string name="login_footnote">Без пароля — лише відбиток пальця, обличчя або блокування екрана. Ще немає ключа допуску? Попросіть у сім’ї посилання із запрошенням.</string>
+    <!-- The sign-in screen's footnote when the hub refused the passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="login_failed">Цей ключ доступу не відкриває хаб. Спробуйте інший або попросіть у сім’ї нове посилання.</string>
+    <!-- The sign-in screen's footnote: the system's prompt accepts a fingerprint, the face or the screen lock (PIN, pattern or password). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="login_footnote">Без пароля — лише відбиток пальця, обличчя або блокування екрана. Ще немає ключа доступу? Попросіть у сім’ї посилання із запрошенням.</string>
     <!-- The sign-in screen's subtitle on a Face ID iPhone. -->
     <string name="login_subtitle_faceid">Вхід за допомогою Face ID</string>
-    <!-- The sign-in screen's subtitle without biometrics. -->
-    <string name="login_subtitle_passkey">Вхід за допомогою ключа допуску</string>
+    <!-- The sign-in screen's subtitle without biometrics. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="login_subtitle_passkey">Вхід за допомогою ключа доступу</string>
     <!-- The sign-in screen's subtitle on a Touch ID iPhone. -->
     <string name="login_subtitle_touchid">Вхід за допомогою Touch ID</string>
     <!-- The sign-in button while Face ID runs. -->
@@ -1240,8 +1240,8 @@
     <string name="onboarding_done_member">Ви в сім’ї «%s». Тепер підключіть сервіси до ChatGPT або Claude.</string>
     <!-- Joining as an owner: the last step's text. The placeholder is the family's name. -->
     <string name="onboarding_done_owner">Сім’я «%s» тепер ваша. Увімкніть сервіси та запросіть своїх людей.</string>
-    <!-- A recovery link: the last step's text. The placeholder is the family's name. -->
-    <string name="onboarding_done_recovery">Ваш доступ до сім’ї «%s» відновлено. Старі ключі допуску більше не працюють.</string>
+    <!-- A recovery link: the last step's text. The placeholder is the family's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_done_recovery">Ваш доступ до сім’ї «%s» відновлено. Старі ключі доступу більше не працюють.</string>
     <!-- Joining: the last step's title. The placeholder is the person's name. -->
     <string name="onboarding_done_title">Усе готово, %s!</string>
     <!-- Joining as an owner: the family field's label. -->
@@ -1257,8 +1257,8 @@
     <string name="onboarding_family_title">Як називається ваша сім’я?</string>
     <!-- Title for a dead one-time link. -->
     <string name="onboarding_invalid">Це посилання не працює</string>
-    <!-- Text under 'This link doesn't work' for a device link. -->
-    <string name="onboarding_invalid_device">Термін його дії минув або його вже використано. Створіть нове на пристрої, де ви ввійшли: Ключі допуску → Підключити пристрій.</string>
+    <!-- Text under 'This link doesn't work' for a device link. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_invalid_device">Термін його дії минув або його вже використано. Створіть нове на пристрої, де ви ввійшли: Ключі доступу → Підключити пристрій.</string>
     <!-- Text under 'This link doesn't work' for an invite (or a link of unknown kind). -->
     <string name="onboarding_invalid_join">Термін його дії минув або його вже використано. Попросіть того, хто вас запросив, надіслати нове.</string>
     <!-- Text under 'This link doesn't work' for a recovery link. -->
@@ -1271,20 +1271,20 @@
     <string name="onboarding_name_text">Так вас бачитиме ваша сім’я.</string>
     <!-- Joining: the name step's title. -->
     <string name="onboarding_name_title">Як вас звати?</string>
-    <!-- The passkey step's button. Short. -->
-    <string name="onboarding_passkey_button">Створити ключ допуску</string>
-    <!-- Under the passkey button: Face ID was cancelled. -->
-    <string name="onboarding_passkey_cancelled">Ключ допуску не створено. Спробуйте ще раз.</string>
-    <!-- Under the passkey button: this device already has a key for the hub. -->
-    <string name="onboarding_passkey_exists">На цьому пристрої вже є ключ допуску для хаба. Просто увійдіть.</string>
-    <!-- Under the passkey button: the hub refused it. -->
-    <string name="onboarding_passkey_failed">Хаб не прийняв цей ключ допуску. Спробуйте ще раз.</string>
-    <!-- The passkey step's text when restoring access. -->
-    <string name="onboarding_passkey_text_recovery">Пароля немає. Новий ключ допуску замінює всі старі.</string>
+    <!-- The passkey step's button. Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_passkey_button">Створити ключ доступу</string>
+    <!-- Under the passkey button: the system's prompt was cancelled. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_passkey_cancelled">Ключ доступу не створено. Спробуйте ще раз.</string>
+    <!-- Under the passkey button: this device already has a key for the hub. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_passkey_exists">На цьому пристрої вже є ключ доступу для хаба. Просто увійдіть.</string>
+    <!-- Under the passkey button: the hub refused it. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_passkey_failed">Хаб не прийняв цей ключ доступу. Спробуйте ще раз.</string>
+    <!-- The passkey step's text when restoring access. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_passkey_text_recovery">Пароля немає. Новий ключ доступу замінює всі старі.</string>
     <!-- The passkey step's title on a Face ID iPhone. -->
     <string name="onboarding_passkey_title_faceid">Вхід за допомогою Face ID</string>
-    <!-- The passkey step's title without biometrics. -->
-    <string name="onboarding_passkey_title_passkey">Ваш ключ допуску</string>
+    <!-- The passkey step's title without biometrics. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_passkey_title_passkey">Ваш ключ доступу</string>
     <!-- The passkey step's title on a Touch ID iPhone. -->
     <string name="onboarding_passkey_title_touchid">Вхід за допомогою Touch ID</string>
     <!-- Button on a joining flow's first step. Short. -->
@@ -1295,8 +1295,8 @@
     <string name="onboarding_welcome_co_owner_text">Ви керуватимете сім’єю разом із власником: запрошуватимете людей і вирішуватимете, хто чим може користуватися. Це займе хвилину.</string>
     <!-- Joining as a co-owner, first step: title. The placeholder is the family's name. -->
     <string name="onboarding_welcome_co_owner_title">Приєднайтеся до сім’ї «%s» як співвласник</string>
-    <!-- Opening a device link, first step: text. The passkey is opened with a fingerprint, the face or the screen lock. -->
-    <string name="onboarding_welcome_device_text">Цей пристрій отримає власний ключ допуску: відбиток пальця, обличчя або блокування екрана. Ваші інші ключі допуску та пристрої залишаться без змін. Посилання спрацьовує один раз.</string>
+    <!-- Opening a device link, first step: text. The passkey is opened with a fingerprint, the face or the screen lock. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="onboarding_welcome_device_text">Цей пристрій отримає власний ключ доступу: відбиток пальця, обличчя або блокування екрана. Ваші інші ключі доступу та пристрої залишаться без змін. Посилання спрацьовує один раз.</string>
     <!-- Opening a device link, first step: title. -->
     <string name="onboarding_welcome_device_title">Підключіть цей пристрій</string>
     <!-- Joining as a member, first step: text. -->
@@ -1313,30 +1313,30 @@
     <string name="onboarding_welcome_recovery_title">Відновлення доступу</string>
     <!-- Opening a device or recovery link: who the person signs in as. Placeholders: the person's name, the family's name. -->
     <string name="onboarding_welcome_who">Ви ввійдете як %1$s у сім’ї «%2$s».</string>
-    <!-- Button: adds a passkey for this device. -->
-    <string name="passkeys_add">Додати ключ допуску</string>
-    <!-- Short confirmation after a passkey was added. -->
-    <string name="passkeys_added">Ключ допуску додано</string>
-    <!-- This device already has a passkey for the hub. -->
-    <string name="passkeys_exists">На цьому пристрої вже є ключ допуску.</string>
-    <!-- Footer under the list of passkeys. -->
-    <string name="passkeys_footer">Ключ допуску — це відбиток пальця, обличчя або блокування екрана пристрою. Додайте його для кожного пристрою, з якого входите.</string>
-    <!-- Footnote under the disabled delete button: it is the only passkey. -->
-    <string name="passkeys_last">Це ваш єдиний ключ допуску — без нього ви не зможете ввійти.</string>
+    <!-- Button: adds a passkey for this device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="passkeys_add">Додати ключ доступу</string>
+    <!-- Short confirmation after a passkey was added. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="passkeys_added">Ключ доступу додано</string>
+    <!-- This device already has a passkey for the hub. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="passkeys_exists">На цьому пристрої вже є ключ доступу.</string>
+    <!-- Footer under the list of passkeys. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="passkeys_footer">Ключ доступу — це відбиток пальця, обличчя або блокування екрана пристрою. Додайте його для кожного пристрою, з якого входите.</string>
+    <!-- Footnote under the disabled delete button: it is the only passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="passkeys_last">Це ваш єдиний ключ доступу — без нього ви не зможете ввійти.</string>
     <!-- A passkey's subtitle. Placeholders: the creation date, a relative time of the last use. -->
     <string name="passkeys_meta">Створено %1$s · використано %2$s</string>
     <!-- A passkey's subtitle when it was never used. Placeholder: the creation date. -->
     <string name="passkeys_meta_new">Створено %s</string>
     <!-- Field label: the passkey's name. -->
     <string name="passkeys_name">Назва</string>
-    <!-- Dialog title before removing a passkey. Placeholder: the passkey's name. -->
-    <string name="passkeys_remove_confirm">Вилучити ключ допуску «%s»? Ви не зможете ввійти за його допомогою.</string>
+    <!-- Dialog title before removing a passkey. Placeholder: the passkey's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="passkeys_remove_confirm">Вилучити ключ доступу «%s»? Ви не зможете ввійти за його допомогою.</string>
     <!-- Dialog text before removing a passkey. -->
     <string name="passkeys_remove_text">На інших пристроях, де ви ввійшли, буде виконано вихід. На цьому вхід збережеться.</string>
-    <!-- Short confirmation after a passkey was removed. -->
-    <string name="passkeys_removed">Ключ допуску вилучено; на інших пристроях виконано вихід</string>
-    <!-- Row and page title: the person's sign-in keys (passkeys). -->
-    <string name="passkeys_title">Ключі допуску</string>
+    <!-- Short confirmation after a passkey was removed. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="passkeys_removed">Ключ доступу вилучено; на інших пристроях виконано вихід</string>
+    <!-- Row and page title: the person's sign-in keys (passkeys). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="passkeys_title">Ключі доступу</string>
     <!-- A service's switch: its notifications (banners). Short. -->
     <string name="push_alerts">Сповіщення</string>
     <!-- A service's switch: its calls (the phone rings and reads a text aloud). Short. -->
@@ -1421,8 +1421,8 @@
     <string name="recovery_consequence_notyou">Якщо ви не %s, закрийте цю сторінку: посилання не для вас.</string>
     <!-- One of the consequences of a recovery link: it works once and for 24 hours. -->
     <string name="recovery_consequence_once">Посилання спрацьовує один раз і діє 24 години. Нове посилання замінює попереднє.</string>
-    <!-- A recovery's consequence. The placeholder is the person's name. -->
-    <string name="recovery_consequence_wipe">%s: усі старі ключі допуску та сеанси буде вилучено на всіх пристроях.</string>
+    <!-- A recovery's consequence. The placeholder is the person's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="recovery_consequence_wipe">%s: усі старі ключі доступу та сеанси буде вилучено на всіх пристроях.</string>
     <!-- Header over the list of a recovery's consequences. -->
     <string name="recovery_consequences">Що станеться</string>
     <!-- Button: makes a recovery link. -->
@@ -1449,16 +1449,16 @@
     <string name="recovery_notice_disconnected">Усі підключення відключено</string>
     <!-- The recovery alert's button. Short. -->
     <string name="recovery_notice_ok">OK</string>
-    <!-- Alert text after a recovery. Placeholders: who restored the access, the date and time. -->
-    <string name="recovery_notice_text">%1$s · %2$s: ваш доступ відновлено. Старі ключі допуску та сеанси вилучено.</string>
+    <!-- Alert text after a recovery. Placeholders: who restored the access, the date and time. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="recovery_notice_text">%1$s · %2$s: ваш доступ відновлено. Старі ключі доступу та сеанси вилучено.</string>
     <!-- Alert title after the person's access was restored. -->
     <string name="recovery_notice_title">Доступ відновлено</string>
     <!-- VoiceOver label of an owner's row. The placeholder is the person's name. -->
     <string name="recovery_open_label">Відновити доступ: %s</string>
     <!-- Subtitle of an owner's row: tapping it restores the owner's access. -->
     <string name="recovery_owner">Відновити доступ власника</string>
-    <!-- Footer under the list of a family's owners. -->
-    <string name="recovery_owner_footer">Для власника, який втратив усі ключі допуску. Посилання виконує вхід як цей власник, і це видно в журналі сім’ї.</string>
+    <!-- Footer under the list of a family's owners. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="recovery_owner_footer">Для власника, який втратив усі ключі доступу. Посилання виконує вхід як цей власник, і це видно в журналі сім’ї.</string>
     <!-- A banner: another person made a link that restores this person's access. Placeholders: who made it, the time it stops working. -->
     <string name="recovery_pending_text">Посилання для відновлення вашого доступу створено: %1$s (діє до %2$s). Якщо ви цього не просили, скажіть %3$s.</string>
     <!-- VoiceOver label of the recovery link's QR code. -->
@@ -1475,8 +1475,8 @@
     <!-- Confirmation capsule after a recovery link was cancelled. -->
     <!-- Short confirmation after a recovery link was revoked. -->
     <string name="recovery_revoked">Посилання для відновлення скасовано</string>
-    <!-- Footer under the restore-access row. Placeholder: the person's name. -->
-    <string name="recovery_row_footer">Якщо всі ключі допуску (%s) втрачено, одноразове посилання поверне доступ.</string>
+    <!-- Footer under the restore-access row. Placeholder: the person's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="recovery_row_footer">Якщо всі ключі доступу (%s) втрачено, одноразове посилання поверне доступ.</string>
     <!-- The message that goes with the recovery link when it is shared. Placeholder: the person's name. -->
     <string name="recovery_share_text">%s, ось ваше посилання, щоб увійти знову. Воно спрацьовує один раз.</string>
     <!-- Text above the list of what a recovery link does. Placeholder: the person's name. -->
@@ -1524,8 +1524,8 @@
     <string name="sessions_confirm">Вийти на всіх інших пристроях?</string>
     <!-- Dialog action that signs out every other device. -->
     <string name="sessions_confirm_action">Вийти</string>
-    <!-- Dialog text before signing out every other device. -->
-    <string name="sessions_confirm_text">На цьому пристрої вхід збережеться. На інших для повторного входу знадобиться ключ допуску.</string>
+    <!-- Dialog text before signing out every other device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="sessions_confirm_text">На цьому пристрої вхід збережеться. На інших для повторного входу знадобиться ключ доступу.</string>
     <!-- Short confirmation after every other device was signed out. -->
     <string name="sessions_done">На інших пристроях виконано вихід</string>
     <!-- A session of an app whose name is unknown. Short. -->
@@ -1540,8 +1540,8 @@
     <string name="sessions_list_title">Де ви ввійшли</string>
     <!-- Red row: signs out every other device. -->
     <string name="sessions_revoke">Вийти на інших пристроях</string>
-    <!-- Footer under the row that signs out every other device. -->
-    <string name="sessions_revoke_footer">На всіх інших пристроях буде виконано вихід; ваші ключі допуску залишаться. Вилучіть ключ допуску, яким більше не користуєтеся, на сторінці «Ключі допуску».</string>
+    <!-- Footer under the row that signs out every other device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="sessions_revoke_footer">На всіх інших пристроях буде виконано вихід; ваші ключі доступу залишаться. Вилучіть ключ доступу, яким більше не користуєтеся, на сторінці «Ключі доступу».</string>
     <!-- A session's subtitle: when it was last active. Placeholder: a relative time. -->
     <string name="sessions_seen">активність %s</string>
     <!-- Button on a session: signs that device out. Short. -->
@@ -1552,8 +1552,8 @@
     <string name="sessions_signout_done">Вихід виконано: «%s»</string>
     <!-- VoiceOver: signs a device out. Placeholder: the device's name. -->
     <string name="sessions_signout_label">Вийти: %s</string>
-    <!-- Dialog text before signing a device out. -->
-    <string name="sessions_signout_text">Для повторного входу там знадобиться ключ допуску.</string>
+    <!-- Dialog text before signing a device out. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="sessions_signout_text">Для повторного входу там знадобиться ключ доступу.</string>
     <!-- A session's subtitle: since when. Placeholder: a date. -->
     <string name="sessions_since">з %s</string>
     <!-- Marks this iPhone's own session in the list. Short. -->
@@ -1629,10 +1629,10 @@
     <string name="stepup_action_invite">запросити людину</string>
     <!-- An action in lowercase, in the Face ID reason: revoke an invite. -->
     <string name="stepup_action_invite_revoke">скасувати запрошення</string>
-    <!-- An action in lowercase, in the Face ID reason: add a passkey. -->
-    <string name="stepup_action_passkey_add">додати ключ допуску</string>
-    <!-- An action in lowercase, in the Face ID reason: remove a passkey. -->
-    <string name="stepup_action_passkey_remove">вилучити ключ допуску</string>
+    <!-- An action in lowercase, in the reason of the system's prompt: add a passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="stepup_action_passkey_add">додати ключ доступу</string>
+    <!-- An action in lowercase, in the reason of the system's prompt: remove a passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
+    <string name="stepup_action_passkey_remove">вилучити ключ доступу</string>
     <!-- An action in lowercase, in the Face ID reason: restore a person's access. Placeholder: their name. -->
     <string name="stepup_action_recovery">відновити доступ (%s)</string>
     <!-- Words after "To" in the Face ID prompt. Lowercase. -->

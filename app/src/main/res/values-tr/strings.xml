@@ -261,9 +261,9 @@
     <string name="audit_action_auth_login_fail">Oturum açma başarısız</string>
     <!-- The log's words for the event "auth.logout". Short. -->
     <string name="audit_action_auth_logout">Oturum kapatıldı</string>
-    <!-- The log's words for the event "auth.passkey.add". Short. -->
+    <!-- The log's words for the event "auth.passkey.add". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="audit_action_auth_passkey_add">Geçiş anahtarı eklendi</string>
-    <!-- The log's words for the event "auth.passkey.delete". Short. -->
+    <!-- The log's words for the event "auth.passkey.delete". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="audit_action_auth_passkey_delete">Geçiş anahtarı kaldırıldı</string>
     <!-- The log's words for the event "auth.recover". Short. -->
     <string name="audit_action_auth_recover">Erişim geri yüklendi</string>
@@ -611,7 +611,7 @@
     <string name="delete_not_deployed">“%s” şu anda kurulu değil ama ailenin verilerini hâlâ tutuyor olabilir. Aile henüz silinmedi: hub yöneticisinden bu hizmetin verilerini silmesini veya hizmeti yeniden kurmasını isteyin, sonra tekrar deneyin.</string>
     <!-- Extra warning for the hub's administrator. Keep the command in code font as it is. -->
     <string name="delete_superadmin">Hub’ı siz yönetiyorsunuz: bundan sonra yönetici erişimini yalnızca sunucudan alınacak yeni bir kurulum bağlantısı (`hub admin setup-link`) geri getirir.</string>
-    <!-- Text of the warning on the delete-everything page. -->
+    <!-- Text of the warning on the delete-everything page. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="delete_text">Tüm kişiler ve geçiş anahtarları, ChatGPT ve Claude bağlantıları ile ailenin hizmetlerdeki tüm verileri silinir. Bu işlem geri alınamaz.</string>
     <!-- Title of the warning on the delete-everything page. Placeholder: the family's name. -->
     <string name="delete_title">“%s” ailesi tamamen silinecek</string>
@@ -897,21 +897,21 @@
     <string name="ios_loading">Yükleniyor</string>
     <!-- Title of the list of people to sign in as, when this iPhone holds keys of several people for one hub. -->
     <string name="ios_login_choose">Şu kişi olarak oturum aç</string>
-    <!-- The app holds no sign-in key for this hub on this device (it was removed on the website). Names the website's menu path; keep it close to the web's words for Family, Passkeys and Connect a device. -->
+    <!-- The app holds no sign-in key for this hub on this device (it was removed on the website). Names the website's menu path; keep it close to the web's words for Family, Passkeys and Connect a device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_login_no_key">Bu aygıtta bu hub için geçiş anahtarı yok. Hub’ın web sitesinde Aile → Geçiş Anahtarları → Aygıt Bağla’yı açın ve kodu tarayın.</string>
     <!-- Plain button: picks another saved hub. Short. -->
     <string name="ios_login_other_hub">Başka Hub</string>
     <!-- The sign-in screen's main button when this iPhone has no key for the hub: opens the hub's own website in a system sheet, where the person signs in with their passkey and confirms connecting the app. -->
     <string name="ios_login_site">Hub’ın Web Sitesiyle Oturum Aç</string>
-    <!-- The sign-in screen's text under the hub's name when this device has no key for the hub yet (the button opens the hub's website). -->
+    <!-- The sign-in screen's text under the hub's name when this device has no key for the hub yet (the button opens the hub's website). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_login_site_text">Hub’ın web sitesi burada açılır. Orada geçiş anahtarınızla oturum açıp onaylayın; bu aygıt hub için kendi anahtarını alır.</string>
     <!-- Text of the no-internet screen and of an error when the iPhone has no network. -->
     <string name="ios_offline_device_text">Wi-Fi’ye veya mobil veriye bağlanın. Uygulama kendiliğinden yeniden bağlanır.</string>
     <!-- Title of the full screen shown when the iPhone itself has no network. -->
     <string name="ios_offline_device_title">İnternet Bağlantısı Yok</string>
-    <!-- The passkey step's text: the app keeps the sign-in key itself, in the iCloud Keychain. -->
+    <!-- The iPhone app's passkey step text: the app keeps the sign-in key itself, in the iCloud Keychain. Android shows android_passkey_text_app instead. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_onboarding_passkey_text_app">Parola yok. Geçiş anahtarını bu uygulama iCloud Anahtar Zinciri’nde tutar, böylece Apple Kimliğinizle her iPhone’da bulunur.</string>
-    <!-- Extra dialog text when the passkey being removed is the key this app keeps for the hub. The key lives only on this device and is not synced. -->
+    <!-- Extra dialog text when the passkey being removed is the key this app keeps for the hub. The key lives only on this device and is not synced. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_passkey_remove_app">Bu aygıt bu geçiş anahtarını kaybeder. Oturum bitene kadar açık kalır; bir aygıt bağlantısı onu yeniden bağlar.</string>
     <!-- A red note after a paste that is not a hub's link. -->
     <string name="ios_paste_not_link">Bu bir Family Hub bağlantısı değil. Bağlantıyı hub’ın sayfasından yeniden kopyalayın.</string>
@@ -929,7 +929,7 @@
     <string name="ios_paste_title_recovery">Kurtarma Bağlantısını Yapıştırın</string>
     <!-- A tab whose screens are not built yet (test builds only). One sentence. -->
     <string name="ios_placeholder_text">Bu bölüm sonraki sürümde gelecek.</string>
-    <!-- The reason shown with Face ID when the app makes its own sign-in key for a hub. The placeholder is the hub's address. -->
+    <!-- The reason shown with the system's biometric prompt when the app makes its own sign-in key for a hub. The placeholder is the hub's address. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_reason_register">%s için oturum açma anahtarı oluştur</string>
     <!-- The reason shown with Face ID when the app signs in to a hub with its own key. The placeholder is the hub's address. -->
     <string name="ios_reason_signin">%s için oturum aç</string>
@@ -947,11 +947,11 @@
     <string name="ios_scan_open_settings">Ayarlar’ı Aç</string>
     <!-- Welcome screen's main button and the title of the camera sheet that reads a hub's QR code. Title case in English. -->
     <string name="ios_scan_title">QR Kodu Tara</string>
-    <!-- Button of the browser-key step: opens a one-time sign-in link in the in-app browser, which saves a passkey in Passwords. -->
+    <!-- Button of the browser-key step: opens a one-time sign-in link in a browser, so that the browser gets a passkey of its own. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_services_browser_key_action">Tarayıcı için anahtar ekle</string>
-    <!-- The one sentence of the browser-key step: why a second passkey is needed before connecting an assistant. -->
+    <!-- The one sentence of the browser-key step: why a second passkey is needed before connecting an assistant. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_services_browser_key_text">ChatGPT ve Claude hub’da bir tarayıcıda oturum açmanızı ister; bu uygulamanın tuttuğu anahtar yalnızca uygulamanın içinde çalışır, bu yüzden önce tarayıcının kullanabileceği bir geçiş anahtarı ekleyin.</string>
-    <!-- Title of the step before connecting an assistant, on a hub whose key only this app holds: the browser needs a passkey of its own. -->
+    <!-- Title of the step before connecting an assistant, on a hub whose key only this app holds: the browser needs a passkey of its own. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_services_browser_key_title">Tarayıcı için bir anahtar</string>
     <!-- Under the connect section's title: the person has not connected the service to any assistant. Short. -->
     <string name="ios_services_connect_none">Bağlı değil</string>
@@ -1083,13 +1083,13 @@
     <string name="login_cancelled">Oturum açma iptal edildi. Yeniden denemek için Oturum Aç’a dokunun.</string>
     <!-- The sign-in screen's footnote when the person's access term is over. -->
     <string name="login_ended">Erişiminiz sona erdi. Sahipten uzatmasını isteyin.</string>
-    <!-- The sign-in screen's footnote when the hub refused the passkey. -->
+    <!-- The sign-in screen's footnote when the hub refused the passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="login_failed">Bu geçiş anahtarı hub’ı açmıyor. Başka birini deneyin veya ailenizden yeni bir bağlantı isteyin.</string>
-    <!-- The sign-in screen's footnote: the system's prompt accepts a fingerprint, the face or the screen lock (PIN, pattern or password). -->
+    <!-- The sign-in screen's footnote: the system's prompt accepts a fingerprint, the face or the screen lock (PIN, pattern or password). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="login_footnote">Parola yok — yalnızca parmak iziniz, yüzünüz veya ekran kilidiniz. Henüz geçiş anahtarınız yok mu? Ailenizden bir davet bağlantısı isteyin.</string>
     <!-- The sign-in screen's subtitle on a Face ID iPhone. -->
     <string name="login_subtitle_faceid">Face ID ile oturum açın</string>
-    <!-- The sign-in screen's subtitle without biometrics. -->
+    <!-- The sign-in screen's subtitle without biometrics. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="login_subtitle_passkey">Geçiş anahtarınızla oturum açın</string>
     <!-- The sign-in screen's subtitle on a Touch ID iPhone. -->
     <string name="login_subtitle_touchid">Touch ID ile oturum açın</string>
@@ -1226,7 +1226,7 @@
     <string name="onboarding_done_member">%s ailesindesiniz. Şimdi hizmetleri ChatGPT veya Claude’a bağlayın.</string>
     <!-- Joining as an owner: the last step's text. The placeholder is the family's name. -->
     <string name="onboarding_done_owner">%s artık sizin. Hizmetleri açın ve kişilerinizi davet edin.</string>
-    <!-- A recovery link: the last step's text. The placeholder is the family's name. -->
+    <!-- A recovery link: the last step's text. The placeholder is the family's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_done_recovery">%s ailesine erişiminiz geri geldi. Eski geçiş anahtarları artık çalışmıyor.</string>
     <!-- Joining: the last step's title. The placeholder is the person's name. -->
     <string name="onboarding_done_title">Hepsi Hazır, %s!</string>
@@ -1243,7 +1243,7 @@
     <string name="onboarding_family_title">Ailenizin Adı Ne?</string>
     <!-- Title for a dead one-time link. -->
     <string name="onboarding_invalid">Bu bağlantı çalışmıyor</string>
-    <!-- Text under 'This link doesn't work' for a device link. -->
+    <!-- Text under 'This link doesn't work' for a device link. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_invalid_device">Süresi dolmuş veya zaten kullanılmış. Oturum açık olan bir aygıtta yeni bir tane oluşturun: Geçiş Anahtarları → Aygıt Bağla.</string>
     <!-- Text under 'This link doesn't work' for an invite (or a link of unknown kind). -->
     <string name="onboarding_invalid_join">Süresi dolmuş veya zaten kullanılmış. Sizi davet eden kişiden yeni bir bağlantı isteyin.</string>
@@ -1257,19 +1257,19 @@
     <string name="onboarding_name_text">Aileniz sizi bu adla görecek.</string>
     <!-- Joining: the name step's title. -->
     <string name="onboarding_name_title">Adınız Ne?</string>
-    <!-- The passkey step's button. Short. -->
+    <!-- The passkey step's button. Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_button">Geçiş Anahtarı Oluştur</string>
-    <!-- Under the passkey button: Face ID was cancelled. -->
+    <!-- Under the passkey button: the system's prompt was cancelled. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_cancelled">Geçiş anahtarı oluşturulmadı. Yeniden deneyin.</string>
-    <!-- Under the passkey button: this device already has a key for the hub. -->
+    <!-- Under the passkey button: this device already has a key for the hub. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_exists">Bu aygıtta hub için zaten bir geçiş anahtarı var. Doğrudan oturum açın.</string>
-    <!-- Under the passkey button: the hub refused it. -->
+    <!-- Under the passkey button: the hub refused it. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_failed">Hub bu geçiş anahtarını kabul etmedi. Yeniden deneyin.</string>
-    <!-- The passkey step's text when restoring access. -->
+    <!-- The passkey step's text when restoring access. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_text_recovery">Parola yok. Yeni geçiş anahtarı eskilerin hepsinin yerini alır.</string>
     <!-- The passkey step's title on a Face ID iPhone. -->
     <string name="onboarding_passkey_title_faceid">Face ID ile Oturum Açın</string>
-    <!-- The passkey step's title without biometrics. -->
+    <!-- The passkey step's title without biometrics. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_title_passkey">Geçiş Anahtarınız</string>
     <!-- The passkey step's title on a Touch ID iPhone. -->
     <string name="onboarding_passkey_title_touchid">Touch ID ile Oturum Açın</string>
@@ -1281,7 +1281,7 @@
     <string name="onboarding_welcome_co_owner_text">Hub’ı sahiple birlikte yöneteceksiniz: kişileri davet edecek ve kimin neyi kullanacağına karar vereceksiniz. Bir dakikanızı alır.</string>
     <!-- Joining as a co-owner, first step: title. The placeholder is the family's name. -->
     <string name="onboarding_welcome_co_owner_title">%s Ailesine Ortak Sahip Olarak Katılın</string>
-    <!-- Opening a device link, first step: text. The passkey is opened with a fingerprint, the face or the screen lock. -->
+    <!-- Opening a device link, first step: text. The passkey is opened with a fingerprint, the face or the screen lock. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_welcome_device_text">Bu aygıt kendi geçiş anahtarını alır: parmak iziniz, yüzünüz veya ekran kilidiniz. Diğer geçiş anahtarlarınız ve aygıtlarınız olduğu gibi kalır. Bağlantı yalnızca bir kez çalışır.</string>
     <!-- Opening a device link, first step: title. -->
     <string name="onboarding_welcome_device_title">Bu Aygıtı Bağla</string>
@@ -1299,15 +1299,15 @@
     <string name="onboarding_welcome_recovery_title">Erişimi Geri Yükle</string>
     <!-- Opening a device or recovery link: who the person signs in as. Placeholders: the person's name, the family's name. -->
     <string name="onboarding_welcome_who">%2$s ailesinde %1$s olarak oturum açacaksınız.</string>
-    <!-- Button: adds a passkey for this device. -->
+    <!-- Button: adds a passkey for this device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_add">Geçiş Anahtarı Ekle</string>
-    <!-- Short confirmation after a passkey was added. -->
+    <!-- Short confirmation after a passkey was added. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_added">Geçiş anahtarı eklendi</string>
-    <!-- This device already has a passkey for the hub. -->
+    <!-- This device already has a passkey for the hub. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_exists">Bu aygıtta zaten bir geçiş anahtarı var.</string>
-    <!-- Footer under the list of passkeys. -->
+    <!-- Footer under the list of passkeys. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_footer">Geçiş anahtarı, bir aygıtın parmak izi, yüzü veya ekran kilididir. Oturum açtığınız her aygıt için bir tane ekleyin.</string>
-    <!-- Footnote under the disabled delete button: it is the only passkey. -->
+    <!-- Footnote under the disabled delete button: it is the only passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_last">Bu tek geçiş anahtarınız — onsuz oturum açamazsınız.</string>
     <!-- A passkey's subtitle. Placeholders: the creation date, a relative time of the last use. -->
     <string name="passkeys_meta">%1$s tarihinde oluşturuldu · %2$s kullanıldı</string>
@@ -1315,13 +1315,13 @@
     <string name="passkeys_meta_new">%s tarihinde oluşturuldu</string>
     <!-- Field label: the passkey's name. -->
     <string name="passkeys_name">Ad</string>
-    <!-- Dialog title before removing a passkey. Placeholder: the passkey's name. -->
+    <!-- Dialog title before removing a passkey. Placeholder: the passkey's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_remove_confirm">“%s” geçiş anahtarı kaldırılsın mı? Onunla oturum açamazsınız.</string>
     <!-- Dialog text before removing a passkey. -->
     <string name="passkeys_remove_text">Oturum açık olan diğer aygıtlarda oturum kapatılır. Bu aygıtta oturum açık kalır.</string>
-    <!-- Short confirmation after a passkey was removed. -->
+    <!-- Short confirmation after a passkey was removed. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_removed">Geçiş anahtarı kaldırıldı; diğer aygıtlarda oturum kapatıldı</string>
-    <!-- Row and page title: the person's sign-in keys (passkeys). -->
+    <!-- Row and page title: the person's sign-in keys (passkeys). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_title">Geçiş Anahtarları</string>
     <!-- A service's switch: its notifications (banners). Short. -->
     <string name="push_alerts">Bildirimler</string>
@@ -1407,7 +1407,7 @@
     <string name="recovery_consequence_notyou">%s değilseniz bu sayfayı kapatın: bağlantı size ait değil.</string>
     <!-- One of the consequences of a recovery link: it works once and for 24 hours. -->
     <string name="recovery_consequence_once">Bağlantı 24 saat boyunca yalnızca bir kez çalışır. Yeni bir bağlantı öncekinin yerini alır.</string>
-    <!-- A recovery's consequence. The placeholder is the person's name. -->
+    <!-- A recovery's consequence. The placeholder is the person's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="recovery_consequence_wipe">%s: tüm eski geçiş anahtarları ve oturumlar, tüm aygıtlarda kaldırılır.</string>
     <!-- Header over the list of a recovery's consequences. -->
     <string name="recovery_consequences">Ne olur</string>
@@ -1435,7 +1435,7 @@
     <string name="recovery_notice_disconnected">Tüm bağlantılar kesildi</string>
     <!-- The recovery alert's button. Short. -->
     <string name="recovery_notice_ok">Tamam</string>
-    <!-- Alert text after a recovery. Placeholders: who restored the access, the date and time. -->
+    <!-- Alert text after a recovery. Placeholders: who restored the access, the date and time. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="recovery_notice_text">%1$s, erişiminizi %2$s tarihinde geri yükledi. Eski geçiş anahtarlarınız ve oturumlarınız kaldırıldı.</string>
     <!-- Alert title after the person's access was restored. -->
     <string name="recovery_notice_title">Erişim Geri Yüklendi</string>
@@ -1443,7 +1443,7 @@
     <string name="recovery_open_label">Erişimi geri yükle: %s</string>
     <!-- Subtitle of an owner's row: tapping it restores the owner's access. -->
     <string name="recovery_owner">Sahibin Erişimini Geri Yükle</string>
-    <!-- Footer under the list of a family's owners. -->
+    <!-- Footer under the list of a family's owners. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="recovery_owner_footer">Tüm geçiş anahtarlarını kaybeden bir sahip için. Bağlantı o sahip olarak oturum açar ve ailenin kaydında görünür.</string>
     <!-- A banner: another person made a link that restores this person's access. Placeholders: who made it, the time it stops working. -->
     <string name="recovery_pending_text">%1$s, erişiminizi geri yüklemek için bir bağlantı oluşturdu (son tarih: %2$s). Bunu siz istemediyseniz %1$s kişisine söyleyin.</string>
@@ -1461,7 +1461,7 @@
     <!-- Confirmation capsule after a recovery link was cancelled. -->
     <!-- Short confirmation after a recovery link was revoked. -->
     <string name="recovery_revoked">Kurtarma bağlantısı geri çekildi</string>
-    <!-- Footer under the restore-access row. Placeholder: the person's name. -->
+    <!-- Footer under the restore-access row. Placeholder: the person's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="recovery_row_footer">%s tüm geçiş anahtarlarını kaybettiyse, tek kullanımlık bir bağlantı erişimi geri verir.</string>
     <!-- The message that goes with the recovery link when it is shared. Placeholder: the person's name. -->
     <string name="recovery_share_text">%s, yeniden oturum açmak için bağlantınız burada. Yalnızca bir kez çalışır.</string>
@@ -1510,7 +1510,7 @@
     <string name="sessions_confirm">Diğer tüm aygıtlarda oturum kapatılsın mı?</string>
     <!-- Dialog action that signs out every other device. -->
     <string name="sessions_confirm_action">Oturumu Kapat</string>
-    <!-- Dialog text before signing out every other device. -->
+    <!-- Dialog text before signing out every other device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="sessions_confirm_text">Bu aygıtta oturum açık kalır. Diğerlerinde yeniden oturum açmak için geçiş anahtarı gerekir.</string>
     <!-- Short confirmation after every other device was signed out. -->
     <string name="sessions_done">Diğer aygıtlarda oturum kapatıldı</string>
@@ -1526,7 +1526,7 @@
     <string name="sessions_list_title">Oturum Açtığınız Yerler</string>
     <!-- Red row: signs out every other device. -->
     <string name="sessions_revoke">Diğer Aygıtlarda Oturumu Kapat</string>
-    <!-- Footer under the row that signs out every other device. -->
+    <!-- Footer under the row that signs out every other device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="sessions_revoke_footer">Diğer tüm aygıtlarda oturum kapatılır; geçiş anahtarlarınız kalır. Artık kullanmadığınız bir geçiş anahtarını Geçiş Anahtarları sayfasından kaldırın.</string>
     <!-- A session's subtitle: when it was last active. Placeholder: a relative time. -->
     <string name="sessions_seen">etkin %s</string>
@@ -1538,7 +1538,7 @@
     <string name="sessions_signout_done">“%s” oturumu kapatıldı</string>
     <!-- VoiceOver: signs a device out. Placeholder: the device's name. -->
     <string name="sessions_signout_label">Oturumu kapat: %s</string>
-    <!-- Dialog text before signing a device out. -->
+    <!-- Dialog text before signing a device out. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="sessions_signout_text">Orada yeniden oturum açmak için geçiş anahtarı gerekir.</string>
     <!-- A session's subtitle: since when. Placeholder: a date. -->
     <string name="sessions_since">%s tarihinden beri</string>
@@ -1615,9 +1615,9 @@
     <string name="stepup_action_invite">birini davet etmek</string>
     <!-- An action in lowercase, in the Face ID reason: revoke an invite. -->
     <string name="stepup_action_invite_revoke">bir daveti geri çekmek</string>
-    <!-- An action in lowercase, in the Face ID reason: add a passkey. -->
+    <!-- An action in lowercase, in the reason of the system's prompt: add a passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="stepup_action_passkey_add">bir geçiş anahtarı eklemek</string>
-    <!-- An action in lowercase, in the Face ID reason: remove a passkey. -->
+    <!-- An action in lowercase, in the reason of the system's prompt: remove a passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="stepup_action_passkey_remove">bir geçiş anahtarını kaldırmak</string>
     <!-- An action in lowercase, in the Face ID reason: restore a person's access. Placeholder: their name. -->
     <string name="stepup_action_recovery">erişimi geri yüklemek (%s)</string>
