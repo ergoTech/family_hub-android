@@ -99,6 +99,12 @@ worktree, у гілках `android-devices` і `android-push` (family-hub) та 
 **Користувач затвердив рекомендації D1–D6 (12.12.2026).** Точне значення `applicationId` (D1) ще не назване; до цього
 в `gradle.properties` стоїть тимчасове, і його треба замінити до першого релізу в Play.
 
+**Рішення користувача (15.12.2026): Android — не копія iPhone.** Там, де в Android є своя конвенція (системний і
+predictive back, кнопка «вгору», дозволи, BiometricPrompt, Material 3, тексти з термінами Android і Google), додаток
+іде за Android; відмінності від iOS нормальні й записуються в PR (розділ «Відмінності від iOS»). Контракти сервера
+(`fh:docs/CONTRACT.md`, `fh:docs/PUSH.md`, `gk:docs/NATIVE.md`) обов'язкові, як і раніше. Це уточнює D4: IA й тексти
+беремо з iOS, але не там, де вони суперечать Android.
+
 ### Етапи й оцінка
 
 Оцінка — це години роботи агента.
@@ -268,8 +274,9 @@ API-шляхи наведено за `ios/HubKit/Sources/HubKit/Client/HubClient
   - `Push` 36;
   - `ModuleTabs` 19;
   - `Watch` 17 і `InfoPlist` 3 (ці дві на Android не потрібні).
-- ~65 рядків згадують iPhone, Face ID, Safari, iCloud чи Settings, і для них потрібні Android-варіанти. Нові ключі
-  мають `android.*`.
+- ~65 рядків згадують iPhone, Face ID, Safari, iCloud чи Settings, і для них потрібні Android-варіанти. Android-текст
+  іде під тим самим ім'ям ресурсу з `tools/android-wording.json` (T6.1); нові рядки лише для Android — у
+  `strings_android.xml`.
 - Перевірки `ios/FamilyHubTests/LocalizationTests.swift` (14 тестів) переносимо як JVM-тест над `res/values*`.
 
 ### 2.6 HubKit → Kotlin
@@ -547,7 +554,8 @@ Play Integrity standard для цього не підходить: токен р
 - Папки мов: `values-pt-rBR`, `values-b+zh+Hans`, `values-b+zh+Hant`, `values-ar`.
 - Мову обирає сам додаток: `generateLocaleConfig = true` і AppCompat
   (https://developer.android.com/guide/topics/resources/app-languages).
-- Рядки під iOS (~65) замінюємо Android-варіантами з ключами `android.*` і перекладаємо 14 мовами.
+- Рядки під iOS (~65) замінюємо Android-варіантами під тими самими іменами ресурсів (`tools/android-wording.json`) і
+  перекладаємо 14 мовами.
 - Тест перевіряє повноту, плейсхолдери й CLDR-категорії, як `LocalizationTests`.
 
 ### 6.4 HubKit → Kotlin
