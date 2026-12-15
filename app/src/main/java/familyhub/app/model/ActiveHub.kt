@@ -339,6 +339,8 @@ class ActiveHub internal constructor(
                     model.alert(R.string.error_title, R.string.ios_login_no_key)
                 // Android only: the Keystore dropped the key with the screen lock.
                 PasskeyError.KEY_LOST -> model.alert(R.string.error_title, R.string.android_key_lost)
+                // Android only: no screen lock, so the system's prompt cannot run.
+                PasskeyError.USER_VERIFICATION_UNAVAILABLE -> model.alert(R.string.error_title, R.string.android_no_screen_lock)
                 else -> model.alert(R.string.error_title, R.string.stepup_failed)
             }
             StepUpOutcome.Dropped

@@ -1,15 +1,20 @@
 package familyhub.app.ui.onboarding
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
@@ -20,6 +25,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -28,10 +34,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -106,6 +114,7 @@ object CameraXQrCamera : QrCamera {
             )
             val future = ProcessCameraProvider.getInstance(context)
             var provider: ProcessCameraProvider? = null
+            var camera: Camera? = null
             var disposed = false
             future.addListener(
                 {
@@ -132,10 +141,17 @@ object CameraXQrCamera : QrCamera {
                             }
                         }
                         cameraProvider.unbindAll()
-                        cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+                        val bound = cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+                        camera = bound
+                        // A camera that fails for good after it was bound (CameraX's CRITICAL errors: disabled by
+                        // policy, a fatal error) says so instead of a black preview. One that another app holds is
+                        // recoverable: CameraX opens it once it is free.
+                        bound.cameraInfo.cameraState.observe(lifecycleOwner) { state ->
+                            if (!disposed && state.error?.type == CameraState.ErrorType.CRITICAL) currentOnUnavailable()
+                        }
                     } catch (e: Exception) {
-                        // The camera cannot be bound (disabled by policy, none usable): the screen says so. A camera that another app holds
-                        // is reported later by CameraX's camera state, not here. Never log a code.
+                        // The camera cannot be bound (disabled by policy, none usable): the screen says so. Never log a
+                        // code.
                         Log.w(TAG, "The camera could not start: ${e.javaClass.simpleName}")
                         currentOnUnavailable()
                     }
@@ -144,6 +160,7 @@ object CameraXQrCamera : QrCamera {
             )
             onDispose {
                 disposed = true
+                camera?.cameraInfo?.cameraState?.removeObservers(lifecycleOwner)
                 provider?.unbindAll()
                 // After the frame in flight: closing the scanner under it would fail it.
                 analysisExecutor.execute { scanner.close() }
@@ -180,7 +197,10 @@ private class QrAnalyzer(
 enum class CameraAccess {
     Allowed,
 
-    /** The person said no (or the system no longer asks): the Settings button is the way. */
+    /**
+     * The person said no. While the system still asks (`shouldShowRequestPermissionRationale`), the screen asks again;
+     * after a second no it no longer does, and the Settings button is the way.
+     */
     Denied,
 
     /** Not asked yet: the system's question is on its way. */
@@ -204,7 +224,12 @@ fun ScannerScreen(model: AppModel, camera: QrCamera, onCancel: () -> Unit) {
             },
         )
     }
+    val activity = LocalActivity.current
+    // Whether the system still shows its question: read after each answer, because a second «Denied» over the
+    // first changes no state and would leave a button that the system no longer answers.
+    var canAsk by remember { mutableStateOf(false) }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        canAsk = !granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
         access = if (granted) CameraAccess.Allowed else CameraAccess.Denied
     }
     // Not saved across a recreation: a saved «allowed» would outlive the permission when the process dies.
@@ -217,17 +242,32 @@ fun ScannerScreen(model: AppModel, camera: QrCamera, onCancel: () -> Unit) {
     }
     Scaffold(
         topBar = {
+            // A pushed screen: Up at the start, as Android's top app bars have it (iOS's sheet has «Cancel» at the end).
             TopAppBar(
                 title = { Text(stringResource(R.string.ios_scan_title)) },
-                actions = { TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) } },
+                navigationIcon = {
+                    IconButton(onClick = onCancel) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                    }
+                },
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        // The bar's insets are taken here: the viewfinder's notes do not add the navigation bar a second time.
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when (access) {
                 CameraAccess.Allowed -> Viewfinder(model, camera, onUnavailable = { access = CameraAccess.Unavailable })
                 CameraAccess.NotDetermined -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                CameraAccess.Denied, CameraAccess.Unavailable -> CameraUnavailable(showsSettings = access == CameraAccess.Denied)
+                CameraAccess.Denied, CameraAccess.Unavailable -> {
+                    CameraUnavailable(
+                        showsSettings = access == CameraAccess.Denied,
+                        askAgain = if (access == CameraAccess.Denied && canAsk) {
+                            { request.launch(Manifest.permission.CAMERA) }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
         }
     }
@@ -292,9 +332,12 @@ private fun ScanNote(note: ScanResult?) {
     }
 }
 
-/** «No access to the camera»: the text, and the app's page in the system Settings when the person can change it there. */
+/**
+ * «No access to the camera»: the text, and the system's question again ([askAgain]) while it still asks, else the
+ * app's page in the system Settings when the person can change it there.
+ */
 @Composable
-private fun CameraUnavailable(showsSettings: Boolean) {
+private fun CameraUnavailable(showsSettings: Boolean, askAgain: (() -> Unit)?) {
     val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().padding(24.dp),
@@ -304,9 +347,15 @@ private fun CameraUnavailable(showsSettings: Boolean) {
         GreyCircleIcon(R.drawable.ic_camera)
         OnboardingHeading(
             title = stringResource(R.string.ios_scan_camera_denied_title),
-            text = stringResource(R.string.ios_scan_camera_denied_text),
+            text = stringResource(if (askAgain != null) R.string.android_scan_camera_ask_text else R.string.ios_scan_camera_denied_text),
         )
-        if (showsSettings) {
+        if (askAgain != null) {
+            PrimaryButton(
+                title = stringResource(R.string.android_scan_allow_camera),
+                onClick = askAgain,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else if (showsSettings) {
             PrimaryButton(
                 title = stringResource(R.string.ios_scan_open_settings),
                 onClick = { openAppSettings(context) },
@@ -322,8 +371,17 @@ private fun openAppSettings(context: Context) {
     runCatching { context.startActivity(intent) }
 }
 
-/** Hands a setup link to the browser unchanged: the app neither parses it further nor keeps it. */
+/**
+ * Hands a setup link to the browser unchanged: the app neither parses it further nor keeps it. A device with no app
+ * that opens it says so for a moment instead of doing nothing.
+ */
 internal fun openInBrowser(context: Context, url: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addCategory(Intent.CATEGORY_BROWSABLE)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.android_no_browser, Toast.LENGTH_LONG).show()
+    }
 }

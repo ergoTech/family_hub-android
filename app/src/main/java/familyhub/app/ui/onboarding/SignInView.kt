@@ -47,6 +47,7 @@ private fun Ready(flow: SignInFlow) {
                 color = if (footnote.isError) FamilyHubTheme.colors.dangerText else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            if (footnote == Footnote.NoScreenLock) ScreenLockButton()
             PrimaryButton(
                 title = stringResource(if (flow.busy) R.string.login_waiting else R.string.login_button),
                 onClick = { flow.signIn(reason) },
@@ -66,6 +67,7 @@ private fun footnoteText(footnote: Footnote): String = when (footnote) {
     Footnote.Ended -> stringResource(R.string.login_ended)
     Footnote.NoKey -> stringResource(R.string.ios_login_no_key)
     Footnote.KeyLost -> stringResource(R.string.android_key_lost)
+    Footnote.NoScreenLock -> stringResource(R.string.android_no_screen_lock)
     Footnote.RateLimited -> stringResource(R.string.error_rate_limited)
     is Footnote.Error -> errorText(footnote.code)
 }

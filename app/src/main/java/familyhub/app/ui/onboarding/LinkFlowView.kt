@@ -28,10 +28,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -299,6 +301,7 @@ private fun NameStep(flow: LinkFlow) {
                 onChange = { flow.name = it.take(LinkFlow.NAME_LIMIT) },
                 label = stringResource(R.string.onboarding_name_label),
                 placeholder = stringResource(R.string.onboarding_name_placeholder),
+                contentType = ContentType.PersonFirstName,
                 onDone = flow::goOn,
             )
             HubAddressLine(flow.origin.string)
@@ -319,6 +322,7 @@ private fun FamilyStep(flow: LinkFlow) {
                 onChange = { flow.familyName = it.take(LinkFlow.NAME_LIMIT) },
                 label = stringResource(R.string.onboarding_family_label),
                 placeholder = stringResource(R.string.onboarding_family_placeholder),
+                contentType = ContentType.PersonLastName,
                 onDone = flow::goOn,
             )
             if (flow.trimmedFamily.isNotEmpty()) {
@@ -337,11 +341,19 @@ private fun FamilyStep(flow: LinkFlow) {
 }
 
 @Composable
-private fun NameField(value: String, onChange: (String) -> Unit, label: String, placeholder: String, onDone: () -> Unit) {
+private fun NameField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    contentType: ContentType,
+    onDone: () -> Unit,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
+        // Autofill offers the person's own names, as iOS's `.givenName` and `.familyName` content types do.
+        modifier = Modifier.fillMaxWidth().semantics { this.contentType = contentType },
         label = { Text(label) },
         placeholder = { Text(placeholder) },
         singleLine = true,
@@ -373,6 +385,7 @@ private fun PasskeyStep(flow: LinkFlow) {
                         LinkFlow.Note.Cancelled -> stringResource(R.string.onboarding_passkey_cancelled)
                         LinkFlow.Note.Exists -> stringResource(R.string.onboarding_passkey_exists)
                         LinkFlow.Note.Failed -> stringResource(R.string.onboarding_passkey_failed)
+                        LinkFlow.Note.NoScreenLock -> stringResource(R.string.android_no_screen_lock)
                         is LinkFlow.Note.Error -> errorText(note.code)
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -383,6 +396,7 @@ private fun PasskeyStep(flow: LinkFlow) {
                     },
                     textAlign = TextAlign.Center,
                 )
+                if (note == LinkFlow.Note.NoScreenLock) ScreenLockButton()
             }
             PrimaryButton(
                 title = stringResource(R.string.onboarding_passkey_button),

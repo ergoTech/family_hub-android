@@ -11,4 +11,16 @@
          key is a Keystore key of this phone, behind the screen lock, and is not synced (the iPhone's text names the
          iCloud Keychain). -->
     <string name="android_passkey_text_app">No hay contraseña. La llave de acceso la guarda esta app en este teléfono, protegida por el bloqueo de pantalla, y nunca sale de él.</string>
+    <!-- O5 and O7, and an alert before a sensitive action: the device has no screen lock, so the Keystore cannot make or
+         use a sign-in key (the system prompt needs one). Under it, «Set screen lock». -->
+    <string name="android_no_screen_lock">Este dispositivo no tiene bloqueo de pantalla. Configura un PIN, un patrón o una contraseña y vuelve a intentarlo.</string>
+    <!-- Button: opens the system's security settings, where the person sets a screen lock. Short. -->
+    <string name="android_set_screen_lock">Configurar bloqueo de pantalla</string>
+    <!-- Shown briefly when a link (a new hub's setup page) should open in a browser and no app can open it. -->
+    <string name="android_no_browser">Ninguna app de este dispositivo puede abrir el enlace. Instala un navegador y vuelve a intentarlo.</string>
+    <!-- The camera screen after the person said no once: the system can still ask again (the button «Allow camera»
+         does). Without «in Settings»: that is the text after a permanent no. -->
+    <string name="android_scan_camera_ask_text">Permite el acceso a la cámara para escanear el código. O simplemente toca el enlace si alguien te lo envió.</string>
+    <!-- Button: asks the system for the camera permission again. Short. -->
+    <string name="android_scan_allow_camera">Permitir acceso a la cámara</string>
 </resources>

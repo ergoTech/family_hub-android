@@ -53,6 +53,8 @@ class BiometricUserVerifier(private val host: () -> Activity?) : UserVerifier {
         val prompt = BiometricPrompt.Builder(activity)
             .setTitle(reason)
             .setAllowedAuthenticators(AUTHENTICATORS)
+            // The person just tapped the button that asked for it: a face that unlocks passively needs no second tap.
+            .setConfirmationRequired(false)
             .build()
         return suspendCancellableCoroutine { continuation ->
             val cancel = CancellationSignal()
