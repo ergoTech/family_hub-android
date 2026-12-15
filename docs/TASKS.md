@@ -229,7 +229,7 @@
 ### T1.6 Сховище сесій і збережених хабів
 - **Бриф.**
   - `StoredSession` (origin, person, session id, token, expires) зберігай файлом у `noBackupFilesDir`, зашифрованим
-    AES-256-GCM-ключем Keystore з `setUnlockedDeviceRequired(true)`.
+    AES-256-GCM-ключем Keystore з `setUnlockedDeviceRequired(true)` (крім Android 12–14, див. PLAN, 6.5).
   - `SavedHubs` зберігай у DataStore (`fh:ios/HubKit/Sources/HubKit/Client/SessionStore.swift:6-30`, `SavedHubs.swift:5-43`).
 - **Критерії.**
   - Перенесено тести `fh:ios/HubKit/Tests/HubKitTests/Client/SessionStoreTests.swift`.
