@@ -6,11 +6,11 @@
     <string name="android_paste">لصق</string>
     <!-- O1 «Your hubs», under a hub whose every sign-in key is lost: the Keystore invalidates such keys when the screen
          lock is removed. The person connects the phone again with a device link. -->
-    <string name="android_key_lost">فُقد مفتاح المرور على هذا الهاتف عند إزالة قفل الشاشة. اربط هذا الهاتف من جديد.</string>
+    <string name="android_key_lost">فُقد مفتاح المرور على هذا الجهاز عند إزالة قفل الشاشة. اربط هذا الجهاز من جديد.</string>
     <!-- O5, the passkey step of an invite or a device link: where the app keeps the new sign-in key. Android only: the
          key is a Keystore key of this phone, behind the screen lock, and is not synced (the iPhone's text names the
          iCloud Keychain). -->
-    <string name="android_passkey_text_app">لا توجد كلمة مرور. يحتفظ هذا التطبيق بمفتاح المرور على هذا الهاتف، محميًا بقفل الشاشة، ولا يغادره أبدًا.</string>
+    <string name="android_passkey_text_app">لا توجد كلمة مرور. يحتفظ هذا التطبيق بمفتاح المرور على هذا الجهاز، محميًا بقفل الشاشة، ولا يغادره أبدًا.</string>
     <!-- O5 and O7, and an alert before a sensitive action: the device has no screen lock, so the Keystore cannot make or
          use a sign-in key (the system prompt needs one). Under it, «Set screen lock». -->
     <string name="android_no_screen_lock">لا يوجد قفل شاشة على هذا الجهاز. اضبط رقم PIN أو نقشًا أو كلمة مرور، ثم أعد المحاولة.</string>

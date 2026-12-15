@@ -6,11 +6,11 @@
     <string name="android_paste">Вставити</string>
     <!-- O1 «Your hubs», under a hub whose every sign-in key is lost: the Keystore invalidates such keys when the screen
          lock is removed. The person connects the phone again with a device link. -->
-    <string name="android_key_lost">Ключ допуску на цьому телефоні втрачено: блокування екрана зняли. Підключіть цей телефон знову.</string>
+    <string name="android_key_lost">Ключ допуску на цьому пристрої втрачено: блокування екрана зняли. Підключіть цей пристрій знову.</string>
     <!-- O5, the passkey step of an invite or a device link: where the app keeps the new sign-in key. Android only: the
          key is a Keystore key of this phone, behind the screen lock, and is not synced (the iPhone's text names the
          iCloud Keychain). -->
-    <string name="android_passkey_text_app">Пароля немає. Ключ зберігає цей застосунок на цьому телефоні під захистом блокування екрана, і він ніколи його не залишає.</string>
+    <string name="android_passkey_text_app">Пароля немає. Ключ зберігає цей застосунок на цьому пристрої під захистом блокування екрана, і він ніколи його не залишає.</string>
     <!-- O5 and O7, and an alert before a sensitive action: the device has no screen lock, so the Keystore cannot make or
          use a sign-in key (the system prompt needs one). Under it, «Set screen lock». -->
     <string name="android_no_screen_lock">На цьому пристрої немає блокування екрана. Установіть PIN-код, графічний ключ або пароль і спробуйте ще раз.</string>
