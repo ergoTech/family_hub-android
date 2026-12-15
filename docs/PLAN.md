@@ -574,7 +574,7 @@ Play Integrity standard для цього не підходить: токен р
 | Confirm: формат, крипто, рушій, ключі пристрою, піни отримувачів | 1 871 | формат і рушій 1:1 | ключі в Keystore; HPKE описано в 6.6 |
 | Push: payload, ключі, публічний клієнт, seen | 1 621 | формат і `PublicNotifyClient` 1:1 (корисні вже для FakeHub і тестів) | `WatchLink` не переносимо |
 | Icons: PNG-перевірка, кеш, палітра | 275 | 1:1 (`CRC32`, `BitmapFactory`; FNV-1a над UTF-16 збігається) | `cacheDir` |
-| Snapshot | 372 | 1:1 (HMAC-імена файлів) | AES-GCM у `noBackupFilesDir` |
+| Snapshot | 372 | 1:1 (HMAC-імена файлів) | AES-GCM у `noBackupFilesDir`; ключ HMAC для імен — у Keystore (6.5) |
 | Tabs: вкладки, форми, піни sealed-форм | 820 | 1:1; іконки lucide; підказки автозаповнення за `fh:docs/snippets/autocomplete.json` | — |
 | Fakes | 3 668 | `:fakehub` (6.7) | — |
 
@@ -586,7 +586,8 @@ Play Integrity standard для цього не підходить: токен р
 | **sign** (ключ пристрою) | Secure Enclave, `biometryCurrentSet` (`DeviceKeys.swift:172-181`) | Keystore P-256, `AUTH_BIOMETRIC_STRONG`, тайм-аут 0, `setInvalidatedByBiometricEnrollment(true)`. Підпис перекодовуємо з DER у сирі r‖s (64 байти) |
 | **agree** (ключ пристрою) | Secure Enclave, той самий Face ID | Keystore `PURPOSE_AGREE_KEY` (API 31+), `AUTH_BIOMETRIC_STRONG` з **коротким тайм-аутом** (кілька секунд): `CryptoObject(KeyAgreement)` працює лише з Android 16 QPR2 (https://developer.android.com/reference/androidx/biometric/BiometricPrompt.CryptoObject). Отже, як і на iOS, один BiometricPrompt (через sign) відмикає обидва ключі |
 | **bundle** (ключ пристрою) | Secure Enclave без біометрії | Keystore P-256 без автентифікації |
-| Сесія, seal-ключ пушу, сіль знімка | Keychain `ThisDeviceOnly` | AES-256-GCM-ключ Keystore шифрує файли в `noBackupFilesDir`. Для сесії й знімка `setUnlockedDeviceRequired(true)`; для seal-ключа ні, бо FCM-сервіс мусить читати його на заблокованому екрані |
+| Сесія, seal-ключ пушу, вміст знімка | сесія й seal-ключ: Keychain `ThisDeviceOnly`; знімок: файл із `FileProtectionType.complete` | AES-256-GCM-ключ Keystore шифрує файли в `noBackupFilesDir`. Для сесії й знімка `setUnlockedDeviceRequired(true)`; для seal-ключа ні, бо FCM-сервіс мусить читати його на заблокованому екрані |
+| Імена файлів знімка | HMAC-SHA256 з випадковою сіллю встановлення, сіль у Keychain (`SnapshotSalt`) | HMAC-SHA256 з неекспортованим ключем Keystore `fh.snapshot.names.v1` (`KeystoreSnapshotNames`); файлу із сіллю немає. Розблокування ключ не вимагає: ім'я потрібне, щоб стерти файл і на заблокованому пристрої. **Рішення користувача, 15.12.2026** |
 
 Бекап вимкнено: `allowBackup=false` плюс `dataExtractionRules`, які виключають усе. Ключі Keystore однаково не
 переживають бекап.
@@ -601,7 +602,7 @@ Play Integrity standard для цього не підходить: токен р
 | Формат підтверджень | P-256; ключі X9.63 (65 Б), b64u; підпис **сирий r‖s**; `kid` = b64u(SHA-256[0..16]); Tuple із довжинами u32 BE; 8 міток `fh-*/v1` | `fh:pkg/contract/confirm/confirm.go:48-72,98-165`; `ios/HubKit/Sources/HubKit/Confirm/ConfirmFormat.swift:30-155` | платформа: EC, SHA-256; конвертація DER ↔ r‖s |
 | Бандл і конверт | HPKE RFC 9180 base: DHKEM(P-256, HKDF-SHA256) `0x0010`, HKDF-SHA256 `0x0001`, AES-256-GCM `0x0002`, AAD порожній; `dsealed.v2.…`, `fhenv.v1.…` | `fh:pkg/contract/confirm/dsealed.go:42-53,157-185`; `fh:pkg/contract/confirm/envelope.go:50-109` | **Запечатати** (конверт, програмний ключ отримувача) — Tink HPKE. **Відкрити** бандл ключем agree з Keystore Tink не вміє: власний DHKEM-decap (ECDH Keystore, далі HKDF і AES-GCM; ~150 рядків), перевірка вектором. Платформний `android.crypto.hpke` з'явився лише в API 37 (https://developer.android.com/reference/android/crypto/hpke/package-summary) |
 | PKCE (етап 9) | verifier 32 Б, challenge = b64u(SHA-256), state 16 Б | `ios/HubKit/Sources/HubKit/Auth/AppConnect.swift:41-60` | платформа |
-| Знімок, «вже бачили» | HMAC-SHA256, SHA-256 | `SnapshotStore.swift:233-239`; `PushSeen.swift:30` | платформа |
+| Знімок, «вже бачили» | HMAC-SHA256, SHA-256 | `SnapshotStore.swift:233-239`; `PushSeen.swift:30` | платформа; ключ HMAC знімка — у Keystore (6.5) |
 
 ### 6.7 FakeHub
 

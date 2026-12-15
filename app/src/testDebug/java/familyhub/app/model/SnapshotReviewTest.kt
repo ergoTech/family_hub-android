@@ -3,6 +3,7 @@ package familyhub.app.model
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.snapshot.HubSnapshot
 import familyhub.hubkit.snapshot.SnapshotStore
@@ -110,8 +111,30 @@ class SnapshotReviewTest {
         val before = env.api.calls().size
         runBlocking { hub.call { it.account() } }
         val after = env.api.calls().drop(before)
-        assertEquals("discovery", after.first())
-        assertTrue(after.toString(), "account" in after)
+        // One discovery and one person for the verdict; the account is the call's and the shell's.
+        assertEquals(listOf("discovery", "me", "account", "account"), after)
+    }
+
+    /**
+     * A screen's call that verifies the hub while nothing was wrong brings no recovery: the shell's next read asks for
+     * the person itself, not for the one the call's verdict read earlier.
+     */
+    @Test
+    fun theShellsNextReadAsksForThePersonAgain() {
+        rig.firstLaunch(fake)
+        // The launch's read again fails, though the hub answers: the snapshot stays, with no banner.
+        val api = CountingHub(fake).apply { meFailure = HubError(HubErrorCode.Internal, 500, "internal") }
+        val (model, _) = relaunch(api = api)
+        val hub = model.active!!
+        assertEquals(HubState.Ready, hub.state)
+        assertNull(hub.connection.problem)
+
+        api.meFailure = null
+        runBlocking { hub.call { it.account() } }
+        val before = api.calls().size
+        runBlocking { hub.refresh() }
+
+        assertEquals(listOf("me", "account"), api.calls().drop(before))
     }
 
     // L1
