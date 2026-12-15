@@ -6,11 +6,11 @@
     <string name="android_paste">Incolla</string>
     <!-- O1 «Your hubs», under a hub whose every sign-in key is lost: the Keystore invalidates such keys when the screen
          lock is removed. The person connects the phone again with a device link. -->
-    <string name="android_key_lost">La passkey di questo telefono è andata persa quando è stato rimosso il blocco schermo. Collega di nuovo questo telefono.</string>
+    <string name="android_key_lost">La passkey di questo dispositivo è andata persa quando è stato rimosso il blocco schermo. Collega di nuovo questo dispositivo.</string>
     <!-- O5, the passkey step of an invite or a device link: where the app keeps the new sign-in key. Android only: the
          key is a Keystore key of this phone, behind the screen lock, and is not synced (the iPhone's text names the
          iCloud Keychain). -->
-    <string name="android_passkey_text_app">Non c’è nessuna password. La passkey è conservata da questa app su questo telefono, protetta dal blocco schermo, e non lo lascia mai.</string>
+    <string name="android_passkey_text_app">Non c’è nessuna password. La passkey è conservata da questa app su questo dispositivo, protetta dal blocco schermo, e non lo lascia mai.</string>
     <!-- O5 and O7, and an alert before a sensitive action: the device has no screen lock, so the Keystore cannot make or
          use a sign-in key (the system prompt needs one). Under it, «Set screen lock». -->
     <string name="android_no_screen_lock">Questo dispositivo non ha un blocco schermo. Imposta un PIN, una sequenza o una password, poi riprova.</string>

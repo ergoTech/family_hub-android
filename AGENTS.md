@@ -1,6 +1,6 @@
 # family_hub-android — Android-застосунок Family Hub
 
-Android-клієнт Family Hub, майже ідентичний iPhone-застосунку. Цей репозиторій — лише Android:
+Android-клієнт Family Hub: функції й контракти як у iPhone-застосунку, поведінка й тексти — за конвенціями Android. Цей репозиторій — лише Android:
 iOS, веб і сервер Family Hub задачі цього репозиторію не змінюють. Зміни сервера, потрібні Android,
 ідуть окремими задачами у власних клонах family-hub і mcp-gatekeeper (див. «Блокери з боку
 сервера»). Репозиторій — `ergoTech/family_hub-android`

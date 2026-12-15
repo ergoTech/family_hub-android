@@ -6,11 +6,11 @@
     <string name="android_paste">Yapıştır</string>
     <!-- O1 «Your hubs», under a hub whose every sign-in key is lost: the Keystore invalidates such keys when the screen
          lock is removed. The person connects the phone again with a device link. -->
-    <string name="android_key_lost">Ekran kilidi kaldırıldığında bu telefondaki geçiş anahtarı kayboldu. Bu telefonu yeniden bağlayın.</string>
+    <string name="android_key_lost">Ekran kilidi kaldırıldığında bu aygıttaki geçiş anahtarı kayboldu. Bu aygıtı yeniden bağlayın.</string>
     <!-- O5, the passkey step of an invite or a device link: where the app keeps the new sign-in key. Android only: the
          key is a Keystore key of this phone, behind the screen lock, and is not synced (the iPhone's text names the
          iCloud Keychain). -->
-    <string name="android_passkey_text_app">Parola yok. Geçiş anahtarını bu uygulama bu telefonda, ekran kilidiyle korunarak tutar ve anahtar telefondan hiç çıkmaz.</string>
+    <string name="android_passkey_text_app">Parola yok. Geçiş anahtarını bu uygulama bu aygıtta, ekran kilidiyle korunarak tutar ve anahtar aygıttan hiç çıkmaz.</string>
     <!-- O5 and O7, and an alert before a sensitive action: the device has no screen lock, so the Keystore cannot make or
          use a sign-in key (the system prompt needs one). Under it, «Set screen lock». -->
     <string name="android_no_screen_lock">Bu aygıtta ekran kilidi yok. Bir PIN, desen veya parola ayarlayıp yeniden deneyin.</string>
