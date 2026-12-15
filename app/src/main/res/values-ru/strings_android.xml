@@ -23,4 +23,7 @@
     <string name="android_scan_camera_ask_text">Разрешите доступ к камере, чтобы сканировать код. Или просто нажмите на ссылку, если вам её прислали.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Разрешить доступ к камере</string>
+    <string name="android_hub_remove_this">Remove this hub</string>
+    <string name="android_hub_remove_failed_title">Not signed out on the hub</string>
+    <string name="android_hub_remove_failed_text">The hub didn\'t confirm the sign-out, so this device\'s session may stay open there until it expires. The hub is removed from this device all the same. To end the session now, open “Where you\'re signed in” on another device.</string>
 </resources>

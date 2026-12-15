@@ -23,4 +23,7 @@
     <string name="android_scan_camera_ask_text">اسمح بالوصول إلى الكاميرا لمسح الرمز. أو اضغط على الرابط إن أرسله لك أحد.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">السماح بالكاميرا</string>
+    <string name="android_hub_remove_this">إزالة هذا المركز</string>
+    <string name="android_hub_remove_failed_title">لم يتم تأكيد تسجيل الخروج من المركز</string>
+    <string name="android_hub_remove_failed_text">لم يؤكد المركز تسجيل الخروج، لذا قد تبقى جلسة هذا الجهاز مفتوحة هناك حتى تنتهي صلاحيتها. ومع ذلك تمت إزالة المركز من هذا الجهاز. لإنهاء الجلسة الآن، افتح «الأماكن التي سجّلت الدخول منها» على جهاز آخر.</string>
 </resources>

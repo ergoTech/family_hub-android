@@ -2,6 +2,7 @@ package familyhub.app.ui.onboarding
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -14,24 +15,28 @@ import familyhub.app.theme.FamilyHubTheme
 
 /**
  * O7: sign in to a hub with this device's key (`fh:ios/FamilyHub/UI/Onboarding/SignInView.swift`, family-hub v1.11.0),
- * without iOS's «Sign in through the hub's website» (app connect, PLAN B3) and «Another hub» (the hub switcher is
- * E2's).
+ * without iOS's «Sign in through the hub's website» (app connect, PLAN B3).
+ *
+ * @param otherHub picks another saved hub, in the active hub's sign-in; null hides «Another hub».
+ * @param removeHub asks to remove the active hub from this device; null hides «Remove this hub».
  */
 @Composable
-fun SignInView(flow: SignInFlow) {
+fun SignInView(flow: SignInFlow, otherHub: (() -> Unit)? = null, removeHub: (() -> Unit)? = null) {
     when (val phase = flow.phase) {
         Phase.Checking -> Checking(flow.origin.string, text = null)
         is Phase.Problem -> HubProblemView(
             problem = phase.problem,
             origin = flow.origin.string,
             retry = flow::retry,
+            otherHub = otherHub,
+            removeHub = removeHub,
         )
-        Phase.Ready -> Ready(flow)
+        Phase.Ready -> Ready(flow, otherHub, removeHub)
     }
 }
 
 @Composable
-private fun Ready(flow: SignInFlow) {
+private fun Ready(flow: SignInFlow, otherHub: (() -> Unit)?, removeHub: (() -> Unit)?) {
     val reason = stringResource(R.string.ios_reason_signin, flow.origin.string)
     val footnote = flow.footnote
     OnboardingPage(
@@ -55,8 +60,25 @@ private fun Ready(flow: SignInFlow) {
                 enabled = !flow.rateLimit.isBlocked,
                 busy = flow.busy,
             )
+            if (otherHub != null) OtherHubButton(otherHub)
+            if (removeHub != null) RemoveHubButton(removeHub)
         },
     )
+}
+
+/** «Another hub»: the way out of a hub whose tabs do not show, to another saved one. */
+@Composable
+fun OtherHubButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(stringResource(R.string.ios_login_other_hub)) }
+}
+
+/**
+ * «Remove this hub»: the way out of the only saved hub when its tabs do not show (it does not answer, refuses the app,
+ * or has no session here and no key signs in), where S1 cannot be reached. Asks first.
+ */
+@Composable
+fun RemoveHubButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(stringResource(R.string.android_hub_remove_this)) }
 }
 
 @Composable

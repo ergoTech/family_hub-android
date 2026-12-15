@@ -100,7 +100,10 @@ class ActiveHub internal constructor(
     var refreshEpoch: Int by mutableIntStateOf(0)
         private set
 
-    private var session: HubSession? = null
+    private var session: HubSession? by mutableStateOf(null)
+
+    /** The hub's discovery document (its name and version in S1); the snapshot's until this run has read it. */
+    val document: DiscoveryDocument? get() = session?.document ?: snapshot?.document
 
     /** Moves when this device's session here ends: an answer that lands after it is dropped. */
     private var epoch = 0
@@ -179,6 +182,9 @@ class ActiveHub internal constructor(
             state = HubState.Problem(HubProblem.Unreachable)
             return
         }
+        // Another hub took its place meanwhile (this one may even be active again, as another instance): the answer is
+        // dropped, and the snapshot on disk is not this instance's to delete.
+        if (retired) return
         when (connection) {
             is Connection.SignedOut -> {
                 // No session for this person: nothing of theirs stays on this device.
@@ -387,6 +393,8 @@ class ActiveHub internal constructor(
                 if (!isCurrent(epoch)) throw ActionDroppedException()
                 return value
             } catch (e: HubError) {
+                // A late refusal of a hub that is gone (signing out of it ends its calls so) asks the person nothing.
+                if (!isCurrent(epoch)) throw ActionDroppedException()
                 when {
                     e.isConnectivity -> {
                         // Before the tabs show, the full screen and its own retries say it ([connect]).
@@ -509,7 +517,8 @@ class ActiveHub internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            endSession(expired = true)
+            // A hub that was replaced while the prompt was open has no session of its own to end.
+            if (!retired) endSession(expired = true)
             false
         }
     }

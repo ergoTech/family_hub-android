@@ -18,6 +18,7 @@ import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -27,8 +28,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** The app's URL scheme: `familyhub://open?…`. The manifest's intent filter names the same one. */
 const val APP_SCHEME = "familyhub"
@@ -123,6 +127,13 @@ class AppModel(
     var active: ActiveHub? by mutableStateOf(null)
         private set
 
+    /** The hubs saved on this device, the most recently used first; not one that is being [remove]d. */
+    var hubs: List<SavedHub> by mutableStateOf(env.savedHubs())
+        private set
+
+    /** The removals that still run, by the hub's origin. */
+    private val removals = HashMap<String, Job>()
+
     /** O1 and its steps: the app's first screen while it has no hub. */
     val rootOnboarding = Onboarding(this)
 
@@ -151,7 +162,7 @@ class AppModel(
     private var landsOnLeftmost = true
 
     init {
-        env.savedHubs().firstOrNull()?.let { active = ActiveHub(it, this) }
+        hubs.firstOrNull()?.let { active = ActiveHub(it, this) }
     }
 
     /** The retry that runs, if any: a second tap waits for it instead of starting another. */
@@ -316,6 +327,7 @@ class AppModel(
             env.forgetSession(old)
         }
         env.saveHub(origin, signedIn)
+        reloadHubs()
     }
 
     /**
@@ -328,37 +340,36 @@ class AppModel(
         rootOnboarding.path.forEach(::stopFlow)
         rootOnboarding.path.clear()
         rootOnboarding.problem = null
-        hubSignIn?.cancel()
-        hubSignIn = null
-        watching?.cancel()
-        watching = null
         val saved = SavedHub(
             origin = origin.string,
             name = signedIn.account.name,
             personId = signedIn.person.id,
             personName = signedIn.person.name,
         )
-        active?.retire()
-        active = ActiveHub(saved, this)
-        if (tab != null) {
-            this.tab = tab
-        } else {
-            selected = AppTab.Services
-            landsOnLeftmost = true
-        }
+        replaceActive(saved)
+        tab?.let { this.tab = it }
         start()
     }
 
     /**
      * Signs out of a saved hub on this device before a link replaces its person: `POST /api/auth/logout` there, errors
      * ignored, and its session forgotten here. The active hub shows its sign-in.
+     *
+     * @return whether no session of this device stays open on the hub: the hub ended it, or there was none here.
      */
-    internal suspend fun signOut(hub: SavedHub) {
+    internal suspend fun signOut(hub: SavedHub): Boolean {
+        val hadSession = env.hasSession(hub)
         active?.takeIf { it.saved.origin == hub.origin }?.signedOut()
         val origin = HubOrigin.parse(hub.origin)
+        var ended = !hadSession
         try {
-            val verdict = origin?.let { env.access.check(it) }
-            if (verdict is DiscoveryVerdict.Ok) env.access.client(verdict.document, hub.personId)?.logout()
+            val verdict = if (hadSession) origin?.let { env.access.check(it) } else null
+            if (verdict is DiscoveryVerdict.Ok) {
+                env.access.client(verdict.document, hub.personId)?.let {
+                    it.logout()
+                    ended = true
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -374,6 +385,7 @@ class AppModel(
                 }
             }
         }
+        return ended
     }
 
     // Links (IA §3.1)
@@ -471,7 +483,7 @@ class AppModel(
     }
 
     /** The saved hub at [origin], if any. */
-    internal fun savedHub(origin: HubOrigin): SavedHub? = env.savedHubs().firstOrNull { it.origin == origin.string }
+    internal fun savedHub(origin: HubOrigin): SavedHub? = hubs.firstOrNull { it.origin == origin.string }
 
     /** A step that leaves the screen stops what its flow was doing. */
     internal fun stopFlow(step: OnboardingStep) {
@@ -518,20 +530,115 @@ class AppModel(
         target.problem = problem
     }
 
-    /** Switches to a hub saved here (the active one stays). */
-    private fun activate(saved: SavedHub) {
-        overlay?.steps?.forEach(::stopFlow)
-        overlay = null
+    // The saved hubs (S1, S3)
+
+    /**
+     * Switches to a hub saved here (`AppModel.activate` on iOS): its tabs from the leftmost one, or its sign-in. The
+     * active one stays.
+     */
+    fun activate(saved: SavedHub) {
+        closeOverlay()
         if (active?.saved?.origin == saved.origin) return
+        replaceActive(saved)
+        // The next launch opens it.
+        scope.launch {
+            storing { env.touchHub(saved) }
+            reloadHubs()
+        }
+        start()
+    }
+
+    /** The saved hubs but the one at [origin], for «Another hub». */
+    fun otherHubs(origin: String): List<SavedHub> = hubs.filter { it.origin != origin }
+
+    /** «Another hub», where the tabs do not show (the sign-in, a hub that cannot be used): the person picks one. */
+    fun chooseOtherHub(): Job = scope.launch {
+        val others = otherHubs(active?.saved?.origin ?: return@launch)
+        val names = others.map { "${it.name} · ${it.origin.substringAfter("://")}" }
+        choose(R.string.ios_login_other_hub, names)?.let { activate(others[it]) }
+    }
+
+    /** «Add a hub» (S1): O1 over the tabs. */
+    fun addHub() {
+        overlay = Onboarding(this)
+    }
+
+    /**
+     * Removes a hub from this device (S3, `AppModel.remove` on iOS): signs out there (errors ignored), deletes its
+     * snapshots, forgets its session and its address. The sign-in key stays. Removing the active hub switches to the
+     * next one, else to O1.
+     *
+     * Android: the hub leaves the screen at once, and the sign-out goes on behind it for at most [SIGN_OUT_WAIT] (iOS
+     * shows the hub's sign-in until a hub that does not answer timed out). Its record goes last, so that a removal the
+     * process did not live to finish leaves the hub in the list, to be removed again, and never a session without it.
+     * When the hub did not end this device's session (no answer in time, or a refusal), an alert says that it stays
+     * open there until it expires.
+     */
+    fun remove(saved: SavedHub): Job {
+        removals[saved.origin]?.let { return it }
+        // Undispatched work may end inside `launch`: the entry is there before it starts.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            val ended = try {
+                withTimeoutOrNull(SIGN_OUT_WAIT) { signOut(saved) } == true
+            } finally {
+                withContext(NonCancellable) { storing { env.removeHub(saved) } }
+                removals -= saved.origin
+                reloadHubs()
+            }
+            if (!ended) alert(R.string.android_hub_remove_failed_title, R.string.android_hub_remove_failed_text)
+        }
+        removals[saved.origin] = job
+        reloadHubs()
+        if (active?.saved?.origin == saved.origin) {
+            closeOverlay()
+            val next = hubs.firstOrNull()
+            if (next != null) activate(next) else replaceActive(null)
+        }
+        job.start()
+        return job
+    }
+
+    /**
+     * Waits for the removal of the hub at [origin], if one runs: a sign-in there must not have its new session
+     * forgotten with the old one.
+     */
+    internal suspend fun removalSettled(origin: HubOrigin) {
+        removals[origin.string]?.join()
+    }
+
+    /** Whether this device has a session on a saved hub («Not signed in» in S1 otherwise). Asks nobody. */
+    suspend fun hasSession(saved: SavedHub): Boolean = env.hasSession(saved)
+
+    private fun reloadHubs() {
+        hubs = env.savedHubs().filter { it.origin !in removals }
+    }
+
+    /** Puts [saved] in use, on the leftmost tab; null: no hub, O1. What ran for the hub before it stops. */
+    private fun replaceActive(saved: SavedHub?) {
         hubSignIn?.cancel()
         hubSignIn = null
         watching?.cancel()
         watching = null
+        // A retry of the former hub: the next hub's «Retry» must not wait for it.
+        retrying?.cancel()
+        retrying = null
         selected = AppTab.Services
         landsOnLeftmost = true
         active?.retire()
-        active = ActiveHub(saved, this)
-        start()
+        active = saved?.let { ActiveHub(it, this) }
+    }
+
+    private fun closeOverlay() {
+        overlay?.steps?.forEach(::stopFlow)
+        overlay = null
+    }
+
+    /** A change of the saved hubs' record. One the disk refused is not worth the app: the record stays as it was. */
+    private suspend fun storing(change: suspend () -> Unit) {
+        try {
+            change()
+        } catch (_: IOException) {
+        }
     }
 
     // The snapshot store's work
@@ -645,7 +752,7 @@ class AppModel(
         // At each start the snapshots of no saved hub and person, and of another schema version, go: before the
         // active hub reads its own.
         if (env.snapshots != null) {
-            val kept = env.savedHubs().mapNotNull { hub ->
+            val kept = hubs.mapNotNull { hub ->
                 HubOrigin.parse(hub.origin)?.let { origin -> hub.personId?.let { origin to it } }
             }
             queueSnapshot { snapshotsNow { it.sweep(kept) } }
@@ -663,6 +770,9 @@ class AppModel(
 
         /** A text longer than this is not a link (a hub link is a few hundred bytes): not parsed at all. */
         const val MAX_LINK_LENGTH = 4096
+
+        /** How long a removed hub may take to answer the sign-out before its session is forgotten here all the same. */
+        val SIGN_OUT_WAIT: Duration = 10.seconds
 
         /** How often the superadmin's badges are read while the app is in front (`ShellView`). */
         const val BADGE_INTERVAL_MS = 60_000L

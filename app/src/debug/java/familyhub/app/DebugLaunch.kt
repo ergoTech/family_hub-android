@@ -30,27 +30,35 @@ import java.time.Duration
  *   `member`, `signed-out`, `fresh`, `trouble`). A scenario with someone signed in is a saved, signed-in hub; with
  *   nobody it leaves the app with no hub (the onboarding). A name that is not ported yet runs `default`, as the iOS
  *   app does with an unknown one, and is logged.
+ * - `fakeSecondHub YES`: a second saved hub (`https://demo.example.net`, Bob signed in) for the switcher (S1).
+ * - `fakeSaved signed-out`: the saved hub's session is gone (its sign-in in place of the tabs); `signed-out-second`: the
+ *   second hub's.
  * - `fakeState offline|unreachable`: the hub's global state.
  * - `fakeBreak offline|unreachable`, with `fakeBreakAfter <seconds>` (default 4) and `fakeHealAfter <seconds>` (default
  *   never): the hub (or the network) goes after the tabs showed, and later comes back; the banners of G2 and G3.
  * - `fakeLatency <seconds>`: every fake answer waits (loading states).
- * - `screen family|hub|admin`: opens that tab once the hub has answered (`hub` is the Family tab's S1 on iOS).
+ * - `screen family|hub|admin`: opens that tab once the hub has answered (`hub` opens the Family tab, whose hub row leads
+ *   to S1; iOS opens S1 itself).
  *
  * The fake hubs keep their snapshots between launches (`snapshots-fake` in `noBackupFilesDir`, under Keystore keys of
  * their own), so a second launch starts from the snapshot as the real app does (`-fakeHub` on iOS). Their client logs
  * every discovery, `me` and `account` it sends (tag `FakeHubCalls`): a check on a device reads their order there.
  *
- * The extras of the iOS launch whose screens do not exist yet (`fakeLink`, `fakeConnect`, `fakeSecondHub`, `fakePush`,
+ * The extras of the iOS launch whose screens do not exist yet (`fakeLink`, `fakeConnect`, `fakePush`,
  * the other `fakeState`s and `screen`s, ...) join with those screens.
  */
 object DebugLaunch {
     const val EXTRA_HUB = "fakeHub"
+    const val EXTRA_SECOND_HUB = "fakeSecondHub"
+    const val EXTRA_SAVED = "fakeSaved"
     const val EXTRA_STATE = "fakeState"
     const val EXTRA_SCREEN = "screen"
     const val EXTRA_LATENCY = "fakeLatency"
     const val EXTRA_BREAK = "fakeBreak"
     const val EXTRA_BREAK_AFTER = "fakeBreakAfter"
     const val EXTRA_HEAL_AFTER = "fakeHealAfter"
+
+    const val SECOND_ORIGIN = "https://demo.example.net"
 
     private const val TAG = "DebugLaunch"
     private const val CALLS_TAG = "FakeHubCalls"
@@ -79,11 +87,19 @@ object DebugLaunch {
             // The iOS launch starts with a fresh step-up.
             stepUpFresh = true,
         )
+        val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(
-            hubs = listOf(hub),
+            hubs = listOfNotNull(hub, second),
             snapshots = snapshots,
             client = ::LoggedHub,
         )
+        // After the environment took both as saved hubs: the record stays, the session goes.
+        when (val saved = intent.getStringExtra(EXTRA_SAVED)) {
+            null -> Unit
+            "signed-out" -> hub.forgetSession()
+            "signed-out-second" -> second?.forgetSession()
+            else -> Log.w(TAG, "fakeSaved '$saved' is not signed-out or signed-out-second: ignored")
+        }
         return AppLaunch(env, tab(intent.getStringExtra(EXTRA_SCREEN)), breakLater(intent, hub, env))
     }
 
