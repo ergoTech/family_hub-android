@@ -61,6 +61,7 @@ import kotlinx.coroutines.delay
  * @param retryEnabled false while a `429`'s wait lasts.
  * @param close drops the screen; null hides «Close».
  * @param otherHub picks another saved hub; null hides «Another hub».
+ * @param removeHub asks to remove the hub from this device; null hides «Remove this hub».
  */
 @Composable
 fun HubProblemView(
@@ -70,6 +71,7 @@ fun HubProblemView(
     retryEnabled: Boolean = true,
     close: (() -> Unit)? = null,
     otherHub: (() -> Unit)? = null,
+    removeHub: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val tryAgain by rememberUpdatedState(retry)
@@ -165,6 +167,7 @@ fun HubProblemView(
                 PrimaryButton(title = stringResource(R.string.offline_retry), onClick = retry, enabled = retryEnabled)
             }
             if (otherHub != null) OtherHubButton(otherHub)
+            if (removeHub != null) RemoveHubButton(removeHub)
             if (close != null) {
                 OutlinedButton(onClick = close, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_close)) }
             }

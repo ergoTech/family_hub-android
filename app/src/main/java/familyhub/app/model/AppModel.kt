@@ -354,13 +354,22 @@ class AppModel(
     /**
      * Signs out of a saved hub on this device before a link replaces its person: `POST /api/auth/logout` there, errors
      * ignored, and its session forgotten here. The active hub shows its sign-in.
+     *
+     * @return whether no session of this device stays open on the hub: the hub ended it, or there was none here.
      */
-    internal suspend fun signOut(hub: SavedHub) {
+    internal suspend fun signOut(hub: SavedHub): Boolean {
+        val hadSession = env.hasSession(hub)
         active?.takeIf { it.saved.origin == hub.origin }?.signedOut()
         val origin = HubOrigin.parse(hub.origin)
+        var ended = !hadSession
         try {
-            val verdict = origin?.let { env.access.check(it) }
-            if (verdict is DiscoveryVerdict.Ok) env.access.client(verdict.document, hub.personId)?.logout()
+            val verdict = if (hadSession) origin?.let { env.access.check(it) } else null
+            if (verdict is DiscoveryVerdict.Ok) {
+                env.access.client(verdict.document, hub.personId)?.let {
+                    it.logout()
+                    ended = true
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -376,6 +385,7 @@ class AppModel(
                 }
             }
         }
+        return ended
     }
 
     // Links (IA §3.1)
@@ -561,18 +571,21 @@ class AppModel(
      * Android: the hub leaves the screen at once, and the sign-out goes on behind it for at most [SIGN_OUT_WAIT] (iOS
      * shows the hub's sign-in until a hub that does not answer timed out). Its record goes last, so that a removal the
      * process did not live to finish leaves the hub in the list, to be removed again, and never a session without it.
+     * When the hub did not end this device's session (no answer in time, or a refusal), an alert says that it stays
+     * open there until it expires.
      */
     fun remove(saved: SavedHub): Job {
         removals[saved.origin]?.let { return it }
         // Undispatched work may end inside `launch`: the entry is there before it starts.
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            try {
-                withTimeoutOrNull(SIGN_OUT_WAIT) { signOut(saved) }
+            val ended = try {
+                withTimeoutOrNull(SIGN_OUT_WAIT) { signOut(saved) } == true
             } finally {
                 withContext(NonCancellable) { storing { env.removeHub(saved) } }
                 removals -= saved.origin
                 reloadHubs()
             }
+            if (!ended) alert(R.string.android_hub_remove_failed_title, R.string.android_hub_remove_failed_text)
         }
         removals[saved.origin] = job
         reloadHubs()

@@ -204,8 +204,44 @@ class HubSettingsTest {
     }
 
     @Test
+    fun aLoneHubThatDoesNotAnswerCanBeRemoved() {
+        val model = launch(DebugLaunch.EXTRA_STATE to "unreachable", second = false)
+        compose.onNodeWithText(text(R.string.ios_login_other_hub)).assertDoesNotExist()
+
+        compose.onNodeWithText(text(R.string.android_hub_remove_this)).performClick()
+        compose.onNodeWithText(text(R.string.ios_hub_remove_confirm, FIRST)).assertExists()
+        confirm()
+
+        assertNull(model.active)
+        assertEquals(emptyList<String>(), model.env.savedHubs().map { it.origin })
+        compose.onNodeWithText(text(R.string.ios_welcome_text)).assertExists()
+        // The hub did not answer the sign-out: the alert says the session stays open there.
+        compose.onNodeWithText(text(R.string.android_hub_remove_failed_title)).assertExists()
+    }
+
+    @Test
+    fun aLoneHubWithoutASessionCanBeRemovedFromItsSignIn() {
+        val model = launch(DebugLaunch.EXTRA_SAVED to "signed-out", second = false)
+        assertEquals(HubState.SignedOut(expired = false), model.active?.state)
+        compose.onNodeWithText(text(R.string.ios_login_other_hub)).assertDoesNotExist()
+
+        compose.onNodeWithText(text(R.string.android_hub_remove_this)).performClick()
+        compose.onNodeWithText(text(R.string.common_cancel)).performClick()
+        compose.waitForIdle()
+        assertEquals(FIRST, model.active?.saved?.origin)
+
+        compose.onNodeWithText(text(R.string.android_hub_remove_this)).performClick()
+        confirm()
+        assertNull(model.active)
+        compose.onNodeWithText(text(R.string.ios_welcome_text)).assertExists()
+        compose.onNodeWithText(text(R.string.android_hub_remove_failed_title)).assertDoesNotExist()
+    }
+
+    @Test
     fun aHubThatDoesNotAnswerOffersTheOthers() {
         val model = launch(DebugLaunch.EXTRA_STATE to "unreachable")
+        // Another hub is saved: the way out is to it, and S1 removes.
+        compose.onNodeWithText(text(R.string.android_hub_remove_this)).assertDoesNotExist()
 
         compose.onNodeWithText(text(R.string.ios_login_other_hub)).performClick()
         compose.waitForIdle()
@@ -218,9 +254,11 @@ class HubSettingsTest {
 
     private fun launch(
         vararg extras: Pair<String, String>,
+        second: Boolean = true,
         setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
     ): AppModel {
-        val intent = Intent().putExtra(DebugLaunch.EXTRA_HUB, "default").putExtra(DebugLaunch.EXTRA_SECOND_HUB, "YES")
+        val intent = Intent().putExtra(DebugLaunch.EXTRA_HUB, "default")
+        if (second) intent.putExtra(DebugLaunch.EXTRA_SECOND_HUB, "YES")
         extras.forEach { (key, value) -> intent.putExtra(key, value) }
         val model = AppModel(DebugLaunch.from(intent)!!.env, scope)
         setContent { FamilyHubTheme(darkTheme = false) { AppRoot(model) } }

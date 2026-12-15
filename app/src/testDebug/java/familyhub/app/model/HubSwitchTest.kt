@@ -1,6 +1,7 @@
 package familyhub.app.model
 
 import android.os.Looper
+import familyhub.app.R
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.auth.PasskeyError
@@ -292,6 +293,34 @@ class HubSwitchTest {
         assertTrue(model.onboarding === model.rootOnboarding)
         assertNull(second.viewerId())
         assertTrue(rig.store.files().isEmpty())
+        assertNull("both hubs ended the session: nothing to say", model.dialog)
+    }
+
+    @Test
+    fun aHubThatDidNotEndTheSessionIsRemovedAndSaysSo() {
+        val model = started()
+        first.setConditions(FakeHub.Conditions(offline = true))
+
+        model.remove(model.saved(FIRST))
+        idle()
+
+        assertEquals(listOf(SECOND), env.savedHubs().map { it.origin })
+        assertEquals(SnapshotStore.Read.None, snapshotOf(FIRST, "per_alice"))
+        assertFailedSignOut(model)
+    }
+
+    /** A hub with no session here has none to end: removing it says nothing, even when it does not answer. */
+    @Test
+    fun aHubWithoutASessionIsRemovedQuietly() {
+        val model = started()
+        second.forgetSession()
+        second.setConditions(FakeHub.Conditions(offline = true))
+
+        model.remove(model.saved(SECOND))
+        idle()
+
+        assertEquals(listOf(FIRST), env.savedHubs().map { it.origin })
+        assertNull(model.dialog)
     }
 
     @Test
@@ -333,6 +362,13 @@ class HubSwitchTest {
         assertNull(first.viewerId())
         assertEquals(listOf(SECOND), env.savedHubs().map { it.origin })
         assertEquals(SnapshotStore.Read.None, snapshotOf(FIRST, "per_alice"))
+        assertFailedSignOut(model)
+    }
+
+    private fun assertFailedSignOut(model: AppModel) {
+        val alert = model.dialog as AppDialog.Alert
+        assertEquals(R.string.android_hub_remove_failed_title, alert.title)
+        assertEquals(R.string.android_hub_remove_failed_text, alert.message)
     }
 
     @Test

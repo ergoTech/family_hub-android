@@ -80,7 +80,7 @@ fun HubSettingsScreen(model: AppModel, hub: ActiveHub, back: () -> Unit) {
         }
     }
     model.hubs.firstOrNull { it.origin == removing }?.let { saved ->
-        RemoveDialog(
+        RemoveHubDialog(
             origin = saved.origin,
             remove = {
                 removing = null
@@ -184,7 +184,7 @@ private fun ActionRow(title: String, @DrawableRes icon: Int, onClick: () -> Unit
 
 /** S3: the question before a hub is removed. */
 @Composable
-private fun RemoveDialog(origin: String, remove: () -> Unit, cancel: () -> Unit) {
+fun RemoveHubDialog(origin: String, remove: () -> Unit, cancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = cancel,
         title = { Text(stringResource(R.string.ios_hub_remove_confirm, origin)) },

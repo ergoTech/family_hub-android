@@ -23,4 +23,7 @@
     <string name="android_scan_camera_ask_text">Kodu taramak için kameraya izin verin. Ya da biri size bir bağlantı gönderdiyse doğrudan ona dokunun.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Kameraya İzin Ver</string>
+    <string name="android_hub_remove_this">Bu hub\'ı kaldır</string>
+    <string name="android_hub_remove_failed_title">Hub\'dan çıkış onaylanmadı</string>
+    <string name="android_hub_remove_failed_text">Hub çıkışı onaylamadı, bu nedenle bu aygıtın oturumu sona erene kadar orada açık kalabilir. Hub yine de bu aygıttan kaldırıldı. Oturumu şimdi sonlandırmak için başka bir aygıtta “Oturum Açtığınız Yerler” bölümünü açın.</string>
 </resources>
