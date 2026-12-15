@@ -555,6 +555,10 @@
   - Нові рядки лише для Android — у `strings_android.xml` кожної мови.
   - Переклади за `fh:ios/scripts/l10n/translator-instructions.md`, але з термінами Android і Google: «цей пристрій»,
     «відбиток пальця, обличчя або блокування екрана», Google Play, браузер.
+  - Passkey — словом Google, як у перекладах AOSP CredentialManager і довідці Google Account, а не Apple:
+    uk «ключ доступу», ru «ключ доступа», nl «toegangssleutel», pl «klucz dostępu», pt-BR «chave de acesso»,
+    zh-Hant «密碼金鑰»; в інших мовах слова Apple і Google збігаються. Шлях на вебсайті хаба («Сім’я → …») лишає
+    назву сторінки вебсайту (mcp-gatekeeper `v0.9.0`, `ui/src/i18n`, `passkeys.title`).
 - **Критерії.**
   - Тест T0.4 (`LocalizationTest`) зелений для всіх мов.
   - `PlatformWordingTest` падає, якщо будь-який рядок будь-якої мови називає річ iOS, разом із локалізованими формами

@@ -49,6 +49,42 @@ class PlatformWordingTest {
         "values-uk" to Regex("""(?:(?<=\S[\s\u00A0\u202F])|(?<=[«“„"(]))Параметр"""),
     )
 
+    /**
+     * Apple's word for a passkey in the languages where Google's differs: the app names a passkey as Android's
+     * Credential Manager does (AOSP `frameworks/base/packages/CredentialManager/res`, «passkey» and «passkeys»).
+     * Polish is checked the other way round, in [everyPolishPasskeyIsAKluczDostepu]: Apple's word there is the bare
+     * «klucz», which other keys use too.
+     */
+    private val applePasskey = mapOf(
+        "values-uk" to Regex("""ключ\p{L}*\s+допуску""", RegexOption.IGNORE_CASE),
+        "values-ru" to Regex("""ключ\p{L}*\s+входа""", RegexOption.IGNORE_CASE),
+        "values-nl" to Regex("""passkeys?""", RegexOption.IGNORE_CASE),
+        "values-pt-rBR" to Regex("""chaves?\p{Pd}senha""", RegexOption.IGNORE_CASE),
+        "values-b+zh+Hant" to Regex("通行密鑰"),
+    )
+
+    /**
+     * The hub website's own name of its passkeys page (mcp-gatekeeper v0.9.0, `ui/src/i18n/<language>.json`,
+     * `passkeys.title`). A path on the website, «Family → <name>», keeps it, so that the person finds the page.
+     */
+    private val websitePasskeys = mapOf(
+        "values" to "Passkeys",
+        "values-uk" to "Ключі допуску",
+        "values-ru" to "Ключи входа",
+        "values-nl" to "Passkeys",
+        "values-pl" to "Klucze",
+        "values-pt-rBR" to """Chaves\p{Pd}senha""",
+        "values-b+zh+Hant" to "通行密鑰",
+    ).mapValues { (_, name) -> Regex("""→ ?[「“‘«„]?$name""") }
+
+    /** A text without the website paths of its folder. */
+    private fun outsideWebsitePaths(folder: String, text: String): String =
+        unescape(text).let { plain -> websitePasskeys[folder]?.replace(plain, "→") ?: plain }
+
+    /** Apple's passkey words in one text of a `values*` folder. */
+    private fun applePasskeyWords(folder: String, text: String): List<String> =
+        applePasskey[folder]?.findAll(outsideWebsitePaths(folder, text))?.map { it.value }?.toList().orEmpty()
+
     private val resources = File("src/main/res")
 
     /** The iOS words in one text of a `values*` folder. */
@@ -105,6 +141,48 @@ class PlatformWordingTest {
             folders.none { folder -> texts(folder)[name].orEmpty().any { iosWords(folder.name, it).isNotEmpty() } }
         }
         assertEquals("exceptions with nothing to except", emptyList<String>(), stale)
+    }
+
+    @Test
+    fun noStringUsesApplesPasskeyWord() {
+        val found = folders.flatMap { folder ->
+            texts(folder).flatMap { (name, forms) ->
+                forms.flatMap { applePasskeyWords(folder.name, it) }.distinct().map { "${folder.name}: $name says «$it»" }
+            }
+        }
+        assertTrue("${found.size} strings use Apple's passkey word:\n${found.joinToString("\n")}", found.isEmpty())
+    }
+
+    /** Every Polish string whose English names a passkey, outside a website path, says «klucz dostępu». */
+    @Test
+    fun everyPolishPasskeyIsAKluczDostepu() {
+        val polish = texts(File(resources, "values-pl"))
+        val kluczDostepu = Regex("""klucz\p{L}*\s+dostępu""", RegexOption.IGNORE_CASE)
+        val passkey = Regex("passkey", RegexOption.IGNORE_CASE)
+        val named = texts(File(resources, "values"))
+            .filterValues { forms -> forms.any { passkey.containsMatchIn(outsideWebsitePaths("values", it)) } }.keys
+        assertTrue("no English string names a passkey", named.isNotEmpty())
+        val missing = named.filter { name -> polish[name].orEmpty().none { kluczDostepu.containsMatchIn(unescape(it)) } }
+        assertEquals("Polish strings without «klucz dostępu»", emptyList<String>(), missing.sorted())
+    }
+
+    @Test
+    fun thePasskeyCheckSeesApplesWord() {
+        // Caught: every case and capital, and a page name inside the app.
+        assertEquals(listOf("ключем допуску"), applePasskeyWords("values-uk", "Увійдіть ключем допуску."))
+        assertEquals(listOf("Ключі допуску"), applePasskeyWords("values-uk", "де ви ввійшли: Ключі допуску → Підключити"))
+        assertEquals(listOf("ключом входа"), applePasskeyWords("values-ru", "Войдите ключом входа."))
+        assertEquals(listOf("Passkeys"), applePasskeyWords("values-nl", "op de pagina ‘Passkeys’."))
+        assertEquals(listOf("Chaves‑senha"), applePasskeyWords("values-pt-rBR", "Chaves‑senha"))
+        assertEquals(listOf("chave-senha"), applePasskeyWords("values-pt-rBR", "uma chave-senha"))
+        assertEquals(listOf("通行密鑰"), applePasskeyWords("values-b+zh+Hant", "新增通行密鑰"))
+        // Not caught: Google's words, other keys, and a path on the hub's website.
+        assertEquals(emptyList<String>(), applePasskeyWords("values-uk", "Додати ключ доступу. Ключ шифрування."))
+        assertEquals(emptyList<String>(), applePasskeyWords("values-uk", "На вебсайті відкрийте Сім’я → Ключі допуску → Підключити"))
+        assertEquals(emptyList<String>(), applePasskeyWords("values-ru", "Ключ доступа. Нет ключа для входа."))
+        assertEquals(emptyList<String>(), applePasskeyWords("values-pt-rBR", "Família → Chaves‑senha → Conectar"))
+        assertEquals(emptyList<String>(), applePasskeyWords("values-b+zh+Hant", "「家庭」→「通行密鑰」→「連接裝置」"))
+        assertEquals(emptyList<String>(), applePasskeyWords("values-de", "Passkey hinzufügen"))
     }
 
     /** `R.string.<name>` in code or `@string/<name>` in XML; the boundary sits after the dot, not before the `@`. */

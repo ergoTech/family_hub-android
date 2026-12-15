@@ -267,9 +267,9 @@
     <string name="audit_action_auth_login_fail">Échec de l’ouverture de session</string>
     <!-- The log's words for the event "auth.logout". Short. -->
     <string name="audit_action_auth_logout">Fermeture de session</string>
-    <!-- The log's words for the event "auth.passkey.add". Short. -->
+    <!-- The log's words for the event "auth.passkey.add". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="audit_action_auth_passkey_add">Clé d’accès ajoutée</string>
-    <!-- The log's words for the event "auth.passkey.delete". Short. -->
+    <!-- The log's words for the event "auth.passkey.delete". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="audit_action_auth_passkey_delete">Clé d’accès supprimée</string>
     <!-- The log's words for the event "auth.recover". Short. -->
     <string name="audit_action_auth_recover">Accès rétabli</string>
@@ -617,7 +617,7 @@
     <string name="delete_not_deployed">«\u00a0%s\u00a0» n’est pas installé actuellement, mais il peut encore contenir des données de la famille. La famille n’est pas encore supprimée\u00a0: demandez à l’administrateur du hub d’effacer les données de ce service ou de l’installer à nouveau, puis réessayez.</string>
     <!-- Extra warning for the hub's administrator. Keep the command in code font as it is. -->
     <string name="delete_superadmin">Vous gérez le hub\u00a0: après cela, seul un nouveau lien de configuration depuis le serveur (`hub admin setup-link`) vous rendra l’accès administrateur.</string>
-    <!-- Text of the warning on the delete-everything page. -->
+    <!-- Text of the warning on the delete-everything page. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="delete_text">Toutes les personnes et leurs clés d’accès, les connexions à ChatGPT et Claude et toutes les données de la famille dans les services sont supprimées. Cette action est irréversible.</string>
     <!-- Title of the warning on the delete-everything page. Placeholder: the family's name. -->
     <string name="delete_title">La famille «\u00a0%s\u00a0» disparaîtra entièrement</string>
@@ -903,21 +903,21 @@
     <string name="ios_loading">Chargement</string>
     <!-- Title of the list of people to sign in as, when this iPhone holds keys of several people for one hub. -->
     <string name="ios_login_choose">Se connecter en tant que</string>
-    <!-- The app holds no sign-in key for this hub on this device (it was removed on the website). Names the website's menu path; keep it close to the web's words for Family, Passkeys and Connect a device. -->
+    <!-- The app holds no sign-in key for this hub on this device (it was removed on the website). Names the website's menu path; keep it close to the web's words for Family, Passkeys and Connect a device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_login_no_key">Cet appareil n’a pas de clé d’accès pour ce hub. Sur le site web du hub, ouvrez Famille → Clés d’accès → Connecter un appareil, puis scannez le code.</string>
     <!-- Plain button: picks another saved hub. Short. -->
     <string name="ios_login_other_hub">Un autre hub</string>
     <!-- The sign-in screen's main button when this iPhone has no key for the hub: opens the hub's own website in a system sheet, where the person signs in with their passkey and confirms connecting the app. -->
     <string name="ios_login_site">Se connecter via le site web du hub</string>
-    <!-- The sign-in screen's text under the hub's name when this device has no key for the hub yet (the button opens the hub's website). -->
+    <!-- The sign-in screen's text under the hub's name when this device has no key for the hub yet (the button opens the hub's website). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_login_site_text">Le site web du hub s’ouvre ici. Connectez-vous-y avec votre clé d’accès et confirmez\u00a0: cet appareil obtiendra sa propre clé pour le hub.</string>
     <!-- Text of the no-internet screen and of an error when the iPhone has no network. -->
     <string name="ios_offline_device_text">Connectez-vous au Wi-Fi ou aux données cellulaires. L’app se reconnecte toute seule.</string>
     <!-- Title of the full screen shown when the iPhone itself has no network. -->
     <string name="ios_offline_device_title">Aucune connexion à Internet</string>
-    <!-- The passkey step's text: the app keeps the sign-in key itself, in the iCloud Keychain. -->
+    <!-- The iPhone app's passkey step text: the app keeps the sign-in key itself, in the iCloud Keychain. Android shows android_passkey_text_app instead. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_onboarding_passkey_text_app">Il n’y a pas de mot de passe. La clé d’accès est conservée par cette app dans votre trousseau iCloud\u00a0: elle se trouve donc sur tous les iPhone associés à votre identifiant Apple.</string>
-    <!-- Extra dialog text when the passkey being removed is the key this app keeps for the hub. The key lives only on this device and is not synced. -->
+    <!-- Extra dialog text when the passkey being removed is the key this app keeps for the hub. The key lives only on this device and is not synced. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_passkey_remove_app">Cet appareil perd cette clé d’accès. Il reste connecté jusqu’à la fin de la session\u00a0; un lien d’appareil permet de le reconnecter.</string>
     <!-- A red note after a paste that is not a hub's link. -->
     <string name="ios_paste_not_link">Ce n’est pas un lien Family Hub. Copiez à nouveau le lien depuis la page du hub.</string>
@@ -935,7 +935,7 @@
     <string name="ios_paste_title_recovery">Collez le lien de récupération</string>
     <!-- A tab whose screens are not built yet (test builds only). One sentence. -->
     <string name="ios_placeholder_text">Cette section arrivera dans la prochaine version.</string>
-    <!-- The reason shown with Face ID when the app makes its own sign-in key for a hub. The placeholder is the hub's address. -->
+    <!-- The reason shown with the system's biometric prompt when the app makes its own sign-in key for a hub. The placeholder is the hub's address. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_reason_register">Créer une clé d’accès pour %s</string>
     <!-- The reason shown with Face ID when the app signs in to a hub with its own key. The placeholder is the hub's address. -->
     <string name="ios_reason_signin">Se connecter à %s</string>
@@ -953,11 +953,11 @@
     <string name="ios_scan_open_settings">Ouvrir les Paramètres</string>
     <!-- Welcome screen's main button and the title of the camera sheet that reads a hub's QR code. Title case in English. -->
     <string name="ios_scan_title">Scanner un code QR</string>
-    <!-- Button of the browser-key step: opens a one-time sign-in link in the in-app browser, which saves a passkey in Passwords. -->
+    <!-- Button of the browser-key step: opens a one-time sign-in link in a browser, so that the browser gets a passkey of its own. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_services_browser_key_action">Ajouter une clé d’accès pour le navigateur</string>
-    <!-- The one sentence of the browser-key step: why a second passkey is needed before connecting an assistant. -->
+    <!-- The one sentence of the browser-key step: why a second passkey is needed before connecting an assistant. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_services_browser_key_text">ChatGPT et Claude vous demandent de vous connecter au hub dans un navigateur, et la clé conservée par cette app ne fonctionne que dans l’app\u00a0: ajoutez d’abord une clé d’accès utilisable par le navigateur.</string>
-    <!-- Title of the step before connecting an assistant, on a hub whose key only this app holds: the browser needs a passkey of its own. -->
+    <!-- Title of the step before connecting an assistant, on a hub whose key only this app holds: the browser needs a passkey of its own. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="ios_services_browser_key_title">Une clé d’accès pour le navigateur</string>
     <!-- Under the connect section's title: the person has not connected the service to any assistant. Short. -->
     <string name="ios_services_connect_none">Non connecté</string>
@@ -1089,13 +1089,13 @@
     <string name="login_cancelled">Connexion annulée. Touchez Se connecter pour réessayer.</string>
     <!-- The sign-in screen's footnote when the person's access term is over. -->
     <string name="login_ended">Votre accès a pris fin. Demandez au propriétaire de le prolonger.</string>
-    <!-- The sign-in screen's footnote when the hub refused the passkey. -->
+    <!-- The sign-in screen's footnote when the hub refused the passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="login_failed">Cette clé d’accès n’ouvre pas le hub. Essayez-en une autre ou demandez un nouveau lien à votre famille.</string>
-    <!-- The sign-in screen's footnote: the system's prompt accepts a fingerprint, the face or the screen lock (PIN, pattern or password). -->
+    <!-- The sign-in screen's footnote: the system's prompt accepts a fingerprint, the face or the screen lock (PIN, pattern or password). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="login_footnote">Pas de mot de passe\u00a0: juste votre empreinte digitale, votre visage ou le verrouillage de l’écran. Pas encore de clé d’accès\u00a0? Demandez un lien d’invitation à votre famille.</string>
     <!-- The sign-in screen's subtitle on a Face ID iPhone. -->
     <string name="login_subtitle_faceid">Connectez-vous avec Face ID</string>
-    <!-- The sign-in screen's subtitle without biometrics. -->
+    <!-- The sign-in screen's subtitle without biometrics. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="login_subtitle_passkey">Connectez-vous avec votre clé d’accès</string>
     <!-- The sign-in screen's subtitle on a Touch ID iPhone. -->
     <string name="login_subtitle_touchid">Connectez-vous avec Touch ID</string>
@@ -1233,7 +1233,7 @@
     <string name="onboarding_done_member">Vous faites partie de %s. Connectez maintenant les services à ChatGPT ou Claude.</string>
     <!-- Joining as an owner: the last step's text. The placeholder is the family's name. -->
     <string name="onboarding_done_owner">%s est à vous. Activez des services et invitez vos proches.</string>
-    <!-- A recovery link: the last step's text. The placeholder is the family's name. -->
+    <!-- A recovery link: the last step's text. The placeholder is the family's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_done_recovery">Votre accès à %s est rétabli. Les anciennes clés d’accès ne fonctionnent plus.</string>
     <!-- Joining: the last step's title. The placeholder is the person's name. -->
     <string name="onboarding_done_title">Tout est prêt, %s\u00a0!</string>
@@ -1250,7 +1250,7 @@
     <string name="onboarding_family_title">Comment s’appelle votre famille\u00a0?</string>
     <!-- Title for a dead one-time link. -->
     <string name="onboarding_invalid">Ce lien ne fonctionne pas</string>
-    <!-- Text under 'This link doesn't work' for a device link. -->
+    <!-- Text under 'This link doesn't work' for a device link. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_invalid_device">Il a expiré ou a déjà été utilisé. Créez-en un nouveau sur un appareil où vous êtes connecté\u00a0: Clés d’accès → Connecter un appareil.</string>
     <!-- Text under 'This link doesn't work' for an invite (or a link of unknown kind). -->
     <string name="onboarding_invalid_join">Il a expiré ou a déjà été utilisé. Demandez-en un nouveau à la personne qui vous a invité.</string>
@@ -1264,19 +1264,19 @@
     <string name="onboarding_name_text">C’est ainsi que votre famille vous verra.</string>
     <!-- Joining: the name step's title. -->
     <string name="onboarding_name_title">Comment vous appelez-vous\u00a0?</string>
-    <!-- The passkey step's button. Short. -->
+    <!-- The passkey step's button. Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_button">Créer une clé d’accès</string>
-    <!-- Under the passkey button: Face ID was cancelled. -->
+    <!-- Under the passkey button: the system's prompt was cancelled. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_cancelled">La clé d’accès n’a pas été créée. Réessayez.</string>
-    <!-- Under the passkey button: this device already has a key for the hub. -->
+    <!-- Under the passkey button: this device already has a key for the hub. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_exists">Cet appareil a déjà une clé d’accès pour le hub. Connectez-vous simplement.</string>
-    <!-- Under the passkey button: the hub refused it. -->
+    <!-- Under the passkey button: the hub refused it. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_failed">Le hub n’a pas accepté cette clé d’accès. Réessayez.</string>
-    <!-- The passkey step's text when restoring access. -->
+    <!-- The passkey step's text when restoring access. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_text_recovery">Il n’y a pas de mot de passe. La nouvelle clé d’accès remplace toutes les anciennes.</string>
     <!-- The passkey step's title on a Face ID iPhone. -->
     <string name="onboarding_passkey_title_faceid">Connectez-vous avec Face ID</string>
-    <!-- The passkey step's title without biometrics. -->
+    <!-- The passkey step's title without biometrics. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_passkey_title_passkey">Votre clé d’accès</string>
     <!-- The passkey step's title on a Touch ID iPhone. -->
     <string name="onboarding_passkey_title_touchid">Connectez-vous avec Touch ID</string>
@@ -1288,7 +1288,7 @@
     <string name="onboarding_welcome_co_owner_text">Vous le gérerez avec le propriétaire\u00a0: invitez des personnes et décidez de qui peut utiliser quoi. Cela ne prend qu’une minute.</string>
     <!-- Joining as a co-owner, first step: title. The placeholder is the family's name. -->
     <string name="onboarding_welcome_co_owner_title">Rejoignez %s en tant que copropriétaire</string>
-    <!-- Opening a device link, first step: text. The passkey is opened with a fingerprint, the face or the screen lock. -->
+    <!-- Opening a device link, first step: text. The passkey is opened with a fingerprint, the face or the screen lock. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="onboarding_welcome_device_text">Cet appareil reçoit sa propre clé d’accès\u00a0: votre empreinte digitale, votre visage ou le verrouillage de l’écran. Vos autres clés d’accès et appareils restent inchangés. Le lien ne fonctionne qu’une fois.</string>
     <!-- Opening a device link, first step: title. -->
     <string name="onboarding_welcome_device_title">Connecter cet appareil</string>
@@ -1306,15 +1306,15 @@
     <string name="onboarding_welcome_recovery_title">Rétablir l’accès</string>
     <!-- Opening a device or recovery link: who the person signs in as. Placeholders: the person's name, the family's name. -->
     <string name="onboarding_welcome_who">Vous vous connecterez en tant que %1$s dans %2$s.</string>
-    <!-- Button: adds a passkey for this device. -->
+    <!-- Button: adds a passkey for this device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_add">Ajouter une clé d’accès</string>
-    <!-- Short confirmation after a passkey was added. -->
+    <!-- Short confirmation after a passkey was added. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_added">Clé d’accès ajoutée</string>
-    <!-- This device already has a passkey for the hub. -->
+    <!-- This device already has a passkey for the hub. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_exists">Cet appareil a déjà une clé d’accès.</string>
-    <!-- Footer under the list of passkeys. -->
+    <!-- Footer under the list of passkeys. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_footer">Une clé d’accès, c’est l’empreinte digitale, le visage ou le verrouillage de l’écran d’un appareil. Ajoutez-en une pour chaque appareil depuis lequel vous vous connectez.</string>
-    <!-- Footnote under the disabled delete button: it is the only passkey. -->
+    <!-- Footnote under the disabled delete button: it is the only passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_last">C’est votre seule clé d’accès\u00a0: sans elle, vous ne pourrez pas vous connecter.</string>
     <!-- A passkey's subtitle. Placeholders: the creation date, a relative time of the last use. -->
     <string name="passkeys_meta">Créée %1$s · utilisée %2$s</string>
@@ -1322,13 +1322,13 @@
     <string name="passkeys_meta_new">Créée %s</string>
     <!-- Field label: the passkey's name. -->
     <string name="passkeys_name">Nom</string>
-    <!-- Dialog title before removing a passkey. Placeholder: the passkey's name. -->
+    <!-- Dialog title before removing a passkey. Placeholder: the passkey's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_remove_confirm">Supprimer la clé d’accès «\u00a0%s\u00a0»\u00a0? Vous ne pourrez plus vous connecter avec.</string>
     <!-- Dialog text before removing a passkey. -->
     <string name="passkeys_remove_text">Les autres appareils sur lesquels vous êtes connecté seront déconnectés. Celui-ci reste connecté.</string>
-    <!-- Short confirmation after a passkey was removed. -->
+    <!-- Short confirmation after a passkey was removed. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_removed">Clé d’accès supprimée\u00a0; les autres appareils sont déconnectés</string>
-    <!-- Row and page title: the person's sign-in keys (passkeys). -->
+    <!-- Row and page title: the person's sign-in keys (passkeys). The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="passkeys_title">Clés d’accès</string>
     <!-- A service's switch: its notifications (banners). Short. -->
     <string name="push_alerts">Notifications</string>
@@ -1414,7 +1414,7 @@
     <string name="recovery_consequence_notyou">Si vous n’êtes pas %s, fermez cette page\u00a0: le lien ne vous est pas destiné.</string>
     <!-- One of the consequences of a recovery link: it works once and for 24 hours. -->
     <string name="recovery_consequence_once">Le lien ne fonctionne qu’une fois, pendant 24 heures. Un nouveau lien remplace le précédent.</string>
-    <!-- A recovery's consequence. The placeholder is the person's name. -->
+    <!-- A recovery's consequence. The placeholder is the person's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="recovery_consequence_wipe">%s\u00a0: toutes les anciennes clés d’accès et sessions sont supprimées, sur tous les appareils.</string>
     <!-- Header over the list of a recovery's consequences. -->
     <string name="recovery_consequences">Ce qui se passe</string>
@@ -1442,7 +1442,7 @@
     <string name="recovery_notice_disconnected">Toutes les connexions sont déconnectées</string>
     <!-- The recovery alert's button. Short. -->
     <string name="recovery_notice_ok">OK</string>
-    <!-- Alert text after a recovery. Placeholders: who restored the access, the date and time. -->
+    <!-- Alert text after a recovery. Placeholders: who restored the access, the date and time. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="recovery_notice_text">%1$s a rétabli votre accès le %2$s. Vos anciennes clés d’accès et sessions ont été supprimées.</string>
     <!-- Alert title after the person's access was restored. -->
     <string name="recovery_notice_title">Accès rétabli</string>
@@ -1450,7 +1450,7 @@
     <string name="recovery_open_label">Rétablir l’accès\u00a0: %s</string>
     <!-- Subtitle of an owner's row: tapping it restores the owner's access. -->
     <string name="recovery_owner">Rétablir l’accès du propriétaire</string>
-    <!-- Footer under the list of a family's owners. -->
+    <!-- Footer under the list of a family's owners. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="recovery_owner_footer">Pour un propriétaire qui a perdu toutes ses clés d’accès. Le lien connecte en tant que ce propriétaire, et le journal de la famille le montre.</string>
     <!-- A banner: another person made a link that restores this person's access. Placeholders: who made it, the time it stops working. -->
     <string name="recovery_pending_text">%3$s a créé un lien pour rétablir votre accès (jusqu’à %2$s). Si vous ne l’avez pas demandé, dites-le à %3$s.</string>
@@ -1468,7 +1468,7 @@
     <!-- Confirmation capsule after a recovery link was cancelled. -->
     <!-- Short confirmation after a recovery link was revoked. -->
     <string name="recovery_revoked">Lien de récupération révoqué</string>
-    <!-- Footer under the restore-access row. Placeholder: the person's name. -->
+    <!-- Footer under the restore-access row. Placeholder: the person's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="recovery_row_footer">Si %s a perdu toutes ses clés d’accès, un lien à usage unique lui rend l’accès.</string>
     <!-- The message that goes with the recovery link when it is shared. Placeholder: the person's name. -->
     <string name="recovery_share_text">%s, voici votre lien pour vous reconnecter. Il ne fonctionne qu’une fois.</string>
@@ -1517,7 +1517,7 @@
     <string name="sessions_confirm">Se déconnecter de tous les autres appareils\u00a0?</string>
     <!-- Dialog action that signs out every other device. -->
     <string name="sessions_confirm_action">Se déconnecter</string>
-    <!-- Dialog text before signing out every other device. -->
+    <!-- Dialog text before signing out every other device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="sessions_confirm_text">Cet appareil reste connecté. Les autres auront besoin d’une clé d’accès pour se reconnecter.</string>
     <!-- Short confirmation after every other device was signed out. -->
     <string name="sessions_done">Les autres appareils sont déconnectés</string>
@@ -1533,7 +1533,7 @@
     <string name="sessions_list_title">Où vous êtes connecté</string>
     <!-- Red row: signs out every other device. -->
     <string name="sessions_revoke">Déconnecter les autres appareils</string>
-    <!-- Footer under the row that signs out every other device. -->
+    <!-- Footer under the row that signs out every other device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="sessions_revoke_footer">Tous les autres appareils sont déconnectés\u00a0; vos clés d’accès restent. Supprimez une clé d’accès que vous n’utilisez plus sur la page Clés d’accès.</string>
     <!-- A session's subtitle: when it was last active. Placeholder: a relative time. -->
     <string name="sessions_seen">actif %s</string>
@@ -1545,7 +1545,7 @@
     <string name="sessions_signout_done">Déconnecté de «\u00a0%s\u00a0»</string>
     <!-- VoiceOver: signs a device out. Placeholder: the device's name. -->
     <string name="sessions_signout_label">Se déconnecter\u00a0: %s</string>
-    <!-- Dialog text before signing a device out. -->
+    <!-- Dialog text before signing a device out. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="sessions_signout_text">Une clé d’accès sera nécessaire pour s’y reconnecter.</string>
     <!-- A session's subtitle: since when. Placeholder: a date. -->
     <string name="sessions_since">depuis le %s</string>
@@ -1622,9 +1622,9 @@
     <string name="stepup_action_invite">inviter quelqu’un</string>
     <!-- An action in lowercase, in the Face ID reason: revoke an invite. -->
     <string name="stepup_action_invite_revoke">révoquer une invitation</string>
-    <!-- An action in lowercase, in the Face ID reason: add a passkey. -->
+    <!-- An action in lowercase, in the reason of the system's prompt: add a passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="stepup_action_passkey_add">ajouter une clé d’accès</string>
-    <!-- An action in lowercase, in the Face ID reason: remove a passkey. -->
+    <!-- An action in lowercase, in the reason of the system's prompt: remove a passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does. -->
     <string name="stepup_action_passkey_remove">supprimer une clé d’accès</string>
     <!-- An action in lowercase, in the Face ID reason: restore a person's access. Placeholder: their name. -->
     <string name="stepup_action_recovery">rétablir l’accès (%s)</string>
