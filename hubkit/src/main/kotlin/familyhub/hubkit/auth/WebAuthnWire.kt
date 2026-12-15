@@ -415,7 +415,8 @@ object WebAuthnWire {
         return ByteArray(32 - magnitude.size) + magnitude
     }
 
-    private val p256: ECParameterSpec by lazy {
+    /** The parameters of P-256 (secp256r1), as the platform gives them. */
+    internal val p256: ECParameterSpec by lazy {
         AlgorithmParameters.getInstance("EC").run {
             init(ECGenParameterSpec("secp256r1"))
             getParameterSpec(ECParameterSpec::class.java)
