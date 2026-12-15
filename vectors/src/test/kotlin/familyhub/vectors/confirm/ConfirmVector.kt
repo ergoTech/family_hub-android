@@ -6,6 +6,7 @@ import familyhub.hubkit.confirm.ConfirmBundleRef
 import familyhub.hubkit.confirm.ConfirmCrypto
 import familyhub.hubkit.confirm.ConfirmDecision
 import familyhub.hubkit.confirm.ConfirmEnvelope
+import familyhub.hubkit.confirm.ConfirmError
 import familyhub.hubkit.confirm.ConfirmException
 import familyhub.hubkit.confirm.ConfirmFormat
 import familyhub.hubkit.confirm.ConfirmItem
@@ -103,12 +104,13 @@ class ConfirmVector(val json: JsonObject = ConfirmVectorFiles.json("confirm-vect
     }
 }
 
-/** What the decision of [result] signs, for the request hash [request]. */
+/** What the decision of [result] signs, for the request hash [request]; a state that is no decision is FORMAT. */
 fun decisionStatement(result: JsonObject, request: ByteArray): ByteArray {
     val answer = result.obj("confirm")
     return ConfirmCrypto.decisionStatement(
         request = request,
-        decision = ConfirmDecision.entries.single { it.wire == result.text("state") },
+        decision = ConfirmDecision.entries.singleOrNull { it.wire == result.text("state") }
+            ?: throw ConfirmException(ConfirmError.FORMAT),
         reason = result.textOrNull("reason") ?: "",
         deviceKey = answer.text("device_key"),
         decidedAt = answer.number("decided_at"),
@@ -116,7 +118,11 @@ fun decisionStatement(result: JsonObject, request: ByteArray): ByteArray {
     )
 }
 
-/** Go's `VerifyAnswer`, what a module checks of a [result] of [item] that a device signed. */
+/**
+ * Go's `VerifyAnswer`, what a module checks of a [result] of [item] that a device signed: false for an answer that
+ * does not verify. A result without the members of a device's answer throws instead, so a broken vector (a misspelt
+ * member, say) fails its test rather than counting as a refusal.
+ */
 fun answerVerifies(hub: String, module: String, item: ConfirmItem, result: JsonObject): Boolean = try {
     val answer = result.obj("confirm")
     val key = ConfirmFormat.decodeKey(answer.text("device_pub"))
@@ -128,7 +134,7 @@ fun answerVerifies(hub: String, module: String, item: ConfirmItem, result: JsonO
     } else {
         ConfirmEnvelope.kid(envelope) == ConfirmFormat.kid(ConfirmFormat.decodeKey(receiver.key))
     }
-    val signature = checkNotNull(ConfirmFormat.decode(answer.text("sig")))
+    val signature = ConfirmFormat.decode(answer.text("sig")) ?: throw ConfirmException(ConfirmError.SIGNATURE)
     ConfirmFormat.verify(key, decisionStatement(result, request), signature)
     answer.text("via") == "device" && envelopeFits && ConfirmFormat.kid(key) == answer.text("device_key") &&
         ConfirmFormat.encode(request) == answer.text("request")

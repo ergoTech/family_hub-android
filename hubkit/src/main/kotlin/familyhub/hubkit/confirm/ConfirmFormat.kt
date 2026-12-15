@@ -85,7 +85,7 @@ object ConfirmFormat {
         return out.array()
     }
 
-    /** A Tuple of texts, each as its UTF-8 ([utf8]). */
+    /** A Tuple of texts, each as its UTF-8; a lone UTF-16 surrogate in any of them is [ConfirmError.FORMAT]. */
     fun tuple(fields: List<String>): ByteArray = tuple(*Array(fields.size) { utf8(fields[it]) })
 
     /**

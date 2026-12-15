@@ -9,7 +9,11 @@ import java.time.Instant
 //
 // Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift (family-hub v1.11.0).
 
-/** What the phone and the hub sign, hash and check. `hub` is always the hub's public URL, `module` the module's id. */
+/**
+ * What the phone and the hub sign, hash and check. `hub` is always the hub's public URL, `module` the module's id.
+ * Every statement and hash here throws [ConfirmException] with [ConfirmError.FORMAT] for a text that holds a lone
+ * UTF-16 surrogate ([ConfirmFormat.tuple]): such an item or binding is refused, never signed.
+ */
 object ConfirmCrypto {
     /** `KeysStatement`: what the device keys' proof signs. [sign] and [agree] are 65 bytes each. */
     fun keysStatement(hub: String, device: String, sign: ByteArray, agree: ByteArray): ByteArray =
