@@ -116,7 +116,7 @@ class ApiHubConnector(
                 else -> Connection.Failed(e.problem())
             }
         }
-        return Connection.SignedIn(ApiHubSession(api, pins = document.tabPins, language = language))
+        return Connection.SignedIn(ApiHubSession(api, document, language = language))
     }
 }
 
@@ -127,11 +127,12 @@ class ApiHubConnector(
  * The Admin badge (failed modules plus active alerts) needs `GET /api/admin/modules` and `GET /api/admin/alerts`,
  * which `HubApi` does not have yet: it stays 0 until the admin calls join it.
  *
- * @param pins the hub keeps per-person tab pins (discovery's `tab_pins`): the bar shows the pinned tabs only.
+ * @param document the hub's verified discovery document. With `tab_pins` the hub keeps per-person tab pins: the bar
+ *   shows the pinned tabs only.
  */
 class ApiHubSession(
-    private val api: HubApi,
-    private val pins: Boolean,
+    override val api: HubApi,
+    override val document: DiscoveryDocument,
     private val language: () -> String,
 ) : HubSession {
     override suspend fun shell(): ShellInfo {
@@ -140,7 +141,7 @@ class ApiHubSession(
             val account = api.account()
             return ShellInfo(
                 person = Person(name = me.person.name, superadmin = me.person.superadmin),
-                moduleTabs = moduleTabs(account.modules, language(), pins),
+                moduleTabs = moduleTabs(account.modules, language(), document.tabPins),
                 badges = Badges(services = servicesBadge(account.modules, owner = me.person.role == Role.Owner)),
             )
         } catch (e: HubError) {

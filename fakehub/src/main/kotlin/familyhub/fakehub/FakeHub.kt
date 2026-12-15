@@ -28,6 +28,7 @@ import familyhub.hubkit.models.SetupField
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 import kotlinx.coroutines.delay
@@ -440,6 +441,49 @@ class FakeHub(
             val t = now()
             db = db.copy(passkeys = db.passkeys.map { if (it.id == passkey.id) it.copy(lastUsedAt = t) else it })
             signIn(person)
+        }
+    }
+
+    /**
+     * `stepup/begin` for the viewer: request options whose `allowCredentials` lists the viewer's passkeys registered on
+     * this hub (`gk:docs/NATIVE.md`, "Assertion"). A seeded passkey has no credential id, so it is not listed.
+     */
+    override suspend fun stepUpBegin(): WebAuthnOptions {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val listed = db.passkeys.filter { it.person == v.id }.mapNotNull { it.credentialId }
+            options(
+                buildJsonObject {
+                    put("challenge", challenge())
+                    put("rpId", rpId)
+                    put("timeout", CEREMONY_TIMEOUT_MS)
+                    put("userVerification", "required")
+                    putJsonArray("allowCredentials") {
+                        listed.forEach { id -> addJsonObject { put("type", "public-key"); put("id", id) } }
+                    }
+                },
+            )
+        }
+    }
+
+    /**
+     * `stepup/finish`: a credential of one of the viewer's passkeys grants a fresh step-up (`{"step_up_until": …}`);
+     * any other is `400 invalid`. The signature is not checked, as at the sign-in.
+     */
+    override suspend fun stepUpFinish(credential: ByteArray): StepUp {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val credentialId = credentialId(credential)
+            val passkey = db.passkeys.firstOrNull { it.credentialId == credentialId && it.person == v.id }
+                ?: throw fail(400, "invalid", "the credential did not verify")
+            val t = now()
+            db = db.copy(
+                passkeys = db.passkeys.map { if (it.id == passkey.id) it.copy(lastUsedAt = t) else it },
+                stepUpUntil = t.plus(STEP_UP_WINDOW),
+            )
+            StepUp(db.stepUpUntil)
         }
     }
 

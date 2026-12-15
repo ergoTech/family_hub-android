@@ -1,8 +1,11 @@
 package familyhub.app.model
 
+import androidx.annotation.StringRes
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.RelyingParty
+import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.models.SignedIn
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -60,6 +63,12 @@ interface AppEnvironment {
 
     /** Forgets the saved hub's session on this device, without asking the hub. */
     suspend fun forgetSession(hub: SavedHub)
+
+    /**
+     * The app's words [id] with [args], in the app's language (`Context.getString`): the prompts' titles the model makes
+     * itself (the step-up's, the sign-in again's), which no screen is there to resolve.
+     */
+    fun text(@StringRes id: Int, vararg args: Any): String
 }
 
 /** Reaches a hub: discovery, then this device's session for the saved person. */
@@ -79,8 +88,14 @@ sealed interface Connection {
     data class Failed(val problem: HubProblem) : Connection
 }
 
-/** A signed-in person's session on a hub: the reads the shell makes. */
+/** A signed-in person's session on a hub: the reads the shell makes, and the client the screens call through. */
 interface HubSession {
+    /** The hub's client, with this person's session: [ActiveHub.call] runs the screens' calls on it. Null: none. */
+    val api: HubApi? get() = null
+
+    /** The hub's verified discovery document, whose relying party the step-up and the sign-in again use. */
+    val document: DiscoveryDocument? get() = null
+
     /**
      * The person, the module tabs and the badges (`GET /api/me`, `GET /api/account`, and for the superadmin
      * `GET /api/admin/modules` and `GET /api/admin/alerts`).

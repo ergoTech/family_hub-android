@@ -5,15 +5,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -26,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
+import familyhub.app.model.AppDialog
 import familyhub.app.model.AppModel
 import familyhub.app.model.HubProblem
 import familyhub.app.model.HubState
@@ -59,6 +66,35 @@ fun AppRoot(model: AppModel, camera: QrCamera = CameraXQrCamera) {
             }
         }
     }
+    model.dialog?.let { ModelDialog(model, it) }
+}
+
+/** The model's dialog (`Presenter` on iOS): an alert with OK, or a choice with Cancel. */
+@Composable
+private fun ModelDialog(model: AppModel, dialog: AppDialog) {
+    when (dialog) {
+        is AppDialog.Alert -> AlertDialog(
+            onDismissRequest = { model.dismiss(dialog) },
+            title = { Text(stringResource(dialog.title)) },
+            text = { Text(stringResource(dialog.message)) },
+            confirmButton = { TextButton(onClick = { model.dismiss(dialog) }) { Text(stringResource(R.string.common_ok)) } },
+        )
+        is AppDialog.Choice -> AlertDialog(
+            onDismissRequest = { model.dismiss(dialog) },
+            title = { Text(stringResource(dialog.title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    dialog.options.forEachIndexed { index, option ->
+                        TextButton(onClick = { dialog.choose(index) }, modifier = Modifier.fillMaxWidth()) { Text(option) }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { model.dismiss(dialog) }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
 }
 
 /** The active hub by its state (`ActiveHubView`). */
@@ -70,12 +106,32 @@ private fun ActiveHubView(model: AppModel, hub: ActiveHub) {
         HubState.Connecting -> Connecting(hub.saved.origin)
         is HubState.Problem -> Problem(state.problem, hub.saved.origin, retry = { model.retry() })
         // G5: the hub's sign-in (O7).
-        is HubState.SignedOut -> {
+        is HubState.SignedOut -> Box(Modifier.fillMaxSize()) {
             val flow = remember(hub) { model.signInFlow(hub) }
             LaunchedEffect(flow) { flow.start() }
             SignInView(flow)
+            // The session ended and signing in again did not happen (iOS's toast `session.expired`).
+            if (state.expired) Expired(Modifier.align(Alignment.TopCenter))
         }
         HubState.Ready -> Shell(model, hub)
+    }
+}
+
+/** The capsule over the sign-in: the session ended. */
+@Composable
+private fun Expired(modifier: Modifier) {
+    Surface(
+        modifier = modifier.safeDrawingPadding().padding(16.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+    ) {
+        Text(
+            stringResource(R.string.session_expired),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

@@ -303,10 +303,10 @@ class HubClient(
     }
 
     /** `POST /api/auth/stepup/begin`. */
-    suspend fun stepUpBegin(): WebAuthnOptions = options("/api/auth/stepup/begin")
+    override suspend fun stepUpBegin(): WebAuthnOptions = options("/api/auth/stepup/begin")
 
     /** `POST /api/auth/stepup/finish`: the session and its token stay. */
-    suspend fun stepUpFinish(credential: ByteArray): StepUp =
+    override suspend fun stepUpFinish(credential: ByteArray): StepUp =
         call(StepUp.serializer(), "POST", "/api/auth/stepup/finish", body = finishBody(credential, null, null))
 
     /** `POST /api/auth/logout`; the session is forgotten whatever the answer. */

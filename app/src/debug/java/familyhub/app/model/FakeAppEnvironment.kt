@@ -10,6 +10,7 @@ import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.auth.UserVerifier
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.models.SignedIn
+import kotlinx.coroutines.CompletableDeferred
 import java.security.Signature
 import java.util.Locale
 
@@ -36,6 +37,11 @@ class FakeAppEnvironment(
     val keys: AppKeyStore = InMemoryAppKeyStore(),
     /** The owner's prompt. */
     val verifier: FakeUserVerifier = FakeUserVerifier(),
+    /**
+     * The app's words ([AppEnvironment.text]); tests on Robolectric pass the app's resources. The default names the
+     * resource and its arguments: the fake prompt shows no title.
+     */
+    private val words: (Int, List<Any>) -> String = { id, args -> "#$id$args" },
 ) : AppEnvironment {
     constructor(vararg hubs: FakeHub) : this(hubs.toList())
 
@@ -67,6 +73,8 @@ class FakeAppEnvironment(
         if (hub.personId != null && fake.viewerId() == hub.personId) fake.forgetSession()
     }
 
+    override fun text(id: Int, vararg args: Any): String = words(id, args.toList())
+
     private fun hub(origin: HubOrigin): FakeHub? = hub(origin.string)
 
     private fun hub(origin: String): FakeHub? = hubs.firstOrNull { it.origin == origin }
@@ -83,6 +91,9 @@ class FakeUserVerifier(
     /** The titles of the prompts shown, in order. */
     val reasons: MutableList<String> = mutableListOf()
 
+    /** Set: every prompt waits until it is completed, as a person who has not answered yet. */
+    @Volatile var hold: CompletableDeferred<Unit>? = null
+
     override suspend fun verifyUser(reason: String) {
         answer(reason)
     }
@@ -92,8 +103,9 @@ class FakeUserVerifier(
         return signature
     }
 
-    private fun answer(reason: String) {
+    private suspend fun answer(reason: String) {
         synchronized(reasons) { reasons += reason }
+        hold?.await()
         failure?.let { throw PasskeyException(it) }
     }
 }

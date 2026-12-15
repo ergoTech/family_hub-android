@@ -1,17 +1,23 @@
 package familyhub.app.model
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import familyhub.app.R
+import familyhub.hubkit.auth.AppKey
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.links.HubLink
 import familyhub.hubkit.links.LinkInput
 import familyhub.hubkit.models.SignedIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -101,7 +107,7 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
     private var landsOnLeftmost = true
 
     init {
-        env.savedHubs().firstOrNull()?.let { active = ActiveHub(it, env.connector, ::hubChanged) }
+        env.savedHubs().firstOrNull()?.let { active = ActiveHub(it, this) }
     }
 
     /** The retry that runs, if any: a second tap waits for it instead of starting another. */
@@ -115,6 +121,12 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
 
     /** Runs [block] in the app's scope, on the main thread: the flows' network calls and ceremonies. */
     internal fun launch(block: suspend () -> Unit): Job = scope.launch { block() }
+
+    /**
+     * Runs [block] in the app's scope, on the main thread, for callers that share its result: a ceremony goes on when
+     * the call that started it is cancelled, for the others that wait for it.
+     */
+    internal fun <T> async(block: suspend () -> T): Deferred<T> = scope.async { block() }
 
     /** The problem screen's «Retry»: the screen stays until there is an answer. */
     fun retry(): Job {
@@ -147,7 +159,8 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
     val leftmostTab: AppTab
         get() = active?.moduleTabs?.firstOrNull()?.let { AppTab.Module(it.id) } ?: AppTab.Services
 
-    private fun hubChanged(hub: ActiveHub) {
+    /** The [hub] read its person or its module tabs: the selected tab follows them. */
+    internal fun hubChanged(hub: ActiveHub) {
         if (hub !== active) return
         val tabs = hub.moduleTabs ?: return
         val current = selected
@@ -159,6 +172,50 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
             // The superadmin lost the role: the Admin tab goes, Services takes its place (ShellView).
             current == AppTab.Admin && !hub.isSuperadmin -> tab = AppTab.Services
         }
+    }
+
+    // Dialogs (`Presenter` on iOS)
+
+    /** The dialog over everything, if any: the root draws it. */
+    var dialog: AppDialog? by mutableStateOf(null)
+        private set
+
+    /** The alert's OK, or the dialog was dismissed: it closes. A choice dismissed so is cancelled. */
+    fun dismiss(dialog: AppDialog) {
+        if (dialog is AppDialog.Choice) dialog.choose(null)
+        if (this.dialog === dialog) this.dialog = null
+    }
+
+    /** Shows an alert: [title] over [message], with OK. */
+    internal fun alert(@StringRes title: Int, @StringRes message: Int) {
+        show(AppDialog.Alert(title, message))
+    }
+
+    /** Asks the person to choose one of [options] under [title]; the index chosen, null when cancelled. */
+    internal suspend fun choose(@StringRes title: Int, options: List<String>): Int? {
+        val answer = CompletableDeferred<Int?>()
+        val choice = AppDialog.Choice(title, options, answer)
+        show(choice)
+        try {
+            return answer.await()
+        } finally {
+            if (dialog === choice) dialog = null
+        }
+    }
+
+    /** A new dialog replaces the one on screen; a choice it replaces is cancelled. */
+    private fun show(new: AppDialog) {
+        (dialog as? AppDialog.Choice)?.choose(null)
+        dialog = new
+    }
+
+    /**
+     * The account chooser (`AppModel.makeCeremony` on iOS): this device holds keys of several people for one hub, and
+     * the person picks whose, before the prompt. Null when cancelled.
+     */
+    internal suspend fun chooseAccount(candidates: List<AppKey>): AppKey? {
+        val names = candidates.map { it.userDisplayName.ifEmpty { it.userName } }
+        return choose(R.string.ios_login_choose, names)?.let(candidates::getOrNull)
     }
 
     // Sign-in
@@ -211,7 +268,7 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
             personId = signedIn.person.id,
             personName = signedIn.person.name,
         )
-        active = ActiveHub(saved, env.connector, ::hubChanged)
+        active = ActiveHub(saved, this)
         if (tab != null) {
             this.tab = tab
         } else {
@@ -395,7 +452,7 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
         watching = null
         selected = AppTab.Services
         landsOnLeftmost = true
-        active = ActiveHub(saved, env.connector, ::hubChanged)
+        active = ActiveHub(saved, this)
         start()
     }
 
