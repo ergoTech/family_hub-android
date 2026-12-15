@@ -53,6 +53,18 @@ class LiveAppEnvironmentStoreTest {
     }
 
     @Test
+    fun aHubUsedNowComesFirstAndARemovedOneIsGone() = runBlocking {
+        env.hubs.save(StoredHub(a, "Our family", "per_a", "Alice", Instant.ofEpochSecond(100)))
+        env.hubs.save(StoredHub(b, "Demo", "per_d", "Dana", Instant.ofEpochSecond(200)))
+
+        env.touchHub(env.savedHubs().last())
+        assertEquals(listOf(a.string, b.string), env.savedHubs().map { it.origin })
+
+        env.removeHub(env.savedHubs().first())
+        assertEquals(listOf(b.string), env.savedHubs().map { it.origin })
+    }
+
+    @Test
     fun theKnownHubsAreTheHubsOfTheKeysNewestFirst() {
         record(a, id = 1, createdAt = 100)
         record(b, id = 2, createdAt = 300)

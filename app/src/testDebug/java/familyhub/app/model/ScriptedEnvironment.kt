@@ -23,7 +23,9 @@ class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<H
 
     override fun knownHubs(): List<HubOrigin> = known
 
-    override fun savedHubs(): List<SavedHub> = hubs.map { it.saved }
+    private var records: List<SavedHub> = hubs.map { it.saved }
+
+    override fun savedHubs(): List<SavedHub> = records
 
     override val network: NetworkMonitor = NetworkMonitor()
 
@@ -46,6 +48,14 @@ class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<H
         AppAuthenticator(relyingParty, InMemoryAppKeyStore(), verifier = FakeUserVerifier())
 
     override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = Unit
+
+    override suspend fun touchHub(hub: SavedHub) {
+        records = records.sortedByDescending { it.origin == hub.origin }
+    }
+
+    override suspend fun removeHub(hub: SavedHub) {
+        records = records.filter { it.origin != hub.origin }
+    }
 
     override suspend fun hasSession(hub: SavedHub): Boolean =
         hubs.firstOrNull { it.saved.origin == hub.origin }?.signedIn == true

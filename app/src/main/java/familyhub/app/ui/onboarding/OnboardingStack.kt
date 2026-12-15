@@ -120,8 +120,8 @@ private fun StepView(model: AppModel, onboarding: Onboarding, step: OnboardingSt
 @Composable
 private fun Welcome(model: AppModel, onboarding: Onboarding) {
     // Hubs this device holds a key for and has not saved (`knownHubs`), and those whose key is lost.
-    val known = remember(model) {
-        val saved = model.env.savedHubs().map { it.origin }.toSet()
+    val known = remember(model, model.hubs) {
+        val saved = model.hubs.map { it.origin }.toSet()
         model.env.knownHubs().filter { it.string !in saved }
     }
     val lost = remember(model, known) { if (known.isEmpty()) emptySet() else model.env.lostKeyHubs() }

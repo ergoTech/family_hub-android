@@ -22,9 +22,9 @@ import kotlin.coroutines.CoroutineContext
  * Fake hubs in memory, for the debug launch, previews and tests (`fh:ios/FamilyHub/Model/FakeEnvironment.swift`). A
  * hub it does not hold does not answer. Debug builds only.
  *
- * Only a hub with somebody signed in is a saved hub, as on iOS (`seedFake`): a `signed-out` hub leaves the app with no
- * hub, on the onboarding. A redemption or a sign-in makes its person the hub's viewer, so the hub is saved from then
- * on ([saveHub] has nothing more to keep).
+ * Only a hub with somebody signed in when the environment is made is a saved hub, as on iOS (`seedFake`): a
+ * `signed-out` hub leaves the app with no hub, on the onboarding. A redemption or a sign-in saves its hub ([saveHub]),
+ * and only [removeHub] takes a record away: a saved hub whose session ended stays in the list.
  *
  * The sign-in keys are the app authenticator's own, in memory ([keys]): a registration makes a real P-256 key and a
  * real credential, which `FakeHub` takes without checking its signature. The owner's prompt is [verifier], which
@@ -62,10 +62,13 @@ class FakeAppEnvironment(
 
     override fun lostKeyHubs(): Set<HubOrigin> = lost
 
-    override fun savedHubs(): List<SavedHub> = hubs.mapNotNull { hub ->
+    /** The records of the saved hubs, the most recently used first. */
+    private var saved: List<SavedHub> = hubs.mapNotNull { hub ->
         val family = hub.viewerFamilyName() ?: return@mapNotNull null
         SavedHub(origin = hub.origin, name = family, personId = hub.viewerId(), personName = hub.viewerName().orEmpty())
     }
+
+    override fun savedHubs(): List<SavedHub> = saved
 
     /** The fake device's network: online until a test or `fakeBreak offline` says otherwise. */
     override val network: NetworkMonitor = NetworkMonitor()
@@ -77,7 +80,18 @@ class FakeAppEnvironment(
     override fun authenticator(relyingParty: RelyingParty): AppAuthenticator =
         AppAuthenticator(relyingParty, keys, verifier)
 
-    override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = Unit
+    override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) {
+        val hub = SavedHub(origin.string, signedIn.account.name, signedIn.person.id, signedIn.person.name)
+        saved = listOf(hub) + saved.filter { it.origin != hub.origin }
+    }
+
+    override suspend fun touchHub(hub: SavedHub) {
+        saved = saved.sortedByDescending { it.origin == hub.origin }
+    }
+
+    override suspend fun removeHub(hub: SavedHub) {
+        saved = saved.filter { it.origin != hub.origin }
+    }
 
     override suspend fun hasSession(hub: SavedHub): Boolean =
         hub.personId != null && hub(hub.origin)?.viewerId() == hub.personId

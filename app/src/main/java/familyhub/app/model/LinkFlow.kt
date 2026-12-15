@@ -296,6 +296,7 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
     private suspend fun register(api: HubApi, document: DiscoveryDocument, info: TokenInfo, reason: String) {
         val isInvite = info.kind == InviteKind.Member || info.kind == InviteKind.Owner
         try {
+            model.removalSettled(origin)
             val authenticator = model.env.authenticator(RelyingParty.of(document))
             val signedIn = SignInCoordinator.register(
                 api = api,

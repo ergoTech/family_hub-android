@@ -68,6 +68,12 @@ interface AppEnvironment {
     /** Saves the hub at [origin] for the person who signed in there, replacing its record (`SavedHubs.save`). */
     suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn)
 
+    /** Marks a saved hub as used now: the first of [savedHubs] from then on (`SavedHubs.touch`). */
+    suspend fun touchHub(hub: SavedHub)
+
+    /** Forgets a saved hub's record (`SavedHubs.remove`); its session is [forgetSession]'s. */
+    suspend fun removeHub(hub: SavedHub)
+
     /** Whether this device holds a session for the saved hub's person. Asks nobody. */
     suspend fun hasSession(hub: SavedHub): Boolean
 
