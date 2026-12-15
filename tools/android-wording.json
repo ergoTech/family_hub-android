@@ -3,7 +3,6 @@
     "comment": "The log's words for the event \"auth.passkey.add\". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Passkey added",
-      "ru": "Добавлен ключ входа",
       "uk": "Ключ допуску додано",
       "de": "Passkey hinzugefügt",
       "pl": "Dodano klucz",
@@ -19,7 +18,6 @@
     },
     "android": {
       "en": "Passkey added",
-      "ru": "Добавлен ключ доступа",
       "uk": "Ключ доступу додано",
       "de": "Passkey hinzugefügt",
       "pl": "Dodano klucz dostępu",
@@ -38,7 +36,6 @@
     "comment": "The log's words for the event \"auth.passkey.delete\". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Passkey removed",
-      "ru": "Удалён ключ входа",
       "uk": "Ключ допуску вилучено",
       "de": "Passkey entfernt",
       "pl": "Usunięto klucz",
@@ -54,7 +51,6 @@
     },
     "android": {
       "en": "Passkey removed",
-      "ru": "Удалён ключ доступа",
       "uk": "Ключ доступу вилучено",
       "de": "Passkey entfernt",
       "pl": "Usunięto klucz dostępu",
@@ -73,7 +69,6 @@
     "comment": "Text under «This data wasn't saved on this device»: the request names data this device did not seal (someone else made it, e.g. a compromised server), so it was refused before anything was opened.",
     "upstream": {
       "en": "The request names data this iPhone didn't seal, so nothing was opened or sent. Someone may be trying to slip in data of their own, such as a login to an account that isn't yours.",
-      "ru": "Запрос ссылается на данные, которые этот iPhone не шифровал, поэтому ничего не открыто и не отправлено. Возможно, кто-то пытается подсунуть вам свои данные, например вход в чужой аккаунт.",
       "uk": "Запит посилається на дані, які цей iPhone не шифрував, тому нічого не відкрито й не надіслано. Можливо, хтось намагається підсунути вам свої дані, наприклад вхід до чужого облікового запису.",
       "de": "Die Anfrage nennt Daten, die dieses iPhone nicht versiegelt hat, daher wurde nichts geöffnet oder gesendet. Vielleicht versucht jemand, dir eigene Daten unterzuschieben, etwa die Anmeldung bei einem Konto, das nicht deins ist.",
       "pl": "Żądanie wskazuje dane, których ten iPhone nie zaszyfrował, więc nic nie otwarto ani nie wysłano. Ktoś może próbować podsunąć Ci własne dane, na przykład logowanie do konta, które nie jest Twoje.",
@@ -89,7 +84,6 @@
     },
     "android": {
       "en": "The request names data this device didn't seal, so nothing was opened or sent. Someone may be trying to slip in data of their own, such as a login to an account that isn't yours.",
-      "ru": "Запрос ссылается на данные, которые это устройство не шифровало, поэтому ничего не открыто и не отправлено. Возможно, кто-то пытается подсунуть вам свои данные, например вход в чужой аккаунт.",
       "uk": "Запит посилається на дані, які цей пристрій не шифрував, тому нічого не відкрито й не надіслано. Можливо, хтось намагається підсунути вам свої дані, наприклад вхід до чужого облікового запису.",
       "de": "Die Anfrage nennt Daten, die dieses Gerät nicht versiegelt hat, daher wurde nichts geöffnet oder gesendet. Vielleicht versucht jemand, dir eigene Daten unterzuschieben, etwa die Anmeldung bei einem Konto, das nicht deins ist.",
       "pl": "Żądanie wskazuje dane, których to urządzenie nie zaszyfrowało, więc nic nie otwarto ani nie wysłano. Ktoś może próbować podsunąć Ci własne dane, na przykład logowanie do konta, które nie jest Twoje.",
@@ -108,7 +102,6 @@
     "comment": "Title on the confirmation sheet after this device refused a request: the saved data it names was not sealed on this device (someone else made it). Nothing was opened or sent.",
     "upstream": {
       "en": "This data wasn't saved on this iPhone",
-      "ru": "Эти данные сохранены не на этом iPhone",
       "uk": "Ці дані збережено не на цьому iPhone",
       "de": "Diese Daten wurden nicht auf diesem iPhone gespeichert",
       "pl": "Te dane nie zostały zapisane na tym iPhonie",
@@ -124,7 +117,6 @@
     },
     "android": {
       "en": "This data wasn't saved on this device",
-      "ru": "Эти данные сохранены не на этом устройстве",
       "uk": "Ці дані збережено не на цьому пристрої",
       "de": "Diese Daten wurden nicht auf diesem Gerät gespeichert",
       "pl": "Te dane nie zostały zapisane na tym urządzeniu",
@@ -143,7 +135,6 @@
     "comment": "The data saved for this request does not open on this device; the person must enter it again.",
     "upstream": {
       "en": "This iPhone couldn't open the saved data. Fill in the form again.",
-      "ru": "Этот iPhone не смог открыть сохранённые данные. Заполните форму заново.",
       "uk": "Цей iPhone не зміг відкрити збережені дані. Заповніть форму знову.",
       "de": "Dieses iPhone konnte die gespeicherten Daten nicht öffnen. Fülle das Formular erneut aus.",
       "pl": "Ten iPhone nie mógł otworzyć zapisanych danych. Wypełnij formularz ponownie.",
@@ -159,7 +150,6 @@
     },
     "android": {
       "en": "This device couldn't open the saved data. Fill in the form again.",
-      "ru": "Это устройство не смогло открыть сохранённые данные. Заполните форму заново.",
       "uk": "Цей пристрій не зміг відкрити збережені дані. Заповніть форму знову.",
       "de": "Dieses Gerät konnte die gespeicherten Daten nicht öffnen. Fülle das Formular erneut aus.",
       "pl": "To urządzenie nie mogło otworzyć zapisanych danych. Wypełnij formularz ponownie.",
@@ -178,7 +168,6 @@
     "comment": "Title of the system's biometric prompt (fingerprint or face) when this device's confirmation keys are made.",
     "upstream": {
       "en": "Turn on confirmations on this iPhone",
-      "ru": "Включить подтверждения на этом iPhone",
       "uk": "Увімкнути підтвердження на цьому iPhone",
       "de": "Bestätigungen auf diesem iPhone aktivieren",
       "pl": "Włącz potwierdzenia na tym iPhonie",
@@ -194,7 +183,6 @@
     },
     "android": {
       "en": "Turn on confirmations on this device",
-      "ru": "Включить подтверждения на этом устройстве",
       "uk": "Увімкнути підтвердження на цьому пристрої",
       "de": "Bestätigungen auf diesem Gerät aktivieren",
       "pl": "Włącz potwierdzenia na tym urządzeniu",
@@ -213,7 +201,6 @@
     "comment": "The device's confirmation keys became unusable: a fingerprint or face was added, or all were removed (the Keystore invalidates such keys). «Family» is the tab, «Notifications and calls» its row.",
     "upstream": {
       "en": "Face ID changed, so this iPhone's confirmation keys no longer work. Turn confirmations on again in Family → Notifications and calls.",
-      "ru": "Face ID изменился, поэтому ключи подтверждений этого iPhone больше не работают. Включите подтверждения снова в разделе Семья → Уведомления и звонки.",
       "uk": "Face ID змінився, тому ключі підтверджень цього iPhone більше не працюють. Увімкніть підтвердження знову в розділі Сім’я → Сповіщення та дзвінки.",
       "de": "Face ID wurde geändert, daher funktionieren die Bestätigungsschlüssel dieses iPhone nicht mehr. Aktiviere Bestätigungen erneut unter Familie → Mitteilungen und Anrufe.",
       "pl": "Face ID się zmienił, więc klucze potwierdzeń tego iPhone’a już nie działają. Włącz potwierdzenia ponownie w Rodzina → Powiadomienia i połączenia.",
@@ -229,7 +216,6 @@
     },
     "android": {
       "en": "The fingerprints or face unlock on this device changed, so its confirmation keys no longer work. Turn confirmations on again in Family → Notifications and calls.",
-      "ru": "На этом устройстве изменились отпечатки пальцев или распознавание лица, поэтому его ключи подтверждений больше не работают. Включите подтверждения снова в разделе Семья → Уведомления и звонки.",
       "uk": "На цьому пристрої змінено відбитки пальців або розпізнавання обличчя, тому його ключі підтверджень більше не працюють. Увімкніть підтвердження знову в розділі Сім’я → Сповіщення та дзвінки.",
       "de": "Die Fingerabdrücke oder die Entsperrung per Gesichtserkennung auf diesem Gerät wurden geändert, daher funktionieren seine Bestätigungsschlüssel nicht mehr. Aktiviere Bestätigungen erneut unter Familie → Mitteilungen und Anrufe.",
       "pl": "Odciski palców lub odblokowywanie twarzą na tym urządzeniu się zmieniły, więc jego klucze potwierdzeń już nie działają. Włącz potwierdzenia ponownie w Rodzina → Powiadomienia i połączenia.",
@@ -248,7 +234,6 @@
     "comment": "This device has no confirmation keys for this hub, so it can only deny.",
     "upstream": {
       "en": "Confirmations aren't turned on on this iPhone.",
-      "ru": "Подтверждения не включены на этом iPhone.",
       "uk": "Підтвердження не ввімкнено на цьому iPhone.",
       "de": "Bestätigungen sind auf diesem iPhone nicht aktiviert.",
       "pl": "Potwierdzenia nie są włączone na tym iPhonie.",
@@ -264,7 +249,6 @@
     },
     "android": {
       "en": "Confirmations aren't turned on on this device.",
-      "ru": "Подтверждения не включены на этом устройстве.",
       "uk": "Підтвердження не ввімкнено на цьому пристрої.",
       "de": "Bestätigungen sind auf diesem Gerät nicht aktiviert.",
       "pl": "Potwierdzenia nie są włączone na tym urządzeniu.",
@@ -283,7 +267,6 @@
     "comment": "After the fingerprint or face prompt, this device failed on its own (e.g. its storage was locked for a moment); nothing was sent and nothing was lost.",
     "upstream": {
       "en": "Something went wrong on this iPhone, so nothing was sent. Your confirmation keys are kept. Try again.",
-      "ru": "На этом iPhone что-то пошло не так, поэтому ничего не отправлено. Ключи подтверждений сохранены. Попробуйте ещё раз.",
       "uk": "На цьому iPhone щось пішло не так, тому нічого не надіслано. Ключі підтверджень збережено. Спробуйте ще раз.",
       "de": "Auf diesem iPhone ist etwas schiefgegangen, daher wurde nichts gesendet. Deine Bestätigungsschlüssel bleiben erhalten. Versuche es erneut.",
       "pl": "Coś poszło nie tak na tym iPhonie, więc nic nie wysłano. Twoje klucze potwierdzeń zostają. Spróbuj ponownie.",
@@ -299,7 +282,6 @@
     },
     "android": {
       "en": "Something went wrong on this device, so nothing was sent. Your confirmation keys are kept. Try again.",
-      "ru": "На этом устройстве что-то пошло не так, поэтому ничего не отправлено. Ключи подтверждений сохранены. Попробуйте ещё раз.",
       "uk": "На цьому пристрої щось пішло не так, тому нічого не надіслано. Ключі підтверджень збережено. Спробуйте ще раз.",
       "de": "Auf diesem Gerät ist etwas schiefgegangen, daher wurde nichts gesendet. Deine Bestätigungsschlüssel bleiben erhalten. Versuche es erneut.",
       "pl": "Coś poszło nie tak na tym urządzeniu, więc nic nie wysłano. Twoje klucze potwierdzeń zostają. Spróbuj ponownie.",
@@ -318,7 +300,6 @@
     "comment": "Opened from the banner on a device the request was not sent to (the person's other phone or iPhone): it can only deny.",
     "upstream": {
       "en": "Only the iPhone this request was sent to can approve it.",
-      "ru": "Подтвердить этот запрос может только iPhone, на который он отправлен.",
       "uk": "Підтвердити цей запит може лише iPhone, на який його надіслано.",
       "de": "Nur das iPhone, an das diese Anfrage gesendet wurde, kann sie bestätigen.",
       "pl": "Zatwierdzić tę prośbę może tylko iPhone, do którego ją wysłano.",
@@ -334,7 +315,6 @@
     },
     "android": {
       "en": "Only the device this request was sent to can approve it.",
-      "ru": "Подтвердить этот запрос может только устройство, на которое он отправлен.",
       "uk": "Підтвердити цей запит може лише пристрій, на який його надіслано.",
       "de": "Nur das Gerät, an das diese Anfrage gesendet wurde, kann sie bestätigen.",
       "pl": "Zatwierdzić tę prośbę może tylko urządzenie, do którego ją wysłano.",
@@ -353,7 +333,6 @@
     "comment": "Under a receiver on the confirmation sheet when this device could not read its list of trusted receivers.",
     "upstream": {
       "en": "This iPhone couldn't check whether you trust it. Approve to try again.",
-      "ru": "Этот iPhone не смог проверить, доверяете ли вы ему. Нажмите «Подтвердить», чтобы попробовать ещё раз.",
       "uk": "Цей iPhone не зміг перевірити, чи ви йому довіряєте. Натисніть «Підтвердити», щоб спробувати ще раз.",
       "de": "Dieses iPhone konnte nicht prüfen, ob du ihm vertraust. Tippe auf „Bestätigen“, um es erneut zu versuchen.",
       "pl": "Ten iPhone nie mógł sprawdzić, czy mu ufasz. Stuknij „Zatwierdź”, aby spróbować ponownie.",
@@ -369,7 +348,6 @@
     },
     "android": {
       "en": "This device couldn't check whether you trust it. Approve to try again.",
-      "ru": "Это устройство не смогло проверить, доверяете ли вы ему. Нажмите «Подтвердить», чтобы попробовать ещё раз.",
       "uk": "Цей пристрій не зміг перевірити, чи ви йому довіряєте. Натисніть «Підтвердити», щоб спробувати ще раз.",
       "de": "Dieses Gerät konnte nicht prüfen, ob du ihm vertraust. Tippe auf „Bestätigen“, um es erneut zu versuchen.",
       "pl": "To urządzenie nie mogło sprawdzić, czy mu ufasz. Stuknij „Zatwierdź”, aby spróbować ponownie.",
@@ -388,7 +366,6 @@
     "comment": "Footer under «Confirm on this device». The confirmation keys need a fingerprint or face, not the screen lock.",
     "upstream": {
       "en": "Services can ask you to approve an action here with Face ID. The keys for it never leave this iPhone.",
-      "ru": "Сервисы смогут просить вас подтвердить действие здесь с Face ID. Ключи для этого никогда не покидают этот iPhone.",
       "uk": "Сервіси зможуть просити вас підтвердити дію тут із Face ID. Ключі для цього ніколи не залишають цей iPhone.",
       "de": "Dienste können dich hier bitten, eine Aktion mit Face ID zu bestätigen. Die Schlüssel dafür verlassen dieses iPhone nie.",
       "pl": "Usługi mogą prosić Cię tutaj o zatwierdzenie działania za pomocą Face ID. Klucze do tego nigdy nie opuszczają tego iPhone’a.",
@@ -404,7 +381,6 @@
     },
     "android": {
       "en": "Services can ask you to approve an action here with your fingerprint or face. The keys for it never leave this device.",
-      "ru": "Сервисы смогут просить вас подтвердить действие здесь отпечатком пальца или лицом. Ключи для этого никогда не покидают это устройство.",
       "uk": "Сервіси зможуть просити вас підтвердити дію тут відбитком пальця або обличчям. Ключі для цього ніколи не залишають цей пристрій.",
       "de": "Dienste können dich hier bitten, eine Aktion mit deinem Fingerabdruck oder Gesicht zu bestätigen. Die Schlüssel dafür verlassen dieses Gerät nie.",
       "pl": "Usługi mogą prosić Cię tutaj o zatwierdzenie działania za pomocą odcisku palca lub twarzy. Klucze do tego nigdy nie opuszczają tego urządzenia.",
@@ -423,7 +399,6 @@
     "comment": "Footer under this device's key fingerprint (a short code that identifies the key, not a finger).",
     "upstream": {
       "en": "The hub's web page shows the same fingerprint for this iPhone. A key you don't recognise there isn't yours.",
-      "ru": "Веб-страница хаба показывает тот же отпечаток для этого iPhone. Ключ, который вы там не узнаёте, — не ваш.",
       "uk": "Вебсторінка хаба показує той самий відбиток для цього iPhone. Ключ, якого ви там не впізнаєте, — не ваш.",
       "de": "Die Webseite des Hubs zeigt für dieses iPhone denselben Fingerabdruck. Ein Schlüssel, den du dort nicht erkennst, ist nicht deiner.",
       "pl": "Strona huba pokazuje ten sam odcisk dla tego iPhone’a. Klucz, którego tam nie rozpoznajesz, nie jest Twój.",
@@ -439,7 +414,6 @@
     },
     "android": {
       "en": "The hub's web page shows the same fingerprint for this device. A key you don't recognise there isn't yours.",
-      "ru": "Веб-страница хаба показывает тот же отпечаток для этого устройства. Ключ, который вы там не узнаёте, — не ваш.",
       "uk": "Вебсторінка хаба показує той самий відбиток для цього пристрою. Ключ, якого ви там не впізнаєте, — не ваш.",
       "de": "Die Webseite des Hubs zeigt für dieses Gerät denselben Fingerabdruck. Ein Schlüssel, den du dort nicht erkennst, ist nicht deiner.",
       "pl": "Strona huba pokazuje ten sam odcisk dla tego urządzenia. Klucz, którego tam nie rozpoznajesz, nie jest Twój.",
@@ -458,7 +432,6 @@
     "comment": "Footer: confirmations need this device to receive notifications from the hub.",
     "upstream": {
       "en": "Turn on notifications on this iPhone first.",
-      "ru": "Сначала включите уведомления на этом iPhone.",
       "uk": "Спершу ввімкніть сповіщення на цьому iPhone.",
       "de": "Aktiviere zuerst Mitteilungen auf diesem iPhone.",
       "pl": "Najpierw włącz powiadomienia na tym iPhonie.",
@@ -474,7 +447,6 @@
     },
     "android": {
       "en": "Turn on notifications on this device first.",
-      "ru": "Сначала включите уведомления на этом устройстве.",
       "uk": "Спершу ввімкніть сповіщення на цьому пристрої.",
       "de": "Aktiviere zuerst Mitteilungen auf diesem Gerät.",
       "pl": "Najpierw włącz powiadomienia na tym urządzeniu.",
@@ -493,7 +465,6 @@
     "comment": "The keys were made but the hub does not list them for this device.",
     "upstream": {
       "en": "The hub didn't take this iPhone's keys. Try again later.",
-      "ru": "Хаб не принял ключи этого iPhone. Попробуйте позже.",
       "uk": "Хаб не прийняв ключі цього iPhone. Спробуйте пізніше.",
       "de": "Der Hub hat die Schlüssel dieses iPhone nicht angenommen. Versuche es später erneut.",
       "pl": "Hub nie przyjął kluczy tego iPhone’a. Spróbuj później.",
@@ -509,7 +480,6 @@
     },
     "android": {
       "en": "The hub didn't take this device's keys. Try again later.",
-      "ru": "Хаб не принял ключи этого устройства. Попробуйте позже.",
       "uk": "Хаб не прийняв ключі цього пристрою. Спробуйте пізніше.",
       "de": "Der Hub hat die Schlüssel dieses Geräts nicht angenommen. Versuche es später erneut.",
       "pl": "Hub nie przyjął kluczy tego urządzenia. Spróbuj później.",
@@ -528,7 +498,6 @@
     "comment": "Button: make this device's confirmation keys (fingerprint or face) and register them with the hub. Short.",
     "upstream": {
       "en": "Confirm on This iPhone",
-      "ru": "Подтверждать на этом iPhone",
       "uk": "Підтверджувати на цьому iPhone",
       "de": "Auf diesem iPhone bestätigen",
       "pl": "Potwierdzaj na tym iPhonie",
@@ -544,7 +513,6 @@
     },
     "android": {
       "en": "Confirm on this device",
-      "ru": "Подтверждать на этом устройстве",
       "uk": "Підтверджувати на цьому пристрої",
       "de": "Auf diesem Gerät bestätigen",
       "pl": "Potwierdzaj na tym urządzeniu",
@@ -563,7 +531,6 @@
     "comment": "Row title next to this device's key fingerprint, e.g. \"This device  B3DF 6SAX B3X2 OPHT\".",
     "upstream": {
       "en": "This iPhone",
-      "ru": "Этот iPhone",
       "uk": "Цей iPhone",
       "de": "Dieses iPhone",
       "pl": "Ten iPhone",
@@ -579,7 +546,6 @@
     },
     "android": {
       "en": "This device",
-      "ru": "Это устройство",
       "uk": "Цей пристрій",
       "de": "Dieses Gerät",
       "pl": "To urządzenie",
@@ -598,7 +564,6 @@
     "comment": "Completes «To …, confirm it's you» (the passkey step-up): the hub asks for it before it takes new confirmation keys for this device. Lowercase.",
     "upstream": {
       "en": "register this iPhone's confirmation keys",
-      "ru": "зарегистрировать ключи подтверждений этого iPhone",
       "uk": "зареєструвати ключі підтверджень цього iPhone",
       "de": "die Bestätigungsschlüssel dieses iPhones zu registrieren",
       "pl": "zarejestrować klucze potwierdzeń tego iPhone'a",
@@ -614,7 +579,6 @@
     },
     "android": {
       "en": "register this device's confirmation keys",
-      "ru": "зарегистрировать ключи подтверждений этого устройства",
       "uk": "зареєструвати ключі підтверджень цього пристрою",
       "de": "die Bestätigungsschlüssel dieses Geräts zu registrieren",
       "pl": "zarejestrować klucze potwierdzeń tego urządzenia",
@@ -633,7 +597,6 @@
     "comment": "Explanation in the trust step for a new receiver. «Fingerprint» is the receiver key's short code, not a finger.",
     "upstream": {
       "en": "Compare this fingerprint with the one the receiver shows. Trust it only if they match. This iPhone will then send to it only while its key stays the same.",
-      "ru": "Сравните этот отпечаток с тем, что показывает получатель. Доверяйте, только если они совпадают. После этого iPhone будет отправлять ему данные, только пока его ключ не изменится.",
       "uk": "Порівняйте цей відбиток із тим, що показує отримувач. Довіряйте, лише якщо вони збігаються. Після цього iPhone надсилатиме йому дані, лише поки його ключ не зміниться.",
       "de": "Vergleiche diesen Fingerabdruck mit dem, den der Empfänger anzeigt. Vertraue nur, wenn sie übereinstimmen. Dieses iPhone sendet danach nur an ihn, solange sein Schlüssel gleich bleibt.",
       "pl": "Porównaj ten odcisk z tym, który pokazuje odbiorca. Zaufaj tylko, jeśli są zgodne. Ten iPhone będzie wtedy wysyłał do niego tylko dopóki jego klucz się nie zmieni.",
@@ -649,7 +612,6 @@
     },
     "android": {
       "en": "Compare this fingerprint with the one the receiver shows. Trust it only if they match. This device will then send to it only while its key stays the same.",
-      "ru": "Сравните этот отпечаток с тем, что показывает получатель. Доверяйте, только если они совпадают. После этого устройство будет отправлять ему данные, только пока его ключ не изменится.",
       "uk": "Порівняйте цей відбиток із тим, що показує отримувач. Довіряйте, лише якщо вони збігаються. Після цього пристрій надсилатиме йому дані, лише поки його ключ не зміниться.",
       "de": "Vergleiche diesen Fingerabdruck mit dem, den der Empfänger anzeigt. Vertraue nur, wenn sie übereinstimmen. Dieses Gerät sendet danach nur an ihn, solange sein Schlüssel gleich bleibt.",
       "pl": "Porównaj ten odcisk z tym, który pokazuje odbiorca. Zaufaj tylko, jeśli są zgodne. To urządzenie będzie wtedy wysyłało do niego tylko dopóki jego klucz się nie zmieni.",
@@ -668,7 +630,6 @@
     "comment": "Footnote under the delete button: the system's prompt asks for a fingerprint, the face or the screen lock (PIN, pattern or password).",
     "upstream": {
       "en": "You'll need Face ID or Touch ID.",
-      "ru": "Понадобится Face ID или Touch ID.",
       "uk": "Знадобиться Face ID або Touch ID.",
       "de": "Du brauchst Face ID oder Touch ID.",
       "pl": "Potrzebny będzie Face ID lub Touch ID.",
@@ -684,7 +645,6 @@
     },
     "android": {
       "en": "You'll need your fingerprint, face or screen lock.",
-      "ru": "Понадобится отпечаток пальца, лицо или блокировка экрана.",
       "uk": "Знадобиться відбиток пальця, обличчя або блокування екрана.",
       "de": "Du brauchst deinen Fingerabdruck, dein Gesicht oder die Displaysperre.",
       "pl": "Potrzebny będzie odcisk palca, twarz lub blokada ekranu.",
@@ -703,7 +663,6 @@
     "comment": "Text of the warning on the delete-everything page. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Every person and their passkeys, the ChatGPT and Claude connections and all the family's data in the services are deleted. This can't be undone.",
-      "ru": "Удалятся все люди и их ключи входа, подключения к ChatGPT и Claude и все данные семьи в сервисах. Отменить это нельзя.",
       "uk": "Буде видалено кожну людину з її ключами допуску, підключення до ChatGPT і Claude та всі дані сім’ї в сервісах. Цю дію не можна відмінити.",
       "de": "Alle Personen mit ihren Passkeys, die Verbindungen zu ChatGPT und Claude und alle Daten der Familie in den Diensten werden gelöscht. Das kann nicht rückgängig gemacht werden.",
       "pl": "Zostaną usunięte wszystkie osoby wraz z ich kluczami, połączenia z ChatGPT i Claude oraz wszystkie dane rodziny w usługach. Tej operacji nie można cofnąć.",
@@ -719,7 +678,6 @@
     },
     "android": {
       "en": "Every person and their passkeys, the ChatGPT and Claude connections and all the family's data in the services are deleted. This can't be undone.",
-      "ru": "Удалятся все люди и их ключи доступа, подключения к ChatGPT и Claude и все данные семьи в сервисах. Отменить это нельзя.",
       "uk": "Буде видалено кожну людину з її ключами доступу, підключення до ChatGPT і Claude та всі дані сім’ї в сервісах. Цю дію не можна відмінити.",
       "de": "Alle Personen mit ihren Passkeys, die Verbindungen zu ChatGPT und Claude und alle Daten der Familie in den Diensten werden gelöscht. Das kann nicht rückgängig gemacht werden.",
       "pl": "Zostaną usunięte wszystkie osoby wraz z ich kluczami dostępu, połączenia z ChatGPT i Claude oraz wszystkie dane rodziny w usługach. Tej operacji nie można cofnąć.",
@@ -738,7 +696,6 @@
     "comment": "Text under 'Update the app'. Keep \"Family Hub\" and \"Google Play\" as they are.",
     "upstream": {
       "en": "This hub is newer than the app. Update Family Hub in the App Store.",
-      "ru": "Хаб новее приложения. Обновите Family Hub в App Store.",
       "uk": "Цей хаб новіший за застосунок. Оновіть Family Hub в App Store.",
       "de": "Dieser Hub ist neuer als die App. Aktualisiere Family Hub im App Store.",
       "pl": "Ten hub jest nowszy niż aplikacja. Zaktualizuj Family Hub w App Store.",
@@ -754,7 +711,6 @@
     },
     "android": {
       "en": "This hub is newer than the app. Update Family Hub in Google Play.",
-      "ru": "Хаб новее приложения. Обновите Family Hub в Google Play.",
       "uk": "Цей хаб новіший за застосунок. Оновіть Family Hub у Google Play.",
       "de": "Dieser Hub ist neuer als die App. Aktualisiere Family Hub bei Google Play.",
       "pl": "Ten hub jest nowszy niż aplikacja. Zaktualizuj Family Hub w Google Play.",
@@ -773,7 +729,6 @@
     "comment": "Button: opens the app's page in Google Play. Short.",
     "upstream": {
       "en": "Open the App Store",
-      "ru": "Открыть App Store",
       "uk": "Відкрити App Store",
       "de": "App Store öffnen",
       "pl": "Otwórz App Store",
@@ -789,7 +744,6 @@
     },
     "android": {
       "en": "Open Google Play",
-      "ru": "Открыть Google Play",
       "uk": "Відкрити Google Play",
       "de": "Google Play öffnen",
       "pl": "Otwórz Google Play",
@@ -808,7 +762,6 @@
     "comment": "Text when the hub asks the app to prove it is genuine and this device can't, or the hub does not accept the proof. Connecting stops; trying again does not help.",
     "upstream": {
       "en": "This iPhone can't prove the app is genuine.",
-      "ru": "Этот iPhone не может подтвердить подлинность приложения.",
       "uk": "Цей iPhone не може підтвердити справжність застосунку.",
       "de": "Dieses iPhone kann nicht bestätigen, dass die App echt ist.",
       "pl": "Ten iPhone nie może potwierdzić autentyczności aplikacji.",
@@ -824,7 +777,6 @@
     },
     "android": {
       "en": "This device can't prove the app is genuine.",
-      "ru": "Это устройство не может подтвердить подлинность приложения.",
       "uk": "Цей пристрій не може підтвердити справжність застосунку.",
       "de": "Dieses Gerät kann nicht bestätigen, dass die App echt ist.",
       "pl": "To urządzenie nie może potwierdzić autentyczności aplikacji.",
@@ -843,7 +795,6 @@
     "comment": "Hub settings: header of the list of hubs saved on this device.",
     "upstream": {
       "en": "Hubs on this iPhone",
-      "ru": "Хабы на этом iPhone",
       "uk": "Хаби на цьому iPhone",
       "de": "Hubs auf diesem iPhone",
       "pl": "Huby na tym iPhonie",
@@ -859,7 +810,6 @@
     },
     "android": {
       "en": "Hubs on this device",
-      "ru": "Хабы на этом устройстве",
       "uk": "Хаби на цьому пристрої",
       "de": "Hubs auf diesem Gerät",
       "pl": "Huby na tym urządzeniu",
@@ -878,7 +828,6 @@
     "comment": "Dialog title before removing a hub from this device. The placeholder is the hub's address.",
     "upstream": {
       "en": "Remove %@ from this iPhone?",
-      "ru": "Убрать %@ с этого iPhone?",
       "uk": "Вилучити %@ з цього iPhone?",
       "de": "%@ von diesem iPhone entfernen?",
       "pl": "Usunąć %@ z tego iPhone’a?",
@@ -894,7 +843,6 @@
     },
     "android": {
       "en": "Remove %@ from this device?",
-      "ru": "Убрать %@ с этого устройства?",
       "uk": "Вилучити %@ з цього пристрою?",
       "de": "%@ von diesem Gerät entfernen?",
       "pl": "Usunąć %@ z tego urządzenia?",
@@ -913,7 +861,6 @@
     "comment": "Dialog text before removing a hub. «Here» is this device.",
     "upstream": {
       "en": "You'll be signed out of it here. Your account on the hub stays; a device link brings it back.",
-      "ru": "Вы выйдете из него на этом iPhone. Ваш аккаунт в хабе останется; вернуть его поможет ссылка для входа.",
       "uk": "Ви вийдете з нього на цьому iPhone. Ваш обліковий запис у хабі залишиться; посилання для пристрою поверне його.",
       "de": "Du wirst hier davon abgemeldet. Dein Konto im Hub bleibt bestehen; mit einem Geräte-Link kommst du wieder hinein.",
       "pl": "Nastąpi wylogowanie z niego na tym iPhonie. Twoje konto w hubie pozostanie; link do urządzenia przywróci dostęp.",
@@ -929,7 +876,6 @@
     },
     "android": {
       "en": "You'll be signed out of it here. Your account on the hub stays; a device link brings it back.",
-      "ru": "Вы выйдете из него на этом устройстве. Ваш аккаунт в хабе останется; вернуть его поможет ссылка для входа.",
       "uk": "Ви вийдете з нього на цьому пристрої. Ваш обліковий запис у хабі залишиться; посилання для пристрою поверне його.",
       "de": "Du wirst hier davon abgemeldet. Dein Konto im Hub bleibt bestehen; mit einem Geräte-Link kommst du wieder hinein.",
       "pl": "Nastąpi wylogowanie z niego na tym urządzeniu. Twoje konto w hubie pozostanie; link do urządzenia przywróci dostęp.",
@@ -948,7 +894,6 @@
     "comment": "Footer under the language row in Family: the app's language is set in the system's Settings (Apps → Family Hub → Language).",
     "upstream": {
       "en": "The app's language is chosen in the iPhone's Settings.",
-      "ru": "Язык приложения выбирается в Настройках iPhone.",
       "uk": "Мову застосунку вибирають у Налаштуваннях iPhone.",
       "de": "Die Sprache der App wählst du in den iPhone-Einstellungen.",
       "pl": "Język aplikacji wybiera się w Ustawieniach iPhone’a.",
@@ -964,7 +909,6 @@
     },
     "android": {
       "en": "The app's language is chosen in this device's Settings.",
-      "ru": "Язык приложения выбирается в Настройках этого устройства.",
       "uk": "Мову застосунку вибирають у Налаштуваннях цього пристрою.",
       "de": "Die Sprache der App wählst du in den Einstellungen dieses Geräts.",
       "pl": "Język aplikacji wybiera się w Ustawieniach tego urządzenia.",
@@ -983,7 +927,6 @@
     "comment": "Button: opens the link in the default browser (which may not be Chrome). Short.",
     "upstream": {
       "en": "Open in Safari",
-      "ru": "Открыть в Safari",
       "uk": "Відкрити в Safari",
       "de": "In Safari öffnen",
       "pl": "Otwórz w Safari",
@@ -999,7 +942,6 @@
     },
     "android": {
       "en": "Open in browser",
-      "ru": "Открыть в браузере",
       "uk": "Відкрити в браузері",
       "de": "Im Browser öffnen",
       "pl": "Otwórz w przeglądarce",
@@ -1018,7 +960,6 @@
     "comment": "Alert text under the 'You're signed in to …' title.",
     "upstream": {
       "en": "Continue with this link? You'll be signed out of this hub on this iPhone first.",
-      "ru": "Продолжить с этой ссылкой? Сначала вы выйдете из этого хаба на этом iPhone.",
       "uk": "Продовжити з цим посиланням? Спершу ви вийдете з цього хаба на цьому iPhone.",
       "de": "Mit diesem Link fortfahren? Du wirst zuerst von diesem Hub auf diesem iPhone abgemeldet.",
       "pl": "Kontynuować z tym linkiem? Najpierw nastąpi wylogowanie z tego huba na tym iPhonie.",
@@ -1034,7 +975,6 @@
     },
     "android": {
       "en": "Continue with this link? You'll be signed out of this hub on this device first.",
-      "ru": "Продолжить с этой ссылкой? Сначала вы выйдете из этого хаба на этом устройстве.",
       "uk": "Продовжити з цим посиланням? Спершу ви вийдете з цього хаба на цьому пристрої.",
       "de": "Mit diesem Link fortfahren? Du wirst zuerst von diesem Hub auf diesem Gerät abgemeldet.",
       "pl": "Kontynuować z tym linkiem? Najpierw nastąpi wylogowanie z tego huba na tym urządzeniu.",
@@ -1053,7 +993,6 @@
     "comment": "Alert after opening a device link for the person this device is already connected as.",
     "upstream": {
       "en": "This iPhone is already connected as %@.",
-      "ru": "Этот iPhone уже подключён как %@.",
       "uk": "Цей iPhone уже підключено як %@.",
       "de": "Dieses iPhone ist bereits als %@ verbunden.",
       "pl": "Ten iPhone jest już połączony jako %@.",
@@ -1069,7 +1008,6 @@
     },
     "android": {
       "en": "This device is already connected as %@.",
-      "ru": "Это устройство уже подключено как %@.",
       "uk": "Цей пристрій уже підключено як %@.",
       "de": "Dieses Gerät ist bereits als %@ verbunden.",
       "pl": "To urządzenie jest już połączone jako %@.",
@@ -1088,7 +1026,6 @@
     "comment": "The camera screen read a setup code: text. Family and Passkeys are the website's menu names.",
     "upstream": {
       "en": "A new hub's first run happens on its website. When you're done, connect this iPhone under Family → Passkeys.",
-      "ru": "Первый запуск нового хаба проходит на его сайте. Потом подключите этот iPhone: Семья → Ключи входа.",
       "uk": "Перше налаштування нового хаба відбувається на його вебсайті. Коли завершите, підключіть цей iPhone в розділі Сім’я → Ключі допуску.",
       "de": "Die Ersteinrichtung eines neuen Hubs findet auf seiner Website statt. Wenn du fertig bist, verbinde dieses iPhone unter Familie → Passkeys.",
       "pl": "Pierwsze uruchomienie nowego huba odbywa się na jego stronie. Gdy skończysz, połącz ten iPhone w sekcji Rodzina → Klucze.",
@@ -1104,7 +1041,6 @@
     },
     "android": {
       "en": "A new hub's first run happens on its website. When you're done, connect this device under Family → Passkeys.",
-      "ru": "Первый запуск нового хаба проходит на его сайте. Потом подключите это устройство: Семья → Ключи входа.",
       "uk": "Перше налаштування нового хаба відбувається на його вебсайті. Коли завершите, підключіть цей пристрій в розділі Сім’я → Ключі допуску.",
       "de": "Die Ersteinrichtung eines neuen Hubs findet auf seiner Website statt. Wenn du fertig bist, verbinde dieses Gerät unter Familie → Passkeys.",
       "pl": "Pierwsze uruchomienie nowego huba odbywa się na jego stronie. Gdy skończysz, połącz to urządzenie w sekcji Rodzina → Klucze.",
@@ -1123,7 +1059,6 @@
     "comment": "The camera screen read a new hub's setup code, which only the website handles in a browser: title.",
     "upstream": {
       "en": "Set up the hub in Safari",
-      "ru": "Настройте хаб в Safari",
       "uk": "Налаштуйте хаб у Safari",
       "de": "Hub in Safari einrichten",
       "pl": "Skonfiguruj hub w Safari",
@@ -1139,7 +1074,6 @@
     },
     "android": {
       "en": "Set up the hub in your browser",
-      "ru": "Настройте хаб в браузере",
       "uk": "Налаштуйте хаб у браузері",
       "de": "Hub im Browser einrichten",
       "pl": "Skonfiguruj hub w przeglądarce",
@@ -1158,7 +1092,6 @@
     "comment": "The app holds no sign-in key for this hub on this device (it was removed on the website). Names the website's menu path; keep it close to the web's words for Family, Passkeys and Connect a device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "This iPhone has no key for this hub. On the hub's website open Family → Passkeys → Connect a device, and scan the code.",
-      "ru": "На этом iPhone нет ключа для этого хаба. На сайте хаба откройте Семья → Ключи входа → Подключить устройство и отсканируйте код.",
       "uk": "На цьому iPhone немає ключа для цього хаба. На вебсайті хаба відкрийте Сім’я → Ключі допуску → Підключити пристрій і скануйте код.",
       "de": "Dieses iPhone hat keinen Schlüssel für diesen Hub. Öffne auf der Website des Hubs Familie → Passkeys → Gerät verbinden und scanne den Code.",
       "pl": "Ten iPhone nie ma klucza do tego huba. Na stronie huba otwórz Rodzina → Klucze → Połącz urządzenie i zeskanuj kod.",
@@ -1174,7 +1107,6 @@
     },
     "android": {
       "en": "This device has no key for this hub. On the hub's website open Family → Passkeys → Connect a device, and scan the code.",
-      "ru": "На этом устройстве нет ключа для этого хаба. На сайте хаба откройте Семья → Ключи входа → Подключить устройство и отсканируйте код.",
       "uk": "На цьому пристрої немає ключа для цього хаба. На вебсайті хаба відкрийте Сім’я → Ключі допуску → Підключити пристрій і скануйте код.",
       "de": "Dieses Gerät hat keinen Schlüssel für diesen Hub. Öffne auf der Website des Hubs Familie → Passkeys → Gerät verbinden und scanne den Code.",
       "pl": "To urządzenie nie ma klucza do tego huba. Na stronie huba otwórz Rodzina → Klucze → Połącz urządzenie i zeskanuj kod.",
@@ -1193,7 +1125,6 @@
     "comment": "The sign-in screen's text under the hub's name when this device has no key for the hub yet (the button opens the hub's website). The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "The hub's website opens here. Sign in there with your passkey and confirm, and this iPhone gets its own key for the hub.",
-      "ru": "Здесь откроется сайт хаба. Войдите там своим ключом входа и подтвердите подключение, и этот iPhone получит собственный ключ для хаба.",
       "uk": "Вебсайт хаба відкриється тут. Увійдіть там за допомогою ключа допуску й підтвердьте — і цей iPhone отримає власний ключ для хаба.",
       "de": "Die Website des Hubs öffnet sich hier. Melde dich dort mit deinem Passkey an und bestätige – dann bekommt dieses iPhone einen eigenen Schlüssel für den Hub.",
       "pl": "Strona huba otworzy się tutaj. Zaloguj się tam za pomocą klucza i potwierdź, a ten iPhone dostanie własny klucz do huba.",
@@ -1209,7 +1140,6 @@
     },
     "android": {
       "en": "The hub's website opens here. Sign in there with your passkey and confirm, and this device gets its own key for the hub.",
-      "ru": "Здесь откроется сайт хаба. Войдите там своим ключом доступа и подтвердите подключение, и это устройство получит собственный ключ для хаба.",
       "uk": "Вебсайт хаба відкриється тут. Увійдіть там за допомогою ключа доступу й підтвердьте — і цей пристрій отримає власний ключ для хаба.",
       "de": "Die Website des Hubs öffnet sich hier. Melde dich dort mit deinem Passkey an und bestätige – dann bekommt dieses Gerät einen eigenen Schlüssel für den Hub.",
       "pl": "Strona huba otworzy się tutaj. Zaloguj się tam za pomocą klucza dostępu i potwierdź, a to urządzenie dostanie własny klucz do huba.",
@@ -1228,7 +1158,6 @@
     "comment": "The iPhone app's passkey step text: the app keeps the sign-in key itself, in the iCloud Keychain. Android shows android_passkey_text_app instead. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "There's no password. The key is kept by this app in your iCloud Keychain, so it's on every iPhone with your Apple ID.",
-      "ru": "Пароля нет. Ключ хранит это приложение в связке ключей iCloud — он будет на всех ваших iPhone с этим Apple ID.",
       "uk": "Пароля немає. Ключ зберігає цей застосунок у вашій Зв’язці ключів iCloud, тож він є на кожному iPhone з вашим Apple ID.",
       "de": "Es gibt kein Passwort. Den Schlüssel bewahrt diese App in deinem iCloud-Schlüsselbund auf, daher ist er auf jedem iPhone mit deiner Apple-ID.",
       "pl": "Nie ma hasła. Klucz przechowuje ta aplikacja w Twoim Pęku kluczy iCloud, więc jest na każdym iPhonie z Twoim Apple ID.",
@@ -1244,7 +1173,6 @@
     },
     "android": {
       "en": "There's no password. The key is kept by this app in your iCloud Keychain, so it's on every iPhone with your Apple ID.",
-      "ru": "Пароля нет. Ключ хранит это приложение в связке ключей iCloud — он будет на всех ваших iPhone с этим Apple ID.",
       "uk": "Пароля немає. Ключ зберігає цей застосунок у вашій Зв’язці ключів iCloud, тож він є на кожному iPhone з вашим Apple ID.",
       "de": "Es gibt kein Passwort. Den Schlüssel bewahrt diese App in deinem iCloud-Schlüsselbund auf, daher ist er auf jedem iPhone mit deiner Apple-ID.",
       "pl": "Nie ma hasła. Klucz przechowuje ta aplikacja w Twoim Pęku kluczy iCloud, więc jest na każdym iPhonie z Twoim Apple ID.",
@@ -1263,7 +1191,6 @@
     "comment": "Extra dialog text when the passkey being removed is the key this app keeps for the hub. The key lives only on this device and is not synced. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Every iPhone of yours loses this key. This one stays signed in until the session ends; a device link connects them again.",
-      "ru": "Этот ключ пропадёт на всех ваших iPhone. Здесь вход сохранится до конца сеанса; снова подключить их поможет ссылка для входа.",
       "uk": "Усі ваші iPhone втратять цей ключ допуску. На цьому ви залишитеся в системі до завершення сеансу; посилання для пристрою знову підключить їх.",
       "de": "Alle deine iPhones verlieren diesen Passkey. Dieses bleibt bis zum Ende der Sitzung angemeldet; mit einem Geräte-Link verbindest du sie wieder.",
       "pl": "Każdy Twój iPhone straci ten klucz. Ten iPhone pozostanie zalogowany do końca sesji; link do urządzenia połączy je ponownie.",
@@ -1279,7 +1206,6 @@
     },
     "android": {
       "en": "This device loses this key. It stays signed in until the session ends; a device link connects it again.",
-      "ru": "Этот ключ пропадёт на этом устройстве. Вход здесь сохранится до конца сеанса; снова подключить устройство поможет ссылка для входа.",
       "uk": "Цей пристрій втратить цей ключ доступу. На ньому ви залишитеся в системі до завершення сеансу; посилання для пристрою знову підключить його.",
       "de": "Dieses Gerät verliert diesen Passkey. Es bleibt bis zum Ende der Sitzung angemeldet; mit einem Geräte-Link verbindest du es wieder.",
       "pl": "To urządzenie straci ten klucz. Pozostanie zalogowane do końca sesji; link do urządzenia połączy je ponownie.",
@@ -1298,7 +1224,6 @@
     "comment": "The reason shown with the system's biometric prompt when the app makes its own sign-in key for a hub. The placeholder is the hub's address. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Create a sign-in key for %@",
-      "ru": "Создать ключ входа для %@",
       "uk": "Створити ключ для входу в %@",
       "de": "Anmeldeschlüssel für %@ erstellen",
       "pl": "Utwórz klucz do logowania w %@",
@@ -1314,7 +1239,6 @@
     },
     "android": {
       "en": "Create a sign-in key for %@",
-      "ru": "Создать ключ доступа для %@",
       "uk": "Створити ключ для входу в %@",
       "de": "Anmeldeschlüssel für %@ erstellen",
       "pl": "Utwórz klucz do logowania w %@",
@@ -1333,7 +1257,6 @@
     "comment": "The camera screen when the camera permission is denied: text under the title. «Settings» is the system's Settings app.",
     "upstream": {
       "en": "Allow the camera in Settings to scan the code. Or just tap the link if someone sent it to you.",
-      "ru": "Разрешите доступ к камере в Настройках, чтобы сканировать код. Или просто нажмите на ссылку, если вам её прислали.",
       "uk": "Дозвольте доступ до камери в Налаштуваннях, щоб сканувати код. Або просто торкніться посилання, якщо хтось його надіслав.",
       "de": "Erlaube den Zugriff auf die Kamera in den Einstellungen, um den Code zu scannen. Oder tippe einfach auf den Link, falls dir jemand einen geschickt hat.",
       "pl": "Zezwól na dostęp do aparatu w Ustawieniach, aby zeskanować kod. Albo po prostu stuknij link, jeśli ktoś Ci go wysłał.",
@@ -1349,7 +1272,6 @@
     },
     "android": {
       "en": "Allow the camera in Settings to scan the code. Or just tap the link if someone sent it to you.",
-      "ru": "Разрешите доступ к камере в Настройках, чтобы сканировать код. Или просто нажмите на ссылку, если вам её прислали.",
       "uk": "Дозвольте доступ до камери в Налаштуваннях, щоб сканувати код. Або просто торкніться посилання, якщо хтось його надіслав.",
       "de": "Erlaube den Zugriff auf die Kamera in den Einstellungen, um den Code zu scannen. Oder tippe einfach auf den Link, falls dir jemand einen geschickt hat.",
       "pl": "Zezwól na dostęp do aparatu w Ustawieniach, aby zeskanować kod. Albo po prostu stuknij link, jeśli ktoś Ci go wysłał.",
@@ -1368,7 +1290,6 @@
     "comment": "Button: opens the app's page in the system's Settings app (to allow the camera). Short.",
     "upstream": {
       "en": "Open Settings",
-      "ru": "Открыть Настройки",
       "uk": "Відкрити Налаштування",
       "de": "Einstellungen öffnen",
       "pl": "Otwórz Ustawienia",
@@ -1384,7 +1305,6 @@
     },
     "android": {
       "en": "Open Settings",
-      "ru": "Открыть Настройки",
       "uk": "Відкрити Налаштування",
       "de": "Einstellungen öffnen",
       "pl": "Otwórz Ustawienia",
@@ -1403,7 +1323,6 @@
     "comment": "Button of the browser-key step: opens a one-time sign-in link in a browser, so that the browser gets a passkey of its own. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Add a key for the browser",
-      "ru": "Добавить ключ для браузера",
       "uk": "Додати ключ для браузера",
       "de": "Passkey für den Browser hinzufügen",
       "pl": "Dodaj klucz dla przeglądarki",
@@ -1419,7 +1338,6 @@
     },
     "android": {
       "en": "Add a key for the browser",
-      "ru": "Добавить ключ для браузера",
       "uk": "Додати ключ для браузера",
       "de": "Passkey für den Browser hinzufügen",
       "pl": "Dodaj klucz dla przeglądarki",
@@ -1438,7 +1356,6 @@
     "comment": "The one sentence of the browser-key step: why a second passkey is needed before connecting an assistant. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "ChatGPT and Claude ask you to sign in to the hub in a browser, and the key this app holds works only inside the app, so first add a passkey the browser can use.",
-      "ru": "ChatGPT и Claude попросят войти в хаб в браузере, а ключ этого приложения работает только внутри него, поэтому сначала добавьте ключ входа, которым сможет пользоваться браузер.",
       "uk": "ChatGPT і Claude просять вас увійти в хаб у браузері, а ключ, який зберігає цей застосунок, працює лише всередині застосунку, тож спершу додайте ключ допуску, який може використовувати браузер.",
       "de": "ChatGPT und Claude bitten dich, dich im Browser beim Hub anzumelden, und der Schlüssel dieser App funktioniert nur in der App. Füge daher zuerst einen Passkey hinzu, den der Browser verwenden kann.",
       "pl": "ChatGPT i Claude proszą o zalogowanie się do huba w przeglądarce, a klucz zapisany w tej aplikacji działa tylko w niej, więc najpierw dodaj klucz, którego może użyć przeglądarka.",
@@ -1454,7 +1371,6 @@
     },
     "android": {
       "en": "ChatGPT and Claude ask you to sign in to the hub in a browser, and the key this app holds works only inside the app, so first add a passkey the browser can use.",
-      "ru": "ChatGPT и Claude попросят войти в хаб в браузере, а ключ этого приложения работает только внутри него, поэтому сначала добавьте ключ доступа, которым сможет пользоваться браузер.",
       "uk": "ChatGPT і Claude просять вас увійти в хаб у браузері, а ключ, який зберігає цей застосунок, працює лише всередині застосунку, тож спершу додайте ключ доступу, який може використовувати браузер.",
       "de": "ChatGPT und Claude bitten dich, dich im Browser beim Hub anzumelden, und der Schlüssel dieser App funktioniert nur in der App. Füge daher zuerst einen Passkey hinzu, den der Browser verwenden kann.",
       "pl": "ChatGPT i Claude proszą o zalogowanie się do huba w przeglądarce, a klucz zapisany w tej aplikacji działa tylko w niej, więc najpierw dodaj klucz dostępu, którego może użyć przeglądarka.",
@@ -1473,7 +1389,6 @@
     "comment": "Title of the step before connecting an assistant, on a hub whose key only this app holds: the browser needs a passkey of its own. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "A key for the browser",
-      "ru": "Ключ для браузера",
       "uk": "Ключ для браузера",
       "de": "Ein Passkey für den Browser",
       "pl": "Klucz dla przeglądarki",
@@ -1489,7 +1404,6 @@
     },
     "android": {
       "en": "A key for the browser",
-      "ru": "Ключ для браузера",
       "uk": "Ключ для браузера",
       "de": "Ein Passkey für den Browser",
       "pl": "Klucz dla przeglądarki",
@@ -1508,7 +1422,6 @@
     "comment": "Under the title. Nothing was sent; the person cannot fix it on this device.",
     "upstream": {
       "en": "This form keeps a password that only this iPhone can open. For that the hub needs notifications turned on and a newer version. Ask whoever runs the hub.",
-      "ru": "Эта форма хранит пароль, который откроет только этот iPhone. Для этого хабу нужны включённые уведомления и более новая версия. Спросите того, кто управляет хабом.",
       "uk": "Ця форма зберігає пароль, який відкриє лише цей iPhone. Для цього хабу потрібні ввімкнені сповіщення й новіша версія. Запитайте того, хто керує хабом.",
       "de": "Dieses Formular speichert ein Passwort, das nur dieses iPhone öffnen kann. Dafür braucht der Hub eingeschaltete Mitteilungen und eine neuere Version. Frag die Person, die den Hub betreibt.",
       "pl": "Ten formularz przechowuje hasło, które może otworzyć tylko ten iPhone. Do tego hub potrzebuje włączonych powiadomień i nowszej wersji. Zapytaj osobę, która zarządza hubem.",
@@ -1524,7 +1437,6 @@
     },
     "android": {
       "en": "This form keeps a password that only this device can open. For that the hub needs notifications turned on and a newer version. Ask whoever runs the hub.",
-      "ru": "Эта форма хранит пароль, который откроет только это устройство. Для этого хабу нужны включённые уведомления и более новая версия. Спросите того, кто управляет хабом.",
       "uk": "Ця форма зберігає пароль, який відкриє лише цей пристрій. Для цього хабу потрібні ввімкнені сповіщення й новіша версія. Запитайте того, хто керує хабом.",
       "de": "Dieses Formular speichert ein Passwort, das nur dieses Gerät öffnen kann. Dafür braucht der Hub eingeschaltete Mitteilungen und eine neuere Version. Frag die Person, die den Hub betreibt.",
       "pl": "Ten formularz przechowuje hasło, które może otworzyć tylko to urządzenie. Do tego hub potrzebuje włączonych powiadomień i nowszej wersji. Zapytaj osobę, która zarządza hubem.",
@@ -1543,7 +1455,6 @@
     "comment": "Under the title. \"Confirm on this device\" is the button on the \"Notifications and calls\" page; use the same words as there. Nothing was sent.",
     "upstream": {
       "en": "This form keeps a password that only this iPhone can open, after Face ID. Turn on Confirm on This iPhone under Notifications and calls, then come back here.",
-      "ru": "Эта форма хранит пароль, который откроет только этот iPhone, после Face ID. Включите «Подтверждать на этом iPhone» в разделе «Уведомления и звонки» и вернитесь сюда.",
       "uk": "Ця форма зберігає пароль, який відкриє лише цей iPhone, після Face ID. Увімкніть «Підтверджувати на цьому iPhone» у розділі «Сповіщення та дзвінки» і поверніться сюди.",
       "de": "Dieses Formular speichert ein Passwort, das nur dieses iPhone nach Face ID öffnen kann. Schalte unter „Mitteilungen und Anrufe“ „Auf diesem iPhone bestätigen“ ein und komm dann hierher zurück.",
       "pl": "Ten formularz przechowuje hasło, które może otworzyć tylko ten iPhone, po Face ID. Włącz „Potwierdzaj na tym iPhonie” w „Powiadomienia i połączenia”, a potem wróć tutaj.",
@@ -1559,7 +1470,6 @@
     },
     "android": {
       "en": "This form keeps a password that only this device can open, with your fingerprint or face. Turn on Confirm on this device under Notifications and calls, then come back here.",
-      "ru": "Эта форма хранит пароль, который откроет только это устройство — отпечатком пальца или лицом. Включите «Подтверждать на этом устройстве» в разделе «Уведомления и звонки» и вернитесь сюда.",
       "uk": "Ця форма зберігає пароль, який відкриє лише цей пристрій — відбитком пальця або обличчям. Увімкніть «Підтверджувати на цьому пристрої» у розділі «Сповіщення та дзвінки» і поверніться сюди.",
       "de": "Dieses Formular speichert ein Passwort, das nur dieses Gerät mit deinem Fingerabdruck oder Gesicht öffnen kann. Schalte unter „Mitteilungen und Anrufe“ „Auf diesem Gerät bestätigen“ ein und komm dann hierher zurück.",
       "pl": "Ten formularz przechowuje hasło, które może otworzyć tylko to urządzenie, za pomocą odcisku palca lub twarzy. Włącz „Potwierdzaj na tym urządzeniu” w „Powiadomienia i połączenia”, a potem wróć tutaj.",
@@ -1578,7 +1488,6 @@
     "comment": "Title shown instead of a service's form whose password only this device can open: the person has to turn on confirmations (fingerprint or face keys) on this device before filling it. Short.",
     "upstream": {
       "en": "Turn on Confirmations on this iPhone first",
-      "ru": "Сначала включите подтверждения на этом iPhone",
       "uk": "Спершу ввімкніть підтвердження на цьому iPhone",
       "de": "Schalte zuerst Bestätigungen auf diesem iPhone ein",
       "pl": "Najpierw włącz potwierdzenia na tym iPhonie",
@@ -1594,7 +1503,6 @@
     },
     "android": {
       "en": "Turn on confirmations on this device first",
-      "ru": "Сначала включите подтверждения на этом устройстве",
       "uk": "Спершу ввімкніть підтвердження на цьому пристрої",
       "de": "Schalte zuerst Bestätigungen auf diesem Gerät ein",
       "pl": "Najpierw włącz potwierdzenia na tym urządzeniu",
@@ -1613,7 +1521,6 @@
     "comment": "Read by TalkBack for the small lock beside the label of a form field (e.g. a password) whose value is encrypted to this device's own key: neither the hub nor the service can read it. Short.",
     "upstream": {
       "en": "Sealed to this iPhone",
-      "ru": "Запечатано для этого iPhone",
       "uk": "Запечатано для цього iPhone",
       "de": "Für dieses iPhone versiegelt",
       "pl": "Zapieczętowane dla tego iPhone'a",
@@ -1629,7 +1536,6 @@
     },
     "android": {
       "en": "Sealed to this device",
-      "ru": "Запечатано для этого устройства",
       "uk": "Запечатано для цього пристрою",
       "de": "Für dieses Gerät versiegelt",
       "pl": "Zapieczętowane dla tego urządzenia",
@@ -1648,7 +1554,6 @@
     "comment": "Under the title, instead of a service's form that this version of the app cannot show. Nothing was sent. Keep \"Family Hub\" and \"Google Play\" as they are.",
     "upstream": {
       "en": "This form needs a newer version of the app. Update Family Hub in the App Store, then open it again.",
-      "ru": "Для этой формы нужна более новая версия приложения. Обновите Family Hub в App Store и откройте форму снова.",
       "uk": "Для цієї форми потрібна новіша версія застосунку. Оновіть Family Hub в App Store і відкрийте форму знову.",
       "de": "Für dieses Formular brauchst du eine neuere Version der App. Aktualisiere Family Hub im App Store und öffne es dann erneut.",
       "pl": "Ten formularz wymaga nowszej wersji aplikacji. Zaktualizuj Family Hub w App Store, a potem otwórz go ponownie.",
@@ -1664,7 +1569,6 @@
     },
     "android": {
       "en": "This form needs a newer version of the app. Update Family Hub in Google Play, then open it again.",
-      "ru": "Для этой формы нужна более новая версия приложения. Обновите Family Hub в Google Play и откройте форму снова.",
       "uk": "Для цієї форми потрібна новіша версія застосунку. Оновіть Family Hub у Google Play і відкрийте форму знову.",
       "de": "Für dieses Formular brauchst du eine neuere Version der App. Aktualisiere Family Hub bei Google Play und öffne es dann erneut.",
       "pl": "Ten formularz wymaga nowszej wersji aplikacji. Zaktualizuj Family Hub w Google Play, a potem otwórz go ponownie.",
@@ -1683,7 +1587,6 @@
     "comment": "The sign-in screen's footnote when the hub refused the passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "This passkey doesn't open the hub. Try another one or ask your family for a new link.",
-      "ru": "Этот ключ не подходит. Попробуйте другой или попросите у семьи новую ссылку.",
       "uk": "Цей ключ допуску не відкриває хаб. Спробуйте інший або попросіть у сім’ї нове посилання.",
       "de": "Dieser Passkey öffnet den Hub nicht. Versuche einen anderen oder bitte deine Familie um einen neuen Link.",
       "pl": "Ten klucz nie otwiera huba. Spróbuj innego albo poproś rodzinę o nowy link.",
@@ -1699,7 +1602,6 @@
     },
     "android": {
       "en": "This passkey doesn't open the hub. Try another one or ask your family for a new link.",
-      "ru": "Этот ключ не подходит. Попробуйте другой или попросите у семьи новую ссылку.",
       "uk": "Цей ключ доступу не відкриває хаб. Спробуйте інший або попросіть у сім’ї нове посилання.",
       "de": "Dieser Passkey öffnet den Hub nicht. Versuche einen anderen oder bitte deine Familie um einen neuen Link.",
       "pl": "Ten klucz dostępu nie otwiera huba. Spróbuj innego albo poproś rodzinę o nowy link.",
@@ -1718,7 +1620,6 @@
     "comment": "The sign-in screen's footnote: the system's prompt accepts a fingerprint, the face or the screen lock (PIN, pattern or password). The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "No password — just Face ID or Touch ID. No passkey yet? Ask your family for an invite link.",
-      "ru": "Пароля нет — только Face ID или Touch ID. Ещё нет ключа? Попросите у семьи ссылку-приглашение.",
       "uk": "Без пароля — лише Face ID або Touch ID. Ще немає ключа допуску? Попросіть у сім’ї посилання із запрошенням.",
       "de": "Kein Passwort — nur Face ID oder Touch ID. Noch keinen Passkey? Bitte deine Familie um einen Einladungslink.",
       "pl": "Bez hasła — tylko Face ID lub Touch ID. Nie masz jeszcze klucza? Poproś rodzinę o link z zaproszeniem.",
@@ -1734,7 +1635,6 @@
     },
     "android": {
       "en": "No password — just your fingerprint, face or screen lock. No passkey yet? Ask your family for an invite link.",
-      "ru": "Пароля нет — только отпечаток пальца, лицо или блокировка экрана. Ещё нет ключа? Попросите у семьи ссылку-приглашение.",
       "uk": "Без пароля — лише відбиток пальця, обличчя або блокування екрана. Ще немає ключа доступу? Попросіть у сім’ї посилання із запрошенням.",
       "de": "Kein Passwort — nur dein Fingerabdruck, dein Gesicht oder die Displaysperre. Noch keinen Passkey? Bitte deine Familie um einen Einladungslink.",
       "pl": "Bez hasła — tylko odcisk palca, twarz lub blokada ekranu. Nie masz jeszcze klucza dostępu? Poproś rodzinę o link z zaproszeniem.",
@@ -1753,7 +1653,6 @@
     "comment": "The sign-in screen's subtitle without biometrics. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Sign in with your passkey",
-      "ru": "Войдите с ключом входа",
       "uk": "Вхід за допомогою ключа допуску",
       "de": "Mit deinem Passkey anmelden",
       "pl": "Zaloguj się kluczem",
@@ -1769,7 +1668,6 @@
     },
     "android": {
       "en": "Sign in with your passkey",
-      "ru": "Войдите с ключом доступа",
       "uk": "Вхід за допомогою ключа доступу",
       "de": "Mit deinem Passkey anmelden",
       "pl": "Zaloguj się kluczem dostępu",
@@ -1788,7 +1686,6 @@
     "comment": "A recovery link: the last step's text. The placeholder is the family's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Your access to %@ is back. The old passkeys no longer work.",
-      "ru": "Доступ к %@ восстановлен. Старые ключи входа больше не работают.",
       "uk": "Ваш доступ до сім’ї «%@» відновлено. Старі ключі допуску більше не працюють.",
       "de": "Dein Zugriff auf die Familie „%@“ ist wiederhergestellt. Die alten Passkeys funktionieren nicht mehr.",
       "pl": "Twój dostęp do rodziny „%@” został przywrócony. Stare klucze już nie działają.",
@@ -1804,7 +1701,6 @@
     },
     "android": {
       "en": "Your access to %@ is back. The old passkeys no longer work.",
-      "ru": "Доступ к %@ восстановлен. Старые ключи доступа больше не работают.",
       "uk": "Ваш доступ до сім’ї «%@» відновлено. Старі ключі доступу більше не працюють.",
       "de": "Dein Zugriff auf die Familie „%@“ ist wiederhergestellt. Die alten Passkeys funktionieren nicht mehr.",
       "pl": "Twój dostęp do rodziny „%@” został przywrócony. Stare klucze dostępu już nie działają.",
@@ -1823,7 +1719,6 @@
     "comment": "Text under 'This link doesn't work' for a device link. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "It has expired or has already been used. Create a new one on a device where you're signed in: Passkeys → Connect a device.",
-      "ru": "Она устарела или ей уже воспользовались. Создайте новую на устройстве, где вы уже вошли: «Ключи входа» → «Подключить устройство».",
       "uk": "Термін його дії минув або його вже використано. Створіть нове на пристрої, де ви ввійшли: Ключі допуску → Підключити пристрій.",
       "de": "Er ist abgelaufen oder wurde schon verwendet. Erstelle einen neuen auf einem Gerät, auf dem du angemeldet bist: Passkeys → Gerät verbinden.",
       "pl": "Wygasł albo został już użyty. Utwórz nowy na urządzeniu z aktywnym logowaniem: Klucze → Połącz urządzenie.",
@@ -1839,7 +1734,6 @@
     },
     "android": {
       "en": "It has expired or has already been used. Create a new one on a device where you're signed in: Passkeys → Connect a device.",
-      "ru": "Она устарела или ей уже воспользовались. Создайте новую на устройстве, где вы уже вошли: «Ключи доступа» → «Подключить устройство».",
       "uk": "Термін його дії минув або його вже використано. Створіть нове на пристрої, де ви ввійшли: Ключі доступу → Підключити пристрій.",
       "de": "Er ist abgelaufen oder wurde schon verwendet. Erstelle einen neuen auf einem Gerät, auf dem du angemeldet bist: Passkeys → Gerät verbinden.",
       "pl": "Wygasł albo został już użyty. Utwórz nowy na urządzeniu z aktywnym logowaniem: Klucze dostępu → Połącz urządzenie.",
@@ -1858,7 +1752,6 @@
     "comment": "The passkey step's button. Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Create passkey",
-      "ru": "Создать ключ",
       "uk": "Створити ключ допуску",
       "de": "Passkey erstellen",
       "pl": "Utwórz klucz",
@@ -1874,7 +1767,6 @@
     },
     "android": {
       "en": "Create passkey",
-      "ru": "Создать ключ",
       "uk": "Створити ключ доступу",
       "de": "Passkey erstellen",
       "pl": "Utwórz klucz dostępu",
@@ -1893,7 +1785,6 @@
     "comment": "Under the passkey button: the system's prompt was cancelled. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "The passkey wasn't created. Try again.",
-      "ru": "Не получилось создать ключ. Попробуйте ещё раз.",
       "uk": "Ключ допуску не створено. Спробуйте ще раз.",
       "de": "Der Passkey wurde nicht erstellt. Versuche es erneut.",
       "pl": "Nie utworzono klucza. Spróbuj ponownie.",
@@ -1909,7 +1800,6 @@
     },
     "android": {
       "en": "The passkey wasn't created. Try again.",
-      "ru": "Не получилось создать ключ. Попробуйте ещё раз.",
       "uk": "Ключ доступу не створено. Спробуйте ще раз.",
       "de": "Der Passkey wurde nicht erstellt. Versuche es erneut.",
       "pl": "Nie utworzono klucza dostępu. Spróbuj ponownie.",
@@ -1928,7 +1818,6 @@
     "comment": "Under the passkey button: this device already has a key for the hub. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "This device already has a passkey for the hub. Just sign in.",
-      "ru": "На этом устройстве уже есть ключ для хаба. Просто войдите.",
       "uk": "На цьому пристрої вже є ключ допуску для хаба. Просто увійдіть.",
       "de": "Dieses Gerät hat schon einen Passkey für den Hub. Melde dich einfach an.",
       "pl": "To urządzenie ma już klucz do huba. Po prostu się zaloguj.",
@@ -1944,7 +1833,6 @@
     },
     "android": {
       "en": "This device already has a passkey for the hub. Just sign in.",
-      "ru": "На этом устройстве уже есть ключ для хаба. Просто войдите.",
       "uk": "На цьому пристрої вже є ключ доступу для хаба. Просто увійдіть.",
       "de": "Dieses Gerät hat schon einen Passkey für den Hub. Melde dich einfach an.",
       "pl": "To urządzenie ma już klucz dostępu do huba. Po prostu się zaloguj.",
@@ -1963,7 +1851,6 @@
     "comment": "Under the passkey button: the hub refused it. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "The hub didn't accept this passkey. Try again.",
-      "ru": "Хаб не принял этот ключ. Попробуйте ещё раз.",
       "uk": "Хаб не прийняв цей ключ допуску. Спробуйте ще раз.",
       "de": "Der Hub hat diesen Passkey nicht akzeptiert. Versuche es erneut.",
       "pl": "Hub nie zaakceptował tego klucza. Spróbuj ponownie.",
@@ -1979,7 +1866,6 @@
     },
     "android": {
       "en": "The hub didn't accept this passkey. Try again.",
-      "ru": "Хаб не принял этот ключ. Попробуйте ещё раз.",
       "uk": "Хаб не прийняв цей ключ доступу. Спробуйте ще раз.",
       "de": "Der Hub hat diesen Passkey nicht akzeptiert. Versuche es erneut.",
       "pl": "Hub nie zaakceptował tego klucza dostępu. Spróbuj ponownie.",
@@ -1998,7 +1884,6 @@
     "comment": "The passkey step's text when restoring access. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "There's no password. The new passkey replaces all the old ones.",
-      "ru": "Пароля не будет. Новый ключ заменит все старые.",
       "uk": "Пароля немає. Новий ключ допуску замінює всі старі.",
       "de": "Es gibt kein Passwort. Der neue Passkey ersetzt alle alten.",
       "pl": "Nie ma hasła. Nowy klucz zastępuje wszystkie stare.",
@@ -2014,7 +1899,6 @@
     },
     "android": {
       "en": "There's no password. The new passkey replaces all the old ones.",
-      "ru": "Пароля не будет. Новый ключ заменит все старые.",
       "uk": "Пароля немає. Новий ключ доступу замінює всі старі.",
       "de": "Es gibt kein Passwort. Der neue Passkey ersetzt alle alten.",
       "pl": "Nie ma hasła. Nowy klucz dostępu zastępuje wszystkie stare.",
@@ -2033,7 +1917,6 @@
     "comment": "The passkey step's title without biometrics. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Your passkey",
-      "ru": "Ключ входа",
       "uk": "Ваш ключ допуску",
       "de": "Dein Passkey",
       "pl": "Twój klucz",
@@ -2049,7 +1932,6 @@
     },
     "android": {
       "en": "Your passkey",
-      "ru": "Ключ доступа",
       "uk": "Ваш ключ доступу",
       "de": "Dein Passkey",
       "pl": "Twój klucz dostępu",
@@ -2068,7 +1950,6 @@
     "comment": "Opening a device link, first step: text. The passkey is opened with a fingerprint, the face or the screen lock. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "This device gets its own passkey: Face ID, Touch ID or the screen lock. Your other passkeys and devices stay as they are. The link works once.",
-      "ru": "Это устройство получит свой ключ входа — Face ID, Touch ID или блокировку экрана. Остальные ключи и устройства не изменятся. Ссылка сработает один раз.",
       "uk": "Цей пристрій отримає власний ключ допуску: Face ID, Touch ID або код розблокування. Ваші інші ключі допуску та пристрої залишаться без змін. Посилання спрацьовує один раз.",
       "de": "Dieses Gerät erhält einen eigenen Passkey: Face ID, Touch ID oder den Code zum Entsperren. Deine anderen Passkeys und Geräte bleiben unverändert. Der Link funktioniert nur einmal.",
       "pl": "To urządzenie dostanie własny klucz: Face ID, Touch ID lub kod blokady ekranu. Pozostałe klucze i urządzenia zostają bez zmian. Link działa tylko raz.",
@@ -2084,7 +1965,6 @@
     },
     "android": {
       "en": "This device gets its own passkey: your fingerprint, face or screen lock. Your other passkeys and devices stay as they are. The link works once.",
-      "ru": "Это устройство получит свой ключ доступа — отпечаток пальца, лицо или блокировку экрана. Остальные ключи и устройства не изменятся. Ссылка сработает один раз.",
       "uk": "Цей пристрій отримає власний ключ доступу: відбиток пальця, обличчя або блокування екрана. Ваші інші ключі доступу та пристрої залишаться без змін. Посилання спрацьовує один раз.",
       "de": "Dieses Gerät erhält einen eigenen Passkey: deinen Fingerabdruck, dein Gesicht oder die Displaysperre. Deine anderen Passkeys und Geräte bleiben unverändert. Der Link funktioniert nur einmal.",
       "pl": "To urządzenie dostanie własny klucz dostępu: odcisk palca, twarz lub blokada ekranu. Pozostałe klucze dostępu i urządzenia zostają bez zmian. Link działa tylko raz.",
@@ -2103,7 +1983,6 @@
     "comment": "Button: adds a passkey for this device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Add a passkey",
-      "ru": "Добавить ключ входа",
       "uk": "Додати ключ допуску",
       "de": "Passkey hinzufügen",
       "pl": "Dodaj klucz",
@@ -2119,7 +1998,6 @@
     },
     "android": {
       "en": "Add a passkey",
-      "ru": "Добавить ключ доступа",
       "uk": "Додати ключ доступу",
       "de": "Passkey hinzufügen",
       "pl": "Dodaj klucz dostępu",
@@ -2138,7 +2016,6 @@
     "comment": "Short confirmation after a passkey was added. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Passkey added",
-      "ru": "Ключ добавлен",
       "uk": "Ключ допуску додано",
       "de": "Passkey hinzugefügt",
       "pl": "Dodano klucz",
@@ -2154,7 +2031,6 @@
     },
     "android": {
       "en": "Passkey added",
-      "ru": "Ключ добавлен",
       "uk": "Ключ доступу додано",
       "de": "Passkey hinzugefügt",
       "pl": "Dodano klucz dostępu",
@@ -2173,7 +2049,6 @@
     "comment": "This device already has a passkey for the hub. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "This device already has a passkey.",
-      "ru": "На этом устройстве уже есть ключ.",
       "uk": "На цьому пристрої вже є ключ допуску.",
       "de": "Dieses Gerät hat schon einen Passkey.",
       "pl": "To urządzenie ma już klucz.",
@@ -2189,7 +2064,6 @@
     },
     "android": {
       "en": "This device already has a passkey.",
-      "ru": "На этом устройстве уже есть ключ.",
       "uk": "На цьому пристрої вже є ключ доступу.",
       "de": "Dieses Gerät hat schon einen Passkey.",
       "pl": "To urządzenie ma już klucz dostępu.",
@@ -2208,7 +2082,6 @@
     "comment": "Footer under the list of passkeys. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "A passkey is the Face ID or Touch ID of a device. Add one for every device you sign in from.",
-      "ru": "Ключ входа — это Face ID или Touch ID устройства. Добавьте ключ для каждого устройства, с которого входите.",
       "uk": "Ключ допуску — це Face ID або Touch ID пристрою. Додайте його для кожного пристрою, з якого входите.",
       "de": "Ein Passkey ist das Face ID oder Touch ID eines Geräts. Füge einen für jedes Gerät hinzu, mit dem du dich anmeldest.",
       "pl": "Klucz to Face ID lub Touch ID urządzenia. Dodaj go na każdym urządzeniu, z którego się logujesz.",
@@ -2224,7 +2097,6 @@
     },
     "android": {
       "en": "A passkey is the fingerprint, face or screen lock of a device. Add one for every device you sign in from.",
-      "ru": "Ключ доступа — это отпечаток пальца, лицо или блокировка экрана устройства. Добавьте ключ для каждого устройства, с которого входите.",
       "uk": "Ключ доступу — це відбиток пальця, обличчя або блокування екрана пристрою. Додайте його для кожного пристрою, з якого входите.",
       "de": "Ein Passkey ist der Fingerabdruck, das Gesicht oder die Displaysperre eines Geräts. Füge einen für jedes Gerät hinzu, mit dem du dich anmeldest.",
       "pl": "Klucz dostępu to odcisk palca, twarz lub blokada ekranu urządzenia. Dodaj go na każdym urządzeniu, z którego się logujesz.",
@@ -2243,7 +2115,6 @@
     "comment": "Footnote under the disabled delete button: it is the only passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "It's your only passkey — you can't sign in without it.",
-      "ru": "Это единственный ключ — без него не войти.",
       "uk": "Це ваш єдиний ключ допуску — без нього ви не зможете ввійти.",
       "de": "Das ist dein einziger Passkey — ohne ihn kannst du dich nicht anmelden.",
       "pl": "To Twój jedyny klucz — bez niego nie da się zalogować.",
@@ -2259,7 +2130,6 @@
     },
     "android": {
       "en": "It's your only passkey — you can't sign in without it.",
-      "ru": "Это единственный ключ — без него не войти.",
       "uk": "Це ваш єдиний ключ доступу — без нього ви не зможете ввійти.",
       "de": "Das ist dein einziger Passkey — ohne ihn kannst du dich nicht anmelden.",
       "pl": "To Twój jedyny klucz dostępu — bez niego nie da się zalogować.",
@@ -2278,7 +2148,6 @@
     "comment": "Dialog title before removing a passkey. Placeholder: the passkey's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Remove the passkey “%@”? You won't be able to sign in with it.",
-      "ru": "Удалить ключ «%@»? С ним больше не войти.",
       "uk": "Вилучити ключ допуску «%@»? Ви не зможете ввійти за його допомогою.",
       "de": "Passkey „%@“ entfernen? Du kannst dich dann nicht mehr damit anmelden.",
       "pl": "Usunąć klucz „%@”? Nie będzie można się nim zalogować.",
@@ -2294,7 +2163,6 @@
     },
     "android": {
       "en": "Remove the passkey “%@”? You won't be able to sign in with it.",
-      "ru": "Удалить ключ «%@»? С ним больше не войти.",
       "uk": "Вилучити ключ доступу «%@»? Ви не зможете ввійти за його допомогою.",
       "de": "Passkey „%@“ entfernen? Du kannst dich dann nicht mehr damit anmelden.",
       "pl": "Usunąć klucz dostępu „%@”? Nie będzie można się nim zalogować.",
@@ -2313,7 +2181,6 @@
     "comment": "Short confirmation after a passkey was removed. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Passkey removed; other devices are signed out",
-      "ru": "Ключ удалён, другие устройства вышли из хаба",
       "uk": "Ключ допуску вилучено; на інших пристроях виконано вихід",
       "de": "Passkey entfernt; andere Geräte sind abgemeldet",
       "pl": "Usunięto klucz; wylogowano na innych urządzeniach",
@@ -2329,7 +2196,6 @@
     },
     "android": {
       "en": "Passkey removed; other devices are signed out",
-      "ru": "Ключ удалён, другие устройства вышли из хаба",
       "uk": "Ключ доступу вилучено; на інших пристроях виконано вихід",
       "de": "Passkey entfernt; andere Geräte sind abgemeldet",
       "pl": "Usunięto klucz dostępu; wylogowano na innych urządzeniach",
@@ -2348,7 +2214,6 @@
     "comment": "Row and page title: the person's sign-in keys (passkeys). The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Passkeys",
-      "ru": "Ключи входа",
       "uk": "Ключі допуску",
       "de": "Passkeys",
       "pl": "Klucze",
@@ -2364,7 +2229,6 @@
     },
     "android": {
       "en": "Passkeys",
-      "ru": "Ключи доступа",
       "uk": "Ключі доступу",
       "de": "Passkeys",
       "pl": "Klucze dostępu",
@@ -2383,7 +2247,6 @@
     "comment": "Row shown when the system doesn't let the app show notifications; a tap opens the app's notification settings. «Settings» is the system's Settings app.",
     "upstream": {
       "en": "Notifications are off in Settings",
-      "ru": "Уведомления выключены в Настройках",
       "uk": "Сповіщення вимкнено в Параметрах",
       "de": "Mitteilungen sind in den Einstellungen deaktiviert",
       "pl": "Powiadomienia są wyłączone w Ustawieniach",
@@ -2399,7 +2262,6 @@
     },
     "android": {
       "en": "Notifications are off in Settings",
-      "ru": "Уведомления выключены в Настройках",
       "uk": "Сповіщення вимкнено в Налаштуваннях",
       "de": "Benachrichtigungen sind in den Einstellungen deaktiviert",
       "pl": "Powiadomienia są wyłączone w Ustawieniach",
@@ -2418,7 +2280,6 @@
     "comment": "Footer under «Notifications are off in Settings».",
     "upstream": {
       "en": "Calls still ring. To see notifications, turn them on in Settings.",
-      "ru": "Звонки всё равно приходят. Чтобы видеть уведомления, включите их в Настройках.",
       "uk": "Дзвінки все одно надходять. Щоб бачити сповіщення, увімкніть їх у Параметрах.",
       "de": "Anrufe klingeln trotzdem. Um Mitteilungen zu sehen, aktiviere sie in den Einstellungen.",
       "pl": "Połączenia i tak dzwonią. Aby widzieć powiadomienia, włącz je w Ustawieniach.",
@@ -2434,7 +2295,6 @@
     },
     "android": {
       "en": "Calls still ring. To see notifications, turn them on in Settings.",
-      "ru": "Звонки всё равно приходят. Чтобы видеть уведомления, включите их в Настройках.",
       "uk": "Дзвінки все одно надходять. Щоб бачити сповіщення, увімкніть їх у Налаштуваннях.",
       "de": "Anrufe klingeln trotzdem. Um Benachrichtigungen zu sehen, aktiviere sie in den Einstellungen.",
       "pl": "Połączenia i tak dzwonią. Aby widzieć powiadomienia, włącz je w Ustawieniach.",
@@ -2453,7 +2313,6 @@
     "comment": "Text of the test notification: it proves notifications arrive.",
     "upstream": {
       "en": "Notifications from your family's services reach this iPhone.",
-      "ru": "Уведомления от сервисов семьи приходят на этот iPhone.",
       "uk": "Сповіщення від сервісів сім’ї надходять на цей iPhone.",
       "de": "Mitteilungen der Dienste deiner Familie erreichen dieses iPhone.",
       "pl": "Powiadomienia od usług Twojej rodziny docierają na ten iPhone.",
@@ -2469,7 +2328,6 @@
     },
     "android": {
       "en": "Notifications from your family's services reach this device.",
-      "ru": "Уведомления от сервисов семьи приходят на это устройство.",
       "uk": "Сповіщення від сервісів сім’ї надходять на цей пристрій.",
       "de": "Mitteilungen der Dienste deiner Familie erreichen dieses Gerät.",
       "pl": "Powiadomienia od usług Twojej rodziny docierają na to urządzenie.",
@@ -2488,7 +2346,6 @@
     "comment": "Read aloud when the person answers a test call.",
     "upstream": {
       "en": "This is a test call from Family Hub. Calls reach this iPhone.",
-      "ru": "Это тестовый звонок Family Hub. Звонки доходят до этого iPhone.",
       "uk": "Це тестовий дзвінок Family Hub. Дзвінки доходять до цього iPhone.",
       "de": "Dies ist ein Testanruf von Family Hub. Anrufe erreichen dieses iPhone.",
       "pl": "To jest połączenie testowe z Family Hub. Połączenia docierają do tego iPhone’a.",
@@ -2504,7 +2361,6 @@
     },
     "android": {
       "en": "This is a test call from Family Hub. Calls reach this device.",
-      "ru": "Это тестовый звонок Family Hub. Звонки доходят до этого устройства.",
       "uk": "Це тестовий дзвінок Family Hub. Дзвінки доходять до цього пристрою.",
       "de": "Dies ist ein Testanruf von Family Hub. Anrufe erreichen dieses Gerät.",
       "pl": "To jest połączenie testowe z Family Hub. Połączenia docierają do tego urządzenia.",
@@ -2523,7 +2379,6 @@
     "comment": "Footer under «Get them on this device».",
     "upstream": {
       "en": "This iPhone gets no notifications or calls from this hub.",
-      "ru": "Этот iPhone не получает уведомления и звонки от этого хаба.",
       "uk": "Цей iPhone не отримує сповіщень і дзвінків від цього хаба.",
       "de": "Dieses iPhone erhält keine Mitteilungen oder Anrufe von diesem Hub.",
       "pl": "Ten iPhone nie otrzymuje powiadomień ani połączeń z tego huba.",
@@ -2539,7 +2394,6 @@
     },
     "android": {
       "en": "This device gets no notifications or calls from this hub.",
-      "ru": "Это устройство не получает уведомления и звонки от этого хаба.",
       "uk": "Цей пристрій не отримує сповіщень і дзвінків від цього хаба.",
       "de": "Dieses Gerät erhält keine Mitteilungen oder Anrufe von diesem Hub.",
       "pl": "To urządzenie nie otrzymuje powiadomień ani połączeń z tego huba.",
@@ -2558,7 +2412,6 @@
     "comment": "Row that registers this device for the hub's notifications and calls (after «Not Now», or after it was removed).",
     "upstream": {
       "en": "Get them on this iPhone",
-      "ru": "Получать на этом iPhone",
       "uk": "Отримувати на цьому iPhone",
       "de": "Auf diesem iPhone erhalten",
       "pl": "Otrzymuj na tym iPhonie",
@@ -2574,7 +2427,6 @@
     },
     "android": {
       "en": "Get them on this device",
-      "ru": "Получать на этом устройстве",
       "uk": "Отримувати на цьому пристрої",
       "de": "Auf diesem Gerät erhalten",
       "pl": "Otrzymuj na tym urządzeniu",
@@ -2593,7 +2445,6 @@
     "comment": "A recovery's consequence. The placeholder is the person's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "%@: every old passkey and session is removed, on every device.",
-      "ru": "%@: все старые ключи входа и сеансы удалятся на всех устройствах.",
       "uk": "%@: усі старі ключі допуску та сеанси буде вилучено на всіх пристроях.",
       "de": "%@: Alle alten Passkeys und Sitzungen werden auf jedem Gerät entfernt.",
       "pl": "%@: wszystkie stare klucze i sesje zostaną usunięte na każdym urządzeniu.",
@@ -2609,7 +2460,6 @@
     },
     "android": {
       "en": "%@: every old passkey and session is removed, on every device.",
-      "ru": "%@: все старые ключи доступа и сеансы удалятся на всех устройствах.",
       "uk": "%@: усі старі ключі доступу та сеанси буде вилучено на всіх пристроях.",
       "de": "%@: Alle alten Passkeys und Sitzungen werden auf jedem Gerät entfernt.",
       "pl": "%@: wszystkie stare klucze dostępu i sesje zostaną usunięte na każdym urządzeniu.",
@@ -2628,7 +2478,6 @@
     "comment": "Alert text after a recovery. Placeholders: who restored the access, the date and time. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "%1$@ restored your access on %2$@. Your old passkeys and sessions were removed.",
-      "ru": "%1$@ восстановил(а) ваш доступ %2$@. Старые ключи входа и сеансы удалены.",
       "uk": "%1$@ · %2$@: ваш доступ відновлено. Старі ключі допуску та сеанси вилучено.",
       "de": "%1$@ hat deinen Zugriff am %2$@ wiederhergestellt. Deine alten Passkeys und Sitzungen wurden entfernt.",
       "pl": "%1$@ · %2$@: Twój dostęp został przywrócony. Stare klucze i sesje usunięto.",
@@ -2644,7 +2493,6 @@
     },
     "android": {
       "en": "%1$@ restored your access on %2$@. Your old passkeys and sessions were removed.",
-      "ru": "%1$@ восстановил(а) ваш доступ %2$@. Старые ключи доступа и сеансы удалены.",
       "uk": "%1$@ · %2$@: ваш доступ відновлено. Старі ключі доступу та сеанси вилучено.",
       "de": "%1$@ hat deinen Zugriff am %2$@ wiederhergestellt. Deine alten Passkeys und Sitzungen wurden entfernt.",
       "pl": "%1$@ · %2$@: Twój dostęp został przywrócony. Stare klucze dostępu i sesje usunięto.",
@@ -2663,7 +2511,6 @@
     "comment": "Footer under the list of a family's owners. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "For an owner who lost every passkey. The link signs in as that owner, and the family's log shows it.",
-      "ru": "Для владельца, который потерял все ключи входа. Ссылка даёт вход как этот владелец, и журнал семьи это покажет.",
       "uk": "Для власника, який втратив усі ключі допуску. Посилання виконує вхід як цей власник, і це видно в журналі сім’ї.",
       "de": "Für einen Eigentümer, der alle Passkeys verloren hat. Der Link meldet als dieser Eigentümer an, und das Protokoll der Familie zeigt es.",
       "pl": "Dla właściciela, który stracił wszystkie klucze. Link loguje jako ten właściciel, co widać w dzienniku rodziny.",
@@ -2679,7 +2526,6 @@
     },
     "android": {
       "en": "For an owner who lost every passkey. The link signs in as that owner, and the family's log shows it.",
-      "ru": "Для владельца, который потерял все ключи доступа. Ссылка даёт вход как этот владелец, и журнал семьи это покажет.",
       "uk": "Для власника, який втратив усі ключі доступу. Посилання виконує вхід як цей власник, і це видно в журналі сім’ї.",
       "de": "Für einen Eigentümer, der alle Passkeys verloren hat. Der Link meldet als dieser Eigentümer an, und das Protokoll der Familie zeigt es.",
       "pl": "Dla właściciela, który stracił wszystkie klucze dostępu. Link loguje jako ten właściciel, co widać w dzienniku rodziny.",
@@ -2698,7 +2544,6 @@
     "comment": "Footer under the restore-access row. Placeholder: the person's name. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "If %@ lost every passkey, a one-time link gives the access back.",
-      "ru": "Если %@ потерял(а) все ключи входа, одноразовая ссылка вернёт доступ.",
       "uk": "Якщо всі ключі допуску (%@) втрачено, одноразове посилання поверне доступ.",
       "de": "Wenn %@ alle Passkeys verloren hat, gibt ein Einmal-Link den Zugriff zurück.",
       "pl": "Jeśli wszystkie klucze (%@) zostały utracone, jednorazowy link przywróci dostęp.",
@@ -2714,7 +2559,6 @@
     },
     "android": {
       "en": "If %@ lost every passkey, a one-time link gives the access back.",
-      "ru": "Если %@ потерял(а) все ключи доступа, одноразовая ссылка вернёт доступ.",
       "uk": "Якщо всі ключі доступу (%@) втрачено, одноразове посилання поверне доступ.",
       "de": "Wenn %@ alle Passkeys verloren hat, gibt ein Einmal-Link den Zugriff zurück.",
       "pl": "Jeśli wszystkie klucze dostępu (%@) zostały utracone, jednorazowy link przywróci dostęp.",
@@ -2733,7 +2577,6 @@
     "comment": "Dialog text before signing out every other device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "This device stays signed in. The others will need a passkey to sign in again.",
-      "ru": "Это устройство останется в хабе. На других понадобится снова войти ключом.",
       "uk": "На цьому пристрої вхід збережеться. На інших для повторного входу знадобиться ключ допуску.",
       "de": "Dieses Gerät bleibt angemeldet. Auf den anderen brauchst du zum erneuten Anmelden einen Passkey.",
       "pl": "To urządzenie pozostaje zalogowane. Na pozostałych do ponownego zalogowania potrzebny będzie klucz.",
@@ -2749,7 +2592,6 @@
     },
     "android": {
       "en": "This device stays signed in. The others will need a passkey to sign in again.",
-      "ru": "Это устройство останется в хабе. На других понадобится снова войти ключом.",
       "uk": "На цьому пристрої вхід збережеться. На інших для повторного входу знадобиться ключ доступу.",
       "de": "Dieses Gerät bleibt angemeldet. Auf den anderen brauchst du zum erneuten Anmelden einen Passkey.",
       "pl": "To urządzenie pozostaje zalogowane. Na pozostałych do ponownego zalogowania potrzebny będzie klucz dostępu.",
@@ -2768,7 +2610,6 @@
     "comment": "Footer under the row that signs out every other device. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "Every other device signs out; your passkeys stay. Remove a passkey you no longer use on the Passkeys page.",
-      "ru": "Выйдут все другие устройства, ключи входа останутся. Ненужный ключ удалите на странице «Ключи входа».",
       "uk": "На всіх інших пристроях буде виконано вихід; ваші ключі допуску залишаться. Вилучіть ключ допуску, яким більше не користуєтеся, на сторінці «Ключі допуску».",
       "de": "Alle anderen Geräte werden abgemeldet; deine Passkeys bleiben. Entferne einen Passkey, den du nicht mehr verwendest, auf der Seite „Passkeys“.",
       "pl": "Wszystkie inne urządzenia zostaną wylogowane; klucze zostają. Usuń klucz, którego już nie używasz, na stronie „Klucze”.",
@@ -2784,7 +2625,6 @@
     },
     "android": {
       "en": "Every other device signs out; your passkeys stay. Remove a passkey you no longer use on the Passkeys page.",
-      "ru": "Выйдут все другие устройства, ключи доступа останутся. Ненужный ключ удалите на странице «Ключи доступа».",
       "uk": "На всіх інших пристроях буде виконано вихід; ваші ключі доступу залишаться. Вилучіть ключ доступу, яким більше не користуєтеся, на сторінці «Ключі доступу».",
       "de": "Alle anderen Geräte werden abgemeldet; deine Passkeys bleiben. Entferne einen Passkey, den du nicht mehr verwendest, auf der Seite „Passkeys“.",
       "pl": "Wszystkie inne urządzenia zostaną wylogowane; klucze dostępu zostają. Usuń klucz, którego już nie używasz, na stronie „Klucze dostępu”.",
@@ -2803,7 +2643,6 @@
     "comment": "Dialog text before signing a device out. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "A passkey will be needed to sign in there again.",
-      "ru": "Там понадобится снова войти ключом входа.",
       "uk": "Для повторного входу там знадобиться ключ допуску.",
       "de": "Zum erneuten Anmelden dort wird ein Passkey benötigt.",
       "pl": "Do ponownego zalogowania tam potrzebny będzie klucz.",
@@ -2819,7 +2658,6 @@
     },
     "android": {
       "en": "A passkey will be needed to sign in there again.",
-      "ru": "Там понадобится снова войти ключом доступа.",
       "uk": "Для повторного входу там знадобиться ключ доступу.",
       "de": "Zum erneuten Anmelden dort wird ein Passkey benötigt.",
       "pl": "Do ponownego zalogowania tam potrzebny będzie klucz dostępu.",
@@ -2838,7 +2676,6 @@
     "comment": "An action in lowercase, in the reason of the system's prompt: add a passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "add a passkey",
-      "ru": "добавить ключ входа",
       "uk": "додати ключ допуску",
       "de": "einen Passkey hinzuzufügen",
       "pl": "dodać klucz",
@@ -2854,7 +2691,6 @@
     },
     "android": {
       "en": "add a passkey",
-      "ru": "добавить ключ доступа",
       "uk": "додати ключ доступу",
       "de": "einen Passkey hinzuzufügen",
       "pl": "dodać klucz dostępu",
@@ -2873,7 +2709,6 @@
     "comment": "An action in lowercase, in the reason of the system's prompt: remove a passkey. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
       "en": "remove a passkey",
-      "ru": "удалить ключ входа",
       "uk": "вилучити ключ допуску",
       "de": "einen Passkey zu entfernen",
       "pl": "usunąć klucz",
@@ -2889,7 +2724,6 @@
     },
     "android": {
       "en": "remove a passkey",
-      "ru": "удалить ключ доступа",
       "uk": "вилучити ключ доступу",
       "de": "einen Passkey zu entfernen",
       "pl": "usunąć klucz dostępu",
@@ -2908,7 +2742,6 @@
     "comment": "Title of the system's prompt (fingerprint, face or screen lock) before a sensitive action. The placeholder is the action in lowercase, e.g. \"invite someone\".",
     "upstream": {
       "en": "To %@, confirm with Face ID or Touch ID.",
-      "ru": "Чтобы %@, нужен Face ID или Touch ID.",
       "uk": "Щоб %@, підтвердьте за допомогою Face ID або Touch ID.",
       "de": "Um %@, bestätige mit Face ID oder Touch ID.",
       "pl": "Aby %@, potwierdź za pomocą Face ID lub Touch ID.",
@@ -2924,7 +2757,6 @@
     },
     "android": {
       "en": "To %@, confirm it's you.",
-      "ru": "Чтобы %@, подтвердите, что это вы.",
       "uk": "Щоб %@, підтвердьте, що це ви.",
       "de": "Um %@, bestätige, dass du es bist.",
       "pl": "Aby %@, potwierdź, że to Ty.",
