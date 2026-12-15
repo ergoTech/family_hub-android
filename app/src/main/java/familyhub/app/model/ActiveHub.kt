@@ -15,6 +15,7 @@ import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.models.Me
 import familyhub.hubkit.snapshot.HubSnapshot
 import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.CancellationException
@@ -131,6 +132,18 @@ class ActiveHub internal constructor(
     /** The one read of discovery and the session that the calls of a launch from the snapshot wait for. */
     private var verifying: Deferred<Verified>? = null
 
+    /**
+     * The person a [verify] has just read, for the [revalidate] that the recovery it brought runs at once (the retry
+     * schedule's [hubAnswers], or a [call] that got through): one `GET /api/me` per verdict.
+     */
+    private var verifiedMe: Me? = null
+
+    /**
+     * [connect] reads, or has just read, what the shell reads when it appears: its first read would only repeat that
+     * one. Gone once the shell appeared, or the app left the front before it did.
+     */
+    private var readForShell = false
+
     /** No longer the active hub (switched away from, replaced): nothing it reads is kept. */
     internal var retired = false
         private set
@@ -151,6 +164,7 @@ class ActiveHub internal constructor(
      * @param quiet a retry of the problem screen: it stays until there is an answer.
      */
     suspend fun connect(quiet: Boolean = false) {
+        readForShell = true
         if (!quiet && state == HubState.Starting && startFromSnapshot()) {
             revalidate()
             return
@@ -175,7 +189,7 @@ class ActiveHub internal constructor(
             is Connection.SignedIn -> {
                 session = connection.session
                 try {
-                    apply(connection.session.shell())
+                    apply(connection.session.shell(connection.me))
                     state = HubState.Ready
                     beginSnapshot()
                 } catch (e: CancellationException) {
@@ -201,12 +215,31 @@ class ActiveHub internal constructor(
         state = HubState.SignedOut(expired = false)
     }
 
+    /** The shell came to the front: it reads the hub again, unless [connect] does that for it. */
+    internal suspend fun shellStarted() {
+        if (readForShell) {
+            readForShell = false
+            return
+        }
+        refresh()
+    }
+
+    /** The app left the front: what was read before is old by the time it is back. */
+    internal fun leftFront() {
+        readForShell = false
+        verifiedMe = null
+    }
+
     /**
      * Reads the person, the module tabs and the badges again ([AppModel.shellStarted] calls it). A failed read keeps
-     * what the tabs show.
+     * what the tabs show. After a launch from the snapshot that got no answer, the next try is the retry schedule's
+     * ([hubAnswers]), not this one's: the recovery comes back here.
      */
     suspend fun refresh() {
-        if (needsRevalidation) return revalidate()
+        if (needsRevalidation) {
+            if (connection.problem == null) revalidate()
+            return
+        }
         val session = session ?: return
         if (state != HubState.Ready) return
         try {
@@ -276,8 +309,24 @@ class ActiveHub internal constructor(
         connection.stop()
     }
 
-    /** The hub answers discovery (which needs no session): the probe of the retry schedule. */
+    /**
+     * The hub answers discovery (which needs no session): the probe of the retry schedule. After a launch from the
+     * snapshot that got no answer it is that launch's own read ([verify]), so an attempt reads discovery once.
+     */
     private suspend fun hubAnswers(): Boolean {
+        if (needsRevalidation && session == null) {
+            return try {
+                verifiedMe = verify()
+                true
+            } catch (_: ActionDroppedException) {
+                // The hub answered, and [verify] showed what it said.
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                (e as? HubError)?.isConnectivity != true
+            }
+        }
         val origin = HubOrigin.parse(saved.origin) ?: return false
         return try {
             model.env.access.check(origin)
@@ -322,7 +371,7 @@ class ActiveHub internal constructor(
         // became the active one, is dropped.
         val epoch = epoch
         // Launched from the snapshot: no session traffic before discovery's verdict (the tabs draw meanwhile).
-        if (session == null && needsRevalidation) verify()
+        var verified = if (session == null && needsRevalidation) verify() else null
         val api = session?.api ?: throw ActionDroppedException()
         var steppedUp = false
         var signedInAgain = false
@@ -331,6 +380,9 @@ class ActiveHub internal constructor(
             if (!isCurrent(epoch)) throw ActionDroppedException()
             try {
                 val value = body(api)
+                // The hub answers again: the recovery's read of the shell, which runs now, takes this verdict's person.
+                if (verified != null && connection.problem != null) verifiedMe = verified
+                verified = null
                 connection.succeeded()
                 if (!isCurrent(epoch)) throw ActionDroppedException()
                 return value
@@ -515,10 +567,12 @@ class ActiveHub internal constructor(
         if (!needsRevalidation || revalidating || state != HubState.Ready) return
         revalidating = true
         try {
-            verify()
+            // The person of this verdict: read by this [verify], or by the probe whose recovery this is.
+            val me = verify() ?: verifiedMe
+            verifiedMe = null
             val session = session ?: return
             val started = epoch
-            val info = session.shell()
+            val info = session.shell(me)
             if (!isCurrent(started)) return
             connection.succeeded()
             needsRevalidation = false
@@ -548,7 +602,8 @@ class ActiveHub internal constructor(
 
     /** How the read of discovery and the session after a launch from the snapshot ended, for every call that waited. */
     private sealed interface Verified {
-        data object Done : Verified
+        /** [me] is the person read with the verdict. */
+        class Done(val me: Me?) : Verified
 
         /** The hub is blocked, refuses the person, or the session is gone: the action is dropped. */
         data object Dropped : Verified
@@ -560,16 +615,17 @@ class ActiveHub internal constructor(
     /**
      * Discovery and this device's session once more while the tabs show the snapshot, shared by every caller (the
      * launch's read again, every [call]). Throws the connectivity error (the banner says it), or [ActionDroppedException]
-     * when the hub is blocked now or the session is gone.
+     * when the hub is blocked now or the session is gone. Returns the person read with the verdict to the callers that
+     * waited for it; null when the session was verified already.
      */
-    private suspend fun verify() {
-        if (session != null) return
+    private suspend fun verify(): Me? {
+        if (session != null) return null
         val run = verifying ?: model.async { runVerify() }.also { run ->
             verifying = run
             run.invokeOnCompletion { if (verifying === run) verifying = null }
         }
         when (val outcome = run.await()) {
-            Verified.Done -> Unit
+            is Verified.Done -> return outcome.me
             Verified.Dropped -> throw ActionDroppedException()
             is Verified.Failed -> throw outcome.error
         }
@@ -589,7 +645,7 @@ class ActiveHub internal constructor(
             is Connection.SignedIn -> {
                 session = reached.session
                 keep { it.withDocument(reached.session.document ?: it.document) }
-                Verified.Done
+                Verified.Done(reached.me)
             }
             Connection.SignedOut -> {
                 endSession(expired = true)

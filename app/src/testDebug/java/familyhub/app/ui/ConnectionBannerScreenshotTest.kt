@@ -16,6 +16,7 @@ import familyhub.app.model.ScriptedHub
 import familyhub.app.theme.FamilyHubTheme
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,8 +55,11 @@ class ConnectionBannerScreenshotTest {
         val model = AppModel(env, scope)
         model.start()
         shadowOf(Looper.getMainLooper()).idle()
-        // The hub fails its reads from now on: the shell's own read (its start) raises the banner, as on a real hub.
+        // The hub fails its reads from now on: the next read of the shell raises the banner, as on a real hub. (The
+        // shell's first one is the launch's, already done.)
         hub.problem = HubProblem.Unreachable
+        scope.launch { model.active!!.refresh() }
+        shadowOf(Looper.getMainLooper()).idle()
         if (deviceOffline) env.network.set(online = false)
         captureRoboImage("src/testDebug/screenshots/$name.png") {
             FamilyHubTheme(darkTheme = darkTheme) { Surface(Modifier.fillMaxSize()) { AppRoot(model) } }

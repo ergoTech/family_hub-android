@@ -180,12 +180,13 @@ class AppModel(
 
     /**
      * The shell came to the front (it appeared, or the app returned to the foreground): the person, the tabs and the
-     * badges are read now, then again every [BADGE_INTERVAL_MS] while the person is the superadmin (IA §1.2).
+     * badges are read now (unless the launch has just read them for it), then again every [BADGE_INTERVAL_MS] while the
+     * person is the superadmin (IA §1.2).
      */
     fun shellStarted(hub: ActiveHub) {
         watching?.cancel()
         watching = scope.launch {
-            hub.refresh()
+            hub.shellStarted()
             while (hub.isSuperadmin) {
                 delay(BADGE_INTERVAL_MS)
                 hub.refresh()
@@ -199,6 +200,7 @@ class AppModel(
     /** The app went to the background (the last of its activities stopped). */
     fun appStopped() {
         leftAt = elapsed()
+        active?.leftFront()
     }
 
     /**
