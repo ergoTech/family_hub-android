@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -123,22 +123,10 @@ private fun ActiveHubView(model: AppModel, hub: ActiveHub) {
     }
 }
 
-/** The capsule over the sign-in: the session ended. */
+/** Over the sign-in: the session ended. Material's snackbar where iOS shows a capsule toast. */
 @Composable
 private fun Expired(modifier: Modifier) {
-    Surface(
-        modifier = modifier.safeDrawingPadding().padding(16.dp),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.inverseSurface,
-        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-    ) {
-        Text(
-            stringResource(R.string.session_expired),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-        )
-    }
+    Snackbar(modifier.safeDrawingPadding().padding(16.dp)) { Text(stringResource(R.string.session_expired)) }
 }
 
 @Composable
@@ -159,8 +147,9 @@ private fun Connecting(origin: String) {
  */
 @Composable
 private fun Problem(problem: HubProblem, origin: String, retry: () -> Unit) {
+    // Scrolls: in landscape on a small phone the button would fall off the screen.
     Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -1,0 +1,151 @@
+package familyhub.app
+
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.w3c.dom.Element
+
+/**
+ * No string of the app names an iOS thing (the iPhone, Face ID, Safari, the App Store, iOS's name of the Settings
+ * app...), in any language and in its localized forms: the Android wording comes from `tools/android-wording.json`
+ * (and `strings_android.xml`). The keys left alone on purpose are [exceptions], each with its reason.
+ */
+class PlatformWordingTest {
+    /**
+     * Keys that keep their iOS words because they can never show on Android. None of them may be used by the app's
+     * code: that is checked below.
+     */
+    private val exceptions = mapOf(
+        "ios_attest_failed_text" to "Apple's App Attest service; Android's attestation (blocker B3) has no such service",
+        "push_watch_off" to "Apple Watch: there is no Wear OS app (PLAN D3)",
+        "push_watch_on" to "Apple Watch: there is no Wear OS app (PLAN D3)",
+        "login_subtitle_faceid" to "iOS picks it by biometry type; Android shows login_subtitle_passkey",
+        "login_subtitle_touchid" to "iOS picks it by biometry type; Android shows login_subtitle_passkey",
+        "onboarding_passkey_title_faceid" to "iOS picks it by biometry type; Android shows onboarding_passkey_title_passkey",
+        "onboarding_passkey_title_touchid" to "iOS picks it by biometry type; Android shows onboarding_passkey_title_passkey",
+        "ios_onboarding_passkey_text_app" to "the iCloud Keychain; Android shows android_passkey_text_app",
+    )
+
+    /** iOS words in every language: the names stay Latin in all of them, and `iPhon` also matches Polish "iPhonie". */
+    private val everywhere = Regex(
+        """iPhon|iPad|Face ?ID|Touch ?ID|Safari|iCloud|Apple|App Store|\biOS\b|macOS|watchOS|VoiceOver|AirDrop|Secure Enclave""",
+    )
+
+    /**
+     * Localized forms. iOS writes Face ID and Touch ID as 面容ID and 触控ID in Simplified Chinese. iOS's Settings app is
+     * «Réglages» in French, «Ajustes» in Brazilian Portuguese and «Параметри» in Ukrainian, while Android's is
+     * «Paramètres», «Configurações» and «Налаштування»; the same words in lower case or opening a text are the common
+     * noun («Réglages enregistrés»), so only a capitalised one inside a sentence or after an opening quote counts. Spanish «Ajustes» is
+     * Android's name too.
+     */
+    private val localized = mapOf(
+        "values-b+zh+Hans" to Regex("面容|触控|钥匙串|苹果"),
+        "values-b+zh+Hant" to Regex("面容|觸控|鑰匙圈|蘋果"),
+        "values-ar" to Regex("آيفون|آي فون|سفاري|آبل|أبل|آي كلاود"),
+        "values-fr" to Regex("""(?:(?<=\S[\s\u00A0\u202F])|(?<=[«“„"(]))Réglages"""),
+        "values-pt-rBR" to Regex("""(?:(?<=\S[\s\u00A0\u202F])|(?<=[«“„"(]))Ajustes"""),
+        "values-uk" to Regex("""(?:(?<=\S[\s\u00A0\u202F])|(?<=[«“„"(]))Параметр"""),
+    )
+
+    private val resources = File("src/main/res")
+
+    /** The iOS words in one text of a `values*` folder. */
+    private fun iosWords(folder: String, text: String): List<String> {
+        val plain = unescape(text)
+        return (everywhere.findAll(plain) + localized[folder]?.findAll(plain).orEmpty()).map { it.value }.toList()
+    }
+
+    /** The resource escapes the generator writes (`\'`, `\u00a0`, `\n`), so a word after a no-break space counts. */
+    private fun unescape(text: String): String =
+        Regex("""\\u([0-9a-fA-F]{4})|\\(.)""").replace(text) { match ->
+            match.groupValues[1].takeIf { it.isNotEmpty() }?.toInt(16)?.toChar()?.toString()
+                ?: when (match.groupValues[2]) {
+                    "n" -> "\n"
+                    "t" -> "\t"
+                    else -> match.groupValues[2]
+                }
+        }
+
+    /** name → its texts (one, or one per plural form), from every XML file of a folder. */
+    private fun texts(folder: File): Map<String, List<String>> {
+        val texts = mutableMapOf<String, List<String>>()
+        for (file in folder.listFiles { file -> file.extension == "xml" }.orEmpty()) {
+            val root = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement
+            for (element in root.elements().filter { it.tagName == "string" || it.tagName == "plurals" }) {
+                val forms = if (element.tagName == "plurals") element.elements().map { it.textContent } else listOf(element.textContent)
+                texts[element.getAttribute("name")] = forms
+            }
+        }
+        return texts
+    }
+
+    private fun Element.elements(): List<Element> =
+        (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }
+
+    private val folders: List<File>
+        get() = resources.listFiles { folder -> folder.isDirectory && folder.name.startsWith("values") }.orEmpty()
+            .filter { texts(it).isNotEmpty() }
+            .sortedBy { it.name }
+
+    @Test
+    fun noStringNamesAnIosThing() {
+        val found = folders.flatMap { folder ->
+            texts(folder).filterKeys { it !in exceptions }.flatMap { (name, forms) ->
+                forms.flatMap { iosWords(folder.name, it) }.distinct().map { "${folder.name}: $name says «$it»" }
+            }
+        }
+        assertTrue("${found.size} strings name an iOS thing:\n${found.joinToString("\n")}", found.isEmpty())
+    }
+
+    @Test
+    fun everyExceptionStillNamesAnIosThing() {
+        val stale = exceptions.keys.filter { name ->
+            folders.none { folder -> texts(folder)[name].orEmpty().any { iosWords(folder.name, it).isNotEmpty() } }
+        }
+        assertEquals("exceptions with nothing to except", emptyList<String>(), stale)
+    }
+
+    /** `R.string.<name>` in code or `@string/<name>` in XML; the boundary sits after the dot, not before the `@`. */
+    private fun reference(name: String) = Regex("""(?:\bR\.string\.|@string/)$name\b""")
+
+    @Test
+    fun theReferenceCheckSeesCodeAndXml() {
+        assertTrue(reference("push_watch_on").containsMatchIn("stringResource(R.string.push_watch_on)"))
+        assertTrue(reference("push_watch_on").containsMatchIn("android:label=\"@string/push_watch_on\""))
+        assertTrue(!reference("push_watch_on").containsMatchIn("R.string.push_watch_on_footer"))
+    }
+
+    @Test
+    fun theAppUsesNoException() {
+        val sources = listOf(File("src"), File("../hubkit-android/src"), File("../fakehub/src"))
+            .flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension in setOf("kt", "xml") }.toList() }
+            .filterNot { it.path.contains("${File.separator}res${File.separator}values") || it.name == "PlatformWordingTest.kt" }
+        assertTrue("no sources found", sources.isNotEmpty())
+        val used = sources.flatMap { file ->
+            val text = file.readText()
+            exceptions.keys.filter { reference(it).containsMatchIn(text) }.map { "$it in ${file.path}" }
+        }
+        assertEquals("iOS-only strings used by the app", emptyList<String>(), used)
+    }
+
+    @Test
+    fun theCheckSeesLocalizedForms() {
+        // Caught: inflected, transliterated and iOS's own names, also behind a typed no-break space.
+        assertEquals(listOf("iPhon"), iosWords("values-pl", "Nastąpi wylogowanie na tym iPhonie."))
+        assertEquals(listOf("面容", "触控"), iosWords("values-b+zh+Hans", "只需 面容ID 或触控ID。"))
+        assertEquals(listOf("Réglages"), iosWords("values-fr", "activez-les dans Réglages."))
+        assertEquals(listOf("Réglages"), iosWords("values-fr", "Ouvrir les\\u00a0Réglages"))
+        assertEquals(listOf("Ajustes"), iosWords("values-pt-rBR", "ative-as nos Ajustes."))
+        assertEquals(listOf("Параметр"), iosWords("values-uk", "увімкніть їх у Параметрах."))
+        assertEquals(listOf("Face ID"), iosWords("values-ar", "فقط Face ID"))
+        assertEquals(listOf("Ajustes"), iosWords("values-pt-rBR", "Abra “Ajustes”."))
+        // Not caught: the common noun, Android's own names, and words that only look alike.
+        assertEquals(emptyList<String>(), iosWords("values-fr", "Réglages enregistrés"))
+        assertEquals(emptyList<String>(), iosWords("values-pt-rBR", "Ajustes do Telegram salvos"))
+        assertEquals(emptyList<String>(), iosWords("values-es", "Permite la cámara en Ajustes."))
+        assertEquals(emptyList<String>(), iosWords("values-uk", "Відкрити Налаштування"))
+        assertEquals(emptyList<String>(), iosWords("values", "Update Family Hub in Google Play. Watched modules."))
+    }
+}

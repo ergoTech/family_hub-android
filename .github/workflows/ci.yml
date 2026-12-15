@@ -33,6 +33,10 @@ jobs:
         with:
           # The open-source cache; the default "enhanced" one is proprietary.
           cache-provider: basic
+      # The string generator's own tests, among them its Android wording checks (standard library only).
+      - name: Test the string generator
+        if: matrix.task == 'check'
+        run: python3 tools/test_xcstrings2android.py
       # --continue: a lint or test failure elsewhere must not hide the screenshot comparison.
       - run: ./gradlew ${{ matrix.task }} --continue
       # The vectors this app's tests wrote (:vectors:test, part of check), for the reference job to hand to the
@@ -80,6 +84,11 @@ jobs:
         run: |
           git clone --depth 1 --branch v1.11.0 https://github.com/devXpro/family-hub "$RUNNER_TEMP/family-hub"
           git clone --depth 1 --branch v0.9.0 https://github.com/devXpro/mcp-gatekeeper "$RUNNER_TEMP/mcp-gatekeeper"
+      # The committed values*/strings.xml are exactly what the generator makes from v1.11.0 and tools/android-wording.json.
+      - name: The generated strings are up to date
+        run: |
+          python3 tools/xcstrings2android.py "$RUNNER_TEMP/family-hub"
+          git diff --exit-code -- app/src/main/res
       - uses: actions/setup-go@v7
         with:
           go-version-file: ${{ runner.temp }}/family-hub/go.mod

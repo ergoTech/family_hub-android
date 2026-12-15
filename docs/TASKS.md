@@ -298,6 +298,9 @@
 - **Залежності:** T1.9. **Етап:** E2. **Оцінка:** 6 год.
 
 ### T2.2 Знімок і запуск зі знімка
+- **Android (з аудиту T6.1).** Після смерті процесу людина зараз потрапляє на O1 чи крайню ліву вкладку: стан живе лише
+  у `ViewModel`. Відновлювати через `SavedStateHandle` несекретне: вибрану вкладку, текст адреси O1a, хаб O7. Токен
+  посилання (O3–O6) не зберігати ніколи (`Onboarding.kt`, `OnboardingStep.Link`).
 - **Бриф.**
   - Порт `fh:ios/HubKit/Sources/HubKit/Snapshot/*`: ≤4 МіБ, ≤16 файлів, імена файлів з HMAC.
   - Файли шифруємо AES-GCM-ключем Keystore у `noBackupFilesDir`.
@@ -321,7 +324,10 @@
 
 ### T2.4 F1 Сім'я, F10 Вигляд, мова
 - **Бриф.** Корінь вкладки Сім'я за `fh:ios/FamilyHub/UI/Family/FamilyTab.swift`.
-  - Пункт «Мова» відкриває `Settings.ACTION_APP_LOCALE_SETTINGS`.
+  - Пункт «Мова» відкриває `Settings.ACTION_APP_LOCALE_SETTINGS`, але цей екран є лише з API 33. На API 30–32 (minSdk 30)
+    системного вибору мови для додатка немає: там пункт відкриває власний список 14 мов
+    (`AppCompatDelegate.setApplicationLocales`, `autoStoreLocales` уже в маніфесті), а підпис `ios_language_footer`
+    («мову вибирають у Налаштуваннях») показуємо лише на API 33+.
   - Пункт «Сповіщення» видно лише за умови `push`; без B1 він веде на пояснення (T5.3).
 - **Критерії.**
   - Перенесено кейси `fh:ios/FamilyHubTests/Family/FamilyModelTests.swift`.
@@ -541,16 +547,25 @@
 
 ### T6.1 Android-рядки й переклади
 - **Бриф.**
-  - Знайди ~65 рядків, які згадують iPhone, Face ID, Safari, iCloud чи Settings; заміни їх ключами `android.*`.
-  - Переклади всі `android.*` 14 мовами за правилами `fh:ios/scripts/l10n/translator-instructions.md`.
+  - Рядки, які згадують iPhone, Face ID, Touch ID, Safari, iCloud, Apple, App Store чи iOS-назву застосунку Налаштувань,
+    отримують Android-текст під **тим самим** ресурсним ім'ям: `tools/android-wording.json` (англійський коментар і
+    текст кожної з 14 мов разом з текстом каталогу, під який його писали). Генератор `tools/xcstrings2android.py` підставляє
+    його і падає, коли ключа немає, бракує мови, змінено плейсхолдери або каталог еталона змінив текст.
+  - Нові рядки лише для Android — у `strings_android.xml` кожної мови.
+  - Переклади за `fh:ios/scripts/l10n/translator-instructions.md`, але з термінами Android і Google: «цей пристрій»,
+    «відбиток пальця, обличчя або блокування екрана», Google Play, браузер.
 - **Критерії.**
-  - Тест T0.4 зелений для всіх мов.
-  - grep по `values*/strings.xml` не знаходить «iPhone», «Face ID» і «Safari» поза ключами, де їх згадують навмисно
-    (список виключень лежить у тесті).
+  - Тест T0.4 (`LocalizationTest`) зелений для всіх мов.
+  - `PlatformWordingTest` падає, якщо будь-який рядок будь-якої мови називає річ iOS, разом із локалізованими формами
+    (польське «iPhonie», китайське 面容ID, французькі «Réglages»); винятки з причинами — у тесті, і код їх не вживає.
+  - `python3 tools/test_xcstrings2android.py` зелений; генератор на клоні еталона не дає diff (CI job `reference`).
 - **Залежності:** T5.3. **Етап:** E6. **Оцінка:** 10 год.
 
 ### T6.2 Доступність і RTL
 - **Бриф.**
+  - Великі екрани (з аудиту T6.1): target 36 ігнорує блокування орієнтації й розміру на планшетах і розкладних. Оболонка
+    на ширині medium/expanded — `NavigationRail` замість нижньої `NavigationBar` (`NavigationSuiteScaffold`,
+    нова залежність `material3-adaptive-navigation-suite`); екрани онбордингу вже обмежені шириною й прокручуються.
   - TalkBack: підписи й ролі.
   - Масштаб шрифту до 200 % без обрізання: аналог `AdaptiveHStack`, `fh:ios/FamilyHub/UI/Common/AdaptiveLayout.swift`.
   - Арабська з дзеркаленням.
@@ -671,6 +686,13 @@
 - **Залежності:** T8.1. **Етап:** E8. **Оцінка:** 10 год.
 
 ### T8.3 Ключі пристрою в Keystore
+- **Android (з аудиту T6.1).** Платформний `BiometricPrompt` (`BiometricUserVerifier`, T1.5) скасовується при повороті
+  й складанні/розкладанні: людина бачить «скасовано» і тисне ще раз. AndroidX `androidx.biometric.BiometricPrompt` на
+  `FragmentActivity` переживає зміну конфігурації. Перейти на нього разом із промптом ключів пристрою; нова залежність.
+- **Android (з ревью T6.1).** `PasskeyError.USER_VERIFICATION_UNAVAILABLE` означає і «немає блокування екрана»
+  (`KeystoreAppKeyStore`), і «немає активності» чи «біометрія недоступна» (`BiometricUserVerifier`). Застосунок на всі
+  три показує `android_no_screen_lock` з кнопкою налаштувань безпеки. Розділити помилку (або звіряти
+  `KeyguardManager.isDeviceSecure` перед цим текстом) разом із переходом на AndroidX-промпт.
 - **Бриф.** Ключі за PLAN 6.5:
   - **sign:** біометрія на кожне використання, недійсний після нової біометрії;
   - **agree:** `PURPOSE_AGREE_KEY`, тайм-аут кілька секунд;

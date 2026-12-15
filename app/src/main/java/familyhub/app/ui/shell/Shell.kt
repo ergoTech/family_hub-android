@@ -1,5 +1,6 @@
 package familyhub.app.ui.shell
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
@@ -93,6 +94,11 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     val saved = rememberSaveableStateHolder()
     val selected = model.tab
     val stack = stacks.getOrPut(selected) { listOf(TabRoute(selected)).toMutableStateList() }
+    // Android: back on another tab's root goes to the leftmost tab first (Material's bottom navigation), then leaves the
+    // app; iOS has no back there. Inside a tab NavDisplay pops; an onboarding over the tabs takes back itself.
+    BackHandler(enabled = model.overlay == null && stack.size == 1 && selected != model.leftmostTab) {
+        model.tab = model.leftmostTab
+    }
     Scaffold(
         bottomBar = {
             Column {

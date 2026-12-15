@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -49,6 +50,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowActivity
+import org.robolectric.shadows.ShadowToast
+import org.robolectric.util.ReflectionHelpers
 
 /**
  * O1, O1a, O2, O2b and the links that lead to them, on `FakeHub`'s `signed-out` scenario (a device with no hub): what
@@ -93,7 +97,7 @@ class OnboardingTest {
         val model = AppModel(FakeAppEnvironment(listOf(FakeHub(Scenario.SignedOut)), known = listOf(known)), scope)
         compose.setContent { FamilyHubTheme(darkTheme = false) { AppRoot(model, camera) } }
 
-        compose.onNodeWithText(text(R.string.ios_welcome_found).uppercase()).assertExists()
+        compose.onNodeWithText(text(R.string.ios_welcome_found)).assertExists()
         // The list is in the scrolling part, which is short on the test's small screen.
         compose.onNodeWithText("https://home.example.org").performScrollTo().performClick()
         compose.waitForIdle()
@@ -192,12 +196,13 @@ class OnboardingTest {
     }
 
     @Test
-    fun cancelClosesTheScanner() {
+    fun upClosesTheScanner() {
         val model = show()
         compose.onNodeWithText(text(R.string.ios_scan_title)).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(text(R.string.common_cancel)).performClick()
+        // Android: Up at the start of the scanner's bar, where iOS's sheet has «Cancel».
+        compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
         compose.waitForIdle()
 
         assertTrue(model.rootOnboarding.path.isEmpty())
@@ -228,6 +233,45 @@ class OnboardingTest {
         compose.onNodeWithText(text(R.string.ios_scan_open_settings)).assertDoesNotExist()
     }
 
+    /** Android: after a first «Don't allow» the system still asks, so the screen asks again rather than send to Settings. */
+    @Test
+    fun aCameraRefusedOnceIsAskedForAgain() {
+        shadowOf(context as Application).denyPermissions(Manifest.permission.CAMERA)
+        show()
+        compose.onNodeWithText(text(R.string.ios_scan_title)).performClick()
+        compose.waitForIdle()
+        val first = shadowOf(compose.activity).lastRequestedPermission
+        assertNotNull(first)
+        shadowOf(context.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, true)
+        answer(first, PackageManager.PERMISSION_DENIED)
+
+        compose.onNodeWithText(text(R.string.android_scan_camera_ask_text)).assertExists()
+        compose.onNodeWithText(text(R.string.ios_scan_open_settings)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.android_scan_allow_camera)).performClick()
+        compose.waitForIdle()
+        val again = shadowOf(compose.activity).lastRequestedPermission
+        assertTrue("the system is asked again", again != null && again !== first)
+        assertEquals(listOf(Manifest.permission.CAMERA), again.requestedPermissions.toList())
+
+        // The second «no» is for good: the system stops asking, so the screen offers the app's settings instead.
+        shadowOf(context.packageManager).setShouldShowRequestPermissionRationale(Manifest.permission.CAMERA, false)
+        answer(again, PackageManager.PERMISSION_DENIED)
+        compose.onNodeWithText(text(R.string.android_scan_allow_camera)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.ios_scan_open_settings)).assertExists()
+    }
+
+    /**
+     * Answers the system's permission dialog as the framework does: it clears the activity's pending request first,
+     * which a direct `onRequestPermissionsResult` skips, so a second request would get an empty «no» at once.
+     */
+    private fun answer(request: ShadowActivity.PermissionsRequest, result: Int) {
+        compose.runOnUiThread {
+            ReflectionHelpers.setField(compose.activity, "mHasCurrentPermissionsRequest", false)
+            compose.activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(result))
+        }
+        compose.waitForIdle()
+    }
+
     @Test
     fun aRefusedCameraPermissionOffersTheAppSettings() {
         shadowOf(context as Application).denyPermissions(Manifest.permission.CAMERA)
@@ -235,7 +279,7 @@ class OnboardingTest {
         compose.onNodeWithText(text(R.string.ios_scan_title)).performClick()
         compose.waitForIdle()
 
-        // The system asked; the person said no.
+        // The system asked; the person said no for good (the system no longer asks: no rationale).
         val asked = shadowOf(compose.activity).lastRequestedPermission
         assertNotNull(asked)
         assertEquals(listOf(Manifest.permission.CAMERA), asked.requestedPermissions.toList())
@@ -255,6 +299,38 @@ class OnboardingTest {
         assertEquals("package:${context.packageName}", started.dataString)
     }
 
+    // Up and the system's pages
+
+    @Test
+    fun upOnAPushedStepGoesBack() {
+        val model = show()
+        compose.onNodeWithText(text(R.string.ios_welcome_signin)).performClick()
+        compose.waitForIdle()
+        assertTrue(model.rootOnboarding.path.last() is OnboardingStep.Address)
+
+        compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
+        compose.waitForIdle()
+
+        assertTrue(model.rootOnboarding.path.isEmpty())
+        // O1 is the root of the app's first screen: no Up there.
+        compose.onNodeWithContentDescription(text(R.string.ios_back)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aLinkThatNoAppOpensSaysSo() {
+        shadowOf(context as Application).checkActivities(true)
+        openInBrowser(context, "https://hub.example.org/setup#t=$TOKEN")
+
+        assertEquals(text(R.string.android_no_browser), ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test
+    fun theScreenLockButtonOpensTheSecuritySettings() {
+        openScreenLockSettings(context)
+
+        assertEquals(android.provider.Settings.ACTION_SECURITY_SETTINGS, shadowOf(context as Application).nextStartedActivity.action)
+    }
+
     // The clipboard
 
     @Test
@@ -265,7 +341,7 @@ class OnboardingTest {
         // O1, the scanner and back, and the address screen: no read.
         compose.onNodeWithText(text(R.string.ios_scan_title)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(text(R.string.common_cancel)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.ios_welcome_signin)).performClick()
         compose.waitForIdle()

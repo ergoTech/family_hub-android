@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import familyhub.app.R
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
@@ -151,6 +152,20 @@ class ShellTest {
         refresh(model)
 
         compose.onNodeWithText(text(R.string.tab_account)).assertIsSelected()
+    }
+
+    /** Android: back on another tab goes to the leftmost one first; iOS has no back there. */
+    @Test
+    fun backOnAnotherTabGoesToTheLeftmost() {
+        val model = show(ScriptedHub(person = MEMBER, moduleTabs = listOf(SCHOOL)))
+        compose.onNodeWithText(text(R.string.tab_account)).performClick()
+        compose.waitForIdle()
+
+        Espresso.pressBackUnconditionally()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(SCHOOL.label).assertIsSelected()
+        assertEquals(model.leftmostTab, model.tab)
     }
 
     private fun show(hub: ScriptedHub): AppModel {

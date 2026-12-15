@@ -163,6 +163,14 @@ class HubCallTest {
         assertTheStepUpFailsWith(R.string.android_key_lost) { inner.verifier.failure = PasskeyError.KEY_LOST }
     }
 
+    /** Android only: no screen lock, so the system's prompt cannot run. */
+    @Test
+    fun aStepUpWithoutAScreenLockSaysSoAndDropsTheAction() {
+        assertTheStepUpFailsWith(R.string.android_no_screen_lock) {
+            inner.verifier.failure = PasskeyError.USER_VERIFICATION_UNAVAILABLE
+        }
+    }
+
     private fun assertTheStepUpFailsWith(message: Int, failure: () -> Unit) {
         val (model, hub) = ready()
         fake.expireStepUp()

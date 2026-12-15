@@ -1,6 +1,7 @@
 package familyhub.app.ui.onboarding
 
 import android.content.Context
+import android.provider.Settings
 import android.os.Looper
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryFetch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -343,6 +345,50 @@ class LinkFlowTest {
         compose.onNodeWithText(text(R.string.onboarding_done_device, "Наша семья")).assertExists()
     }
 
+    /** Android only: without a screen lock the Keystore makes no key; the step says so and offers the settings. */
+    @Test
+    fun withoutAScreenLockThePasskeyStepSaysSoAndOpensTheSecuritySettings() {
+        val hub = FakeHub(Scenario.SignedOut)
+        val (model, env) = show(hub)
+        open(model, hub.issueDeviceLink("per_alice"))
+        click(R.string.ios_link_confirm_continue)
+        click(R.string.onboarding_start)
+        env.verifier.failure = PasskeyError.USER_VERIFICATION_UNAVAILABLE
+        click(R.string.onboarding_passkey_button)
+
+        compose.onNodeWithText(text(R.string.android_no_screen_lock)).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_passkey_failed)).assertDoesNotExist()
+        assertNull(hub.viewerId())
+        click(R.string.android_set_screen_lock)
+        val started = shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).nextStartedActivity
+        assertEquals(Settings.ACTION_SECURITY_SETTINGS, started.action)
+    }
+
+    /** Back while the passkey is made stays on the step: the hub's answer moves the flow on to done. */
+    @Test
+    fun backWhileThePasskeyIsMadeStaysOnTheStep() {
+        val hub = FakeHub(Scenario.SignedOut)
+        val (model, env) = show(hub)
+        open(model, hub.issueDeviceLink("per_alice"))
+        click(R.string.ios_link_confirm_continue)
+        click(R.string.onboarding_start)
+        val hold = CompletableDeferred<Unit>()
+        env.verifier.hold = hold
+        click(R.string.onboarding_passkey_button)
+        val flow = flow(model)
+        assertTrue(flow.busy)
+        val step = flow.step
+
+        compose.runOnUiThread { assertTrue(flow.goBack()) }
+        assertEquals(step, flow.step)
+
+        env.verifier.hold = null
+        hold.complete(Unit)
+        // The prompt's answer resumes on the main looper, which Robolectric runs only when asked.
+        repeat(50) { if (flow.step != LinkFlow.Step.Done) wait(Duration.ofMillis(20)) }
+        assertEquals(LinkFlow.Step.Done, flow.step)
+    }
+
     @Test
     fun aDeviceLinkOfThePersonThisDeviceIsConnectedAsSaysSoAndCloses() {
         val hub = FakeHub(Scenario.SignedOut)
@@ -389,6 +435,23 @@ class LinkFlowTest {
         click(R.string.login_button)
 
         compose.onNodeWithText(text(R.string.ios_login_no_key)).assertExists()
+        assertNull(model.active)
+    }
+
+    /** Android only: signing in without a screen lock says so instead of «this passkey doesn't open the hub». */
+    @Test
+    fun signInWithoutAScreenLockSaysSo() {
+        val hub = FakeHub(Scenario.SignedOut)
+        val (model, env) = show(hub)
+        registerDevice(hub, env, "per_alice")
+        runBlocking { hub.logout() }
+        env.verifier.failure = PasskeyError.USER_VERIFICATION_UNAVAILABLE
+        compose.runOnUiThread { model.rootOnboarding.signIn(origin) }
+        compose.waitForIdle()
+        click(R.string.login_button)
+
+        compose.onNodeWithText(text(R.string.android_no_screen_lock)).assertExists()
+        compose.onNodeWithText(text(R.string.android_set_screen_lock)).assertExists()
         assertNull(model.active)
     }
 

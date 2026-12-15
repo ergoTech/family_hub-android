@@ -11,4 +11,16 @@
          key is a Keystore key of this phone, behind the screen lock, and is not synced (the iPhone's text names the
          iCloud Keychain). -->
     <string name="android_passkey_text_app">There\'s no password. The key is kept by this app on this phone, behind its screen lock, and never leaves it.</string>
+    <!-- O5 and O7, and an alert before a sensitive action: the device has no screen lock, so the Keystore cannot make or
+         use a sign-in key (the system prompt needs one). Under it, «Set screen lock». -->
+    <string name="android_no_screen_lock">This device has no screen lock. Set a PIN, pattern or password, then try again.</string>
+    <!-- Button: opens the system's security settings, where the person sets a screen lock. Short. -->
+    <string name="android_set_screen_lock">Set screen lock</string>
+    <!-- Shown briefly when a link (a new hub's setup page) should open in a browser and no app can open it. -->
+    <string name="android_no_browser">No app on this device can open the link. Install a browser and try again.</string>
+    <!-- The camera screen after the person said no once: the system can still ask again (the button «Allow camera»
+         does). Without «in Settings»: that is the text after a permanent no. -->
+    <string name="android_scan_camera_ask_text">Allow the camera to scan the code. Or just tap the link if someone sent it to you.</string>
+    <!-- Button: asks the system for the camera permission again. Short. -->
+    <string name="android_scan_allow_camera">Allow camera</string>
 </resources>

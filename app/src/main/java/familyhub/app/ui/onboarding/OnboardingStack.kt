@@ -16,6 +16,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +52,7 @@ import familyhub.app.R
 import familyhub.app.model.AddressFlow
 import familyhub.app.model.AppModel
 import familyhub.app.model.InputProblem
+import familyhub.app.model.LinkFlow
 import familyhub.app.model.Onboarding
 import familyhub.app.model.OnboardingStep
 import familyhub.app.theme.FamilyHubTheme
@@ -70,14 +74,31 @@ fun OnboardingStack(model: AppModel, onboarding: Onboarding, camera: QrCamera) {
             onBack = { onboarding.back() },
             entryProvider = { step -> NavEntry(step) { StepView(model, onboarding, step, camera) } },
         )
-        // The scanner has its own «Cancel».
-        if (onboarding.isOverTabs && steps.last() != OnboardingStep.Scanner) {
-            TextButton(
+        // Android: a pushed step has Up at the top start, and an onboarding over the tabs a cross there (Material's
+        // full-screen dialog); iOS has a back chevron and «Close». A step with its own control at the start keeps it.
+        val top = steps.last()
+        val ownStart = hasOwnStartControl(top)
+        if (onboarding.path.isNotEmpty() && !ownStart) {
+            IconButton(onClick = { onboarding.back() }, modifier = Modifier.align(Alignment.TopStart).safeDrawingPadding()) {
+                Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+            }
+        } else if (onboarding.isOverTabs && top != OnboardingStep.Scanner) {
+            IconButton(
                 onClick = { model.close(onboarding) },
-                modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding(),
-            ) { Text(stringResource(R.string.common_close)) }
+                modifier = Modifier.align(if (ownStart) Alignment.TopEnd else Alignment.TopStart).safeDrawingPadding(),
+            ) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.common_close))
+            }
         }
     }
+}
+
+/** The scanner's bar has Up; a link's steps from the second on have their back arrow, and done has none (as on iOS). */
+private fun hasOwnStartControl(step: OnboardingStep): Boolean = when (step) {
+    OnboardingStep.Scanner -> true
+    is OnboardingStep.Link -> step.flow.phase == LinkFlow.Phase.Redeem &&
+        (step.flow.index > 0 || step.flow.step == LinkFlow.Step.Done)
+    else -> false
 }
 
 @Composable
@@ -144,7 +165,8 @@ private fun Welcome(model: AppModel, onboarding: Onboarding) {
 private fun KnownHubs(known: List<HubOrigin>, lost: Set<HubOrigin>, onboarding: Onboarding) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            stringResource(R.string.ios_welcome_found).uppercase(),
+            // Material's list subheader: sentence case (iOS's grouped list sets it in capitals).
+            stringResource(R.string.ios_welcome_found),
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,

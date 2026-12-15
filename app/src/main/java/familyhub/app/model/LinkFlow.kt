@@ -63,6 +63,12 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
 
         data object Failed : Note
 
+        /**
+         * Android only: the device has no screen lock, so the Keystore makes no key that needs the owner
+         * (`PasskeyError.USER_VERIFICATION_UNAVAILABLE`); the screen offers the system's security settings.
+         */
+        data object NoScreenLock : Note
+
         data class Error(val code: HubErrorCode) : Note
     }
 
@@ -257,6 +263,8 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
 
     /** Back one step; false on the first step and on done, where back means something else. */
     fun goBack(): Boolean {
+        // While the passkey is made and registered, back stays on the step: the hub's answer moves the flow to done.
+        if (busy) return true
         if (index == 0 || step == Step.Done) return false
         note = null
         index -= 1
@@ -308,6 +316,7 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
                 e.error == PasskeyError.CANCELLED -> note = Note.Cancelled
                 e.error == PasskeyError.ALREADY_REGISTERED && info.kind == InviteKind.Device -> samePerson = info.name
                 e.error == PasskeyError.ALREADY_REGISTERED -> note = Note.Exists
+                e.error == PasskeyError.USER_VERIFICATION_UNAVAILABLE -> note = Note.NoScreenLock
                 else -> note = Note.Failed
             }
         } catch (e: HubError) {
