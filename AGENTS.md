@@ -192,9 +192,10 @@ untracked-файлів — дописав код після ревью, апру
   (test fixture `TestHub` у `hubkit/src/testFixtures/`: сертифікат на `hub.example.org` генерує `keytool` з JDK тесту,
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
 - `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
-  тести `:hubkit-android` на емуляторі: `IdnOnDeviceTest` (IDN хостів на ICU пристрою) і
+  тести `:hubkit-android` на емуляторі: `IdnOnDeviceTest` (IDN хостів на ICU пристрою),
+  `PushSealOnDeviceTest` (ChaCha20-Poly1305 пристрою проти `vectors/push/push-vector.json`) і
   `KeystoreAppKeyStoreTest` (ключ входу в Keystore, справжній BiometricPrompt, commit, discard, втрата ключа).
-  Перевірено на AVD `api30_floor` і `medium_phone`. Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
+  Перевірено на AVD `api30_floor` і `medium_phone` (`PushSealOnDeviceTest` — лише на `api30_floor`). Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
   ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
   `KeystoreAppKeyStoreTest` сам ставить PIN `1357` (`cmd lock_settings`), вводить його в промпт через
   `input text` і знімає наприкінці: емулятор мусить бути без власного блокування екрана, не телефон.
@@ -221,6 +222,11 @@ untracked-файлів — дописав код після ревью, апру
   `GK_APP_AUTH_VECTOR=<worktree>/vectors/build/vectors-out/app-authenticator.json go test ./auth -run TestAppAuthenticatorVector -count=1 -v`.
   У виводі мусить бути `--- PASS: TestAppAuthenticatorVector/external`: без змінної тест зелений лише на файлі
   gatekeeper. Клон після роботи видали.
+- Зворотна перевірка вектора пушів хабом (те саме робить CI job `reference`), після `./gradlew :vectors:test`, лише на
+  тимчасовій копії:
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.11.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  cp vectors/build/vectors-out/push-vector.json "$T/fh/docs/snippets/push-vector.json" &&
+  (cd "$T/fh" && go test ./internal/notify -run '^TestSealVectors$' -count=1 -v); rm -rf "$T"`.
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.

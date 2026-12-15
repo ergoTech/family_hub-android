@@ -23,8 +23,13 @@ class VectorSourcesTest {
     @Test
     fun everyVectorFileIsListed() {
         val listed = rows(VectorFiles.dir.resolve("SOURCES.md").readText()).map { it.file }.toSet()
-        val files = VectorFiles.dir.listFiles { file -> file.isFile && file.name.endsWith(".json") }.orEmpty()
-        for (file in files) assertTrue("${file.name} has no row in SOURCES.md", file.name in listed)
+        for (folder in listOf(VectorFiles.dir, VectorFiles.dir.resolve("push"))) {
+            val files = folder.listFiles { file -> file.isFile && file.name.endsWith(".json") }.orEmpty()
+            for (file in files) {
+                val path = file.relativeTo(VectorFiles.dir).path
+                assertTrue("$path has no row in SOURCES.md", path in listed)
+            }
+        }
     }
 
     @Test

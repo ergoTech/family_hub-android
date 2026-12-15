@@ -21,6 +21,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // PushSealOnDeviceTest opens the hub's push vector with the device's own cipher.
+    sourceSets.named("androidTest") { assets.directories.add("../vectors/push") }
 }
 
 kotlin {

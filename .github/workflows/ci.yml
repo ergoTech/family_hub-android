@@ -155,3 +155,12 @@ jobs:
           GK_APP_AUTH_VECTOR="$RUNNER_TEMP/app-vectors/app-authenticator.json" \
             go test ./auth -run TestAppAuthenticatorVector -count=1 -v | tee "$RUNNER_TEMP/gk-app-auth.log"
           grep -q -- '--- PASS: TestAppAuthenticatorVector/external' "$RUNNER_TEMP/gk-app-auth.log"
+      # The hub's own sealer checks the payloads PushSeal sealed, in the place of its vector, in this throwaway clone:
+      # same bytes from the same nonce, every case opens, every refusal fails (fh:internal/notify/seal_test.go).
+      # The `git diff` makes sure the file it read is ours.
+      - name: Go opens the Kotlin push vector (TestSealVectors)
+        working-directory: ${{ runner.temp }}/family-hub
+        run: |
+          cp "$RUNNER_TEMP/app-vectors/push-vector.json" docs/snippets/push-vector.json
+          if git diff --quiet -- docs/snippets/push-vector.json; then echo "the vector is the hub's own"; exit 1; fi
+          go test ./internal/notify -run '^TestSealVectors$' -count=1 -v

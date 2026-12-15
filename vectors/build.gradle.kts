@@ -44,9 +44,10 @@ tasks.test {
     inputs.files(fileTree(projectDir) { include("SOURCES.md", "*.json") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("topLevelVectors")
+    inputs.files(fileTree("push")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("pushVectors")
     systemProperty("familyhub.vectors.dir", projectDir.absolutePath)
-    // Where the tests write this app's own vectors (app-authenticator.json for the gatekeeper's test). An output, so
-    // a test result from the build cache brings the file back with it.
+    // Where the tests write this app's own vectors (app-authenticator.json for the gatekeeper's test, push-vector.json
+    // for the hub's). An output, so a test result from the build cache brings the files back with it.
     val out = layout.buildDirectory.dir("vectors-out")
     outputs.dir(out).withPropertyName("vectorsOut")
     systemProperty("familyhub.vectors.out", out.get().asFile.absolutePath)
