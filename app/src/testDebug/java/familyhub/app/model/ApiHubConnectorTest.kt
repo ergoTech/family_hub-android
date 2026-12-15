@@ -80,14 +80,9 @@ class ApiHubConnectorTest {
 
     @Test
     fun offlineAndUnreachableAreTheHubNotAnswering() {
-        assertEquals(
-            Connection.Failed(HubProblem.Unreachable),
-            connect(env(Scenario.Default, FakeHub.Conditions(offline = true))),
-        )
-        assertEquals(
-            Connection.Failed(HubProblem.Unreachable),
-            connect(env(Scenario.Default, FakeHub.Conditions(unreachable = true))),
-        )
+        // With the hub's own error, which the connection banner reads.
+        assertNotAnswering(connect(env(Scenario.Default, FakeHub.Conditions(offline = true))))
+        assertNotAnswering(connect(env(Scenario.Default, FakeHub.Conditions(unreachable = true))))
     }
 
     @Test
@@ -109,10 +104,7 @@ class ApiHubConnectorTest {
     fun aHubTheEnvironmentDoesNotHoldDoesNotAnswer() {
         val env = env(Scenario.Default)
 
-        assertEquals(
-            Connection.Failed(HubProblem.Unreachable),
-            runBlocking { env.connector.connect(SavedHub("https://other.example.org", "Other")) },
-        )
+        assertNotAnswering(runBlocking { env.connector.connect(SavedHub("https://other.example.org", "Other")) })
     }
 
     @Test

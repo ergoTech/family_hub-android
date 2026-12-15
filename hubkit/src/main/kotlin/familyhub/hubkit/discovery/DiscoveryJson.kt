@@ -35,6 +35,56 @@ internal object DiscoveryJson {
         null
     }
 
+    /** [document] from a value already parsed; null when it is not one. */
+    fun read(root: JsonElement): DiscoveryDocument? = try {
+        document(root)
+    } catch (_: Unreadable) {
+        null
+    }
+
+    /**
+     * The document as the hub writes it, for the snapshot (`HubSnapshot`): [read] gives the same document back. Only
+     * what the model holds is written.
+     */
+    fun write(d: DiscoveryDocument): JsonObject = JsonObject(
+        buildMap {
+            put("name", JsonPrimitive(d.name))
+            put("version", JsonPrimitive(d.version))
+            put("api_level", JsonPrimitive(d.apiLevel))
+            put("gatekeeper", gatekeeper(d.gatekeeper))
+            d.app?.let { app ->
+                put(
+                    "app",
+                    JsonObject(
+                        buildMap {
+                            app.scheme?.let { put("scheme", JsonPrimitive(it)) }
+                            app.appStoreUrl?.let { put("app_store_url", JsonPrimitive(it)) }
+                        },
+                    ),
+                )
+            }
+            put("push", JsonPrimitive(d.push))
+            put("watch_alerts", JsonPrimitive(d.watchAlerts))
+            put("tab_pins", JsonPrimitive(d.tabPins))
+            put("confirm", JsonPrimitive(d.confirm))
+        },
+    )
+
+    private fun gatekeeper(g: DiscoveryDocument.Gatekeeper): JsonObject = JsonObject(
+        mapOf(
+            "native_level" to JsonPrimitive(g.nativeLevel),
+            "public_url" to JsonPrimitive(g.publicUrl),
+            "rp_id" to JsonPrimitive(g.rpId),
+            "csrf_header" to JsonPrimitive(g.csrfHeader),
+            "session_scheme" to JsonPrimitive(g.sessionScheme),
+            "native_sessions" to JsonPrimitive(g.nativeSessions),
+            "device_links" to JsonPrimitive(g.deviceLinks),
+            "recovery" to JsonPrimitive(g.recovery),
+            "app_connect" to JsonPrimitive(g.appConnect),
+            "app_attest" to JsonPrimitive(g.appAttest),
+        ),
+    )
+
     private fun document(root: JsonElement): DiscoveryDocument {
         val o = root.asObject()
         return DiscoveryDocument(

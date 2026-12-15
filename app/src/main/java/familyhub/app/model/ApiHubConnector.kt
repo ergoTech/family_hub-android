@@ -11,7 +11,9 @@ import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.discovery.Discovery
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountModule
+import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.Role
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -101,9 +103,9 @@ class ApiHubConnector(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: HubError) {
+        } catch (e: HubError) {
             // Whatever the error, a hub that does not answer discovery is not reachable (`ActiveHub.connect`).
-            return Connection.Failed(HubProblem.Unreachable)
+            return Connection.Failed(HubProblem.Unreachable, e.takeIf { it.isConnectivity })
         }
         val api = access.client(document, hub.personId) ?: return Connection.Failed(HubProblem.Blocked)
         try {
@@ -113,7 +115,7 @@ class ApiHubConnector(
         } catch (e: HubError) {
             return when {
                 e.code == HubErrorCode.NoSession -> Connection.SignedOut
-                else -> Connection.Failed(e.problem())
+                else -> Connection.Failed(e.problem(), e)
             }
         }
         return Connection.SignedIn(ApiHubSession(api, document, language = language))
@@ -141,16 +143,21 @@ class ApiHubSession(
         try {
             val me = api.me()
             val account = api.account()
-            return ShellInfo(
-                person = Person(name = me.person.name, superadmin = me.person.superadmin),
-                moduleTabs = moduleTabs(account.modules, language(), document.tabPins),
-                badges = Badges(services = servicesBadge(account.modules, owner = me.person.role == Role.Owner)),
-            )
+            return shellInfo(me, account, document.tabPins, language())
         } catch (e: HubError) {
             throw HubCallException(e.problem(), e)
         }
     }
 }
+
+/** The shell's part of [me] and [account] (fresh answers, or a snapshot's): the person, the module tabs, the badges. */
+fun shellInfo(me: Me, account: Account, tabPins: Boolean, language: String): ShellInfo = ShellInfo(
+    person = Person(name = me.person.name, superadmin = me.person.superadmin),
+    moduleTabs = moduleTabs(account.modules, language, tabPins),
+    badges = Badges(services = servicesBadge(account.modules, owner = me.person.role == Role.Owner)),
+    me = me,
+    account = account,
+)
 
 /**
  * The tab bar's module tabs (`ModuleTabItem.list` and `bar`): the modules that are switched on and declare a tab, in

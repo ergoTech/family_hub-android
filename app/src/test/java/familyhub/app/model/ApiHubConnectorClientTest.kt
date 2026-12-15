@@ -117,7 +117,7 @@ class ApiHubConnectorClientTest {
     @Test
     fun aProxyPageIsUnreachable() = runBlocking {
         hub.answer { html(502) }
-        assertEquals(Connection.Failed(HubProblem.Unreachable), connector().connect(saved))
+        assertNotAnswering(connector().connect(saved))
     }
 
     @Test

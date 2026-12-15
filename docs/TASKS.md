@@ -313,7 +313,8 @@
 
 ### T2.3 Кілька хабів і S1
 - **Бриф.**
-  - Активація й видалення хаба: `fh:ios/FamilyHub/Model/AppModel.swift:99-147`.
+  - Активація й видалення хаба: `fh:ios/FamilyHub/Model/AppModel.swift:99-147`. Видалення хаба стирає його знімки
+    (`AppModel.wipeSnapshots`, T2.2), як і вихід.
   - Після перемикання хаба відкривається крайня ліва вкладка.
   - Екран S1 «Хаб»: `fh:ios/FamilyHub/UI/Hubs/HubSettingsView.swift`.
 - **Критерії.** UI-тест `fakeSecondHub YES`:

@@ -15,6 +15,8 @@ import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.snapshot.HubSnapshot
+import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlin.time.Duration
@@ -84,7 +86,8 @@ class ActiveHub internal constructor(
         connection.probe = ::hubAnswers
         connection.onRecovery = {
             refreshEpoch += 1
-            // The tab bar and its badges are the shell's own reads: no screen of theirs listens to the epoch.
+            // The tab bar and its badges are the shell's own reads: no screen of theirs listens to the epoch. After a
+            // launch from the snapshot this is the read again that did not get through.
             model.launch { refresh() }
         }
     }
@@ -107,6 +110,40 @@ class ActiveHub internal constructor(
     /** The sign-in again that runs, shared the same way. */
     private var signInRun: Deferred<Boolean>? = null
 
+    // The snapshot (stale-while-revalidate)
+
+    /**
+     * The last good answers of this hub and person on this device: the tabs draw them at launch and the hub is read
+     * again quietly ([keep] stores what is read). Null while nobody is signed in here, without a store, and while the
+     * file on disk cannot be read ([snapshotDeferred]).
+     */
+    internal var snapshot: HubSnapshot? = null
+        private set
+
+    /**
+     * The tabs show the snapshot and the hub was not read again in this run: no call leaves before discovery's verdict
+     * and this device's session ([verify]), which every call waits for.
+     */
+    private var needsRevalidation = false
+
+    private var revalidating = false
+
+    /** The one read of discovery and the session that the calls of a launch from the snapshot wait for. */
+    private var verifying: Deferred<Verified>? = null
+
+    /** No longer the active hub (switched away from, replaced): nothing it reads is kept. */
+    internal var retired = false
+        private set
+
+    /** The snapshot on disk could not be read (the device is locked): nothing is written over it until it can be. */
+    private var snapshotDeferred = false
+
+    /** A write of the snapshot is queued: later changes ride on it. */
+    private var saveQueued = false
+
+    /** What the tabs show now: the snapshot keeps it once it can. */
+    private var shown: ShellInfo? = null
+
     /**
      * Discovery, then the first read of the person. Ends in [HubState.Ready], [HubState.SignedOut] or
      * [HubState.Problem].
@@ -114,6 +151,10 @@ class ActiveHub internal constructor(
      * @param quiet a retry of the problem screen: it stays until there is an answer.
      */
     suspend fun connect(quiet: Boolean = false) {
+        if (!quiet && state == HubState.Starting && startFromSnapshot()) {
+            revalidate()
+            return
+        }
         if (!quiet) state = HubState.Connecting
         val connection = try {
             model.env.connector.connect(saved)
@@ -125,13 +166,18 @@ class ActiveHub internal constructor(
             return
         }
         when (connection) {
-            is Connection.SignedOut -> state = HubState.SignedOut(expired = false)
+            is Connection.SignedOut -> {
+                // No session for this person: nothing of theirs stays on this device.
+                wipeSnapshot()
+                state = HubState.SignedOut(expired = false)
+            }
             is Connection.Failed -> state = HubState.Problem(connection.problem)
             is Connection.SignedIn -> {
                 session = connection.session
                 try {
                     apply(connection.session.shell())
                     state = HubState.Ready
+                    beginSnapshot()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: HubCallException) {
@@ -143,10 +189,15 @@ class ActiveHub internal constructor(
         }
     }
 
-    /** This device's session here ended (it signed out before a link replaced its person): the sign-in (G5). */
+    /**
+     * This device's session here ended (it signed out before a link replaced its person): the sign-in (G5). The caller
+     * deletes the snapshot on disk ([AppModel.signOut]).
+     */
     fun signedOut() {
         epoch++
         session = null
+        snapshot = null
+        needsRevalidation = false
         state = HubState.SignedOut(expired = false)
     }
 
@@ -155,6 +206,7 @@ class ActiveHub internal constructor(
      * what the tabs show.
      */
     suspend fun refresh() {
+        if (needsRevalidation) return revalidate()
         val session = session ?: return
         if (state != HubState.Ready) return
         try {
@@ -179,6 +231,8 @@ class ActiveHub internal constructor(
     suspend fun sceneBecameActive(awayFor: Duration = Duration.ZERO) {
         connection.retryNow()
         refreshEpoch += 1
+        // The device is unlocked again: a snapshot file that could not be read may be readable now.
+        resumeSnapshot()
         if (awayFor < REVALIDATE_AFTER || state != HubState.Ready) return
         val origin = HubOrigin.parse(saved.origin) ?: return
         try {
@@ -208,11 +262,17 @@ class ActiveHub internal constructor(
             current.api ?: return
         }
         // A sign-in again or another hub may have replaced the session while discovery was read.
-        if (session === current) session = current.with(api, fresh)
+        if (session === current) {
+            session = current.with(api, fresh)
+            keep { it.withDocument(fresh) }
+        }
     }
 
-    /** The hub is the active one no longer (switched away from, removed, replaced): no more retries. */
+    /** The hub is the active one no longer (switched away from, removed, replaced): no more retries, nothing kept. */
     internal fun retire() {
+        retired = true
+        snapshot = null
+        needsRevalidation = false
         connection.stop()
     }
 
@@ -234,7 +294,9 @@ class ActiveHub internal constructor(
         // Only the superadmin has the Admin tab, so only they get its badge.
         badges = if (info.person.superadmin) info.badges else info.badges.copy(admin = 0)
         moduleTabs = info.moduleTabs
+        shown = info
         model.hubChanged(this)
+        keepShown()
     }
     // Calling the hub (for every screen)
 
@@ -259,6 +321,8 @@ class ActiveHub internal constructor(
         // An answer belongs to this hub and this session: one that lands after the session ended, or after another hub
         // became the active one, is dropped.
         val epoch = epoch
+        // Launched from the snapshot: no session traffic before discovery's verdict (the tabs draw meanwhile).
+        if (session == null && needsRevalidation) verify()
         val api = session?.api ?: throw ActionDroppedException()
         var steppedUp = false
         var signedInAgain = false
@@ -400,6 +464,8 @@ class ActiveHub internal constructor(
 
     /** The session here ended: forgotten on this device, and the hub's sign-in (O7) replaces the tabs. */
     private suspend fun endSession(expired: Boolean) {
+        // The snapshot first: should the app stop between the two, no file outlives the session.
+        wipeSnapshot()
         epoch++
         session = null
         person = null
@@ -407,6 +473,226 @@ class ActiveHub internal constructor(
         badges = Badges()
         model.env.forgetSession(saved)
         state = HubState.SignedOut(expired = expired)
+    }
+
+    // The snapshot (stale-while-revalidate, `ios/README.md`, "Snapshots")
+
+    /**
+     * The launch with a snapshot and a session on this device: the tabs at once, drawn from the snapshot, with no
+     * connecting screen and nothing sent yet. False (the usual connect) without a store, without a snapshot of this
+     * person (or one that cannot be read now), or without a session; a snapshot of a hub with no session here, or past
+     * the person's access term or the session's end by this device's clock, is deleted.
+     */
+    private suspend fun startFromSnapshot(): Boolean {
+        if (model.env.snapshots == null) return false
+        val personId = saved.personId ?: return false
+        val origin = HubOrigin.parse(saved.origin) ?: return false
+        val read = model.snapshots { it.read(origin, personId) }
+        val stored = (read as? SnapshotStore.Read.Found)?.snapshot ?: return false
+        val document = stored.document ?: return false
+        val me = stored.me?.takeIf { it.person.id == personId } ?: return false
+        val account = stored.account ?: return false
+        val local = model.env.localSession(saved)
+        if (local == null || stored.hasExpired(model.env.now(), local.expiresAt)) {
+            model.snapshots { it.deleteAll(origin) }
+            return false
+        }
+        if (state != HubState.Starting || retired) return false
+        snapshot = stored
+        needsRevalidation = true
+        apply(shellInfo(me, account, document.tabPins, model.env.language()))
+        state = HubState.Ready
+        return true
+    }
+
+    /**
+     * After a launch from the snapshot: discovery and the session again (security never trusts the snapshot: a verdict
+     * that blocks the hub blocks it, a session that is gone goes to sign-in), then the person and the account. No answer
+     * keeps the snapshot on screen with the banner, and the hub's next answer tries again; `access_ended` and
+     * `forbidden` show the problem screen and delete the snapshot.
+     */
+    private suspend fun revalidate() {
+        if (!needsRevalidation || revalidating || state != HubState.Ready) return
+        revalidating = true
+        try {
+            verify()
+            val session = session ?: return
+            val started = epoch
+            val info = session.shell()
+            if (!isCurrent(started)) return
+            connection.succeeded()
+            needsRevalidation = false
+            apply(info)
+        } catch (_: ActionDroppedException) {
+            // The hub is blocked, or the session is gone: [verify] showed it.
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HubCallException) {
+            refused(e.error)
+            if (e.problem == HubProblem.Unreachable) connection.failed(e.error ?: HubError.unreachable())
+        } catch (_: Exception) {
+            // No answer: [verify] raised the banner. Another error: the snapshot stays.
+        } finally {
+            revalidating = false
+        }
+    }
+
+    /** The hub refuses this person now (`access_ended`, `forbidden`): its problem screen, and nothing kept. */
+    private suspend fun refused(error: HubError?): Boolean {
+        if (error?.code != HubErrorCode.AccessEnded && error?.code != HubErrorCode.Forbidden) return false
+        wipeSnapshot()
+        needsRevalidation = false
+        state = HubState.Problem(HubProblem.Failed)
+        return true
+    }
+
+    /** How the read of discovery and the session after a launch from the snapshot ended, for every call that waited. */
+    private sealed interface Verified {
+        data object Done : Verified
+
+        /** The hub is blocked, refuses the person, or the session is gone: the action is dropped. */
+        data object Dropped : Verified
+
+        /** No answer, or another error: the caller's. */
+        class Failed(val error: Exception) : Verified
+    }
+
+    /**
+     * Discovery and this device's session once more while the tabs show the snapshot, shared by every caller (the
+     * launch's read again, every [call]). Throws the connectivity error (the banner says it), or [ActionDroppedException]
+     * when the hub is blocked now or the session is gone.
+     */
+    private suspend fun verify() {
+        if (session != null) return
+        val run = verifying ?: model.async { runVerify() }.also { run ->
+            verifying = run
+            run.invokeOnCompletion { if (verifying === run) verifying = null }
+        }
+        when (val outcome = run.await()) {
+            Verified.Done -> Unit
+            Verified.Dropped -> throw ActionDroppedException()
+            is Verified.Failed -> throw outcome.error
+        }
+    }
+
+    private suspend fun runVerify(): Verified {
+        val started = epoch
+        val reached = try {
+            model.env.connector.connect(saved)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Connection.Failed(HubProblem.Unreachable)
+        }
+        if (!isCurrent(started)) return Verified.Dropped
+        return when (reached) {
+            is Connection.SignedIn -> {
+                session = reached.session
+                keep { it.withDocument(reached.session.document ?: it.document) }
+                Verified.Done
+            }
+            Connection.SignedOut -> {
+                endSession(expired = true)
+                Verified.Dropped
+            }
+            is Connection.Failed -> when (reached.problem) {
+                HubProblem.Blocked -> {
+                    needsRevalidation = false
+                    state = HubState.Problem(HubProblem.Blocked)
+                    Verified.Dropped
+                }
+                HubProblem.Unreachable -> {
+                    val error = reached.error ?: HubError.unreachable()
+                    if (state == HubState.Ready) connection.failed(error)
+                    Verified.Failed(error)
+                }
+                HubProblem.Failed ->
+                    if (refused(reached.error)) {
+                        Verified.Dropped
+                    } else {
+                        Verified.Failed(reached.error ?: HubCallException(HubProblem.Failed))
+                    }
+            }
+        }
+    }
+
+    /**
+     * The tabs show for this person: a snapshot of them starts (or goes on). When a snapshot of this person is on disk
+     * but can't be read now (the device is locked), nothing is written over it: the snapshot waits until the app is
+     * back in front ([resumeSnapshot]).
+     */
+    private suspend fun beginSnapshot() {
+        if (model.env.snapshots == null || retired) return
+        val personId = saved.personId ?: return
+        val origin = HubOrigin.parse(saved.origin) ?: return
+        if (snapshot?.personId == personId) return keepShown()
+        snapshot = null
+        when (val read = model.snapshots { it.read(origin, personId) }) {
+            is SnapshotStore.Read.Found -> snapshot = read.snapshot
+            SnapshotStore.Read.Unavailable -> {
+                snapshotDeferred = true
+                return
+            }
+            SnapshotStore.Read.None, null -> snapshot = HubSnapshot(origin, personId)
+        }
+        keepShown()
+    }
+
+    /** The app is in front again: a snapshot that could not be read is read and goes on (a fresh one when it is gone). */
+    internal suspend fun resumeSnapshot() {
+        if (!snapshotDeferred || state != HubState.Ready || retired) return
+        val personId = saved.personId ?: return
+        val origin = HubOrigin.parse(saved.origin) ?: return
+        when (val read = model.snapshots { it.read(origin, personId) }) {
+            is SnapshotStore.Read.Found -> snapshot = read.snapshot
+            SnapshotStore.Read.Unavailable -> return
+            SnapshotStore.Read.None, null -> snapshot = HubSnapshot(origin, personId)
+        }
+        snapshotDeferred = false
+        keepShown()
+    }
+
+    /** Keeps what the tabs show, with the document of this run's discovery. */
+    private fun keepShown() {
+        val info = shown
+        keep { s ->
+            var next = s.withDocument(session?.document ?: s.document)
+            info?.me?.let { next = next.withMe(it) }
+            info?.account?.let { next = next.withAccount(it) }
+            next
+        }
+    }
+
+    /**
+     * Keeps a fresh answer in the snapshot, written soon. Nothing while the tabs don't show (an answer that arrives
+     * after signing out is dropped), nor once the instance is retired.
+     */
+    internal fun keep(change: (HubSnapshot) -> HubSnapshot) {
+        if (state != HubState.Ready || retired || model.active !== this) return
+        val current = snapshot ?: return
+        val next = change(current)
+        if (next == current) return
+        snapshot = next
+        if (saveQueued || model.env.snapshots == null) return
+        saveQueued = true
+        model.queueSnapshot {
+            saveQueued = false
+            val latest = snapshot
+            if (!retired && model.active === this && latest != null) model.snapshotsNow { it.write(latest) }
+        }
+    }
+
+    /**
+     * Deletes every snapshot of this hub on this device (the session gone, another person, signing out), after any
+     * write already on its way; an answer whose call began before is dropped.
+     */
+    internal suspend fun wipeSnapshot() {
+        snapshot = null
+        snapshotDeferred = false
+        needsRevalidation = false
+        epoch++
+        val origin = HubOrigin.parse(saved.origin) ?: return
+        model.snapshots { it.deleteAll(origin) }
     }
 
     companion object {

@@ -8,11 +8,15 @@ import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.PasskeyException
 import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.auth.UserVerifier
+import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import java.security.Signature
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Fake hubs in memory, for the debug launch, previews and tests (`fh:ios/FamilyHub/Model/FakeEnvironment.swift`). A
@@ -42,8 +46,16 @@ class FakeAppEnvironment(
      * resource and its arguments: the fake prompt shows no title.
      */
     private val words: (Int, List<Any>) -> String = { id, args -> "#$id$args" },
+    /** The snapshots of the fake device; none by default, so a launch connects first. */
+    override val snapshots: SnapshotStore? = null,
+    /** Where their work runs; tests run it where it is called. */
+    override val snapshotContext: CoroutineContext = Dispatchers.IO,
+    /** The hubs' clients: the fake hub itself, unless the debug launch wraps it. */
+    private val client: (FakeHub) -> HubApi = { it },
 ) : AppEnvironment {
     constructor(vararg hubs: FakeHub) : this(hubs.toList())
+
+    private val languageTag = language
 
     override fun knownHubs(): List<HubOrigin> =
         (known + AppAuthenticator.allKeys(keys).map { it.origin }).distinct()
@@ -58,9 +70,9 @@ class FakeAppEnvironment(
     /** The fake device's network: online until a test or `fakeBreak offline` says otherwise. */
     override val network: NetworkMonitor = NetworkMonitor()
 
-    override val access: HubAccess = DirectHubAccess { origin -> hub(origin) }
+    override val access: HubAccess = DirectHubAccess { origin -> hub(origin)?.let(client) }
 
-    override val connector: HubConnector = ApiHubConnector(access = access, language = language)
+    override val connector: HubConnector = ApiHubConnector(access = access, language = languageTag)
 
     override fun authenticator(relyingParty: RelyingParty): AppAuthenticator =
         AppAuthenticator(relyingParty, keys, verifier)
@@ -77,6 +89,8 @@ class FakeAppEnvironment(
     }
 
     override fun text(id: Int, vararg args: Any): String = words(id, args.toList())
+
+    override fun language(): String = languageTag()
 
     private fun hub(origin: HubOrigin): FakeHub? = hub(origin.string)
 

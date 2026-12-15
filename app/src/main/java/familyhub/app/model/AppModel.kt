@@ -10,17 +10,21 @@ import familyhub.app.R
 import familyhub.hubkit.auth.AppKey
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.links.HubAddress
 import familyhub.hubkit.links.HubLink
 import familyhub.hubkit.links.LinkInput
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration
@@ -68,6 +72,36 @@ sealed interface AppTab {
     data class Module(val id: String) : AppTab {
         override val key = "module:$id"
     }
+
+    companion object {
+        private const val MODULE = "module:"
+
+        /** The tab a [key] names; null for none. */
+        fun of(key: String): AppTab? = when {
+            key == Services.key -> Services
+            key == Family.key -> Family
+            key == Admin.key -> Admin
+            key.startsWith(MODULE) && key.length > MODULE.length -> Module(key.removePrefix(MODULE))
+            else -> null
+        }
+    }
+}
+
+/** What the app keeps across the death of its process ([AppModel.savedUi]): nothing secret. */
+data class SavedUi(
+    /** The selected tab's [AppTab.key], while the app has a hub. */
+    val tab: String? = null,
+    /** O1's steps, while it has none. */
+    val steps: List<SavedStep> = emptyList(),
+)
+
+/** A step of O1 that is kept: never a link's. */
+sealed interface SavedStep {
+    /** O1a: the field's text, and whether a `familyhub://open` link prefilled it. */
+    data class Address(val text: String, val linked: Boolean = false) : SavedStep
+
+    /** O7, for a hub's origin. */
+    data class SignIn(val origin: String) : SavedStep
 }
 
 /**
@@ -82,6 +116,8 @@ class AppModel(
     internal val scope: CoroutineScope,
     /** Milliseconds since boot, sleep included (`SystemClock.elapsedRealtime`); tests pass their own. */
     private val elapsed: () -> Long = SystemClock::elapsedRealtime,
+    /** What the app kept of its screens when the system ended its process ([savedUi]); null on a fresh start. */
+    restored: SavedUi? = null,
 ) {
     /** The hub in use; null while the app has none. */
     var active: ActiveHub? by mutableStateOf(null)
@@ -272,7 +308,11 @@ class AppModel(
      */
     internal suspend fun remember(origin: HubOrigin, signedIn: SignedIn) {
         val old = savedHub(origin)
-        if (old != null && old.personId != null && old.personId != signedIn.person.id) env.forgetSession(old)
+        if (old != null && old.personId != null && old.personId != signedIn.person.id) {
+            // Nothing of the former person's stays: their snapshot first, then their session.
+            wipeSnapshots(origin)
+            env.forgetSession(old)
+        }
         env.saveHub(origin, signedIn)
     }
 
@@ -323,8 +363,14 @@ class AppModel(
             // As Swift's `try?`: the session is forgotten here all the same.
         } finally {
             // The hub already shows its sign-in: a flow left half-way still forgets the session, or the next launch
-            // would sign straight back in.
-            withContext(NonCancellable) { env.forgetSession(hub) }
+            // would sign straight back in. The snapshot first: no file outlives the session.
+            withContext(NonCancellable) {
+                try {
+                    origin?.let { wipeSnapshots(it) }
+                } finally {
+                    env.forgetSession(hub)
+                }
+            }
         }
     }
 
@@ -486,7 +532,133 @@ class AppModel(
         start()
     }
 
+    // The snapshot store's work
+
+    /** The last of the snapshot store's work, which the next one waits for. */
+    private var snapshotWork: Job? = null
+
+    /**
+     * Runs [work] after the snapshot work already asked for, in the app's scope: the store's reads, writes and deletes
+     * of every hub happen in the order they were asked, so a write never lands after a later delete.
+     */
+    internal fun <T> queueSnapshot(work: suspend () -> T): Deferred<T> {
+        val previous = snapshotWork
+        return scope.async {
+            previous?.join()
+            work()
+        }.also { snapshotWork = it }
+    }
+
+    /**
+     * [block] on the store, queued after the work already asked for, off the main thread. Null without a store, or
+     * when the store failed.
+     */
+    internal suspend fun <T : Any> snapshots(block: (SnapshotStore) -> T): T? {
+        if (env.snapshots == null) return null
+        val previous = snapshotWork
+        val queued = queueSnapshot { snapshotsNow(block) }
+        return try {
+            queued.await()
+        } catch (e: CancellationException) {
+            // The app's scope has ended while the caller goes on (a sign-out's cleanup under NonCancellable): the
+            // queue runs nothing more, so the work runs here, once the work already running is done.
+            if (scope.isActive || !currentCoroutineContext().isActive) throw e
+            previous?.join()
+            snapshotsNow(block)
+        }
+    }
+
+    /** [block] on the store now, off the main thread: inside work [queueSnapshot] runs. Null when it failed. */
+    internal suspend fun <T : Any> snapshotsNow(block: (SnapshotStore) -> T): T? {
+        val store = env.snapshots ?: return null
+        return withContext(env.snapshotContext) {
+            try {
+                block(store)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    /** Waits until the snapshot work asked for so far is done. */
+    suspend fun snapshotSettled() {
+        while (true) {
+            val last = snapshotWork ?: return
+            last.join()
+            if (snapshotWork === last) return
+        }
+    }
+
+    /**
+     * Deletes every snapshot of the hub at [origin] on this device (signing out, another person), after the work on its
+     * way. The active hub there drops what it holds, and any answer still on its way.
+     */
+    internal suspend fun wipeSnapshots(origin: HubOrigin) {
+        val hub = active?.takeIf { it.saved.origin == origin.string }
+        if (hub != null) hub.wipeSnapshot() else snapshots { it.deleteAll(origin) }
+    }
+
+    // The state kept across the death of the process
+
+    /**
+     * What the app keeps of its screens when the system ends its process in the background: the selected tab, and
+     * the steps of O1 that hold nothing secret (O1a and its text, O7 and its hub). A link's step (O3–O6) is never kept:
+     * its token stays in memory only.
+     */
+    fun savedUi(): SavedUi {
+        if (active != null) return SavedUi(tab = selected.key)
+        val steps = rootOnboarding.path.mapNotNull { step ->
+            when (step) {
+                is OnboardingStep.Address -> SavedStep.Address(
+                    text = step.flow.text.takeIf(::holdsNoToken).orEmpty(),
+                    linked = step.flow.asksToConfirmLink,
+                )
+                is OnboardingStep.SignIn -> SavedStep.SignIn(step.origin.string)
+                else -> null
+            }
+        }
+        return SavedUi(steps = steps)
+    }
+
+    private fun restore(ui: SavedUi) {
+        if (active != null) {
+            ui.tab?.let(AppTab::of)?.let {
+                selected = it
+                landsOnLeftmost = false
+            }
+            return
+        }
+        for (step in ui.steps) {
+            when (step) {
+                is SavedStep.Address -> rootOnboarding.enterAddress(step.text, linked = step.linked)
+                is SavedStep.SignIn -> HubOrigin.parse(step.origin)?.let(rootOnboarding::signIn)
+            }
+        }
+    }
+
+    // Last, once every field of the model is set.
+    init {
+        // At each start the snapshots of no saved hub and person, and of another schema version, go: before the
+        // active hub reads its own.
+        if (env.snapshots != null) {
+            val kept = env.savedHubs().mapNotNull { hub ->
+                HubOrigin.parse(hub.origin)?.let { origin -> hub.personId?.let { origin to it } }
+            }
+            queueSnapshot { snapshotsNow { it.sweep(kept) } }
+        }
+        restored?.let(::restore)
+    }
+
     companion object {
+        /**
+         * Whether O1a's [text] may be kept: never a link, whose token is in its fragment (`/join#t=…`, `/setup#…`),
+         * even when typed or pasted there.
+         */
+        internal fun holdsNoToken(text: String): Boolean = '#' !in text &&
+            HubAddress.read(text, APP_SCHEME) !is HubAddress.Outcome.Link && LinkInput.setupUrl(text) == null
+
         /** A text longer than this is not a link (a hub link is a few hundred bytes): not parsed at all. */
         const val MAX_LINK_LENGTH = 4096
 
