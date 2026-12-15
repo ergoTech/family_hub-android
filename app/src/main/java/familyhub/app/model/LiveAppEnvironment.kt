@@ -51,8 +51,8 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
     override val snapshots: SnapshotStore = KeystoreSnapshotStore.of(this.context)
 
     /**
-     * Read once, when the app model starts: iOS reads `UserDefaults` there too. DataStore reads on its own thread; this
-     * one waits for that first small read.
+     * Read when the app model starts and after each change it makes: iOS reads `UserDefaults` there too. DataStore reads
+     * on its own thread and keeps the value in memory after that; this one waits for the first small read.
      */
     override fun savedHubs(): List<SavedHub> = runBlocking { hubs.all() }.map { it.forShell() }
 
@@ -122,6 +122,14 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
             lastUsedAt = Instant.now(),
         ),
     )
+
+    override suspend fun touchHub(hub: SavedHub) {
+        HubOrigin.parse(hub.origin)?.let { hubs.touch(it) }
+    }
+
+    override suspend fun removeHub(hub: SavedHub) {
+        HubOrigin.parse(hub.origin)?.let { hubs.remove(it) }
+    }
 
     /** A session the store cannot read now is no session, as on iOS (`try?`). */
     override suspend fun hasSession(hub: SavedHub): Boolean {

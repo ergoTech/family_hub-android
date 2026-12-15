@@ -8,6 +8,7 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.SignedIn
 
 /**
@@ -23,7 +24,9 @@ class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<H
 
     override fun knownHubs(): List<HubOrigin> = known
 
-    override fun savedHubs(): List<SavedHub> = hubs.map { it.saved }
+    private var records: List<SavedHub> = hubs.map { it.saved }
+
+    override fun savedHubs(): List<SavedHub> = records
 
     override val network: NetworkMonitor = NetworkMonitor()
 
@@ -46,6 +49,14 @@ class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<H
         AppAuthenticator(relyingParty, InMemoryAppKeyStore(), verifier = FakeUserVerifier())
 
     override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = Unit
+
+    override suspend fun touchHub(hub: SavedHub) {
+        records = records.sortedByDescending { it.origin == hub.origin }
+    }
+
+    override suspend fun removeHub(hub: SavedHub) {
+        records = records.filter { it.origin != hub.origin }
+    }
 
     override suspend fun hasSession(hub: SavedHub): Boolean =
         hubs.firstOrNull { it.saved.origin == hub.origin }?.signedIn == true
@@ -75,7 +86,7 @@ class ScriptedHub(
     val saved = SavedHub(origin = origin, name = name)
 
     internal val session = object : HubSession {
-        override suspend fun shell(): ShellInfo {
+        override suspend fun shell(me: Me?): ShellInfo {
             problem?.let { throw HubCallException(it) }
             return ShellInfo(person, moduleTabs, badges)
         }

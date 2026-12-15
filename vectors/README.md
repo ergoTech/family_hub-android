@@ -1,9 +1,9 @@
 # Test vectors
 
 `:vectors` holds tests only: they read the copies here and compare them with what the Kotlin code in `:hubkit` gives.
-Every copied file is pinned by its SHA-256 in `src/test/kotlin/familyhub/vectors/sealed/VectorCopiesTest.kt`, so a
-changed copy fails `./gradlew check`. Copy a file again only from the reference tag below, and update its hash in both
-places.
+Every copied file is pinned by its SHA-256, in `src/test/kotlin/familyhub/vectors/sealed/VectorCopiesTest.kt` or in
+`SOURCES.md` (each section says which), so a changed copy fails `./gradlew check`. Copy a file again only from the
+reference tag below, and update its hash everywhere it is written.
 
 ## Sealed fields (`sealed/`)
 
@@ -29,11 +29,29 @@ repository's root:
     -PkotlinVectorOut=vectors/sealed/kotlin-vector.json
 ```
 
+## Confirmations (`confirm/`)
+
+`confirm-vector.json` is a copy of `docs/snippets/confirm-vector.json` of
+[devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.11.0` (`bc9d1e6`), pinned by its SHA-256 in
+`SOURCES.md`. Its keys are throwaway ones from fixed seeds, public in family-hub, and must never sign or seal anything
+real. `ConfirmVectorTest` checks everything in it that needs no HPKE.
+
+`kotlin-vector.json` is ours, not a copy, in the format of family-hub's `pkg/contract/confirm/testdata/swift-vector.json`.
+Go's `TestSwiftVector` checks it in place of that file (CI job `reference`). `:hubkit` has no HPKE yet (task T8.2), so
+its bundle and its envelope are the ones of `confirm-vector.json`, sealed by Go; that Go opens them says nothing about
+our code. Ours are the proof of the device keys, the signature of the forged bundle, the request hashes and the signed
+decisions. It is not pinned: every regeneration gives other signatures. To make it again, from the repository's root:
+
+```sh
+./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector' \
+    -PkotlinVectorOut=vectors/confirm/kotlin-vector.json
+```
+
 ## App authenticator (`app-authenticator.json`)
 
 Source: [devXpro/mcp-gatekeeper](https://github.com/devXpro/mcp-gatekeeper), tag `v0.9.0` (`7bf8229`),
 `auth/testdata/app-authenticator.json`. Pinned by its SHA-256 in `SOURCES.md` (checked by `VectorSourcesTest`, which
-covers the `.json` files at the top of `vectors/`), not in `VectorCopiesTest.kt`. `AppAuthenticatorVectorTest` writes
+covers every row of it), not in `VectorCopiesTest.kt`. `AppAuthenticatorVectorTest` writes
 our own vector of the same format to `build/vectors-out/app-authenticator.json`; the CI job `reference` hands it to the
 gatekeeper's `TestAppAuthenticatorVector`.
 

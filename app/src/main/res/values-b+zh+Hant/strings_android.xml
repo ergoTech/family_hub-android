@@ -23,4 +23,7 @@
     <string name="android_scan_camera_ask_text">請允許使用相機以掃描 QR 碼。或者，如果有人傳了連結給你，直接輕點它即可。</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">允許使用相機</string>
+    <string name="android_hub_remove_this">移除此中樞</string>
+    <string name="android_hub_remove_failed_title">未確認在中樞上登出</string>
+    <string name="android_hub_remove_failed_text">中樞未確認登出，因此此裝置在那裡的工作階段可能會保持開啟直到過期。中樞仍已從此裝置移除。若要立即結束該工作階段，請在另一台裝置上開啟「登入位置」。</string>
 </resources>

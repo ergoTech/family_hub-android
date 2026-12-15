@@ -23,4 +23,7 @@
     <string name="android_scan_camera_ask_text">Consenti l’accesso alla fotocamera per scansionare il codice. Oppure tocca il link se qualcuno te l’ha inviato.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Consenti fotocamera</string>
+    <string name="android_hub_remove_this">Rimuovi questo hub</string>
+    <string name="android_hub_remove_failed_title">Disconnessione dall’hub non confermata</string>
+    <string name="android_hub_remove_failed_text">L’hub non ha confermato la disconnessione, quindi la sessione di questo dispositivo potrebbe restare aperta lì fino alla scadenza. L’hub è stato comunque rimosso da questo dispositivo. Per chiudere subito la sessione, apri “Dove hai effettuato l’accesso” su un altro dispositivo.</string>
 </resources>

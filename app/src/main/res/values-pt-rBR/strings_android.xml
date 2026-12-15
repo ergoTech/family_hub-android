@@ -23,4 +23,7 @@
     <string name="android_scan_camera_ask_text">Permita a câmera para escanear o código. Ou simplesmente toque no link se alguém o enviou para você.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Permitir câmera</string>
+    <string name="android_hub_remove_this">Remover este hub</string>
+    <string name="android_hub_remove_failed_title">Saída do hub não confirmada</string>
+    <string name="android_hub_remove_failed_text">O hub não confirmou a saída, então a sessão deste dispositivo pode continuar aberta lá até expirar. O hub foi removido deste dispositivo mesmo assim. Para encerrar a sessão agora, abra “Onde você está conectado” em outro dispositivo.</string>
 </resources>

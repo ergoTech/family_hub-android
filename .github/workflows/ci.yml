@@ -63,6 +63,20 @@ jobs:
           name: kotlin-vector
           path: vectors/build/kotlin-vector.json
           if-no-files-found: error
+      # The same for the confirmations: signed by this commit's code, for Go's TestSwiftVector of pkg/contract/confirm.
+      - name: Sign a fresh Kotlin confirmation vector
+        if: matrix.task == 'check'
+        run: >-
+          ./gradlew :vectors:test
+          --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector'
+          -PkotlinVectorOut=vectors/build/confirm-kotlin-vector.json
+      - name: Upload the fresh Kotlin confirmation vector
+        if: matrix.task == 'check'
+        uses: actions/upload-artifact@v7
+        with:
+          name: confirm-kotlin-vector
+          path: vectors/build/confirm-kotlin-vector.json
+          if-no-files-found: error
       - name: Upload screenshot diffs
         if: failure()
         uses: actions/upload-artifact@v7
@@ -73,7 +87,8 @@ jobs:
 
   # Reference clones used by later tasks to compare behavior with the iPhone app and server.
   reference:
-    # Waits for the vectors of the check leg: the fresh Kotlin sealed vector and the app-authenticator vector.
+    # Waits for the vectors of the check leg: the fresh Kotlin sealed and confirmation vectors and the
+    # app-authenticator vector.
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -111,6 +126,20 @@ jobs:
             echo "== $vector"
             cp "$vector" pkg/contract/sealed/testdata/swift-vector.json
             go test ./pkg/contract/sealed -run TestSwiftVector -count=1 -v
+          done
+      - uses: actions/download-artifact@v8
+        with:
+          name: confirm-kotlin-vector
+          path: ${{ runner.temp }}/confirm-kotlin-vector
+      # As above, for fh:pkg/contract/confirm/swift_test.go:41: the proof of the device keys, the request hashes and the
+      # signed decisions are this app's; the bundle and the envelope in the file are Go's own until the app has HPKE.
+      - name: Go verifies the Kotlin confirmation vectors (TestSwiftVector)
+        working-directory: ${{ runner.temp }}/family-hub
+        run: |
+          for vector in "$RUNNER_TEMP/confirm-kotlin-vector/confirm-kotlin-vector.json" "$GITHUB_WORKSPACE/vectors/confirm/kotlin-vector.json"; do
+            echo "== $vector"
+            cp "$vector" pkg/contract/confirm/testdata/swift-vector.json
+            go test ./pkg/contract/confirm -run TestSwiftVector -count=1 -v
           done
       - uses: actions/download-artifact@v8
         with:

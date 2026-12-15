@@ -23,4 +23,7 @@
     <string name="android_scan_camera_ask_text">Zezwól na dostęp do aparatu, aby zeskanować kod. Albo po prostu stuknij link, jeśli ktoś Ci go wysłał.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Zezwól na dostęp do aparatu</string>
+    <string name="android_hub_remove_this">Usuń ten hub</string>
+    <string name="android_hub_remove_failed_title">Nie potwierdzono wylogowania z huba</string>
+    <string name="android_hub_remove_failed_text">Hub nie potwierdził wylogowania, więc sesja tego urządzenia może pozostać tam otwarta, dopóki nie wygaśnie. Hub i tak został usunięty z tego urządzenia. Aby zakończyć sesję teraz, otwórz „Zalogowane urządzenia” na innym urządzeniu.</string>
 </resources>

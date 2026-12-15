@@ -23,4 +23,12 @@
     <string name="android_scan_camera_ask_text">Allow the camera to scan the code. Or just tap the link if someone sent it to you.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Allow camera</string>
+    <!-- The active hub's sign-in or problem screen, when no other hub is saved: removes it from this device (asks first).
+         Short. -->
+    <string name="android_hub_remove_this">Remove this hub</string>
+    <!-- Alert title after a hub was removed, when the hub did not confirm the sign-out (no answer in time, or a refusal). -->
+    <string name="android_hub_remove_failed_title">Not signed out on the hub</string>
+    <!-- Alert text under android_hub_remove_failed_title. “Where you're signed in” is the sessions screen's title
+         (sessions_list_title). -->
+    <string name="android_hub_remove_failed_text">The hub didn\'t confirm the sign-out, so this device\'s session may stay open there until it expires. The hub is removed from this device all the same. To end the session now, open “Where you\'re signed in” on another device.</string>
 </resources>

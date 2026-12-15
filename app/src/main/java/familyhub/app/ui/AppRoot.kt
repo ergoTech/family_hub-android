@@ -23,8 +23,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -37,10 +41,13 @@ import familyhub.app.model.AppDialog
 import familyhub.app.model.AppModel
 import familyhub.app.model.HubProblem
 import familyhub.app.model.HubState
+import familyhub.app.ui.hubs.RemoveHubDialog
 import familyhub.app.ui.onboarding.CameraXQrCamera
 import familyhub.app.ui.onboarding.HubAddressLine
 import familyhub.app.ui.onboarding.OnboardingStack
+import familyhub.app.ui.onboarding.OtherHubButton
 import familyhub.app.ui.onboarding.QrCamera
+import familyhub.app.ui.onboarding.RemoveHubButton
 import familyhub.app.ui.onboarding.SignInView
 import familyhub.app.ui.shell.Shell
 
@@ -106,16 +113,33 @@ private fun ModelDialog(model: AppModel, dialog: AppDialog) {
 /** The active hub by its state (`ActiveHubView`). */
 @Composable
 private fun ActiveHubView(model: AppModel, hub: ActiveHub) {
+    // The tabs, and S1 with them, do not show: the way to the other saved hubs, when there are any; else the way to
+    // remove this one, which leads to O1 (Android only: iOS leaves the person there).
+    val alone = model.otherHubs(hub.saved.origin).isEmpty()
+    val otherHub: (() -> Unit)? = if (alone) null else ({ model.chooseOtherHub() })
+    var removing by rememberSaveable(hub.saved.origin) { mutableStateOf(false) }
+    val removeHub: (() -> Unit)? = if (alone) ({ removing = true }) else null
+    if (removing) {
+        RemoveHubDialog(
+            origin = hub.saved.origin,
+            remove = {
+                removing = false
+                model.remove(hub.saved)
+            },
+            cancel = { removing = false },
+        )
+    }
     when (val state = hub.state) {
         // A moment before the first read: the background only, no spinner.
         HubState.Starting -> Box(Modifier.fillMaxSize())
         HubState.Connecting -> Connecting(hub.saved.origin)
-        is HubState.Problem -> Problem(state.problem, hub.saved.origin, retry = { model.retry() })
+        is HubState.Problem ->
+            Problem(state.problem, hub.saved.origin, retry = { model.retry() }, otherHub = otherHub, removeHub = removeHub)
         // G5: the hub's sign-in (O7).
         is HubState.SignedOut -> Box(Modifier.fillMaxSize()) {
             val flow = remember(hub) { model.signInFlow(hub) }
             LaunchedEffect(flow) { flow.start() }
-            SignInView(flow)
+            SignInView(flow, otherHub, removeHub)
             // The session ended and signing in again did not happen (iOS's toast `session.expired`).
             if (state.expired) Expired(Modifier.align(Alignment.TopCenter))
         }
@@ -146,7 +170,13 @@ private fun Connecting(origin: String) {
  * (`HubProblemView`).
  */
 @Composable
-private fun Problem(problem: HubProblem, origin: String, retry: () -> Unit) {
+private fun Problem(
+    problem: HubProblem,
+    origin: String,
+    retry: () -> Unit,
+    otherHub: (() -> Unit)?,
+    removeHub: (() -> Unit)?,
+) {
     // Scrolls: in landscape on a small phone the button would fall off the screen.
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -165,6 +195,8 @@ private fun Problem(problem: HubProblem, origin: String, retry: () -> Unit) {
         }
         HubAddressLine(origin)
         Button(onClick = retry) { Text(stringResource(R.string.offline_retry)) }
+        if (otherHub != null) OtherHubButton(otherHub)
+        if (removeHub != null) RemoveHubButton(removeHub)
     }
 }
 

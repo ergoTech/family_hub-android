@@ -229,7 +229,7 @@
 ### T1.6 Сховище сесій і збережених хабів
 - **Бриф.**
   - `StoredSession` (origin, person, session id, token, expires) зберігай файлом у `noBackupFilesDir`, зашифрованим
-    AES-256-GCM-ключем Keystore з `setUnlockedDeviceRequired(true)`.
+    AES-256-GCM-ключем Keystore з `setUnlockedDeviceRequired(true)` (крім Android 12–14, див. PLAN, 6.5).
   - `SavedHubs` зберігай у DataStore (`fh:ios/HubKit/Sources/HubKit/Client/SessionStore.swift:6-30`, `SavedHubs.swift:5-43`).
 - **Критерії.**
   - Перенесено тести `fh:ios/HubKit/Tests/HubKitTests/Client/SessionStoreTests.swift`.
@@ -306,6 +306,9 @@
   - Файли шифруємо AES-GCM-ключем Keystore у `noBackupFilesDir`.
   - Запуск зі знімка й сесії одразу дає стан `ready`, але **жоден виклик не йде до вердикту discovery**.
   - Знімок стираємо, коли людина виходить, змінюється чи прибирає хаб.
+- **Рішення користувача (15.12.2026).**
+  - HMAC-ключ для імен файлів знімка лежить у Keystore, а не у файлі із сіллю (PLAN, 6.5).
+  - Якщо хаб відкинув сесію на запуску зі знімка, людина одразу потрапляє на O7, без проміжної пропозиції увійти знову.
 - **Критерії.**
   - Перенесено кейси `SnapshotStoreTests` і `SnapshotHardeningTests`.
   - Перенесено кейси `fh:ios/FamilyHubTests/Snapshot/*`, тобто `SnapshotLaunchTests` і `SnapshotReviewTests`.
@@ -688,6 +691,8 @@
 - **Критерії.**
   - Бандл, конверт і відмови з `confirm-vector.json` зелені.
   - Go відкриває наш конверт (зворотна перевірка в CI).
+  - У `vectors/confirm/kotlin-vector.json` конверт запечатує наш Kotlin. Після T8.1 там лежить конверт, який
+    запечатав Go (копія з `confirm-vector.json`).
 - **Залежності:** T8.1. **Етап:** E8. **Оцінка:** 10 год.
 
 ### T8.3 Ключі пристрою в Keystore
@@ -731,6 +736,8 @@
 - **Критерії.**
   - Перенесено кейси `DeviceFormModelTests` і `FormSealPinsTests`.
   - Ручна перевірка: форма Vault на хабі з виправленням B2.
+  - У `vectors/confirm/kotlin-vector.json` бандл (і `forged`) запечатує наш Kotlin. Після T8.1 там бандл, який
+    запечатав Go (копія з `confirm-vector.json`).
 - **Залежності:** T8.4. **Етап:** E8. **Оцінка:** 6 год.
 
 ---
