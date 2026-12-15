@@ -6,7 +6,8 @@ Usage: tools/xcstrings2android.py <family-hub checkout> [--out app/src/main/res]
 The checkout must sit on a release tag with clean catalogues; the tag goes into
 the header of every generated file. All `ios/FamilyHub/Resources/*.xcstrings`
 tables except `Watch` and `InfoPlist` merge into one `values*/strings.xml` per
-language. Anything that cannot be carried over exactly (an unknown variation or
+language of `FOLDERS`; a catalogue language that is not in `FOLDERS` is skipped
+without a check. Anything that cannot be carried over exactly (an unknown variation or
 format specifier, a key that means different things in two tables, a missing
 translation) stops the run instead of being guessed. Standard library only.
 
@@ -38,7 +39,6 @@ SOURCE = "en"
 # Catalogue language -> Android resource folder.
 FOLDERS = {
     "en": "values",
-    "ru": "values-ru",
     "uk": "values-uk",
     "de": "values-de",
     "pl": "values-pl",

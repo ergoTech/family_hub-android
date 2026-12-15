@@ -232,8 +232,8 @@ untracked-файлів — дописав код після ревью, апру
 
 - **Не вигадуй lint-правила.** detekt/ktlint немає, доки їх не додано в репо; до того —
   стандартний Kotlin style і те, що реально перевіряє Gradle.
-- Рядки для людини — в ресурсах (`strings.xml`), не хардкодом; набір локалей — як у
-  `.xcstrings` еталона.
+- Рядки для людини — в ресурсах (`strings.xml`), не хардкодом; набір мов — теки, які пише
+  генератор (`FOLDERS` у `tools/xcstrings2android.py`); інших не додавати.
 - Апгрейди AGP/Kotlin/SDK — лише коли користувач прямо попросить.
 - На машині є `android` CLI (`/opt/homebrew/bin/android`): `android emulator list|start|stop`,
   `android run --apks=<apk>`, `android screen capture --output=ui.png`, `android layout

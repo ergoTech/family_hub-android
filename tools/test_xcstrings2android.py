@@ -6,7 +6,9 @@ Run: python3 tools/test_xcstrings2android.py (standard library only; CI runs it)
 
 import importlib.util
 import json
+import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -147,6 +149,54 @@ class WordingFileTest(unittest.TestCase):
             for language, text in entry["android"].items():
                 generator.android_value(text, f"{name} [{language}]")
                 self.assertNotIn("\\u", text, f"{name} [{language}]: a typed escape, not the character")
+
+
+class LoadTest(unittest.TestCase):
+    """`load` reads the languages of FOLDERS and skips every other language of a catalogue, unchecked."""
+
+    def write_catalogue(self, directory, extra):
+        localizations = {
+            language: {"stringUnit": {"state": "translated", "value": f"Hello ({language})"}} for language in LANGUAGES
+        }
+        localizations["en"]["stringUnit"]["state"] = "new"
+        localizations.update(extra)
+        catalogue = {"strings": {"hello": {"localizations": localizations}}, "version": "1.0"}
+        (directory / "Localizable.xcstrings").write_text(json.dumps(catalogue), encoding="utf-8")
+
+    def test_a_language_outside_folders_is_skipped(self):
+        # Untranslated, plural-less and missing in the other languages: any check of it would stop the run.
+        extra = {"xx": {"stringUnit": {"state": "new", "value": ""}}, "yy": {"variations": {"device": {}}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write_catalogue(Path(tmp), extra)
+            entries = generator.load(Path(tmp))
+        _, values = entries["hello"]
+        self.assertEqual(LANGUAGES, list(values))
+        self.assertNotIn("xx", values)
+        self.assertNotIn("yy", values)
+
+    def test_a_language_of_folders_is_still_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.write_catalogue(Path(tmp), {})
+            catalogue = json.loads((Path(tmp) / "Localizable.xcstrings").read_text(encoding="utf-8"))
+            del catalogue["strings"]["hello"]["localizations"]["de"]
+            (Path(tmp) / "Localizable.xcstrings").write_text(json.dumps(catalogue), encoding="utf-8")
+            with self.assertRaises(generator.Unsupported) as raised:
+                generator.load(Path(tmp))
+        self.assertIn("hello [de]: missing", str(raised.exception))
+
+
+class ResourceFoldersTest(unittest.TestCase):
+    """The app has the languages of FOLDERS and no others: a `values*` folder with strings is one of them."""
+
+    def test_every_folder_with_strings_is_a_generated_one(self):
+        res = HERE.parent / "app/src/main/res"
+        found = set()
+        for folder in res.glob("values*"):
+            for file in folder.glob("*.xml"):
+                root = ET.parse(file).getroot()
+                if any(element.tag in ("string", "plurals") for element in root):
+                    found.add(folder.name)
+        self.assertEqual(set(generator.FOLDERS.values()), found)
 
 
 if __name__ == "__main__":

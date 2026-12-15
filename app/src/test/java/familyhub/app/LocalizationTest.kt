@@ -8,7 +8,7 @@ import org.junit.Test
 import org.w3c.dom.Element
 
 /**
- * The 14 languages of the app: every translatable string exists in every language, keeps the placeholders of the
+ * The 13 languages of the app: every translatable string exists in every language, keeps the placeholders of the
  * English text and, if it is a plural, has the plural categories of its language. The counterpart of the iPhone app's
  * `LocalizationTests`, run over `res/values*`.
  */
@@ -22,7 +22,7 @@ class LocalizationTest {
         val slavic = setOf("one", "few", "many", "other")
         val romance = setOf("one", "many", "other")
         for (folder in listOf("values", "values-de", "values-nl", "values-tr")) put(folder, oneOther)
-        for (folder in listOf("values-ru", "values-uk", "values-pl")) put(folder, slavic)
+        for (folder in listOf("values-uk", "values-pl")) put(folder, slavic)
         for (folder in listOf("values-es", "values-fr", "values-it", "values-pt-rBR")) put(folder, romance)
         put("values-ar", setOf("zero", "one", "two", "few", "many", "other"))
         for (folder in listOf("values-b+zh+Hans", "values-b+zh+Hant")) put(folder, setOf("other"))
@@ -108,7 +108,7 @@ class LocalizationTest {
     }
 
     @Test
-    fun theResourceFoldersAreThoseOfTheFourteenLanguages() {
+    fun theResourceFoldersAreThoseOfTheThirteenLanguages() {
         val translated = resources.listFiles { folder -> folder.name.startsWith("values") }.orEmpty()
             .filter { read(it.name).isNotEmpty() }
             .map { it.name }
@@ -136,7 +136,7 @@ class LocalizationTest {
             <plurals name="days"><item quantity="one">%d day</item><item quantity="other">%d days</item></plurals>
             """,
         )
-        val russian = texts(
+        val ukrainian = texts(
             """
             <string name="joined">%s joined</string>
             <string name="extra">Extra</string>
@@ -147,15 +147,15 @@ class LocalizationTest {
         )
         assertEquals(
             listOf(
-                "values-ru: gone is missing",
-                "values-ru: extra is not in values",
-                "values-ru: joined  has [%s], expected [%1${'$'}s, %2${'$'}s]",
-                "values-ru: swapped  has [%1${'$'}d, %2${'$'}s], expected [%1${'$'}s, %2${'$'}d]",
-                "values-ru: ratio  has [%.1f], expected []",
-                "values-ru: days has [one, other], expected [one, few, many, other]",
-                "values-ru: days other has [%d, %s], expected [%d]",
+                "values-uk: gone is missing",
+                "values-uk: extra is not in values",
+                "values-uk: joined  has [%s], expected [%1${'$'}s, %2${'$'}s]",
+                "values-uk: swapped  has [%1${'$'}d, %2${'$'}s], expected [%1${'$'}s, %2${'$'}d]",
+                "values-uk: ratio  has [%.1f], expected []",
+                "values-uk: days has [one, other], expected [one, few, many, other]",
+                "values-uk: days other has [%d, %s], expected [%d]",
             ),
-            problems(english, "values-ru", russian),
+            problems(english, "values-uk", ukrainian),
         )
     }
 }

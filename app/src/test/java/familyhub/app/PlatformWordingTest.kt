@@ -57,7 +57,6 @@ class PlatformWordingTest {
      */
     private val applePasskey = mapOf(
         "values-uk" to Regex("""ключ\p{L}*\s+допуску""", RegexOption.IGNORE_CASE),
-        "values-ru" to Regex("""ключ\p{L}*\s+входа""", RegexOption.IGNORE_CASE),
         "values-nl" to Regex("""passkeys?""", RegexOption.IGNORE_CASE),
         "values-pt-rBR" to Regex("""chaves?\p{Pd}senha""", RegexOption.IGNORE_CASE),
         "values-b+zh+Hant" to Regex("通行密鑰"),
@@ -70,7 +69,6 @@ class PlatformWordingTest {
     private val websitePasskeys = mapOf(
         "values" to "Passkeys",
         "values-uk" to "Ключі допуску",
-        "values-ru" to "Ключи входа",
         "values-nl" to "Passkeys",
         "values-pl" to "Klucze",
         "values-pt-rBR" to """Chaves\p{Pd}senha""",
@@ -171,7 +169,6 @@ class PlatformWordingTest {
         // Caught: every case and capital, and a page name inside the app.
         assertEquals(listOf("ключем допуску"), applePasskeyWords("values-uk", "Увійдіть ключем допуску."))
         assertEquals(listOf("Ключі допуску"), applePasskeyWords("values-uk", "де ви ввійшли: Ключі допуску → Підключити"))
-        assertEquals(listOf("ключом входа"), applePasskeyWords("values-ru", "Войдите ключом входа."))
         assertEquals(listOf("Passkeys"), applePasskeyWords("values-nl", "op de pagina ‘Passkeys’."))
         assertEquals(listOf("Chaves‑senha"), applePasskeyWords("values-pt-rBR", "Chaves‑senha"))
         assertEquals(listOf("chave-senha"), applePasskeyWords("values-pt-rBR", "uma chave-senha"))
@@ -179,7 +176,6 @@ class PlatformWordingTest {
         // Not caught: Google's words, other keys, and a path on the hub's website.
         assertEquals(emptyList<String>(), applePasskeyWords("values-uk", "Додати ключ доступу. Ключ шифрування."))
         assertEquals(emptyList<String>(), applePasskeyWords("values-uk", "На вебсайті відкрийте Сім’я → Ключі допуску → Підключити"))
-        assertEquals(emptyList<String>(), applePasskeyWords("values-ru", "Ключ доступа. Нет ключа для входа."))
         assertEquals(emptyList<String>(), applePasskeyWords("values-pt-rBR", "Família → Chaves‑senha → Conectar"))
         assertEquals(emptyList<String>(), applePasskeyWords("values-b+zh+Hant", "「家庭」→「通行密鑰」→「連接裝置」"))
         assertEquals(emptyList<String>(), applePasskeyWords("values-de", "Passkey hinzufügen"))
