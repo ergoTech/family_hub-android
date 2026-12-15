@@ -1,9 +1,14 @@
 package familyhub.hubkit.models
 
+import familyhub.hubkit.client.HubJson
 import familyhub.hubkit.tabs.ModuleTab
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.Instant
 
 /**
  * Reads `GET /api/account` key by key, with explicit wire names, by the rules of the Swift `Codable` models
@@ -32,9 +37,8 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
 
     private fun member(e: JsonElement): Member {
         val o = e.obj()
-        // The permission catalog's keys (`access_until`, `permissions`, `active`) are not in Family Hub, but Swift
-        // reads them: one of another type is an error there too.
-        o.optional("access_until")?.time()
+        // The permission catalog's keys (`permissions`, `active`) are not in Family Hub, but Swift reads them: one of
+        // another type is an error there too.
         o.optional("permissions")?.arr()?.forEach { it.str() }
         o.optional("active")?.bool()
         return Member(
@@ -44,6 +48,7 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
             joinedAt = o.required("joined_at").time(),
             you = o.required("you").bool(),
             recovery = recovery(o),
+            accessUntil = o.optional("access_until")?.time(),
         )
     }
 
@@ -112,6 +117,85 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
         val o = e.obj()
         return LeavingModule(id = o.string("id"), name = o.string("name"), hidden = o.required("hidden").bool())
     }
+
+    /**
+     * The account as the hub writes it, for the snapshot (`HubSnapshot`): [read] gives the same account back. Only
+     * what the model holds is written.
+     */
+    fun write(account: Account): JsonObject = obj(
+        "id" to text(account.id),
+        "name" to text(account.name),
+        "members" to JsonArray(account.members.map(::writeMember)),
+        "invites" to JsonArray(account.invites.map(::writeInvite)),
+        "modules" to JsonArray(account.modules.map(::writeModule)),
+        "leaving" to JsonArray(account.leaving.map(::writeLeaving)),
+    )
+
+    private fun writeMember(m: Member): JsonObject = JsonObject(
+        buildMap {
+            put("id", text(m.id))
+            put("name", text(m.name))
+            put("role", text(m.role.wire))
+            put("joined_at", time(m.joinedAt))
+            put("you", JsonPrimitive(m.you))
+            // Three states: absent, `null`, or the link.
+            when (val r = m.recovery) {
+                RecoveryState.NotAllowed -> Unit
+                is RecoveryState.Allowed -> put("recovery", r.link?.let(::writeRecoveryLink) ?: JsonNull)
+            }
+            m.accessUntil?.let { put("access_until", time(it)) }
+        },
+    )
+
+    private fun writeRecoveryLink(l: RecoveryLinkInfo): JsonObject = obj(
+        "id" to text(l.id),
+        "created_at" to time(l.createdAt),
+        "expires_at" to time(l.expiresAt),
+        "created_by" to obj("id" to text(l.createdBy.id), "name" to text(l.createdBy.name)),
+    )
+
+    private fun writeInvite(i: InviteRow): JsonObject = JsonObject(
+        buildMap {
+            put("id", text(i.id))
+            put("name", text(i.name))
+            put("expires_at", time(i.expiresAt))
+            i.role?.let { put("role", text(it.wire)) }
+        },
+    )
+
+    private fun writeModule(m: AccountModule): JsonObject = JsonObject(
+        buildMap {
+            put("id", text(m.id))
+            put("name", text(m.name))
+            put("description", text(m.description))
+            put("enabled", JsonPrimitive(m.enabled))
+            put("configured", JsonPrimitive(m.configured))
+            put("healthy", JsonPrimitive(m.healthy))
+            put("mcp_url", text(m.mcpUrl))
+            put("setup_scope", text(m.setupScope.wire))
+            put("setup_steps", JsonArray(m.setupSteps.map(ModuleJson::writeSetupStep)))
+            put("setup_errors", JsonObject(m.setupErrors.mapValues { ModuleJson.writeLocalizedText(it.value) }))
+            m.tab?.let { put("tab", writeTab(it)) }
+            m.access?.let { put("access", ModuleJson.accessBody(it)) }
+        },
+    )
+
+    private fun writeTab(t: ModuleTab): JsonObject = JsonObject(
+        buildMap {
+            put("title", JsonObject(t.title.mapValues { text(it.value) }))
+            put("icon", text(t.icon))
+            t.pinned?.let { put("pinned", JsonPrimitive(it)) }
+        },
+    )
+
+    private fun writeLeaving(l: LeavingModule): JsonObject =
+        obj("id" to text(l.id), "name" to text(l.name), "hidden" to JsonPrimitive(l.hidden))
+
+    private fun obj(vararg pairs: Pair<String, JsonElement>): JsonObject = JsonObject(mapOf(*pairs))
+
+    private fun text(value: String): JsonPrimitive = JsonPrimitive(value)
+
+    private fun time(value: Instant): JsonPrimitive = JsonPrimitive(HubJson.formatTime(value))
 
     private fun JsonElement.role(): Role = when (str()) {
         "owner" -> Role.Owner

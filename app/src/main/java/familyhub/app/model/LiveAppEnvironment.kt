@@ -8,6 +8,7 @@ import familyhub.hubkit.android.BiometricUserVerifier
 import familyhub.hubkit.android.DataStoreSavedHubs
 import familyhub.hubkit.android.KeystoreAppKeyStore
 import familyhub.hubkit.android.KeystoreSessionStore
+import familyhub.hubkit.android.KeystoreSnapshotStore
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.AppKeyStore
 import familyhub.hubkit.auth.PasskeyException
@@ -16,6 +17,7 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.client.SavedHubs
 import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -41,6 +43,12 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
 
     /** The saved hubs (`SavedHubs` on iOS). */
     val hubs: SavedHubs = DataStoreSavedHubs(this.context)
+
+    /**
+     * The snapshots, one per hub and person, in `noBackupFilesDir`, sealed by a Keystore key (`SnapshotStore` on iOS).
+     * The Keystore is first used on a read.
+     */
+    override val snapshots: SnapshotStore = KeystoreSnapshotStore.of(this.context)
 
     /**
      * Read once, when the app model starts: iOS reads `UserDefaults` there too. DataStore reads on its own thread; this
@@ -124,6 +132,19 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
                 sessions.session(origin, person) != null
             } catch (_: Exception) {
                 false
+            }
+        }
+    }
+
+    /** One read of the store: whether there is a session, and when it ends. */
+    override suspend fun localSession(hub: SavedHub): LocalSession? {
+        val origin = HubOrigin.parse(hub.origin) ?: return null
+        val person = hub.personId ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                sessions.session(origin, person)?.let { LocalSession(expiresAt = it.expiresAt) }
+            } catch (_: Exception) {
+                null
             }
         }
     }

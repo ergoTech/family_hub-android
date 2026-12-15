@@ -1,5 +1,6 @@
 package familyhub.app
 
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import familyhub.app.model.AppModel
@@ -7,6 +8,11 @@ import familyhub.app.model.AppTab
 import familyhub.app.model.FakeAppEnvironment
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
+import familyhub.hubkit.android.KeystoreSnapshotStore
+import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.Me
 import kotlinx.coroutines.delay
 import java.time.Duration
 
@@ -29,6 +35,10 @@ import java.time.Duration
  * - `fakeLatency <seconds>`: every fake answer waits (loading states).
  * - `screen family|hub|admin`: opens that tab once the hub has answered (`hub` is the Family tab's S1 on iOS).
  *
+ * The fake hubs keep their snapshots between launches (`snapshots-fake` in `noBackupFilesDir`, under Keystore keys of
+ * their own), so a second launch starts from the snapshot as the real app does (`-fakeHub` on iOS). Their client logs
+ * every discovery, `me` and `account` it sends (tag `FakeHubCalls`): a check on a device reads their order there.
+ *
  * The extras of the iOS launch whose screens do not exist yet (`fakeLink`, `fakeConnect`, `fakeSecondHub`, `fakePush`,
  * the other `fakeState`s and `screen`s, ...) join with those screens.
  */
@@ -42,10 +52,14 @@ object DebugLaunch {
     const val EXTRA_HEAL_AFTER = "fakeHealAfter"
 
     private const val TAG = "DebugLaunch"
+    private const val CALLS_TAG = "FakeHubCalls"
     private const val DEFAULT_BREAK_AFTER_MS = 4_000L
 
-    /** The launch the intent asks for, or null without `fakeHub`. */
-    fun from(intent: Intent): AppLaunch? {
+    /**
+     * The launch the intent asks for, or null without `fakeHub`. With [context] the fake hubs keep their snapshots
+     * between launches; without (tests), they keep none.
+     */
+    fun from(intent: Intent, context: Context? = null): AppLaunch? {
         val name = intent.getStringExtra(EXTRA_HUB) ?: return null
         val scenario = Scenario.fromWire(name) ?: run {
             Log.w(TAG, "scenario '$name' is not ported yet: running 'default'")
@@ -58,7 +72,13 @@ object DebugLaunch {
             // The iOS launch starts with a fresh step-up.
             stepUpFresh = true,
         )
-        val env = FakeAppEnvironment(hub)
+        val env = FakeAppEnvironment(
+            hubs = listOf(hub),
+            snapshots = context?.let {
+                KeystoreSnapshotStore.of(it, "snapshots-fake", "fh.snapshot.fake.v1", "fh.snapshot.names.fake.v1")
+            },
+            client = ::LoggedHub,
+        )
         return AppLaunch(env, tab(intent.getStringExtra(EXTRA_SCREEN)), breakLater(intent, hub, env))
     }
 
@@ -103,6 +123,24 @@ object DebugLaunch {
     private fun latency(seconds: String?): Duration {
         val value = seconds?.toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() } ?: return Duration.ZERO
         return Duration.ofMillis((value * 1000).toLong())
+    }
+
+    /** The fake hub's client: logs the launch's reads as they are sent. */
+    private class LoggedHub(private val hub: FakeHub) : HubApi by hub {
+        override suspend fun discovery(): DiscoveryFetch {
+            Log.i(CALLS_TAG, "discovery")
+            return hub.discovery()
+        }
+
+        override suspend fun me(): Me {
+            Log.i(CALLS_TAG, "me")
+            return hub.me()
+        }
+
+        override suspend fun account(): Account {
+            Log.i(CALLS_TAG, "account")
+            return hub.account()
+        }
     }
 
     private fun tab(screen: String?): AppTab? = when (screen) {

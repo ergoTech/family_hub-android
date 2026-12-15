@@ -27,7 +27,7 @@ data class RecoveryLinkInfo(
 
 /**
  * A person of the account (`members` of `GET /api/account`). The fields of an application with a permission catalog
- * (`access_until`, `permissions`, `active`) are not in Family Hub and are not read.
+ * (`permissions`, `active`) are not in Family Hub and are not read; `access_until` is, for the snapshot's expiry.
  */
 data class Member(
     val id: String,
@@ -37,6 +37,8 @@ data class Member(
     /** The viewer. */
     val you: Boolean,
     val recovery: RecoveryState = RecoveryState.NotAllowed,
+    /** `access_until`: the end of the person's access term, when they have one. */
+    val accessUntil: Instant? = null,
 )
 
 /** A pending invite of the account. */

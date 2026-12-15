@@ -70,9 +70,12 @@ class Onboarding internal constructor(private val model: AppModel, val root: Onb
     /** Every step, the root's included. */
     val steps: List<OnboardingStep> get() = listOf(root) + path
 
-    /** O1 «I already have an account»: O1a, the hub's address, empty or prefilled. */
-    fun enterAddress(text: String = "") {
-        path += OnboardingStep.Address(AddressFlow(text, this, model))
+    /**
+     * O1 «I already have an account»: O1a, the hub's address, empty or prefilled. [linked]: a link prefilled it, and
+     * the screen asks to confirm it.
+     */
+    fun enterAddress(text: String = "", linked: Boolean = text.isNotEmpty()) {
+        path += OnboardingStep.Address(AddressFlow(text, this, model, linked))
     }
 
     /** O1a, «Your hubs»: O7 for a hub. */
@@ -110,7 +113,12 @@ class Onboarding internal constructor(private val model: AppModel, val root: Onb
  * (`fh:ios/FamilyHub/Model/HubAddress.swift`).
  */
 @Stable
-class AddressFlow internal constructor(text: String, private val onboarding: Onboarding, private val model: AppModel) {
+class AddressFlow internal constructor(
+    text: String,
+    private val onboarding: Onboarding,
+    private val model: AppModel,
+    linked: Boolean = text.isNotEmpty(),
+) {
     var text: String by mutableStateOf(text)
 
     /** The words under the field after a refused address or a link that could not be used. */
@@ -121,7 +129,7 @@ class AddressFlow internal constructor(text: String, private val onboarding: Onb
      * The address a link prefilled, while the field still holds it: the screen then asks the person to confirm it, and
      * shows it prominently.
      */
-    private val linkedText: String? = text.ifEmpty { null }
+    private val linkedText: String? = text.ifEmpty { null }?.takeIf { linked }
 
     val asksToConfirmLink: Boolean get() = linkedText != null && text == linkedText
 

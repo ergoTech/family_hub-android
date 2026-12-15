@@ -7,7 +7,13 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
+import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.snapshot.SnapshotStore
+import kotlinx.coroutines.Dispatchers
+import java.time.Instant
+import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -69,6 +75,27 @@ interface AppEnvironment {
     suspend fun forgetSession(hub: SavedHub)
 
     /**
+     * This device's session for the saved hub's person, as far as a launch from the snapshot needs it; null when there
+     * is none (or it cannot be read now). Asks nobody.
+     */
+    suspend fun localSession(hub: SavedHub): LocalSession? = if (hasSession(hub)) LocalSession(expiresAt = null) else null
+
+    /**
+     * The snapshots of the hubs' last answers (`AppEnvironment.snapshots` on iOS); null keeps none, and every launch
+     * connects first.
+     */
+    val snapshots: SnapshotStore? get() = null
+
+    /** Where the [snapshots]' work runs: the store blocks on the disk and the Keystore. */
+    val snapshotContext: CoroutineContext get() = Dispatchers.IO
+
+    /** Now, by the device's clock: a snapshot past its person's access term or the session's end is not shown. */
+    fun now(): Instant = Instant.now()
+
+    /** The app's language, a BCP 47 tag: the module tabs' labels. */
+    fun language(): String = Locale.getDefault().toLanguageTag()
+
+    /**
      * The app's words [id] with [args], in the app's language (`Context.getString`): the prompts' titles the model makes
      * itself (the step-up's, the sign-in again's), which no screen is there to resolve.
      */
@@ -88,9 +115,12 @@ sealed interface Connection {
     /** The hub answered, and nobody is signed in on this device. */
     data object SignedOut : Connection
 
-    /** The hub could not be used. */
-    data class Failed(val problem: HubProblem) : Connection
+    /** The hub could not be used; [error] is the hub's own error when there is one. */
+    data class Failed(val problem: HubProblem, val error: HubError? = null) : Connection
 }
+
+/** This device's session on a hub, without its token: when it ends, if the store says. */
+data class LocalSession(val expiresAt: Instant?)
 
 /** A signed-in person's session on a hub: the reads the shell makes, and the client the screens call through. */
 interface HubSession {
@@ -171,4 +201,7 @@ data class ShellInfo(
     /** The pinned module tabs, in the account's module order. */
     val moduleTabs: List<ModuleTab>,
     val badges: Badges,
+    /** The answers they come from, which the snapshot keeps; null for a session that has none (scripted tests). */
+    val me: Me? = null,
+    val account: Account? = null,
 )

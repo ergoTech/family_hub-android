@@ -20,6 +20,18 @@ internal object ModuleJson {
         return LocalizedText(e.obj().mapValues { it.value.str() })
     }
 
+    /** [localizedText] written back: one plain string as a string, a text per language as an object. */
+    fun writeLocalizedText(t: LocalizedText): JsonElement =
+        if (t.values.keys == setOf("")) JsonPrimitive(t.values.getValue("")) else JsonObject(t.values.mapValues { JsonPrimitive(it.value) })
+
+    /** [setupStep] written back. */
+    fun writeSetupStep(s: SetupStep): JsonObject = JsonObject(
+        buildMap {
+            put("id", JsonPrimitive(s.id))
+            s.note?.let { put("note", writeLocalizedText(it)) }
+        },
+    )
+
     fun setupStep(e: JsonElement): SetupStep {
         val o = e.obj()
         return SetupStep(id = o.string("id"), note = o.optional("note")?.let(::localizedText))

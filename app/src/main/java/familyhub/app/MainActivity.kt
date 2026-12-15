@@ -18,20 +18,31 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import familyhub.app.appearance.AppearanceStore
 import familyhub.app.model.AppModel
 import familyhub.app.model.LiveAppEnvironment
+import familyhub.app.model.SavedStep
+import familyhub.app.model.SavedUi
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import kotlinx.coroutines.launch
 
-/** Keeps the app's state across configuration changes; the hub's reads run in its scope. */
-class AppViewModel(appLaunch: AppLaunch) : ViewModel() {
-    val model = AppModel(appLaunch.env, viewModelScope).also { model ->
+/**
+ * Keeps the app's state across configuration changes, and what it may keep of it across the death of its process
+ * ([handle]: the tab, O1a's text, O7's hub; never a link's token); the hub's reads run in its scope.
+ */
+class AppViewModel(appLaunch: AppLaunch, handle: SavedStateHandle) : ViewModel() {
+    val model = AppModel(
+        appLaunch.env,
+        viewModelScope,
+        restored = handle.get<Bundle>(SAVED_UI)?.let(SavedUiBundle::read),
+    ).also { model ->
         val started = model.start()
         // The debug launch's `screen`: after the hub has answered, so the app's own launch rule does not undo it.
         appLaunch.tab?.let { tab -> viewModelScope.launch { started.join(); model.tab = tab } }
@@ -49,11 +60,62 @@ class AppViewModel(appLaunch: AppLaunch) : ViewModel() {
 
     init {
         ProcessLifecycleOwner.get().lifecycle.addObserver(foreground)
+        // Asked when the system saves the state: what the screens show then.
+        handle.setSavedStateProvider(SAVED_UI) { SavedUiBundle.write(model.savedUi()) }
     }
 
     override fun onCleared() {
         ProcessLifecycleOwner.get().lifecycle.removeObserver(foreground)
         model.env.network.stop()
+    }
+
+    internal companion object {
+        /** The [SavedStateHandle] key of what the app keeps across the death of its process. */
+        const val SAVED_UI = "familyhub.savedUi"
+    }
+}
+
+/** [SavedUi] in a [Bundle]: the tab's key, and O1's kept steps as two lists of kinds and values. */
+internal object SavedUiBundle {
+    private const val TAB = "tab"
+    private const val KINDS = "kinds"
+    private const val VALUES = "values"
+    private const val ADDRESS = "address"
+    private const val LINKED_ADDRESS = "linked-address"
+    private const val SIGN_IN = "sign-in"
+
+    fun write(ui: SavedUi): Bundle = Bundle().apply {
+        ui.tab?.let { putString(TAB, it) }
+        val kinds = ArrayList<String>()
+        val values = ArrayList<String>()
+        for (step in ui.steps) {
+            when (step) {
+                is SavedStep.Address -> {
+                    kinds += if (step.linked) LINKED_ADDRESS else ADDRESS
+                    values += step.text
+                }
+                is SavedStep.SignIn -> {
+                    kinds += SIGN_IN
+                    values += step.origin
+                }
+            }
+        }
+        putStringArrayList(KINDS, kinds)
+        putStringArrayList(VALUES, values)
+    }
+
+    fun read(bundle: Bundle): SavedUi {
+        val kinds = bundle.getStringArrayList(KINDS).orEmpty()
+        val values = bundle.getStringArrayList(VALUES).orEmpty()
+        val steps = kinds.zip(values).mapNotNull { (kind, value) ->
+            when (kind) {
+                ADDRESS -> SavedStep.Address(value)
+                LINKED_ADDRESS -> SavedStep.Address(value, linked = true)
+                SIGN_IN -> SavedStep.SignIn(value)
+                else -> null
+            }
+        }
+        return SavedUi(tab = bundle.getString(TAB), steps = steps)
     }
 }
 
@@ -98,7 +160,10 @@ class MainActivity : AppCompatActivity() {
     // Internal: the activity tests read the app state.
     internal val app: AppViewModel by viewModels {
         viewModelFactory {
-            initializer { AppViewModel(DebugLaunch.from(intent) ?: AppLaunch(LiveAppEnvironment(applicationContext))) }
+            initializer {
+                val launch = DebugLaunch.from(intent, applicationContext) ?: AppLaunch(LiveAppEnvironment(applicationContext))
+                AppViewModel(launch, createSavedStateHandle())
+            }
         }
     }
 

@@ -4,7 +4,7 @@ import android.content.Intent
 import familyhub.app.model.AppTab
 import familyhub.app.model.Connection
 import familyhub.app.model.FakeAppEnvironment
-import familyhub.app.model.HubProblem
+import familyhub.app.model.assertNotAnswering
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -61,7 +61,7 @@ class DebugLaunchTest {
         listOf("offline", "unreachable").forEach { state ->
             val env = env(launch(DebugLaunch.EXTRA_HUB to "default", DebugLaunch.EXTRA_STATE to state))
 
-            assertEquals(Connection.Failed(HubProblem.Unreachable), connect(env))
+            assertNotAnswering(connect(env))
         }
     }
 
