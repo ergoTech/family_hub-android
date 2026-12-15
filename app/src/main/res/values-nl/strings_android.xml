@@ -23,4 +23,7 @@
     <string name="android_scan_camera_ask_text">Geef toegang tot de camera om de code te scannen. Of tik gewoon op de link als iemand je er een heeft gestuurd.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Camera toestaan</string>
+    <string name="android_hub_remove_this">Deze hub verwijderen</string>
+    <string name="android_hub_remove_failed_title">Uitloggen bij de hub niet bevestigd</string>
+    <string name="android_hub_remove_failed_text">De hub heeft het uitloggen niet bevestigd, dus de sessie van dit apparaat kan daar open blijven tot ze verloopt. De hub is toch van dit apparaat verwijderd. Wil je de sessie nu beëindigen, open dan ‘Waar je bent ingelogd’ op een ander apparaat.</string>
 </resources>

@@ -208,6 +208,11 @@ untracked-файлів — дописав код після ревью, апру
   (cd "$T/fh" && go test ./pkg/contract/sealed -run TestSwiftVector -count=1 -v); rm -rf "$T"`.
   Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.11.0) і за `GOTOOLCHAIN=auto` сам його
   завантажує. Той самий тест ганяє CI job `reference`.
+- `./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector'
+  -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Бандл і конверт у ньому
+  поки скопійовані з `confirm-vector.json` (HPKE — T8.2). Звірка з Go — та сама команда, що вище, з
+  `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json` і
+  `go test ./pkg/contract/confirm`; CI job `reference` теж її ганяє.
 - `./gradlew :vectors:test` — тести-вектори: SHA-256 копій у `vectors/` проти `vectors/SOURCES.md` і вектор
   автентифікатора проти копії gatekeeper. Пише наш вектор у `vectors/build/vectors-out/app-authenticator.json`.
   Входить у `test` і `check`.

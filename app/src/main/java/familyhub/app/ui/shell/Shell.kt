@@ -3,9 +3,12 @@ package familyhub.app.ui.shell
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -17,15 +20,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -36,16 +43,38 @@ import familyhub.app.model.ActiveHub
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.HubConnection
+import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
 import familyhub.app.ui.blockTouches
+import familyhub.app.ui.hubs.HubSettingsScreen
+import familyhub.app.ui.onboarding.HubRow
 import java.text.NumberFormat
 
 /** How dim the content is while the device has no network (`ShellView`'s `.opacity(0.55)`). */
 private const val OFFLINE_ALPHA = 0.55f
 
-/** A screen in a tab's stack. Only the roots exist yet. */
-private data class TabRoute(val tab: AppTab)
+/** A screen in a tab's stack. */
+private sealed interface TabRoute {
+    data class Root(val tab: AppTab) : TabRoute
+
+    /** S1 «Hub», in the Family tab. */
+    data object Hub : TabRoute
+}
+
+/** Each tab's stack, its root first. */
+private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList<TabRoute>> = HashMap()) {
+    operator fun get(tab: AppTab): SnapshotStateList<TabRoute> =
+        stacks.getOrPut(tab) { mutableStateListOf(TabRoute.Root(tab)) }
+
+    companion object {
+        /** Kept across a rotation and the death of the process: which tabs show a screen over their root. */
+        val Saver: Saver<TabStacks, Any> = listSaver(
+            save = { all -> all.stacks.filterValues { TabRoute.Hub in it }.keys.map { it.key } },
+            restore = { keys -> TabStacks().apply { keys.mapNotNull(AppTab::of).forEach { this[it] += TabRoute.Hub } } },
+        )
+    }
+}
 
 /** A tab of the bar. */
 private data class ShellTab(val tab: AppTab, val label: String, @DrawableRes val icon: Int, val badge: Int = 0)
@@ -90,10 +119,10 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         }
     }
     // Each tab keeps its own stack and its screens' saved state while another tab shows.
-    val stacks = remember(hub) { HashMap<AppTab, SnapshotStateList<TabRoute>>() }
+    val stacks = rememberSaveable(hub, saver = TabStacks.Saver) { TabStacks() }
     val saved = rememberSaveableStateHolder()
     val selected = model.tab
-    val stack = stacks.getOrPut(selected) { listOf(TabRoute(selected)).toMutableStateList() }
+    val stack = stacks[selected]
     // Android: back on another tab's root goes to the leftmost tab first (Material's bottom navigation), then leaves the
     // app; iOS has no back there. Inside a tab NavDisplay pops; an onboarding over the tabs takes back itself.
     BackHandler(enabled = model.overlay == null && stack.size == 1 && selected != model.leftmostTab) {
@@ -111,7 +140,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                             onClick = {
                                 if (isSelected) {
                                     // Tapping the current tab pops to its root (IA §1.2).
-                                    stacks[item.tab]?.let { it.removeRange(1, it.size) }
+                                    stacks[item.tab].let { it.removeRange(1, it.size) }
                                 } else {
                                     model.tab = item.tab
                                 }
@@ -136,23 +165,59 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                     .consumeWindowInsets(padding)
                     .alpha(contentAlpha)
                     .then(if (deviceOffline) Modifier.blockTouches() else Modifier),
-                onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
-                entryProvider = { route -> NavEntry(route) { TabRoot(route.tab) } },
+                onBack = { pop(stack) },
+                entryProvider = { route ->
+                    NavEntry(route) {
+                        when (route) {
+                            is TabRoute.Root -> TabRoot(route.tab, hub, openHub = { push(stack, TabRoute.Hub) })
+                            TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(stack) })
+                        }
+                    }
+                },
             )
         }
     }
 }
 
-/** A tab's root. Every one is a placeholder until its screens are built. */
+/** A second tap during the transition must not stack the same screen twice. */
+private fun push(stack: SnapshotStateList<TabRoute>, route: TabRoute) {
+    if (stack.last() != route) stack += route
+}
+
+private fun pop(stack: SnapshotStateList<TabRoute>) {
+    if (stack.size > 1) stack.removeAt(stack.lastIndex)
+}
+
+/** A tab's root. Every one is a placeholder until its screens are built; Family's has the hub's row over it, to S1. */
 @Composable
-private fun TabRoot(tab: AppTab) {
+private fun TabRoot(tab: AppTab, hub: ActiveHub, openHub: () -> Unit) {
+    if (tab == AppTab.Family) {
+        Column {
+            HubRow(
+                name = hub.document?.name ?: hub.saved.name,
+                origin = hub.saved.origin,
+                modifier = Modifier
+                    .padding(16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(FamilyHubTheme.colors.surface1)
+                    .clickable(onClick = openHub),
+            )
+            RootPlaceholder(tab, Modifier.weight(1f))
+        }
+    } else {
+        RootPlaceholder(tab)
+    }
+}
+
+@Composable
+private fun RootPlaceholder(tab: AppTab, modifier: Modifier = Modifier) {
     val icon = when (tab) {
         AppTab.Services -> R.drawable.ic_tab_services
         AppTab.Family -> R.drawable.ic_tab_family
         AppTab.Admin -> R.drawable.ic_tab_admin
         is AppTab.Module -> R.drawable.ic_tab_module
     }
-    Placeholder(text = stringResource(R.string.ios_placeholder_text), icon = icon)
+    Placeholder(text = stringResource(R.string.ios_placeholder_text), modifier = modifier, icon = icon)
 }
 
 /** A badge's count in the app's language. */

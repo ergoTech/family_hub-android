@@ -44,6 +44,31 @@ class DebugLaunchTest {
     }
 
     @Test
+    fun aSecondHubIsSavedAfterTheFirst() {
+        val env = env(launch(DebugLaunch.EXTRA_HUB to "default", DebugLaunch.EXTRA_SECOND_HUB to "YES"))
+
+        assertEquals(listOf("https://hub.example.org", "https://demo.example.net"), env.savedHubs().map { it.origin })
+        assertEquals(1, env(launch(DebugLaunch.EXTRA_HUB to "default", DebugLaunch.EXTRA_SECOND_HUB to "NO")).savedHubs().size)
+    }
+
+    @Test
+    fun aSavedHubMayHaveNoSession() {
+        fun sessions(saved: String): List<Boolean> {
+            val env = env(
+                launch(
+                    DebugLaunch.EXTRA_HUB to "default",
+                    DebugLaunch.EXTRA_SECOND_HUB to "YES",
+                    DebugLaunch.EXTRA_SAVED to saved,
+                ),
+            )
+            return runBlocking { env.savedHubs().map { env.hasSession(it) } }
+        }
+        assertEquals(listOf(false, true), sessions("signed-out"))
+        assertEquals(listOf(true, false), sessions("signed-out-second"))
+        assertEquals(listOf(true, true), sessions("something"))
+    }
+
+    @Test
     fun everyPortedScenarioIsKnown() {
         listOf("default", "member", "fresh", "trouble").forEach {
             assertEquals(1, env(launch(DebugLaunch.EXTRA_HUB to it)).savedHubs().size)
@@ -107,8 +132,15 @@ class DebugLaunchTest {
     @Test
     fun theExtrasAreNamedAsOnIos() {
         assertEquals(
-            listOf("fakeHub", "fakeState", "screen", "fakeLatency"),
-            listOf(DebugLaunch.EXTRA_HUB, DebugLaunch.EXTRA_STATE, DebugLaunch.EXTRA_SCREEN, DebugLaunch.EXTRA_LATENCY),
+            listOf("fakeHub", "fakeSecondHub", "fakeSaved", "fakeState", "screen", "fakeLatency"),
+            listOf(
+                DebugLaunch.EXTRA_HUB,
+                DebugLaunch.EXTRA_SECOND_HUB,
+                DebugLaunch.EXTRA_SAVED,
+                DebugLaunch.EXTRA_STATE,
+                DebugLaunch.EXTRA_SCREEN,
+                DebugLaunch.EXTRA_LATENCY,
+            ),
         )
     }
 }

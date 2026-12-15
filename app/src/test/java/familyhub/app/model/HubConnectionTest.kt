@@ -164,6 +164,21 @@ class HubConnectionTest {
         assertFalse(connection.isRetrying)
     }
 
+    /** The shell says how the network is each time it appears: only a change of it is a reason to ask at once. */
+    @Test
+    fun theSameNetworkAgainLeavesTheRetriesToTheSchedule() {
+        val probe = Probe(emptyList())
+        val connection = HubConnection(scope, delays = listOf(60.seconds), steady = 60.seconds)
+        connection.probe = { probe.run() }
+        connection.failed(HubError.unreachable())
+
+        connection.networkChanged(online = true)
+        runBlocking { delay(60) }
+
+        assertEquals(0, probe.count)
+        assertEquals(HubConnection.Problem.HubUnreachable, connection.problem)
+    }
+
     @Test
     fun aStoppedConnectionIgnoresLateReports() {
         val probe = Probe(List(1000) { false })

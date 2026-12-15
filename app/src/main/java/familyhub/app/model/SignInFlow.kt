@@ -154,6 +154,7 @@ class SignInFlow internal constructor(
 
     private suspend fun signIn(api: HubApi, document: DiscoveryDocument, reason: String) {
         try {
+            model.removalSettled(origin)
             val authenticator = model.env.authenticator(RelyingParty.of(document))
             val signedIn = SignInCoordinator.signIn(api, authenticator, reason, model.env.keyContext, model::chooseAccount)
             footnote = Footnote.Normal
