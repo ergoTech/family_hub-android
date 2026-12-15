@@ -8,6 +8,7 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.SignedIn
 
 /**
@@ -85,7 +86,7 @@ class ScriptedHub(
     val saved = SavedHub(origin = origin, name = name)
 
     internal val session = object : HubSession {
-        override suspend fun shell(): ShellInfo {
+        override suspend fun shell(me: Me?): ShellInfo {
             problem?.let { throw HubCallException(it) }
             return ShellInfo(person, moduleTabs, badges)
         }

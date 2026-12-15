@@ -113,16 +113,20 @@ class HubConnection(
         if (problem != null) recovered()
     }
 
-    /** The network came or went. */
+    /**
+     * The network came or went. The shell also says how it is each time it appears: what the connection knows already is
+     * not a change, and leaves the retries to their schedule.
+     */
     fun networkChanged(online: Boolean) {
         if (stopped) return
+        val changed = online != deviceOnline
         deviceOnline = online
         if (!online) {
             problem = Problem.DeviceOffline
             loop?.cancel()
             loop = null
             isRetrying = false
-        } else if (problem != null) {
+        } else if (changed && problem != null) {
             retryNow()
         }
     }

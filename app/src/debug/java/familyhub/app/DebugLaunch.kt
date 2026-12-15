@@ -13,6 +13,7 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.delay
 import java.time.Duration
 
@@ -65,9 +66,15 @@ object DebugLaunch {
 
     /**
      * The launch the intent asks for, or null without `fakeHub`. With [context] the fake hubs keep their snapshots
-     * between launches; without (tests), they keep none.
+     * between launches; without (tests), they keep them in [snapshots], if any.
      */
-    fun from(intent: Intent, context: Context? = null): AppLaunch? {
+    fun from(
+        intent: Intent,
+        context: Context? = null,
+        snapshots: SnapshotStore? = context?.let {
+            KeystoreSnapshotStore.of(it, "snapshots-fake", "fh.snapshot.fake.v1", "fh.snapshot.names.fake.v1")
+        },
+    ): AppLaunch? {
         val name = intent.getStringExtra(EXTRA_HUB) ?: return null
         val scenario = Scenario.fromWire(name) ?: run {
             Log.w(TAG, "scenario '$name' is not ported yet: running 'default'")
@@ -83,9 +90,7 @@ object DebugLaunch {
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(
             hubs = listOfNotNull(hub, second),
-            snapshots = context?.let {
-                KeystoreSnapshotStore.of(it, "snapshots-fake", "fh.snapshot.fake.v1", "fh.snapshot.names.fake.v1")
-            },
+            snapshots = snapshots,
             client = ::LoggedHub,
         )
         // After the environment took both as saved hubs: the record stays, the session goes.

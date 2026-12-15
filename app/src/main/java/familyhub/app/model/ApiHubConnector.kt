@@ -108,7 +108,7 @@ class ApiHubConnector(
             return Connection.Failed(HubProblem.Unreachable, e.takeIf { it.isConnectivity })
         }
         val api = access.client(document, hub.personId) ?: return Connection.Failed(HubProblem.Blocked)
-        try {
+        val me = try {
             api.me()
         } catch (e: CancellationException) {
             throw e
@@ -118,7 +118,7 @@ class ApiHubConnector(
                 else -> Connection.Failed(e.problem(), e)
             }
         }
-        return Connection.SignedIn(ApiHubSession(api, document, language = language))
+        return Connection.SignedIn(ApiHubSession(api, document, language = language), me)
     }
 }
 
@@ -139,11 +139,11 @@ class ApiHubSession(
 ) : HubSession {
     override fun with(api: HubApi, document: DiscoveryDocument): HubSession = ApiHubSession(api, document, language)
 
-    override suspend fun shell(): ShellInfo {
+    override suspend fun shell(me: Me?): ShellInfo {
         try {
-            val me = api.me()
+            val person = me ?: api.me()
             val account = api.account()
-            return shellInfo(me, account, document.tabPins, language())
+            return shellInfo(person, account, document.tabPins, language())
         } catch (e: HubError) {
             throw HubCallException(e.problem(), e)
         }

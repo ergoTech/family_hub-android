@@ -115,8 +115,11 @@ interface HubConnector {
 
 /** What reaching a hub ended in. */
 sealed interface Connection {
-    /** The hub answered and this device has a session there. */
-    data class SignedIn(val session: HubSession) : Connection
+    /**
+     * The hub answered and this device has a session there. [me] is the `GET /api/me` that said so, if there was one:
+     * the first [HubSession.shell] takes it instead of asking again.
+     */
+    data class SignedIn(val session: HubSession, val me: Me? = null) : Connection
 
     /** The hub answered, and nobody is signed in on this device. */
     data object SignedOut : Connection
@@ -146,9 +149,10 @@ interface HubSession {
      * The person, the module tabs and the badges (`GET /api/me`, `GET /api/account`, and for the superadmin
      * `GET /api/admin/modules` and `GET /api/admin/alerts`).
      *
+     * @param me the person when they have just been read ([Connection.SignedIn.me]): not asked for again.
      * @throws HubCallException when the hub did not answer or refused.
      */
-    suspend fun shell(): ShellInfo
+    suspend fun shell(me: Me? = null): ShellInfo
 }
 
 /** Why a hub cannot be used (`ActiveHub.State` on iOS: `unreachable`, `blocked`, `failed`). */
