@@ -1,12 +1,13 @@
 # Test vectors: sources
 
-The files next to this one are byte-for-byte copies of test vectors from the reference repositories (read-only, never
+The files listed here are byte-for-byte copies of test vectors from the reference repositories (read-only, never
 changed here). Each row gives the file, where it was copied from, the tag and the SHA-256 of the copy.
 `VectorSourcesTest` fails when a file's SHA-256 differs from its row, when a row names a missing file, or when a
-`.json` file here has no row.
+`.json` file next to this one has no row.
 
 To check a row by hand: `shasum -a 256 vectors/<file>`.
 
 | File | Source | Tag | SHA-256 |
 |---|---|---|---|
 | `app-authenticator.json` | `devXpro/mcp-gatekeeper`: `auth/testdata/app-authenticator.json` | `v0.9.0` (`7bf8229`) | `7e1b4dce9c422c79f68b8aa9fb745d96df447dc6262ab76b33a45e946f2f38a8` |
+| `confirm/confirm-vector.json` | `devXpro/family-hub`: `docs/snippets/confirm-vector.json` | `v1.11.0` (`bc9d1e6`) | `f4c8a6979535cf2bf81949ecc1dc90823cca9ef01d52e24ba6814b19c1c68400` |

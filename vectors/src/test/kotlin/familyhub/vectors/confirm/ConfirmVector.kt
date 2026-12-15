@@ -1,0 +1,137 @@
+package familyhub.vectors.confirm
+
+import familyhub.hubkit.client.HubJson
+import familyhub.hubkit.confirm.BundleBinding
+import familyhub.hubkit.confirm.ConfirmBundleRef
+import familyhub.hubkit.confirm.ConfirmCrypto
+import familyhub.hubkit.confirm.ConfirmDecision
+import familyhub.hubkit.confirm.ConfirmEnvelope
+import familyhub.hubkit.confirm.ConfirmException
+import familyhub.hubkit.confirm.ConfirmFormat
+import familyhub.hubkit.confirm.ConfirmItem
+import familyhub.hubkit.confirm.ConfirmReceiver
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.long
+import java.io.File
+import java.math.BigInteger
+import java.security.AlgorithmParameters
+import java.security.KeyFactory
+import java.security.Signature
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
+import java.security.spec.ECPrivateKeySpec
+
+// Reads the vectors of confirmations in vectors/confirm/ and checks answers as a module does. The vectors hold only
+// the shapes below, so a missing member fails the test that reads it.
+
+/** The vectors of confirmations, in vectors/confirm/ (the tests run with vectors/ as the working directory). */
+object ConfirmVectorFiles {
+    fun file(name: String): File = File("confirm", name)
+
+    fun json(name: String): JsonObject = HubJson.parse(file(name).readBytes()) as JsonObject
+}
+
+fun JsonObject.obj(name: String): JsonObject = getValue(name) as JsonObject
+
+fun JsonObject.objects(name: String): List<JsonObject> = (getValue(name) as JsonArray).map { it as JsonObject }
+
+fun JsonObject.textOrNull(name: String): String? = get(name)?.let {
+    it as JsonPrimitive
+    check(it.isString) { "$name is not a string" }
+    it.content
+}
+
+fun JsonObject.text(name: String): String = checkNotNull(textOrNull(name)) { "no $name" }
+
+fun JsonObject.number(name: String): Long = (getValue(name) as JsonPrimitive).long
+
+fun JsonObject.texts(): Map<String, String> = mapValues { (name, _) -> text(name) }
+
+fun JsonObject.receiver() = ConfirmReceiver(
+    id = text("id"), name = text("name"), identity = text("identity"), key = text("key"), keyExp = number("key_exp"),
+    keyNonce = textOrNull("key_nonce") ?: "", keySig = text("key_sig"),
+)
+
+fun JsonObject.item() = ConfirmItem(
+    id = text("id"), account = text("acc"), person = text("person"), title = text("title"),
+    lines = (get("lines") as JsonArray?).orEmpty().map { (it as JsonPrimitive).content },
+    code = text("code"), requires = text("requires"), createdAt = text("created_at"), expiresAt = text("expires_at"),
+    bundle = (get("bundle") as JsonObject?)?.let { b ->
+        ConfirmBundleRef(
+            form = b.text("form"), value = b.text("value"),
+            expect = (b["expect"] as JsonObject?)?.texts().orEmpty(),
+            receiver = (b["receiver"] as JsonObject?)?.receiver(), context = b.textOrNull("context") ?: "",
+            show = (b["show"] as JsonPrimitive?)?.int ?: 0,
+        )
+    },
+)
+
+/** docs/snippets/confirm-vector.json of family-hub, which Go's `confirm.TestVector` writes. */
+class ConfirmVector(val json: JsonObject = ConfirmVectorFiles.json("confirm-vector.json")) {
+    val hub = json.text("hub")
+    val module = json.text("module")
+    val now = json.number("now")
+    val keys = json.obj("keys")
+    val login = json.obj("login")
+    val show = json.obj("show")
+    val bundle = json.obj("bundle")
+
+    val binding = BundleBinding(hub, module, bundle.text("acc"), bundle.text("person"), bundle.text("form"))
+
+    /** The 65 bytes of the throwaway key [name]. */
+    fun public(name: String): ByteArray = ConfirmFormat.decodeKey(keys.obj(name).text("public"))
+
+    /** Signs as the phone does: the platform's `SHA256withECDSA`, then DER to `r || s`. */
+    fun sign(name: String, message: ByteArray): ByteArray {
+        val scalar = checkNotNull(ConfirmFormat.decode(keys.obj(name).text("private")))
+        val spec = ECPrivateKeySpec(BigInteger(1, scalar), p256)
+        return ConfirmFormat.signatureFromDer(
+            Signature.getInstance("SHA256withECDSA").run {
+                initSign(KeyFactory.getInstance("EC").generatePrivate(spec))
+                update(message)
+                sign()
+            },
+        )
+    }
+
+    private val p256: ECParameterSpec = AlgorithmParameters.getInstance("EC").run {
+        init(ECGenParameterSpec("secp256r1"))
+        getParameterSpec(ECParameterSpec::class.java)
+    }
+}
+
+/** What the decision of [result] signs, for the request hash [request]. */
+fun decisionStatement(result: JsonObject, request: ByteArray): ByteArray {
+    val answer = result.obj("confirm")
+    return ConfirmCrypto.decisionStatement(
+        request = request,
+        decision = ConfirmDecision.entries.single { it.wire == result.text("state") },
+        reason = result.textOrNull("reason") ?: "",
+        deviceKey = answer.text("device_key"),
+        decidedAt = answer.number("decided_at"),
+        envelope = answer.textOrNull("envelope"),
+    )
+}
+
+/** Go's `VerifyAnswer`, what a module checks of a [result] of [item] that a device signed. */
+fun answerVerifies(hub: String, module: String, item: ConfirmItem, result: JsonObject): Boolean = try {
+    val answer = result.obj("confirm")
+    val key = ConfirmFormat.decodeKey(answer.text("device_pub"))
+    val request = ConfirmCrypto.requestHash(hub, module, item)
+    val envelope = answer.textOrNull("envelope").orEmpty()
+    val receiver = item.bundle?.receiver.takeIf { result.text("state") == ConfirmDecision.APPROVED.wire }
+    val envelopeFits = if (receiver == null) {
+        envelope.isEmpty()
+    } else {
+        ConfirmEnvelope.kid(envelope) == ConfirmFormat.kid(ConfirmFormat.decodeKey(receiver.key))
+    }
+    val signature = checkNotNull(ConfirmFormat.decode(answer.text("sig")))
+    ConfirmFormat.verify(key, decisionStatement(result, request), signature)
+    answer.text("via") == "device" && envelopeFits && ConfirmFormat.kid(key) == answer.text("device_key") &&
+        ConfirmFormat.encode(request) == answer.text("request")
+} catch (_: ConfirmException) {
+    false
+}

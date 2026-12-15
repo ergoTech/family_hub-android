@@ -1,0 +1,61 @@
+package familyhub.hubkit.confirm
+
+// The parts of a confirmation the phone hashes and signs (docs/CONTRACT.md "Confirmations"). Every string is kept
+// exactly as it came: the phone hashes it as written. Reading them from the hub's JSON is not here yet.
+//
+// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmModels.swift (family-hub v1.11.0).
+
+/** What the phone answers; [wire] is the decision as the contract writes it. */
+enum class ConfirmDecision(val wire: String) {
+    APPROVED("approved"),
+    DENIED("denied"),
+    FAILED("failed"),
+}
+
+/** The receiver of an envelope (`bundle.receiver`). */
+data class ConfirmReceiver(
+    val id: String,
+    val name: String,
+    /** The long-term ECDSA P-256 key, base64url of 65 bytes. */
+    val identity: String,
+    /** The short-lived P-256 key agreement key for this use, base64url of 65 bytes. */
+    val key: String,
+    /** When [key] expires, Unix seconds. */
+    val keyExp: Long,
+    /** The module's nonce for [key]; "" when it gave none. */
+    val keyNonce: String = "",
+    /** [identity]'s signature over [ConfirmCrypto.receiverKeyStatement], base64url of 64 bytes. */
+    val keySig: String,
+)
+
+/** The bundle a confirmation names (`bundle`): what the phone opens after the approval, and what it does with it. */
+data class ConfirmBundleRef(
+    /** The module form whose submission the bundle is. */
+    val form: String,
+    /** `dsealed.v2.<kid>.<ciphertext>.<signature>`, exactly as the phone sealed and signed it. */
+    val value: String,
+    /** Text field key → the value the bundle must carry bound in. */
+    val expect: Map<String, String> = emptyMap(),
+    val receiver: ConfirmReceiver? = null,
+    /** The module's own, with a receiver only: the phone copies it into the envelope. */
+    val context: String = "",
+    /** Instead of a receiver: how many seconds the phone shows the values; 0 with a receiver. */
+    val show: Int = 0,
+)
+
+/** A module's confirmation exactly as the hub took it (`item`): what the phone shows and hashes. */
+data class ConfirmItem(
+    /** The module's id of it (`vault:lr_7`); the hub's notification id is only the route's. */
+    val id: String,
+    val account: String,
+    val person: String,
+    val title: String,
+    val lines: List<String> = emptyList(),
+    val code: String,
+    /** `device` or `any`. */
+    val requires: String,
+    /** RFC 3339, as the module wrote it. */
+    val createdAt: String,
+    val expiresAt: String,
+    val bundle: ConfirmBundleRef? = null,
+)
