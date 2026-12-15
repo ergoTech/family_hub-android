@@ -2,6 +2,7 @@ package familyhub.app.model
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.app.R
@@ -12,8 +13,12 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.discovery.DiscoveryDocument
+import familyhub.hubkit.discovery.DiscoveryVerdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** What the app can do with the active hub right now (`ActiveHub.State`). */
 sealed interface HubState {
@@ -70,6 +75,26 @@ class ActiveHub internal constructor(
 
     /** The person is the hub's superadmin. */
     val isSuperadmin: Boolean get() = person?.superadmin == true
+
+    /**
+     * Whether the hub can be reached (G2, G3): the banner's problem and the retries. Every call through [call] and
+     * every [refresh] report to it.
+     */
+    val connection: HubConnection = HubConnection(model.scope).also { connection ->
+        connection.probe = ::hubAnswers
+        connection.onRecovery = {
+            refreshEpoch += 1
+            // The tab bar and its badges are the shell's own reads: no screen of theirs listens to the epoch.
+            model.launch { refresh() }
+        }
+    }
+
+    /**
+     * Grows each time the screens should read their data again: the app came back to the foreground, or the hub answers
+     * again after a problem. Screens react to it (`onHubRefresh` on iOS).
+     */
+    var refreshEpoch: Int by mutableIntStateOf(0)
+        private set
 
     private var session: HubSession? = null
 
@@ -134,10 +159,73 @@ class ActiveHub internal constructor(
         if (state != HubState.Ready) return
         try {
             apply(session.shell())
+            connection.succeeded()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HubCallException) {
+            // The banner (G2, G3) says it, and the tabs keep what they show.
+            if (e.problem == HubProblem.Unreachable) connection.failed(e.error ?: HubError.unreachable())
+        } catch (_: Exception) {
+        }
+    }
+
+    // The foreground
+
+    /**
+     * The app came back to the foreground (IA §1.3): a retry now when something was wrong, discovery again after a
+     * long time [awayFor] (the hub may have been updated meanwhile), and every screen reads again
+     * (`ActiveHub.sceneBecameActive`).
+     */
+    suspend fun sceneBecameActive(awayFor: Duration = Duration.ZERO) {
+        connection.retryNow()
+        refreshEpoch += 1
+        if (awayFor < REVALIDATE_AFTER || state != HubState.Ready) return
+        val origin = HubOrigin.parse(saved.origin) ?: return
+        try {
+            when (val verdict = model.env.access.check(origin)) {
+                is DiscoveryVerdict.Ok -> adopt(verdict.document)
+                else -> state = HubState.Problem(HubProblem.Blocked)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HubError) {
+            connection.failed(e)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** A fresh discovery document of this hub: kept, and a client made again when its CSRF header changed. */
+    private suspend fun adopt(fresh: DiscoveryDocument) {
+        val current = session ?: return
+        val old = current.document ?: return
+        if (fresh == old) return
+        val api = if (old.gatekeeper.csrfHeader != fresh.gatekeeper.csrfHeader) {
+            model.env.access.client(fresh, saved.personId) ?: run {
+                state = HubState.Problem(HubProblem.Blocked)
+                return
+            }
+        } else {
+            current.api ?: return
+        }
+        // A sign-in again or another hub may have replaced the session while discovery was read.
+        if (session === current) session = current.with(api, fresh)
+    }
+
+    /** The hub is the active one no longer (switched away from, removed, replaced): no more retries. */
+    internal fun retire() {
+        connection.stop()
+    }
+
+    /** The hub answers discovery (which needs no session): the probe of the retry schedule. */
+    private suspend fun hubAnswers(): Boolean {
+        val origin = HubOrigin.parse(saved.origin) ?: return false
+        return try {
+            model.env.access.check(origin)
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // The connection banner (G2, G3) reports it; it comes with the hub client.
+            false
         }
     }
 
@@ -179,10 +267,16 @@ class ActiveHub internal constructor(
             if (!isCurrent(epoch)) throw ActionDroppedException()
             try {
                 val value = body(api)
+                connection.succeeded()
                 if (!isCurrent(epoch)) throw ActionDroppedException()
                 return value
             } catch (e: HubError) {
                 when {
+                    e.isConnectivity -> {
+                        // Before the tabs show, the full screen and its own retries say it ([connect]).
+                        if (state == HubState.Ready) connection.failed(e)
+                        throw e
+                    }
                     e.code == HubErrorCode.StepUpRequired && !steppedUp -> {
                         steppedUp = true
                         sharedStepUp(stepUp)
@@ -311,5 +405,10 @@ class ActiveHub internal constructor(
         badges = Badges()
         model.env.forgetSession(saved)
         state = HubState.SignedOut(expired = expired)
+    }
+
+    companion object {
+        /** How long away the app is before discovery is read again (`ActiveHub.revalidateAfter`). */
+        val REVALIDATE_AFTER: Duration = 300.seconds
     }
 }

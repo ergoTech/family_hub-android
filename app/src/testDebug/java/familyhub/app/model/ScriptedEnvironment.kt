@@ -25,6 +25,8 @@ class ScriptedEnvironment(val hubs: List<ScriptedHub>, private val known: List<H
 
     override fun savedHubs(): List<SavedHub> = hubs.map { it.saved }
 
+    override val network: NetworkMonitor = NetworkMonitor()
+
     override val connector: HubConnector = object : HubConnector {
         override suspend fun connect(hub: SavedHub): Connection {
             val fake = hubs.firstOrNull { it.saved.origin == hub.origin }

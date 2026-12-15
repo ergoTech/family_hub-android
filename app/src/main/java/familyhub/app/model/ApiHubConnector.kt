@@ -135,6 +135,8 @@ class ApiHubSession(
     override val document: DiscoveryDocument,
     private val language: () -> String,
 ) : HubSession {
+    override fun with(api: HubApi, document: DiscoveryDocument): HubSession = ApiHubSession(api, document, language)
+
     override suspend fun shell(): ShellInfo {
         try {
             val me = api.me()
@@ -145,7 +147,7 @@ class ApiHubSession(
                 badges = Badges(services = servicesBadge(account.modules, owner = me.person.role == Role.Owner)),
             )
         } catch (e: HubError) {
-            throw HubCallException(e.problem())
+            throw HubCallException(e.problem(), e)
         }
     }
 }

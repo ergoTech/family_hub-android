@@ -1,6 +1,8 @@
 package familyhub.app.ui.shell
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Badge
@@ -12,11 +14,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -29,8 +34,14 @@ import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
+import familyhub.app.model.HubConnection
+import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
+import familyhub.app.ui.blockTouches
 import java.text.NumberFormat
+
+/** How dim the content is while the device has no network (`ShellView`'s `.opacity(0.55)`). */
+private const val OFFLINE_ALPHA = 0.55f
 
 /** A screen in a tab's stack. Only the roots exist yet. */
 private data class TabRoute(val tab: AppTab)
@@ -61,6 +72,14 @@ fun Shell(model: AppModel, hub: ActiveHub) {
             model.shellStopped()
         }
     }
+    // G2: the device's network, as the banner and the dimming read it. A change tells the hub's connection at once.
+    val connection = hub.connection
+    val online = model.env.network.isOnline
+    LaunchedEffect(connection, online) { connection.networkChanged(online) }
+    val problem = connection.problem
+    // G2 leaves nothing to touch; G3 leaves the content alone: the next call may work, and the banner offers «Retry».
+    val deviceOffline = problem == HubConnection.Problem.DeviceOffline
+    val contentAlpha by animateFloatAsState(if (deviceOffline) OFFLINE_ALPHA else 1f, label = "contentAlpha")
     val tabs = buildList {
         hub.moduleTabs.orEmpty().forEach { add(ShellTab(AppTab.Module(it.id), it.label, R.drawable.ic_tab_module)) }
         add(ShellTab(AppTab.Services, stringResource(R.string.tab_connect), R.drawable.ic_tab_services, hub.badges.services))
@@ -76,26 +95,29 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     val stack = stacks.getOrPut(selected) { listOf(TabRoute(selected)).toMutableStateList() }
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                tabs.forEach { item ->
-                    val isSelected = item.tab == selected
-                    NavigationBarItem(
-                        selected = isSelected,
-                        onClick = {
-                            if (isSelected) {
-                                // Tapping the current tab pops to its root (IA §1.2).
-                                stacks[item.tab]?.let { it.removeRange(1, it.size) }
-                            } else {
-                                model.tab = item.tab
-                            }
-                        },
-                        icon = {
-                            BadgedBox(badge = { if (item.badge > 0) Badge { Text(count(item.badge)) } }) {
-                                Icon(painterResource(item.icon), contentDescription = null)
-                            }
-                        },
-                        label = { Text(item.label) },
-                    )
+            Column {
+                problem?.let { ConnectionBanner(it, connection.isRetrying, retry = connection::retryNow) }
+                NavigationBar(Modifier.alpha(contentAlpha).then(if (deviceOffline) Modifier.blockTouches() else Modifier)) {
+                    tabs.forEach { item ->
+                        val isSelected = item.tab == selected
+                        NavigationBarItem(
+                            selected = isSelected,
+                            onClick = {
+                                if (isSelected) {
+                                    // Tapping the current tab pops to its root (IA §1.2).
+                                    stacks[item.tab]?.let { it.removeRange(1, it.size) }
+                                } else {
+                                    model.tab = item.tab
+                                }
+                            },
+                            icon = {
+                                BadgedBox(badge = { if (item.badge > 0) Badge { Text(count(item.badge)) } }) {
+                                    Icon(painterResource(item.icon), contentDescription = null)
+                                }
+                            },
+                            label = { Text(item.label) },
+                        )
+                    }
                 }
             }
         },
@@ -103,7 +125,11 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         saved.SaveableStateProvider(selected.key) {
             NavDisplay(
                 backStack = stack,
-                modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+                modifier = Modifier
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .alpha(contentAlpha)
+                    .then(if (deviceOffline) Modifier.blockTouches() else Modifier),
                 onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 entryProvider = { route -> NavEntry(route) { TabRoot(route.tab) } },
             )

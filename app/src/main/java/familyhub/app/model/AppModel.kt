@@ -1,5 +1,6 @@
 package familyhub.app.model
 
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -22,6 +23,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The app's URL scheme: `familyhub://open?…`. The manifest's intent filter names the same one. */
 const val APP_SCHEME = "familyhub"
@@ -74,7 +77,12 @@ sealed interface AppTab {
  * @param scope where the hub's reads run; the main thread's.
  */
 @Stable
-class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
+class AppModel(
+    val env: AppEnvironment,
+    internal val scope: CoroutineScope,
+    /** Milliseconds since boot, sleep included (`SystemClock.elapsedRealtime`); tests pass their own. */
+    private val elapsed: () -> Long = SystemClock::elapsedRealtime,
+) {
     /** The hub in use; null while the app has none. */
     var active: ActiveHub? by mutableStateOf(null)
         private set
@@ -147,6 +155,26 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
                 hub.refresh()
             }
         }
+    }
+
+    /** The elapsed-time clock of [appStopped] and [appStarted]; it counts the time the device sleeps too. */
+    private var leftAt: Long? = null
+
+    /** The app went to the background (the last of its activities stopped). */
+    fun appStopped() {
+        leftAt = elapsed()
+    }
+
+    /**
+     * The app came to the foreground (`ProcessLifecycleOwner`'s `ON_START`, `ShellView`'s `scenePhase` on iOS): the
+     * screens read again, and discovery too after [ActiveHub.REVALIDATE_AFTER] away. Only a real return counts: the
+     * app's first start was not preceded by a stop, so it reads nothing here (the hub's own start does).
+     */
+    fun appStarted(): Job? {
+        val left = leftAt ?: return null
+        leftAt = null
+        val away = (elapsed() - left).milliseconds
+        return scope.launch { active?.sceneBecameActive(away) }
     }
 
     /** The shell left the front: no more reads until it is back. */
@@ -268,6 +296,7 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
             personId = signedIn.person.id,
             personName = signedIn.person.name,
         )
+        active?.retire()
         active = ActiveHub(saved, this)
         if (tab != null) {
             this.tab = tab
@@ -452,6 +481,7 @@ class AppModel(val env: AppEnvironment, private val scope: CoroutineScope) {
         watching = null
         selected = AppTab.Services
         landsOnLeftmost = true
+        active?.retire()
         active = ActiveHub(saved, this)
         start()
     }

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.models.SignedIn
@@ -36,6 +37,9 @@ interface AppEnvironment {
      * not tied to the screen lock). Asks nobody; reads the Keystore.
      */
     fun lostKeyHubs(): Set<HubOrigin> = emptySet()
+
+    /** Whether the device has a network (`AppEnvironment.network`): the connection banner's G2. */
+    val network: NetworkMonitor
 
     /** Where hubs are reached (`HubConnector`). */
     val connector: HubConnector
@@ -97,6 +101,12 @@ interface HubSession {
     val document: DiscoveryDocument? get() = null
 
     /**
+     * The same session with a fresh [document] and the [api] made for it ([ActiveHub.sceneBecameActive] read discovery
+     * again). A session that has no client of its own stays as it is.
+     */
+    fun with(api: HubApi, document: DiscoveryDocument): HubSession = this
+
+    /**
      * The person, the module tabs and the badges (`GET /api/me`, `GET /api/account`, and for the superadmin
      * `GET /api/admin/modules` and `GET /api/admin/alerts`).
      *
@@ -117,8 +127,11 @@ enum class HubProblem {
     Failed,
 }
 
-/** A hub call that failed, and how. */
-class HubCallException(val problem: HubProblem) : Exception(problem.name)
+/**
+ * A hub call that failed, and how. [error] is the hub's own error when there is one: the connection banner tells
+ * "no network" from "the hub does not answer" by its code.
+ */
+class HubCallException(val problem: HubProblem, val error: HubError? = null) : Exception(problem.name, error)
 
 /**
  * A hub saved on this device: the switcher's record (`SavedHub`). The stored record is HubKit's
