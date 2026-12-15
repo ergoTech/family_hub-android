@@ -36,3 +36,12 @@ Source: [devXpro/mcp-gatekeeper](https://github.com/devXpro/mcp-gatekeeper), tag
 covers the `.json` files at the top of `vectors/`), not in `VectorCopiesTest.kt`. `AppAuthenticatorVectorTest` writes
 our own vector of the same format to `build/vectors-out/app-authenticator.json`; the CI job `reference` hands it to the
 gatekeeper's `TestAppAuthenticatorVector`.
+
+## Sealed pushes (`push/push-vector.json`)
+
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.11.0` (`bc9d1e6`),
+`docs/snippets/push-vector.json`: 3 payloads the hub's Go sealer wrote and 4 that must not open. Pinned by its SHA-256
+in `SOURCES.md`. `PushVectorTest` opens it on the JVM; `PushSealOnDeviceTest` of `:hubkit-android` takes the folder
+`push/` as its assets and opens it with the cipher of an Android device. `PushVectorTest` also writes the same cases,
+sealed by `PushSeal` of `:hubkit` under new nonces, to `build/vectors-out/push-vector.json`; the CI job `reference`
+hands that file to the hub's `TestSealVectors` in the place of its own.
