@@ -1,0 +1,207 @@
+package familyhub.app.ui.family
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import familyhub.app.R
+import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.onboarding.errorText
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.icons.TileColor
+import familyhub.hubkit.icons.TilePalette
+
+// The small parts of the Family tab's screens: tiles, avatars, sections and rows
+// (`fh:ios/FamilyHub/UI/Family/FamilyParts.swift`, family-hub v1.11.0).
+
+/** A tile colour of the web's palette (the same in light and dark). */
+fun TileColor.color(): Color = Color(0xFF000000 or lightRgb.toLong())
+
+/** A symbol on a coloured rounded square, the way the iPhone's Settings draws it (IA `IconTile`). */
+@Composable
+fun IconTile(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier, size: Dp = 32.dp) {
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(size * 0.23f)).background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(size * 0.6f), tint = Color.White)
+    }
+}
+
+/** A person's initials on a tile colour picked from their id, as the web's `Avatar` does. */
+@Composable
+fun AvatarTile(id: String, name: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
+    Box(
+        modifier.size(size).clip(CircleShape).background(TilePalette.color(id).color()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(initials(name), color = Color.White, fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** The first letters of the first two words, in capitals; «?» for no name. */
+fun initials(name: String): String =
+    name.split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+
+/** A group of rows on a card, with its header above and its footnote under it. */
+@Composable
+fun Section(
+    modifier: Modifier = Modifier,
+    header: String? = null,
+    footer: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        if (header != null) {
+            Text(
+                header,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            Box(Modifier.height(12.dp))
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FamilyHubTheme.colors.surface1), content = content)
+        if (footer != null) {
+            Text(
+                footer,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** A row of a section: a tile, the title and a [value] on the right (a count, a name), a chevron when it opens a page. */
+@Composable
+fun TileRow(
+    @DrawableRes icon: Int,
+    color: Color,
+    title: String,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    titleColor: Color = Color.Unspecified,
+    chevron: Boolean = true,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        headlineContent = { Text(title, color = titleColor) },
+        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+        leadingContent = { IconTile(icon, color) },
+        trailingContent = if (value == null && !chevron) null else {
+            { Trailing(value, chevron) }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+/** A row's right end: its [value], then the chevron. */
+@Composable
+fun Trailing(value: String?, chevron: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (value != null) {
+            Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (chevron) Chevron()
+    }
+}
+
+@Composable
+fun Chevron() {
+    Icon(
+        painterResource(R.drawable.ic_chevron_right),
+        contentDescription = null,
+        modifier = Modifier.padding(start = 4.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** A short error in a list (`CompactError`): what went wrong, and «Retry». */
+@Composable
+fun CompactError(error: Throwable, retry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.warningText)
+            Text(errorText((error as? HubError)?.code ?: HubErrorCode.Internal), style = MaterialTheme.typography.bodyMedium)
+        }
+        Button(onClick = retry) { Text(stringResource(R.string.offline_retry)) }
+    }
+}
+
+/** What the people list draws while nothing is read yet: three quiet rows. */
+@Composable
+fun PlaceholderRows(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        repeat(3) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(FamilyHubTheme.colors.surface3))
+                Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.width(140.dp).height(14.dp).clip(RoundedCornerShape(4.dp)).background(FamilyHubTheme.colors.surface3))
+                    Box(Modifier.width(90.dp).height(10.dp).clip(RoundedCornerShape(4.dp)).background(FamilyHubTheme.colors.surface3))
+                }
+            }
+        }
+    }
+}
+
+/** A list row with two lines, as the people and invites have. */
+@Composable
+fun TwoLineRow(
+    title: String,
+    subtitle: String,
+    leading: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    chevron: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(subtitle) },
+        modifier = if (onClick != null) modifier.clickable(role = Role.Button, onClick = onClick) else modifier,
+        leadingContent = leading,
+        trailingContent = if (chevron) {
+            { Chevron() }
+        } else {
+            null
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}

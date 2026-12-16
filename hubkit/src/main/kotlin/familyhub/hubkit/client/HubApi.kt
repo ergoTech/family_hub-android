@@ -61,6 +61,9 @@ interface HubApi {
     /** `GET /api/account`, with the hub's modules. */
     suspend fun account(): Account
 
+    /** `DELETE /api/account/invites/{id}` (owner): revokes an open invite, whose link stops working. */
+    suspend fun deleteInvite(id: String)
+
     /** `GET /api/me/passkeys`. */
     suspend fun passkeys(): List<Passkey>
 

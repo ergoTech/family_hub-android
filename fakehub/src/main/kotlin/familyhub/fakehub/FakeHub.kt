@@ -108,6 +108,8 @@ class FakeHub(
         val accessEnded: Boolean = false,
         /** The hub sends no pushes (`FH_RELAY_URL` unset): discovery says `push: false`, and no notification goes out. */
         val pushOff: Boolean = false,
+        /** Discovery says `recovery: false`: the hub does not restore access, so the app offers no recovery. */
+        val recoveryOff: Boolean = false,
     )
 
     /** What `discovery()` answers (`FakeHub.DiscoveryMode` on iOS). */
@@ -227,7 +229,7 @@ class FakeHub(
             csrfHeader = csrfHeader,
             nativeSessions = mode != DiscoveryMode.NativeSessionsOff,
             deviceLinks = true,
-            recovery = true,
+            recovery = !conditions.recoveryOff,
             appConnect = conditions.appConnect,
             appAttest = conditions.appAttest,
         )
@@ -685,6 +687,18 @@ class FakeHub(
                 }
             // Person-scoped services the viewer left (`leaving`) join with the personal setups.
             Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving = emptyList())
+        }
+    }
+
+    /** `DELETE /api/account/invites/{id}` (owner): a member or owner invite of the viewer's account goes, as the hub's `RevokeInvite` finds it: by id and kind. */
+    override suspend fun deleteInvite(id: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer(owner = true)
+            val invite = db.invites.firstOrNull {
+                it.id == id && it.account == v.account && it.kind in OPEN_INVITE_KINDS
+            } ?: throw fail(404, "not_found", "no such invite")
+            db = db.copy(invites = db.invites - invite)
         }
     }
 
@@ -1227,6 +1241,9 @@ class FakeHub(
 
         /** The step-up window. */
         val STEP_UP_WINDOW: Duration = Duration.ofMinutes(5)
+
+        /** The invites an owner may revoke: a member's and a co-owner's (the other kinds are links of the hub itself). */
+        private val OPEN_INVITE_KINDS = setOf(InviteKind.Member, InviteKind.Owner)
 
         /** A session idle for this long is gone from the list. */
         private val IDLE_TIMEOUT: Duration = Duration.ofHours(12)

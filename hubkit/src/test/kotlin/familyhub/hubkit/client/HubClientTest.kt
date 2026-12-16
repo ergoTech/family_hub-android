@@ -236,6 +236,17 @@ class HubClientTest {
         assertEquals("", d.bodyText())
     }
 
+    @Test
+    fun revokingAnInviteIsADeleteOfItsEscapedPath() = runBlocking {
+        hub.answer { json(200, "{}") }
+        hub.client(signedIn = true).deleteInvite("inv/../x")
+        val d = hub.last
+        assertEquals("DELETE", d.method)
+        assertEquals("/api/account/invites/inv%2F..%2Fx", d.target)
+        assertEquals("1", d.headers["X-Family-Hub"])
+        assertEquals("", d.bodyText())
+    }
+
     /** `HubClient.seg`: every byte outside the safe set is escaped, and no id can name another path. */
     @Test
     fun pathSegmentsAreEncoded() = runBlocking {
