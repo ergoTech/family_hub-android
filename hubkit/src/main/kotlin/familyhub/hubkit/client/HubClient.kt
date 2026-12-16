@@ -352,6 +352,8 @@ class HubClient(
 
     override suspend fun account(): Account = call(AccountJson, "GET", "/api/account")
 
+    override suspend fun deleteInvite(id: String) = perform("DELETE", "/api/account/invites/${seg(id)}")
+
     // The family's modules
 
     override suspend fun setModuleEnabled(id: String, enabled: Boolean) =

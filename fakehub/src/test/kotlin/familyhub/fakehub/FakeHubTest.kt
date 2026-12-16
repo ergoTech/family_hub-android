@@ -326,4 +326,32 @@ class FakeHubTest {
 
         assertTrue("took $tookMs ms", tookMs >= 55)
     }
+
+    // invites
+
+    @Test
+    fun anOwnerRevokesAnInviteAndItIsGone() = runBlocking {
+        val hub = hub(Scenario.Default)
+        assertEquals(listOf("Бабушка"), hub.account().invites.map { it.name })
+        hub.deleteInvite("inv_grandma")
+        assertTrue(hub.account().invites.isEmpty())
+        assertEquals(HubErrorCode.NotFound, failure { hub.deleteInvite("inv_grandma") }.code)
+    }
+
+    @Test
+    fun aMemberAndAnotherFamilysOwnerCannotRevokeAnInvite() {
+        assertEquals(HubErrorCode.Forbidden, failure { hub(Scenario.Member).deleteInvite("inv_grandma") }.code)
+        // «Анна»'s invite belongs to another family: it is not found for Alice.
+        assertEquals(HubErrorCode.NotFound, failure { hub(Scenario.Default).deleteInvite("inv_anna") }.code)
+    }
+
+    @Test
+    fun aHubWithRecoveryOffSaysSoInDiscovery() = runBlocking {
+        suspend fun recovery(hub: FakeHub): Boolean {
+            val fetch = hub.discovery() as DiscoveryFetch.Document
+            return fetch.document.gatekeeper.recovery
+        }
+        assertTrue(recovery(hub(Scenario.Default)))
+        assertFalse(recovery(hub(Scenario.Default, FakeHub.Conditions(recoveryOff = true))))
+    }
 }

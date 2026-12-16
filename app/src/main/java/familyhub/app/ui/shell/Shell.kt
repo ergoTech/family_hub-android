@@ -3,24 +3,25 @@ package familyhub.app.ui.shell
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,11 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -42,13 +41,16 @@ import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
+import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
-import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
 import familyhub.app.ui.blockTouches
+import familyhub.app.ui.family.AppearanceScreen
+import familyhub.app.ui.family.FamilyDestination
+import familyhub.app.ui.family.FamilyPage
+import familyhub.app.ui.family.FamilyRoot
 import familyhub.app.ui.hubs.HubSettingsScreen
-import familyhub.app.ui.onboarding.HubRow
 import java.text.NumberFormat
 
 /** How dim the content is while the device has no network (`ShellView`'s `.opacity(0.55)`). */
@@ -60,6 +62,12 @@ private sealed interface TabRoute {
 
     /** S1 «Hub», in the Family tab. */
     data object Hub : TabRoute
+
+    /** F10 «Appearance», in the Family tab. */
+    data object Appearance : TabRoute
+
+    /** A page of the Family tab that a later task builds: a placeholder under its title. */
+    data class Soon(val page: FamilyPage, val label: String) : TabRoute
 }
 
 /** Each tab's stack, its root first. */
@@ -68,11 +76,32 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
         stacks.getOrPut(tab) { mutableStateListOf(TabRoute.Root(tab)) }
 
     companion object {
-        /** Kept across a rotation and the death of the process: which tabs show a screen over their root. */
+        /**
+         * Kept across a rotation and the death of the process: the screens shown over a tab's root that are more than a
+         * placeholder, as `<screen>@<tab key>` (a placeholder page opens again from its row).
+         */
         val Saver: Saver<TabStacks, Any> = listSaver(
-            save = { all -> all.stacks.filterValues { TabRoute.Hub in it }.keys.map { it.key } },
-            restore = { keys -> TabStacks().apply { keys.mapNotNull(AppTab::of).forEach { this[it] += TabRoute.Hub } } },
+            save = { all ->
+                all.stacks.flatMap { (tab, stack) -> stack.mapNotNull { route -> route.savedKey()?.let { "$it@${tab.key}" } } }
+            },
+            restore = { entries ->
+                TabStacks().apply {
+                    entries.forEach { entry ->
+                        val tab = AppTab.of(entry.substringAfter('@')) ?: return@forEach
+                        when (entry.substringBefore('@')) {
+                            "hub" -> this[tab] += TabRoute.Hub
+                            "appearance" -> this[tab] += TabRoute.Appearance
+                        }
+                    }
+                }
+            },
         )
+
+        private fun TabRoute.savedKey(): String? = when (this) {
+            TabRoute.Hub -> "hub"
+            TabRoute.Appearance -> "appearance"
+            else -> null
+        }
     }
 }
 
@@ -120,6 +149,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     }
     // Each tab keeps its own stack and its screens' saved state while another tab shows.
     val stacks = rememberSaveable(hub, saver = TabStacks.Saver) { TabStacks() }
+    // F1's model outlives its screens (the pages over it, the other tabs), as a `@State` of the tab's stack does on iOS.
+    val family = remember(hub) { FamilyModel(hub) }
     val saved = rememberSaveableStateHolder()
     val selected = model.tab
     val stack = stacks[selected]
@@ -169,8 +200,10 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                 entryProvider = { route ->
                     NavEntry(route) {
                         when (route) {
-                            is TabRoute.Root -> TabRoot(route.tab, hub, openHub = { push(stack, TabRoute.Hub) })
+                            is TabRoute.Root -> TabRoot(route.tab, hub, family, open = { push(stack, it.toRoute()) })
                             TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(stack) })
+                            TabRoute.Appearance -> AppearanceScreen(back = { pop(stack) })
+                            is TabRoute.Soon -> SoonScreen(route.page, route.label, back = { pop(stack) })
                         }
                     }
                 },
@@ -188,25 +221,16 @@ private fun pop(stack: SnapshotStateList<TabRoute>) {
     if (stack.size > 1) stack.removeAt(stack.lastIndex)
 }
 
-/** A tab's root. Every one is a placeholder until its screens are built; Family's has the hub's row over it, to S1. */
+private fun FamilyDestination.toRoute(): TabRoute = when (this) {
+    FamilyDestination.Hub -> TabRoute.Hub
+    FamilyDestination.Appearance -> TabRoute.Appearance
+    is FamilyDestination.Page -> TabRoute.Soon(page, label)
+}
+
+/** A tab's root. Family's is F1; the others are placeholders until their screens are built. */
 @Composable
-private fun TabRoot(tab: AppTab, hub: ActiveHub, openHub: () -> Unit) {
-    if (tab == AppTab.Family) {
-        Column {
-            HubRow(
-                name = hub.document?.name ?: hub.saved.name,
-                origin = hub.saved.origin,
-                modifier = Modifier
-                    .padding(16.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(FamilyHubTheme.colors.surface1)
-                    .clickable(onClick = openHub),
-            )
-            RootPlaceholder(tab, Modifier.weight(1f))
-        }
-    } else {
-        RootPlaceholder(tab)
-    }
+private fun TabRoot(tab: AppTab, hub: ActiveHub, family: FamilyModel, open: (FamilyDestination) -> Unit) {
+    if (tab == AppTab.Family) FamilyRoot(hub, family, open) else RootPlaceholder(tab)
 }
 
 @Composable
@@ -224,3 +248,32 @@ private fun RootPlaceholder(tab: AppTab, modifier: Modifier = Modifier) {
 @Composable
 private fun count(value: Int): String =
     NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(value)
+
+/** A page of the Family tab that a later task builds, under its own title. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SoonScreen(page: FamilyPage, label: String, back: () -> Unit) {
+    val title = when (page) {
+        FamilyPage.Notify -> stringResource(R.string.push_title)
+        FamilyPage.Passkeys -> stringResource(R.string.passkeys_title)
+        FamilyPage.Sessions -> stringResource(R.string.sessions_list_title)
+        FamilyPage.Audit -> stringResource(R.string.audit_account_title)
+        FamilyPage.Delete -> stringResource(R.string.account_delete)
+        FamilyPage.Invite -> stringResource(R.string.account_invite)
+        FamilyPage.Person -> label
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Placeholder(text = stringResource(R.string.ios_placeholder_text), modifier = Modifier.padding(padding))
+    }
+}

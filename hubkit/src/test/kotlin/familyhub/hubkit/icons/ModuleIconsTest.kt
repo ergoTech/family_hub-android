@@ -52,6 +52,7 @@ class ModuleIconsTest {
         override suspend fun logout() = error("not used")
         override suspend fun me(): Me = error("not used")
         override suspend fun account(): Account = error("not used")
+        override suspend fun deleteInvite(id: String) = error("not used")
         override suspend fun passkeys(): List<Passkey> = error("not used")
         override suspend fun sessions(): List<SessionInfo> = error("not used")
         override suspend fun setModuleEnabled(id: String, enabled: Boolean) = error("not used")

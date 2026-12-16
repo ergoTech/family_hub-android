@@ -1,5 +1,6 @@
 package familyhub.app.model
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,10 +17,14 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.PendingRecovery
+import familyhub.hubkit.models.Role
 import familyhub.hubkit.snapshot.HubSnapshot
 import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import java.time.Instant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -76,8 +81,21 @@ class ActiveHub internal constructor(
     var badges: Badges by mutableStateOf(Badges())
         private set
 
+    /**
+     * `GET /api/me` as last read: the person's role and their account (`ActiveHub.me`). Null until read, and in a session
+     * that has none (scripted tests).
+     */
+    var me: Me? by mutableStateOf(null)
+        private set
+
+    /** The recovery link someone made for the person, while it still works at [now] (`ActiveHub.livePendingRecovery`). */
+    fun livePendingRecovery(now: Instant): PendingRecovery? = me?.pendingRecovery?.takeIf { it.expiresAt.isAfter(now) }
+
     /** The person is the hub's superadmin. */
     val isSuperadmin: Boolean get() = person?.superadmin == true
+
+    /** The person owns their family: the Family tab offers them the owner's rows. */
+    val isOwner: Boolean get() = me?.person?.role == Role.Owner
 
     /**
      * Whether the hub can be reached (G2, G3): the banner's problem and the retries. Every call through [call] and
@@ -260,6 +278,34 @@ class ActiveHub internal constructor(
         }
     }
 
+    /**
+     * Reads the person again (`ActiveHub.refreshMe`): the pending recovery link, a changed role. A failed read keeps what
+     * is shown.
+     */
+    suspend fun refreshMe() {
+        val fresh = try {
+            call { it.me() }
+        } catch (_: ActionDroppedException) {
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        if (fresh != me) me = fresh
+        keep { it.withMe(fresh) }
+    }
+
+    /** The app's words [id] with [args], in the app's language: the step-up prompts' titles of the writes a screen makes. */
+    fun text(@StringRes id: Int, vararg args: Any): String = model.env.text(id, *args)
+
+    /**
+     * Signs out of this hub on this device (F1's «Sign out»): `POST /api/auth/logout`, the session and the snapshot
+     * forgotten here, then the hub's sign-in (O7). Runs in the app's scope: the tabs, whose button this is, go away
+     * meanwhile.
+     */
+    fun signOut(): Job = model.launch { model.signOut(saved) }
+
     // The foreground
 
     /**
@@ -346,6 +392,7 @@ class ActiveHub internal constructor(
 
     private fun apply(info: ShellInfo) {
         person = info.person
+        info.me?.let { me = it }
         // Only the superadmin has the Admin tab, so only they get its badge.
         badges = if (info.person.superadmin) info.badges else info.badges.copy(admin = 0)
         moduleTabs = info.moduleTabs
