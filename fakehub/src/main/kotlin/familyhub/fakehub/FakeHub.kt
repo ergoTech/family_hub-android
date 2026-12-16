@@ -5,6 +5,7 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubJson
+import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
@@ -31,6 +32,15 @@ import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.push.CallPhase
+import familyhub.hubkit.push.CallState
+import familyhub.hubkit.push.NotifyKind
+import familyhub.hubkit.push.PushCall
+import familyhub.hubkit.push.PushDeviceEntry
+import familyhub.hubkit.push.PushKind
+import familyhub.hubkit.push.PushPayload
+import familyhub.hubkit.push.PushPublicApi
+import familyhub.hubkit.push.PushSeal
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -39,6 +49,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
@@ -56,6 +67,10 @@ import familyhub.hubkit.models.SessionToken as WireSessionToken
  * for what a person sees (`fh:docs/SECURITY.md`, "Module access"), where the iOS FakeHub is looser: a person left out
  * of a module gets 404 for its icon and its status, as for a module that does not exist.
  *
+ * Pushes (`FakeHubPush.swift`): the public notify API ([PushPublicApi]) with the hub's rules, a module's notification
+ * sealed with the device's own key (so the app's opener reads it), and calls. Not real: the relay (a push is a
+ * [FakePush] in [sentPushes]) and the registration ([addDevice] stands in for it).
+ *
  * @param scenario the web mocks' scenario.
  * @param conditions the global states.
  * @param origin the hub's address.
@@ -69,7 +84,7 @@ class FakeHub(
     private val latency: Duration = Duration.ZERO,
     private val now: () -> Instant = Instant::now,
     stepUpFresh: Boolean = false,
-) : HubApi {
+) : HubApi, PushPublicApi {
     /** The global states (`fh:ios/design/IA.md` §8) as switches. */
     data class Conditions(
         /** Every call throws [HubErrorCode.Offline]. */
@@ -91,6 +106,8 @@ class FakeHub(
         val retryAfter: Int? = null,
         /** `login/finish` answers `403 access_ended`: the person's term has ended. */
         val accessEnded: Boolean = false,
+        /** The hub sends no pushes (`FH_RELAY_URL` unset): discovery says `push: false`, and no notification goes out. */
+        val pushOff: Boolean = false,
     )
 
     /** What `discovery()` answers (`FakeHub.DiscoveryMode` on iOS). */
@@ -221,8 +238,9 @@ class FakeHub(
                 apiLevel = (mode as? DiscoveryMode.ApiLevel)?.level ?: 1,
                 gatekeeper = gatekeeper,
                 app = DiscoveryDocument.AppLinks(scheme = "familyhub", appStoreUrl = null),
-                push = true,
-                watchAlerts = true,
+                push = !conditions.pushOff,
+                // The hub says both with its relay (`fh:internal/wellknown/wellknown.go`).
+                watchAlerts = !conditions.pushOff,
                 // Every person starts with every tab pinned (`TabPinMode.startsOn` of the iOS fake).
                 tabPins = true,
             ),
@@ -900,6 +918,310 @@ class FakeHub(
     private fun recoveryState(person: MPerson, viewer: MPerson): RecoveryState =
         if (mayRecover(viewer, person)) RecoveryState.Allowed(liveRecovery(person)) else RecoveryState.NotAllowed
 
+    // Pushes and calls (`fh:docs/PUSH.md`; `FakeHubPush.swift`, family-hub v1.11.0)
+
+    /** A push the fake hub "sent": what the relay would hand to the device. */
+    data class FakePush(
+        /** The device id: the push's `r`. */
+        val device: String,
+        val type: Type,
+        /** The sealed payload: the push's `s`. */
+        val sealed: String,
+        /** The payload in clear, for tests. */
+        val payload: PushPayload,
+    ) {
+        /** How the push goes out: a call rings, an alert shows. */
+        enum class Type { CALL, ALERT }
+
+        /** The push's data as the app receives it (`r` and `s`). */
+        val data: Map<String, String> get() = mapOf("r" to device, "s" to sealed)
+
+        /** Never prints the payload's texts or the capability. */
+        override fun toString(): String = "FakePush($device, $type, ${payload.id})"
+    }
+
+    /** What a module's notification came to (the result the hub reports to the module, before any answer). */
+    sealed interface NotifyOutcome {
+        /** Sent to this many devices. */
+        data class Delivered(val devices: Int) : NotifyOutcome
+
+        /** The person switched the kind off for the module. */
+        data object Off : NotifyOutcome
+
+        /** No device of the person takes the kind. */
+        data object NoDevices : NotifyOutcome
+
+        /** The hub sends no pushes, or the module may not send this to the person. */
+        data object Refused : NotifyOutcome
+    }
+
+    /**
+     * Puts a device of [person] (the viewer when null) on the hub as its registration would
+     * (`PUT /api/me/devices/{device}`), and answers [entry] with the secret the hub made for it. A token another device
+     * holds moves to this one, as the hub's registration does. Not a [HubApi] call: the registration joins FakeHub with
+     * the app's own, once the hub registers an Android device (`fh:docs/PUSH.md`, "Devices", takes only `ios` and
+     * `watchos`).
+     *
+     * @param bundle the app id the pushes are sealed for.
+     * @param voipToken the token calls go to; null: the device never rings.
+     * @param alertToken the token alerts go to; null: the device takes no alerts.
+     */
+    fun addDevice(
+        entry: PushDeviceEntry,
+        bundle: String,
+        person: String? = null,
+        name: String = "Android",
+        ring: Boolean = true,
+        voipToken: String? = randomToken(),
+        alertToken: String? = randomToken(),
+    ): PushDeviceEntry = synchronized(lock) {
+        val owner = person ?: db.viewer ?: throw IllegalStateException("nobody to add the device for")
+        require(db.people.any { it.id == owner }) { "no person $owner" }
+        require(entry.origin == HubOrigin.parse(origin)) { "the entry is another hub's" }
+        require(db.push.devices.none { it.id == entry.deviceId }) { "the device id is taken" }
+        check(!conditions.pushOff) { "this hub sends no pushes" }
+        check(db.push.devices.count { it.person == owner } < MAX_DEVICES) { "$MAX_DEVICES devices at most" }
+        require(voipToken == null || isToken(voipToken)) { "voip_token must be hex of 16 to 100 bytes" }
+        require(alertToken == null || isToken(alertToken)) { "alert_token must be hex of 16 to 100 bytes" }
+        val secret = WebAuthnWire.base64Url(ByteArray(SECRET_BYTES).also(random::nextBytes))
+        val device = MDevice(
+            id = entry.deviceId, person = owner, bundle = bundle, voipToken = voipToken?.lowercase(),
+            alertToken = alertToken?.lowercase(), sealKey = entry.sealKey.copyOf(), name = name, ring = ring,
+            secretHash = sha256(secret), createdAt = now(), lastUsedAt = null,
+        )
+        putDevice(device)
+        entry.withSecret(secret)
+    }
+
+    /** The tokens the hub keeps for a device, voip first; null for an unknown id. */
+    fun tokens(ofDevice: String): Pair<String?, String?>? = synchronized(lock) {
+        db.push.devices.firstOrNull { it.id == ofDevice }?.let { it.voipToken to it.alertToken }
+    }
+
+    /** The hub clears a device's alert token, as the real one does after the relay's `410`. */
+    fun clearAlertToken(ofDevice: String) = synchronized(lock) {
+        updateDevice(ofDevice) { it.copy(alertToken = null) }
+    }
+
+    /** Every push sent so far, oldest first. */
+    fun sentPushes(): List<FakePush> = synchronized(lock) { db.push.pushes }
+
+    /** Every push sent so far, and forgets them: what the app's fake launch hands to its push handler. */
+    fun takePushes(): List<FakePush> = synchronized(lock) {
+        val pushes = db.push.pushes
+        db = db.copy(push = db.push.copy(pushes = emptyList()))
+        pushes
+    }
+
+    /** The state of a call, as the hub keeps it; null for an unknown id. */
+    fun callPhase(id: String): CallState? = synchronized(lock) {
+        val i = db.push.calls.indexOfFirst { it.id == id }
+        if (i < 0) return@synchronized null
+        val c = settle(i)
+        CallState(c.state, c.by)
+    }
+
+    /**
+     * A module's notification to a person (the viewer unless [person] is given), with the hub's checks: the module
+     * declares the kind and is on for the person's family, the person sees it (an owner who left them out of it stops
+     * it), the person's switch, their devices. A call rings for [ringFor].
+     */
+    fun notify(
+        moduleId: String,
+        kind: NotifyKind,
+        title: String,
+        body: String? = null,
+        speech: String? = null,
+        url: String? = null,
+        urgent: Boolean = false,
+        ringFor: Duration = RING,
+        person: String? = null,
+    ): NotifyOutcome = synchronized(lock) {
+        val pid = person ?: db.viewer
+        val p = db.people.firstOrNull { it.id == pid }
+        val m = db.modules.firstOrNull { it.id == moduleId }
+        if (kind == NotifyKind.CONFIRM || conditions.pushOff || p == null || m == null ||
+            !switchOf(p.account, m.id).enabled || !reachable(p, m) || FakeData.notify[m.id]?.contains(kind) != true
+        ) {
+            return@synchronized NotifyOutcome.Refused
+        }
+        val switch = db.push.switches.firstOrNull { it.person == p.id && it.module == m.id }
+        val on = if (kind == NotifyKind.ALERT) switch?.alert ?: true else switch?.call ?: true
+        if (!on) return@synchronized NotifyOutcome.Off
+        val targets = db.push.devices.filter { d ->
+            d.person == p.id && if (kind == NotifyKind.CALL) d.ring && d.voipToken != null else d.alertToken != null
+        }
+        val base = PushPayload(
+            hub = origin, kind = if (kind == NotifyKind.CALL) PushKind.CALL else PushKind.ALERT, id = newId("ntf"),
+            module = m.id, moduleName = m.manifest.name, title = title, body = body, speech = speech, url = url,
+            urgent = urgent,
+        )
+        seal(base, targets, ringFor.takeIf { kind == NotifyKind.CALL }, p.id)
+        if (targets.isEmpty()) NotifyOutcome.NoDevices else NotifyOutcome.Delivered(targets.size)
+    }
+
+    /**
+     * Seals [base] to every device of [person], with `t0` (the same in every push of it); a call also gets its end, a
+     * capability per device and a call record.
+     */
+    private fun seal(base: PushPayload, devices: List<MDevice>, ringFor: Duration?, person: String) {
+        val t0 = now()
+        val exp = ringFor?.let { t0.plus(it) }
+        val caps = mutableMapOf<String, String>()
+        for (d in devices) {
+            var p = base.copy(t0 = t0.toEpochMilli())
+            if (exp != null) {
+                val cap = WebAuthnWire.base64Url(ByteArray(CAP_BYTES).also(random::nextBytes))
+                caps[d.id] = cap
+                p = p.copy(exp = exp.toEpochMilli(), cap = cap, api = origin + PUBLIC_NOTIFY_PATH)
+            }
+            val sealed = PushSeal.seal(p, d.sealKey, d.bundle, d.id)
+            val push = FakePush(d.id, if (exp == null) FakePush.Type.ALERT else FakePush.Type.CALL, sealed, p)
+            db = db.copy(push = db.push.copy(pushes = db.push.pushes + push))
+            updateDevice(d.id) { it.copy(lastUsedAt = t0) }
+        }
+        if (exp != null && caps.isNotEmpty()) {
+            val call = MCall(base.id, person, base.module.orEmpty(), caps, exp)
+            db = db.copy(push = db.push.copy(calls = db.push.calls + call))
+        }
+    }
+
+    private fun updateDevice(id: String, change: (MDevice) -> MDevice) {
+        db = db.copy(push = db.push.copy(devices = db.push.devices.map { if (it.id == id) change(it) else it }))
+    }
+
+    /**
+     * Stores [d], settling the other devices that hold one of its tokens as the hub does (`fh:internal/notify/devices.go`,
+     * `replaceHolders`): a device of the same person is its reinstall and goes; on another person's device only that
+     * token is cleared.
+     */
+    private fun putDevice(d: MDevice) {
+        val tokens = setOfNotNull(d.voipToken, d.alertToken)
+        fun held(t: String?) = t != null && t in tokens
+        val devices = db.push.devices.mapNotNull { o ->
+            when {
+                o.id == d.id -> d
+                !held(o.voipToken) && !held(o.alertToken) -> o
+                o.person == d.person -> null
+                else -> o.copy(
+                    voipToken = o.voipToken.takeUnless(::held),
+                    alertToken = o.alertToken.takeUnless(::held),
+                )
+            }
+        }
+        val added = db.push.devices.none { it.id == d.id }
+        db = db.copy(push = db.push.copy(devices = if (added) devices + d else devices))
+    }
+
+    // The public notify API (`fh:docs/PUSH.md`, "The device's own updates" and "Calls"): no session.
+
+    /**
+     * The entry's device when its secret is the one the hub made. An entry without a secret is `invalid`, as
+     * `PublicNotifyClient` refuses it before sending; anything else wrong is the hub's one `not_found`.
+     */
+    private fun ownDevice(entry: PushDeviceEntry): MDevice {
+        val secret = entry.secret
+        if (secret.isNullOrEmpty()) throw fail(400, "invalid", "the device has no secret: register it first")
+        val d = db.push.devices.firstOrNull { it.id == entry.deviceId }
+        if (entry.origin != HubOrigin.parse(origin) || d == null ||
+            !MessageDigest.isEqual(d.secretHash, sha256(secret))
+        ) {
+            throw fail(404, "not_found", "not found")
+        }
+        return d
+    }
+
+    override suspend fun updateTokens(entry: PushDeviceEntry, voipToken: String?, alertToken: String?) {
+        gate()
+        synchronized(lock) {
+            val d = ownDevice(entry)
+            if (voipToken != null && !isToken(voipToken)) {
+                throw fail(400, "invalid", "voip_token must be hex of 16 to 100 bytes")
+            }
+            if (alertToken != null && alertToken.isNotEmpty() && !isToken(alertToken)) {
+                throw fail(400, "invalid", "alert_token must be hex of 16 to 100 bytes")
+            }
+            putDevice(
+                d.copy(
+                    voipToken = voipToken?.lowercase() ?: d.voipToken,
+                    alertToken = if (alertToken == null) d.alertToken else alertToken.lowercase().ifEmpty { null },
+                    lastUsedAt = now(),
+                ),
+            )
+        }
+    }
+
+    override suspend fun deleteDevice(entry: PushDeviceEntry) {
+        gate()
+        synchronized(lock) {
+            val d = ownDevice(entry)
+            db = db.copy(push = db.push.copy(devices = db.push.devices.filter { it.id != d.id }))
+        }
+    }
+
+    /** A ringing call ends `missed` once 15 seconds after `exp` have come. Answers the call as it is now. */
+    private fun settle(i: Int): MCall {
+        val c = db.push.calls[i]
+        if (c.state != CallPhase.Ringing || now() < c.exp.plus(MISSED_AFTER)) return c
+        val missed = c.copy(state = CallPhase.Missed)
+        db = db.copy(push = db.push.copy(calls = db.push.calls.mapIndexed { j, x -> if (j == i) missed else x }))
+        return missed
+    }
+
+    /** The call's index; with [ownCap] the capability must be the one of [call]'s device, else any of the call. */
+    private fun callIndex(call: PushCall, ownCap: Boolean): Int {
+        val i = db.push.calls.indexOfFirst { it.id == call.id }
+        val c = db.push.calls.getOrNull(i)
+        val known = c != null && if (ownCap) c.caps[call.device] == call.cap else call.cap in c.caps.values
+        if (call.origin != HubOrigin.parse(origin) || !known) throw fail(404, "not_found", "not found")
+        settle(i)
+        return i
+    }
+
+    /**
+     * Whether the owner left the call's person out of its module since it rang (`fh:internal/notify/calls.go`,
+     * `getCall`): the call reads `missed` and takes no answer. The module switched off for the family changes nothing,
+     * and so does a person the hub no longer has (`leftOutOf` in `fh:internal/notify/access.go`). Not real: the hub
+     * would also end such a call on its next round; the fake has no rounds, so the call rings again once the person is
+     * let back in before its end.
+     */
+    private fun leftOut(c: MCall): Boolean {
+        val p = db.people.firstOrNull { it.id == c.person } ?: return false
+        return !allows(switchOf(p.account, c.module).access, p)
+    }
+
+    override suspend fun callState(call: PushCall): CallState {
+        gate()
+        return synchronized(lock) {
+            // The index first: `callIndex` settles the call, which replaces the list.
+            val i = callIndex(call, ownCap = false)
+            val c = db.push.calls[i]
+            if (leftOut(c)) CallState(CallPhase.Missed) else CallState(c.state, c.by)
+        }
+    }
+
+    override suspend fun answer(call: PushCall) = decide(call, CallPhase.Answered)
+
+    override suspend fun decline(call: PushCall) = decide(call, CallPhase.Declined)
+
+    private suspend fun decide(call: PushCall, phase: CallPhase) {
+        gate()
+        synchronized(lock) {
+            val i = callIndex(call, ownCap = true)
+            if (leftOut(db.push.calls[i])) throw fail(404, "not_found", "not found")
+            if (db.push.calls[i].state != CallPhase.Ringing) return@synchronized
+            val by = db.push.devices.firstOrNull { it.id == call.device }?.name ?: "Android"
+            db = db.copy(
+                push = db.push.copy(
+                    calls = db.push.calls.mapIndexed { j, c -> if (j == i) c.copy(state = phase, by = by) else c },
+                ),
+            )
+        }
+    }
+
+    private fun randomToken(): String =
+        ByteArray(PUSH_TOKEN_BYTES).also(random::nextBytes).joinToString("") { "%02x".format(it) }
+
     companion object {
         const val DEFAULT_ORIGIN = "https://hub.example.org"
 
@@ -934,5 +1256,35 @@ class FakeHub(
         /** A sealed value's longest text and its ciphertext's size (RSA 3072). */
         private const val MAX_SEALED_LENGTH = 4096
         private const val SEALED_BYTES = 384
+
+        /** How long a call rings unless the module says otherwise. */
+        private val RING: Duration = Duration.ofSeconds(45)
+
+        /** A ringing call is `missed` this long after `exp`. */
+        private val MISSED_AFTER: Duration = Duration.ofSeconds(15)
+
+        /** The public notify API's path, as a call's `api` names it after the hub's origin. */
+        private const val PUBLIC_NOTIFY_PATH = "/api/notify/public/v1"
+
+        /** The devices a person may have on a hub. */
+        private const val MAX_DEVICES = 8
+
+        /** A device's secret and a call's capability: 32 bytes, 43 characters of base64url. */
+        private const val SECRET_BYTES = 32
+        private const val CAP_BYTES = 32
+
+        /** The bytes of a made-up push token. */
+        private const val PUSH_TOKEN_BYTES = 32
+
+        /** A push token's bytes, as the hub takes them (`fh:internal/notify/devices.go`, `token`). */
+        private const val MIN_PUSH_TOKEN_BYTES = 16
+        private const val MAX_PUSH_TOKEN_BYTES = 100
+
+        /** Hex of 16 to 100 bytes, either case (the hub lowercases it). */
+        private fun isToken(s: String): Boolean =
+            s.length % 2 == 0 && s.length / 2 in MIN_PUSH_TOKEN_BYTES..MAX_PUSH_TOKEN_BYTES &&
+                s.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+
+        private fun sha256(s: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(s.encodeToByteArray())
     }
 }
