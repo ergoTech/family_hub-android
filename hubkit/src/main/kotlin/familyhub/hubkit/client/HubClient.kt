@@ -1,5 +1,7 @@
 package familyhub.hubkit.client
 
+import familyhub.hubkit.confirm.ConfirmJson
+import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.Discovery
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
@@ -17,6 +19,8 @@ import familyhub.hubkit.models.AdminModuleJson
 import familyhub.hubkit.models.AdminModulesJson
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AllowlistJson
+import familyhub.hubkit.models.AuditEntry
+import familyhub.hubkit.models.AuditJson
 import familyhub.hubkit.models.ConnectionsJson
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
@@ -247,7 +251,8 @@ class HubClient(
         path: String,
         body: JsonElement? = null,
         authenticated: Boolean = true,
-    ): T = decode(strategy, send(method, path, body = body, authenticated = authenticated))
+        query: List<Pair<String, String>> = emptyList(),
+    ): T = decode(strategy, send(method, path, body = body, authenticated = authenticated, query = query))
 
     /** A call whose answer carries nothing the caller needs (`204`, or a body that is ignored). */
     private suspend fun perform(method: String, path: String, body: JsonElement? = null) {
@@ -361,7 +366,7 @@ class HubClient(
     suspend fun deletePasskey(id: String) = rotate("DELETE", "/api/me/passkeys/${seg(id)}")
 
     /** `POST /api/me/sessions/revoke` ("sign out on other devices"): a rotation. */
-    suspend fun revokeOtherSessions() = rotate("POST", "/api/me/sessions/revoke")
+    override suspend fun revokeOtherSessions() = rotate("POST", "/api/me/sessions/revoke")
 
     /** A rotation: the hub ends every session of the person and answers this device's new one. */
     private suspend fun rotate(method: String, path: String) {
@@ -376,7 +381,7 @@ class HubClient(
         list(SessionInfo.serializer(), "/api/me/sessions")
 
     /** `DELETE /api/me/sessions/{id}`; ending this device's own session forgets it. */
-    suspend fun deleteSession(id: String) {
+    override suspend fun deleteSession(id: String) {
         perform("DELETE", "/api/me/sessions/${seg(id)}")
         if (currentSession()?.sessionId == id) forgetSession()
     }
@@ -384,6 +389,21 @@ class HubClient(
     // Account
 
     override suspend fun account(): Account = call(AccountJson, "GET", "/api/account")
+
+    /** `DELETE /api/account`; the session is forgotten once the hub says the family is gone. */
+    override suspend fun deleteAccount(confirm: String) {
+        perform("DELETE", "/api/account", body = obj("confirm" to confirm))
+        forgetSession()
+    }
+
+    override suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry> =
+        call(AuditJson, "GET", "/api/account/audit", query = auditQuery(before, limit))
+
+    override suspend fun adminAudit(before: String?, limit: Int): List<AuditEntry> =
+        call(AuditJson, "GET", "/api/admin/audit", query = auditQuery(before, limit))
+
+    private fun auditQuery(before: String?, limit: Int): List<Pair<String, String>> =
+        listOfNotNull(before?.takeIf { it.isNotEmpty() }?.let { "before" to it }, "limit" to limit.toString())
 
     override suspend fun deleteInvite(id: String) = perform("DELETE", "/api/account/invites/${seg(id)}")
 
@@ -425,6 +445,14 @@ class HubClient(
 
     override suspend fun moduleStatus(id: String): ModuleStatus =
         call(ModuleStatusJson, "GET", "/api/account/modules/${seg(id)}/status")
+
+    override suspend fun pendingConfirms(): List<PendingConfirm> = try {
+        call(ConfirmJson, "GET", "/api/me/confirms")
+    } catch (e: HubError) {
+        // A hub from before confirmations has no such route: its 404 (a Go mux's plain-text one is not JSON, so it reads
+        // as `unreachable` with the status) says there are none, not that the hub is down.
+        if (e.status == 404) emptyList() else throw e
+    }
 
     override suspend fun moduleIcons(): Map<String, String> = call(IconHashesJson, "GET", "/api/account/icons")
 

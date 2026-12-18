@@ -55,6 +55,11 @@ enum class Scenario(val wire: String) {
      * (`github.com/example/unplannable-module`).
      */
     PlanProblems("plan-problems"),
+    /** The first «Delete everything» fails in the school diary. */
+    DeleteFails("delete-fails"),
+
+    /** The family still holds the data of a module that is not installed («weather»). */
+    DeleteKept("delete-kept"),
     ;
 
     companion object {
@@ -215,6 +220,18 @@ internal data class MSession(
     val expiresAt: Instant,
 )
 
+/** One line of the audit log (`MAudit` of `FakeHubSeed.swift`): [account] null is the hub's own (system) log. */
+internal data class MAudit(
+    val id: String,
+    val at: Instant,
+    val account: String?,
+    val actor: String?,
+    val action: String,
+    val target: String? = null,
+    val detail: Map<String, String> = emptyMap(),
+    val ip: String? = null,
+)
+
 /** The mock hub's whole state. */
 internal data class State(
     val scenario: Scenario,
@@ -247,7 +264,16 @@ internal data class State(
     /** The bot token; never leaves the hub. */
     val telegramToken: String = "",
     val watched: List<String> = emptyList(),
+    /** The audit log, newest first. */
+    val audit: List<MAudit> = emptyList(),
+    /** Counts the entries the fake adds: their ids sort after the seed's. */
+    val auditSeq: Int = AUDIT_SEQ_START,
+    /** The module whose erase fails once, on the next «Delete everything» (the scenario [Scenario.DeleteFails]). */
+    val failDeleteOnce: String? = null,
 )
+
+/** The first number of [State.auditSeq]. */
+internal const val AUDIT_SEQ_START = 100
 
 /**
  * A device of a person on the hub (`MDevice` of `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubPush.swift`): what the hub
@@ -292,8 +318,29 @@ internal data class MCall(
     val by: String? = null,
 )
 
+/**
+ * A module's confirmation of a person that is still open, as `GET /api/me/confirms` lists it. [web] is what the hub
+ * says about the web app's right to approve it (`requires: any` and no bundle).
+ */
+internal data class MConfirm(
+    val id: String,
+    val person: String,
+    val module: String,
+    val moduleName: String,
+    val title: String,
+    val lines: List<String>,
+    val code: String,
+    val requires: String,
+    val createdAt: Instant,
+    val expiresAt: Instant,
+    val web: Boolean,
+    val receiverName: String?,
+    val receiverFingerprint: String?,
+)
+
 /** The part of the fake hub's state that belongs to pushes (`PushState` of `FakeHubPush.swift`). */
 internal data class PushState(
+    val confirms: List<MConfirm> = emptyList(),
     val devices: List<MDevice> = emptyList(),
     val switches: List<MNotifySwitch> = emptyList(),
     val calls: List<MCall> = emptyList(),
@@ -409,25 +456,6 @@ internal object FakeData {
 
     private const val MAX_ID = 31
 
-    /** The mocks' commit of a seed: FNV-1a rounds, 40 hex characters (`data.ts` `commitOf`). */
-    fun commitOf(seed: String): String {
-        var h = 0x811C9DC5u
-        val out = StringBuilder()
-        var round = 0u
-        while (out.length < COMMIT_LENGTH) {
-            for (unit in seed) {
-                h = h xor (unit.code.toUInt() + round)
-                h *= 0x01000193u
-            }
-            out.append(h.toString(HEX).padStart(8, '0'))
-            round += 1u
-        }
-        return out.substring(0, COMMIT_LENGTH)
-    }
-
-    private const val COMMIT_LENGTH = 40
-    private const val HEX = 16
-
     /** An icon of the mocks: the hub's hash of the PNG and the PNG itself. */
     class MockIcon(val hash: String, private val base64: String) {
         /** The PNG's bytes. */
@@ -455,6 +483,22 @@ internal object FakeData {
         "school" to ModuleTab(title = mapOf("en" to "Diary", "ru" to "Дневник"), icon = "school"),
         "hello" to ModuleTab(title = mapOf("en" to "Notes", "ru" to "Заметки"), icon = "list"),
     )
+
+    /** The mocks' commit of a seed: FNV-1a rounds, 40 hex characters (`commitOf` of the web mocks' `data.ts`). */
+    fun commitOf(seed: String): String {
+        var h = 0x811C9DC5.toInt()
+        val out = StringBuilder()
+        var round = 0
+        while (out.length < 40) {
+            for (unit in seed) {
+                h = h xor (unit.code + round)
+                h *= 0x01000193
+            }
+            out.append("%08x".format(h))
+            round++
+        }
+        return out.substring(0, 40)
+    }
 
     private const val FAM = "acc_family"
     private const val FRIENDS = "acc_kowalscy"
@@ -527,6 +571,23 @@ internal object FakeData {
                 MPasskey("pk_app", "per_alice", APP, ago(d(1)), ago(m(10)), app = APP),
                 MPasskey("pk_bob", "per_bob", "iPhone", ago(d(39)), ago(h(5))),
             ),
+            audit = listOf(
+                MAudit("a0000000000000000000000a", ago(m(25)), FAM, "per_alice", "auth.login", ip = "203.0.113.7"),
+                MAudit(
+                    "a00000000000000000000009", ago(h(5)), FAM, "per_bob", "oauth.grant.create", "school",
+                    mapOf("assistant" to "claude"), "203.0.113.9",
+                ),
+                MAudit("a00000000000000000000008", ago(h(26)), FAM, "per_alice", "module.setup", "photos"),
+                MAudit(
+                    "a00000000000000000000007", ago(d(3)), null, "per_alice", "module.deploy", "school",
+                    mapOf("commit" to commitOf("school-1.4.0").take(12)),
+                ),
+                MAudit("a00000000000000000000006", ago(d(6)), null, "per_alice", "module.deploy", "photos"),
+                MAudit("a00000000000000000000005", ago(d(12)), null, "per_alice", "account.create", FRIENDS),
+                MAudit("a00000000000000000000004", ago(d(39)), FAM, "per_bob", "auth.join"),
+                MAudit("a00000000000000000000003", ago(d(40)), FAM, "per_alice", "auth.register"),
+                MAudit("a00000000000000000000002", ago(d(40)), null, null, "admin.setup-link"),
+            ),
             sessions = listOf(
                 MSession(
                     "ses_phone22222222222", "per_alice", SessionKind.App, APP, "iPhone",
@@ -559,6 +620,11 @@ internal object FakeData {
                     "github.com/example/unplannable-module@main",
                 ),
             )
+            Scenario.DeleteFails -> base.copy(push = PushState.seed(now), failDeleteOnce = "school")
+            Scenario.DeleteKept -> base.copy(
+                push = PushState.seed(now),
+                switches = base.switches + MSwitch(FAM, "weather", enabled = true, set = emptyMap(), healthy = false),
+            )
             Scenario.Member -> base.copy(viewer = "per_bob", sessionId = "ses_bobphone22222222")
             Scenario.SignedOut -> base.copy(viewer = null, sessionId = null)
             Scenario.Fresh -> base.copy(
@@ -570,6 +636,7 @@ internal object FakeData {
                 modules = emptyList(),
                 switches = emptyList(),
                 grants = emptyList(),
+                audit = base.audit.filter { it.action.startsWith("auth.") || it.action.startsWith("admin.") },
             )
             Scenario.Trouble -> base.copy(
                 switches = base.switches.map { x ->

@@ -46,7 +46,7 @@ class FakeHubTest {
     @Test
     fun theWiresOfTheScenariosAreTheWebMocksNamesAndTheAdminPlanProblems() {
         assertEquals(
-            listOf("default", "member", "signed-out", "fresh", "trouble", "plan-problems"),
+            listOf("default", "member", "signed-out", "fresh", "trouble", "plan-problems", "delete-fails", "delete-kept"),
             Scenario.entries.map { it.wire },
         )
         Scenario.entries.forEach { assertEquals(it, Scenario.fromWire(it.wire)) }

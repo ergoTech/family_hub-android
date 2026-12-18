@@ -43,14 +43,18 @@ import familyhub.app.model.ActiveHub
 import familyhub.app.model.AdminStore
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
+import familyhub.app.model.AuditScope
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
+import familyhub.app.ui.ConfirmBannerHost
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
 import familyhub.app.ui.admin.AdminDestination
 import familyhub.app.ui.admin.AdminRoot
 import familyhub.app.ui.blockTouches
 import familyhub.app.ui.family.AppearanceScreen
+import familyhub.app.ui.family.AuditScreen
+import familyhub.app.ui.family.DeleteScreen
 import familyhub.app.ui.family.FamilyDestination
 import familyhub.app.ui.family.FamilyPage
 import familyhub.app.ui.family.FamilyRoot
@@ -58,6 +62,7 @@ import familyhub.app.ui.family.INVITE_PAGE_KEY
 import familyhub.app.ui.family.InviteScreen
 import familyhub.app.ui.family.PersonScreen
 import familyhub.app.ui.family.RecoveryScreen
+import familyhub.app.ui.family.SessionsScreen
 import familyhub.app.ui.family.recoveryPageKey
 import familyhub.app.ui.hubs.HubSettingsScreen
 import familyhub.hubkit.models.Member
@@ -86,6 +91,15 @@ private sealed interface TabRoute {
 
     /** F4 over F3: «Restore access» for the person. */
     data class Recovery(val id: String, val name: String) : TabRoute
+
+    /** F8 «Where you're signed in», in the Family tab. */
+    data object Sessions : TabRoute
+
+    /** F11 «Family log» / «My activity», in the Family tab. */
+    data object Audit : TabRoute
+
+    /** F12 «Delete everything», in the Family tab. */
+    data object Delete : TabRoute
 
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
     data class Soon(val page: FamilyPage) : TabRoute
@@ -118,6 +132,9 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "hub" -> this[tab] += TabRoute.Hub
                             "appearance" -> this[tab] += TabRoute.Appearance
                             "invite" -> this[tab] += TabRoute.Invite
+                            "sessions" -> this[tab] += TabRoute.Sessions
+                            "audit" -> this[tab] += TabRoute.Audit
+                            "delete" -> this[tab] += TabRoute.Delete
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                         }
@@ -130,6 +147,9 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Hub -> "hub"
             TabRoute.Appearance -> "appearance"
             TabRoute.Invite -> "invite"
+            TabRoute.Sessions -> "sessions"
+            TabRoute.Audit -> "audit"
+            TabRoute.Delete -> "delete"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             else -> null
@@ -199,6 +219,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         model.tab = model.leftmostTab
     }
     Scaffold(
+        // A confirmation waits for the person. Its sheet is a later card's: until then the banner only tells.
+        topBar = { ConfirmBannerHost(hub.confirms.items, open = null) },
         bottomBar = {
             Column {
                 problem?.let { ConnectionBanner(it, connection.isRetrying, retry = connection::retryNow) }
@@ -260,6 +282,10 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 finish = { pop(hub, stack, 2) },
                                 back = { pop(hub, stack) },
                             )
+                            TabRoute.Sessions -> SessionsScreen(hub, onChange = family::invalidate, back = { pop(hub, stack) })
+                            TabRoute.Audit -> AuditScreen(hub, AuditScope.Family, back = { pop(hub, stack) })
+                            // F12 ends in F13: the app forgets this hub and shows the farewell over everything.
+                            TabRoute.Delete -> DeleteScreen(hub, family, onDeleted = model::accountDeleted, back = { pop(hub, stack) })
                             is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
                             is TabRoute.AdminSoon -> AdminSoonScreen(route.destination, admin, back = { pop(hub, stack) })
                         }
@@ -297,6 +323,9 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
     FamilyDestination.Hub -> TabRoute.Hub
     FamilyDestination.Appearance -> TabRoute.Appearance
     FamilyDestination.Invite -> TabRoute.Invite
+    FamilyDestination.Sessions -> TabRoute.Sessions
+    FamilyDestination.Audit -> TabRoute.Audit
+    FamilyDestination.Delete -> TabRoute.Delete
     is FamilyDestination.Person -> TabRoute.Person(id, name)
     is FamilyDestination.Page -> TabRoute.Soon(page)
 }
@@ -345,9 +374,6 @@ private fun SoonScreen(page: FamilyPage, back: () -> Unit) {
     val title = when (page) {
         FamilyPage.Notify -> stringResource(R.string.push_title)
         FamilyPage.Passkeys -> stringResource(R.string.passkeys_title)
-        FamilyPage.Sessions -> stringResource(R.string.sessions_list_title)
-        FamilyPage.Audit -> stringResource(R.string.audit_account_title)
-        FamilyPage.Delete -> stringResource(R.string.account_delete)
     }
     Scaffold(
         topBar = {

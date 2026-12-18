@@ -34,11 +34,13 @@ class FamilyApp private constructor(
     companion object {
         /**
          * The app started on a hub of [scenario] with its viewer signed in. A fresh step-up ([stepUpFresh]) means no
-         * ceremony; otherwise the first write that needs one asks for it.
+         * ceremony; otherwise the first write that needs one asks for it. [others] are more saved hubs of the device,
+         * after the first.
          */
         fun make(
             scenario: Scenario = Scenario.Default,
             stepUpFresh: Boolean = false,
+            others: List<FakeHub> = emptyList(),
             /** The hub's clock, for a test that moves it by hand. */
             now: () -> Instant = Instant::now,
             /** The hub's client: the fake hub itself, unless a test wraps it. */
@@ -46,7 +48,7 @@ class FamilyApp private constructor(
         ): FamilyApp = runBlocking {
             val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
             val fake = FakeHub(scenario, FakeHub.Conditions(), now = now, stepUpFresh = false)
-            val env = FakeAppEnvironment(listOf(fake), language = { "en" }, client = client)
+            val env = FakeAppEnvironment(listOf(fake) + others, language = { "en" }, client = client)
             val viewer = fake.viewerId() ?: error("a scenario with a viewer")
             val document = (fake.discovery() as DiscoveryFetch.Document).document
             val authenticator = env.authenticator(RelyingParty.of(document))

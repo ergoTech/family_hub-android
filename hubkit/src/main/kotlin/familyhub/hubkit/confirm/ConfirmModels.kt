@@ -1,7 +1,11 @@
 package familyhub.hubkit.confirm
 
+import familyhub.hubkit.client.HubJson
+import java.time.Instant
+
 // The parts of a confirmation the phone hashes and signs (docs/CONTRACT.md "Confirmations"). Every string is kept
-// exactly as it came: the phone hashes it as written. Reading them from the hub's JSON is not here yet.
+// exactly as it came: the phone hashes it as written. Reading [ConfirmItem] and its parts from the hub's JSON is not
+// here yet; [PendingConfirm], the banner's list entry, is read by [ConfirmJson].
 //
 // Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmModels.swift (family-hub v1.11.0).
 
@@ -59,3 +63,35 @@ data class ConfirmItem(
     val expiresAt: String,
     val bundle: ConfirmBundleRef? = null,
 )
+
+/**
+ * One of the viewer's open confirmations (`GET /api/me/confirms`, docs/PUSH.md "Session routes"): what the banner shows.
+ * Every string is as the hub sent it; a key the hub left out reads as empty.
+ */
+data class PendingConfirm(
+    /** The hub's notification id. */
+    val id: String,
+    val module: String,
+    /** The hub's label of the module, ending with its id (`Vault · vault`); see [moduleLabel]. */
+    val moduleName: String,
+    val title: String,
+    val lines: List<String> = emptyList(),
+    val code: String,
+    /** `device` or `any`. */
+    val requires: String,
+    val createdAt: String,
+    val expiresAt: String,
+    /** The web app may approve it (`requires: any` and no bundle). */
+    val web: Boolean = false,
+    /** Only with a bundle for a receiver. */
+    val receiver: Receiver? = null,
+) {
+    /** The receiver a bundle is for: its name and the fingerprint of its identity key, in groups. */
+    data class Receiver(val name: String, val fingerprint: String)
+
+    /** When it expires; null when `expires_at` is not RFC 3339. */
+    val expires: Instant? get() = HubJson.parseTime(expiresAt)
+
+    /** How the app names the module wherever a confirmation shows: `Vault · vault`. */
+    val moduleLabel: String get() = ConfirmFormat.moduleLabel(moduleName, module)
+}

@@ -82,10 +82,18 @@ class ScriptedHub(
     var signedIn: Boolean = true,
     /** Set: the hub cannot be reached or used, and says so on every call. */
     var problem: HubProblem? = null,
+    /** The client the screens' calls go through ([ActiveHub.call]); none: such a call is dropped. */
+    val api: HubApi? = null,
+    /** The hub's discovery document, which says what it can do (`confirm`); none: nothing it adds is on. */
+    val document: DiscoveryDocument? = null,
 ) {
     val saved = SavedHub(origin = origin, name = name)
 
     internal val session = object : HubSession {
+        override val api: HubApi? get() = this@ScriptedHub.api
+
+        override val document: DiscoveryDocument? get() = this@ScriptedHub.document
+
         override suspend fun shell(me: Me?): ShellInfo {
             problem?.let { throw HubCallException(it) }
             return ShellInfo(person, moduleTabs, badges)

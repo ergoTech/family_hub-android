@@ -93,6 +93,9 @@ class ActiveHub internal constructor(
     /** The recovery link someone made for the person, while it still works at [now] (`ActiveHub.livePendingRecovery`). */
     fun livePendingRecovery(now: Instant): PendingRecovery? = me?.pendingRecovery?.takeIf { it.expiresAt.isAfter(now) }
 
+    /** The open confirmations waiting for the person (the banner over the tabs). */
+    val confirms: PendingConfirms = PendingConfirms(this) { model.env.now() }
+
     /** The person is the hub's superadmin. */
     val isSuperadmin: Boolean get() = person?.superadmin == true
 
