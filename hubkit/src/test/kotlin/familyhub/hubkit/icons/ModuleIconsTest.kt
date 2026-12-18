@@ -5,6 +5,9 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.CreatedLink
+import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.ModuleStatus
@@ -53,6 +56,15 @@ class ModuleIconsTest {
         override suspend fun me(): Me = error("not used")
         override suspend fun account(): Account = error("not used")
         override suspend fun deleteInvite(id: String) = error("not used")
+        override suspend fun acknowledgeRecoveryNotice() = error("not used")
+        override suspend fun createInvite(name: String): CreatedLink = error("not used")
+        override suspend fun removeMember(id: String) = error("not used")
+        override suspend fun createMemberRecovery(personId: String): CreatedRecoveryLink = error("not used")
+        override suspend fun deleteMemberRecovery(personId: String) = error("not used")
+        override suspend fun createOwnerRecovery(personId: String): CreatedRecoveryLink = error("not used")
+        override suspend fun deleteOwnerRecovery(personId: String) = error("not used")
+        override suspend fun connections(): List<AccountConnection> = error("not used")
+        override suspend fun revokeConnection(id: String) = error("not used")
         override suspend fun passkeys(): List<Passkey> = error("not used")
         override suspend fun sessions(): List<SessionInfo> = error("not used")
         override suspend fun setModuleEnabled(id: String, enabled: Boolean) = error("not used")

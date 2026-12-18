@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.app.R
+import familyhub.app.ui.AppFormat
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.PasskeyException
 import familyhub.hubkit.auth.RelyingParty
@@ -25,6 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import java.time.Instant
+import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -216,6 +218,7 @@ class ActiveHub internal constructor(
                     apply(connection.session.shell(connection.me))
                     state = HubState.Ready
                     beginSnapshot()
+                    showRecoveryNoticeSoon()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: HubCallException) {
@@ -296,6 +299,64 @@ class ActiveHub internal constructor(
         keep { it.withMe(fresh) }
     }
 
+    // The notice of a restored access (O10)
+
+    /** The notice is on screen: it is not shown twice. */
+    private var noticeShown = false
+
+    /**
+     * Shows «Access restored» once when `GET /api/me` carries it, then acknowledges it (`ActiveHub.showRecoveryNotice`).
+     * Returns when the person closed it.
+     */
+    internal suspend fun showRecoveryNotice() {
+        val notice = me?.recoveryNotice ?: return
+        if (noticeShown) return
+        noticeShown = true
+        try {
+            val own = ownConnections()
+            val locale = Locale.forLanguageTag(model.env.language())
+            model.presentRecoveryNotice(
+                title = text(R.string.recovery_notice_title),
+                message = text(R.string.recovery_notice_text, notice.by.name, AppFormat.dateTime(notice.at, locale)),
+                button = text(R.string.recovery_notice_ok),
+                connections = own,
+                disconnectAll = { disconnectAll(own.map { it.id }) },
+            )
+            try {
+                call { it.acknowledgeRecoveryNotice() }
+                me = me?.copy(recoveryNotice = null)
+            } catch (e: CancellationException) {
+                if (e !is ActionDroppedException) throw e
+            } catch (_: Exception) {
+                // Not acknowledged: the hub shows it again next time.
+            }
+        } finally {
+            noticeShown = false
+        }
+    }
+
+    /** Shows the notice without holding the caller up: the first read must not wait for the person. */
+    private fun showRecoveryNoticeSoon() {
+        if (me?.recoveryNotice != null) model.launch { showRecoveryNotice() }
+    }
+
+    // Models that outlive their screens (a rotation)
+
+    private val kept = HashMap<String, Any>()
+
+    /**
+     * The model of a page that must survive a rotation (the activity is made again): [key]'s model, made by [make] the
+     * first time. A one-time link is shown once and cannot be read again, so a page holding one keeps its model here
+     * until the page is left ([forget]).
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> kept(key: String, make: () -> T): T = kept.getOrPut(key, make) as T
+
+    /** The page of [key] was left for good. */
+    fun forget(key: String) {
+        kept.remove(key)
+    }
+
     /** The app's words [id] with [args], in the app's language: the step-up prompts' titles of the writes a screen makes. */
     fun text(@StringRes id: Int, vararg args: Any): String = model.env.text(id, *args)
 
@@ -352,6 +413,12 @@ class ActiveHub internal constructor(
             keep { it.withDocument(fresh) }
         }
     }
+
+    /**
+     * Runs [block] in the app's scope, which a rotation or leaving a page does not cancel: a write whose answer holds a
+     * one-time link must not be dropped with the screen that asked for it.
+     */
+    internal fun launch(block: suspend () -> Unit): Job = model.launch(block)
 
     /** The hub is the active one no longer (switched away from, removed, replaced): no more retries, nothing kept. */
     internal fun retire() {
@@ -560,6 +627,7 @@ class ActiveHub internal constructor(
             }
             apply(session.shell())
             state = HubState.Ready
+            showRecoveryNoticeSoon()
             true
         } catch (e: CancellationException) {
             throw e
@@ -633,6 +701,7 @@ class ActiveHub internal constructor(
             connection.succeeded()
             needsRevalidation = false
             apply(info)
+            showRecoveryNoticeSoon()
         } catch (_: ActionDroppedException) {
             // The hub is blocked, or the session is gone: [verify] showed it.
         } catch (e: CancellationException) {

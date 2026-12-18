@@ -2,6 +2,7 @@ package familyhub.fakehub
 
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.RecoveryNotice
 import familyhub.hubkit.models.Role
 import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SetupFieldType
@@ -20,9 +21,10 @@ import java.time.Instant
  *
  * Ported: what `discovery`, the links' redemption and the sign-in, `me`, `account`, `passkeys`, `sessions` and the
  * family's modules read: accounts, people, invites, modules with their setup fields and icons, the per-account
- * switches, passkeys and sessions, for the scenarios of [Scenario]; and of the pushes, the devices, the modules'
- * notifications and calls ([PushState]). The rest of the iOS state (grants, audit, the allowlist, deployer jobs, alerts,
- * personal setups, the push switches' API, tabs) joins FakeHub with the calls that read it.
+ * switches, passkeys, sessions and the assistants' grants (the connections), the recovery notices, for the scenarios of
+ * [Scenario]; and of the pushes, the devices, the modules' notifications and calls ([PushState]). The rest of the iOS
+ * state (audit, the allowlist, deployer jobs, alerts, personal setups, the push switches' API, tabs) joins FakeHub with
+ * the calls that read it.
  */
 
 /** The web mocks' scenarios (`?mock=<name>`), with the same names. */
@@ -124,6 +126,18 @@ internal data class MSwitch(
     val access: ModuleAccess = ModuleAccess.All,
 )
 
+/** An assistant's grant: what a connection of the account is (`MGrant` of `FakeHubSeed.swift`). */
+internal data class MGrant(
+    val grantId: String,
+    val account: String,
+    val person: String,
+    val module: String,
+    val assistant: String,
+    val clientName: String,
+    val createdAt: Instant,
+    val lastUsedAt: Instant? = null,
+)
+
 internal data class MPasskey(
     val id: String,
     val person: String,
@@ -159,6 +173,10 @@ internal data class State(
     val switches: List<MSwitch>,
     val passkeys: List<MPasskey>,
     val sessions: List<MSession>,
+    /** The assistants' grants: the connections of the accounts. */
+    val grants: List<MGrant> = emptyList(),
+    /** The access-restored notices waiting for their person (a recovery link was redeemed), by the person's id. */
+    val notices: Map<String, RecoveryNotice> = emptyMap(),
     /** Every access change that reached the hub, oldest first: `module:mode:person,person`. */
     val accessChanges: List<String> = emptyList(),
     /** The registration `register/begin` started and `register/finish` ends (one at a time, as one client's). */
@@ -346,6 +364,11 @@ internal object FakeData {
                 MSwitch(FRIENDS, "weather", enabled = true, set = emptyMap(), healthy = false),
                 MSwitch(NOWAK, "weather", enabled = true, set = emptyMap(), healthy = false),
             ),
+            grants = listOf(
+                MGrant("grt_alice_school", FAM, "per_alice", "school", "chatgpt", "ChatGPT", ago(d(3)), ago(m(25))),
+                MGrant("grt_bob_school", FAM, "per_bob", "school", "claude", "Claude", ago(d(2)), ago(h(5))),
+                MGrant("grt_alice_photos", FAM, "per_alice", "photos", "claude", "Claude", ago(d(6)), ago(h(26))),
+            ),
             passkeys = listOf(
                 MPasskey("pk_iphone", "per_alice", "iPhone", ago(d(40)), ago(m(20))),
                 MPasskey("pk_mac", "per_alice", "MacBook Pro", ago(d(38)), ago(d(2))),
@@ -380,6 +403,7 @@ internal object FakeData {
                 invites = emptyList(),
                 modules = emptyList(),
                 switches = emptyList(),
+                grants = emptyList(),
             )
             Scenario.Trouble -> base.copy(
                 switches = base.switches.map { x ->

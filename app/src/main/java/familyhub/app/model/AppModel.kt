@@ -257,6 +257,31 @@ class AppModel(
     var dialog: AppDialog? by mutableStateOf(null)
         private set
 
+    /**
+     * O10's notice, while one is on screen: its own slot, so that an alert (a failed step-up) can stand over it without
+     * ending it.
+     */
+    var notice: RecoveryNoticeDialog? by mutableStateOf(null)
+        private set
+
+    /** Shows O10's notice and returns once the person closed it (`Presenter.recoveryNotice`). */
+    internal suspend fun presentRecoveryNotice(
+        title: String,
+        message: String,
+        button: String,
+        connections: List<NoticeConnection>,
+        disconnectAll: suspend () -> Unit,
+    ) {
+        val closed = CompletableDeferred<Unit>()
+        val shown = RecoveryNoticeDialog(title, message, button, connections, disconnectAll, closed)
+        notice = shown
+        try {
+            closed.await()
+        } finally {
+            if (notice === shown) notice = null
+        }
+    }
+
     /** The alert's OK, or the dialog was dismissed: it closes. A choice dismissed so is cancelled. */
     fun dismiss(dialog: AppDialog) {
         if (dialog is AppDialog.Choice) dialog.choose(null)

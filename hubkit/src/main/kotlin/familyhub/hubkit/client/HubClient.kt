@@ -5,7 +5,11 @@ import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.icons.PngCheck
 import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountJson
+import familyhub.hubkit.models.ConnectionsJson
+import familyhub.hubkit.models.CreatedLink
+import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.IconHashesJson
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
@@ -322,6 +326,8 @@ class HubClient(
 
     override suspend fun me(): Me = call(Me.serializer(), "GET", "/api/me")
 
+    override suspend fun acknowledgeRecoveryNotice() = perform("DELETE", "/api/me/recovery-notice")
+
     override suspend fun passkeys(): List<Passkey> = list(Passkey.serializer(), "/api/me/passkeys")
 
     /** `DELETE /api/me/passkeys/{id}`: a rotation, the hub answers this device's new session. */
@@ -353,6 +359,28 @@ class HubClient(
     override suspend fun account(): Account = call(AccountJson, "GET", "/api/account")
 
     override suspend fun deleteInvite(id: String) = perform("DELETE", "/api/account/invites/${seg(id)}")
+
+    override suspend fun createInvite(name: String): CreatedLink =
+        call(CreatedLink.serializer(), "POST", "/api/account/invites", body = obj("name" to name))
+
+    override suspend fun removeMember(id: String) = perform("DELETE", "/api/account/members/${seg(id)}")
+
+    override suspend fun createMemberRecovery(personId: String): CreatedRecoveryLink =
+        call(CreatedRecoveryLink.serializer(), "POST", "/api/account/members/${seg(personId)}/recovery")
+
+    override suspend fun deleteMemberRecovery(personId: String) =
+        perform("DELETE", "/api/account/members/${seg(personId)}/recovery")
+
+    override suspend fun createOwnerRecovery(personId: String): CreatedRecoveryLink =
+        call(CreatedRecoveryLink.serializer(), "POST", "/api/admin/owners/${seg(personId)}/recovery")
+
+    override suspend fun deleteOwnerRecovery(personId: String) =
+        perform("DELETE", "/api/admin/owners/${seg(personId)}/recovery")
+
+    override suspend fun connections(): List<AccountConnection> =
+        call(ConnectionsJson, "GET", "/api/account/connections")
+
+    override suspend fun revokeConnection(id: String) = perform("DELETE", "/api/account/connections/${seg(id)}")
 
     // The family's modules
 

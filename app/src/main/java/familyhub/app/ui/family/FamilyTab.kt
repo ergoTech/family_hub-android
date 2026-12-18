@@ -81,12 +81,6 @@ enum class FamilyPage {
 
     /** F12 «Delete everything». */
     Delete,
-
-    /** F2 «Invite to the family». */
-    Invite,
-
-    /** F3, a person's page. */
-    Person,
 }
 
 /** Where a tap on the Family tab's root goes. */
@@ -97,8 +91,14 @@ sealed interface FamilyDestination {
     /** F10 «Appearance». */
     data object Appearance : FamilyDestination
 
-    /** A page this build has not made yet; [label] names the person on a person's page. */
-    data class Page(val page: FamilyPage, val label: String = "") : FamilyDestination
+    /** F2 «Invite to the family». */
+    data object Invite : FamilyDestination
+
+    /** F3, the page of the person [id]. */
+    data class Person(val id: String, val name: String) : FamilyDestination
+
+    /** A page this build has not made yet. */
+    data class Page(val page: FamilyPage) : FamilyDestination
 }
 
 /**
@@ -108,7 +108,7 @@ sealed interface FamilyDestination {
  */
 @Composable
 fun FamilyRoot(hub: ActiveHub, family: FamilyModel, open: (FamilyDestination) -> Unit, modifier: Modifier = Modifier) {
-    LaunchedEffect(family, hub.refreshEpoch) { family.loadOnce(hub.refreshEpoch) }
+    LaunchedEffect(family, hub.refreshEpoch, family.staleness) { family.loadOnce(hub.refreshEpoch) }
     // The relative times and the banner's end follow the clock, once a minute.
     val now by produceState(Instant.now()) {
         while (true) {
@@ -138,6 +138,20 @@ fun FamilyScreen(
     var error: Throwable? by remember { mutableStateOf(null) }
     var pulling by remember { mutableStateOf(false) }
     val revoked = stringResource(R.string.account_invite_revoked)
+    // What the page that closed said: a link revoked, a person removed.
+    val flash = family.flash
+    val flashText = when (flash) {
+        FamilyModel.Flash.RecoveryRevoked -> stringResource(R.string.recovery_revoked)
+        is FamilyModel.Flash.MemberRemoved -> stringResource(R.string.account_member_removed, flash.name)
+        null -> null
+    }
+    LaunchedEffect(flash) {
+        if (flash != null && flashText != null) {
+            family.consumeFlash(flash)
+            // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
+            scope.launch { snackbar.showSnackbar(flashText) }
+        }
+    }
     val invite = family.account?.invites?.firstOrNull { it.id == revoking }
     Scaffold(
         modifier = modifier,
@@ -305,7 +319,7 @@ private fun PeopleSection(
                         subtitle = memberSubtitle(member, hub.isOwner, now, locale),
                         leading = { AvatarTile(member.id, member.name) },
                         chevron = manage,
-                        onClick = if (manage) { { open(FamilyDestination.Page(FamilyPage.Person, member.name)) } } else null,
+                        onClick = if (manage) { { open(FamilyDestination.Person(member.id, member.name)) } } else null,
                     )
                 }
                 account.invites.forEach { invite ->
@@ -320,7 +334,7 @@ private fun PeopleSection(
                 if (hub.isOwner) {
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.account_invite), color = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable(role = Role.Button) { open(FamilyDestination.Page(FamilyPage.Invite)) },
+                        modifier = Modifier.clickable(role = Role.Button) { open(FamilyDestination.Invite) },
                         leadingContent = { IconTile(R.drawable.ic_person_add, TileColor.Blue.color()) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
@@ -418,7 +432,7 @@ private fun RevokeInviteDialog(invite: InviteRow, revoke: () -> Unit, cancel: ()
 
 /** A write that failed: what the hub said. */
 @Composable
-private fun ErrorDialog(error: Throwable, dismiss: () -> Unit) {
+fun ErrorDialog(error: Throwable, dismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(R.string.error_title)) },

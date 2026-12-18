@@ -86,6 +86,8 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.barcode.scanning)
+    // The QR codes of one-time links (F2, F4): ZXing's encoder, pure Java.
+    implementation(libs.zxing.core)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.datastore.preferences)

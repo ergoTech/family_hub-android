@@ -41,6 +41,7 @@ import familyhub.app.model.AppDialog
 import familyhub.app.model.AppModel
 import familyhub.app.model.HubProblem
 import familyhub.app.model.HubState
+import familyhub.app.ui.family.RecoveryNoticeSheet
 import familyhub.app.ui.hubs.RemoveHubDialog
 import familyhub.app.ui.onboarding.CameraXQrCamera
 import familyhub.app.ui.onboarding.HubAddressLine
@@ -79,6 +80,7 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
             }
         }
     }
+    model.notice?.let { RecoveryNoticeSheet(it) }
     model.dialog?.let { ModelDialog(model, it) }
 }
 

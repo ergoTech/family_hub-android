@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.app.R
 import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.InviteRow
 import familyhub.hubkit.models.Member
@@ -37,6 +39,29 @@ class FamilyModel(private val hub: ActiveHub) {
 
     var sessionCount: Int? by mutableStateOf(null)
         private set
+
+    /** What the last page said when it closed, for the root's snackbar; [consumeFlash] takes it. */
+    var flash: Flash? by mutableStateOf(null)
+        private set
+
+    /** A short confirmation of F3 and F4, shown on the root once their pages are closed (`AppModel.showToast`). */
+    sealed interface Flash {
+        /** A recovery link was revoked. */
+        data object RecoveryRevoked : Flash
+
+        /** A person left the family. */
+        data class MemberRemoved(val name: String) : Flash
+    }
+
+    /** The root showed [shown]: it is not shown again. */
+    fun consumeFlash(shown: Flash) {
+        if (flash == shown) flash = null
+    }
+
+    /** Says [message] on the root, whatever page it comes from. */
+    fun say(message: Flash) {
+        flash = message
+    }
 
     /** Reads that run now: two overlapping loads (a pull and a return to the foreground) both count. */
     private var running by mutableIntStateOf(0)
@@ -70,6 +95,16 @@ class FamilyModel(private val hub: ActiveHub) {
 
     /** The hub's refresh epoch [load] last finished for. */
     private var loadedEpoch = -1
+
+    /** Grows when the people must be read again once the root is shown ([invalidate]): the root's read keys on it. */
+    var staleness: Int by mutableIntStateOf(0)
+        private set
+
+    /** A page changed the people (an invite was made): the root reads them again when it is back. */
+    fun invalidate() {
+        loadedEpoch = -1
+        staleness++
+    }
 
     /**
      * [load] unless the screen already read for this [epoch] (`.task` once, then `onHubRefresh`): coming back to the
@@ -125,6 +160,42 @@ class FamilyModel(private val hub: ActiveHub) {
      * recover them (the hub sends `recovery` only then; absent is "not allowed").
      */
     fun canRecover(member: Member): Boolean = recoveryOn && member.recovery.isAllowed
+
+    // A person (F3)
+
+    /**
+     * F3's «Revoke» on a person's live recovery link; the link gone already counts as done. The people are read again
+     * either way. The page says «Recovery link revoked» itself.
+     *
+     * @throws ActionDroppedException when the answer is no longer wanted: say nothing.
+     */
+    suspend fun revokeRecovery(member: Member) {
+        try {
+            try {
+                hub.call { it.deleteMemberRecovery(member.id) }
+            } catch (e: HubError) {
+                if (e.code != HubErrorCode.NotFound) throw e
+            }
+        } finally {
+            load()
+        }
+    }
+
+    /**
+     * F3's «Remove from family» (the owner's step-up first). A person gone already counts as done. The people are read
+     * again after.
+     *
+     * @throws ActionDroppedException when the prompt was cancelled or the answer is no longer wanted: say nothing.
+     */
+    suspend fun remove(member: Member) {
+        try {
+            hub.call(stepUp = hub.text(R.string.stepup_action_remove_member, member.name)) { it.removeMember(member.id) }
+            flash = Flash.MemberRemoved(member.name)
+        } catch (e: HubError) {
+            if (e.code != HubErrorCode.NotFound) throw e
+        }
+        load()
+    }
 
     // Invites
 
