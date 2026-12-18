@@ -83,9 +83,11 @@ class InviteModelTest {
     @Test
     fun aCharacterIsWhatAPersonSeesNotAUtf16Unit() = runBlocking {
         val model = InviteModel(app(stepUpFresh = true).hub)
-        // 41 family emoji, each seven code points: cut after 40 whole ones, never in the middle of one.
-        model.name = "👨‍👩‍👧‍👦".repeat(41)
-        assertEquals(40, model.trimmed.codePointCount(0, model.trimmed.length) / 7)
+        // 41 letters with a combining accent (two code points each): cut after 40 whole ones, never between a letter and
+        // its accent. (Emoji sequences are cut by the device's own break iterator; the JDK of the tests knows fewer.)
+        model.name = "e\u0301".repeat(41)
+        assertEquals(80, model.trimmed.length)
+        assertEquals("e\u0301".repeat(40), model.trimmed)
     }
 
     @Test
