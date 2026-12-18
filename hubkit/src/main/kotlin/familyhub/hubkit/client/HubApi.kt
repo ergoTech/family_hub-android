@@ -8,6 +8,7 @@ import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.NotifySettings
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
@@ -15,6 +16,7 @@ import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.push.NotifyKind
 
 /**
  * Everything the app asks a hub, typed (`fh:ios/HubKit/Sources/HubKit/Client/HubAPI.swift`). [HubClient] implements
@@ -22,7 +24,8 @@ import familyhub.hubkit.models.WebAuthnOptions
  * cancellation).
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
- * recovery links, passkeys and sessions, and the family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
+ * recovery links, passkeys and sessions, the family's modules and their icons, and the person's notification switches
+ * exist yet; the rest of the iOS interface (other writes, admin, devices, pushes, tabs) joins
  * with the tasks that need it.
  */
 interface HubApi {
@@ -108,6 +111,17 @@ interface HubApi {
 
     /** `GET /api/me/sessions`. */
     suspend fun sessions(): List<SessionInfo>
+
+    // Notifications (`fh:internal/notify/switches.go`; no session of the app is needed, any session of the person does)
+
+    /** `GET /api/me/notify`: whether the hub sends pushes, and the person's switch of every module that notifies. */
+    suspend fun notifySettings(): NotifySettings
+
+    /**
+     * `PUT /api/me/notify/{module}`: the person's switch of one [kind] of a module. `404 not_found` for a module the
+     * person may not use, `400 invalid` for a kind the module does not declare.
+     */
+    suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean)
 
     // The family's modules (the hub's `internal/admin`)
 

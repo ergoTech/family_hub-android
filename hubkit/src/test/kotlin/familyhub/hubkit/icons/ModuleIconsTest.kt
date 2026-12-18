@@ -11,6 +11,7 @@ import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.NotifySettings
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
@@ -18,6 +19,7 @@ import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.push.NotifyKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -55,6 +57,8 @@ class ModuleIconsTest {
         override suspend fun logout() = error("not used")
         override suspend fun me(): Me = error("not used")
         override suspend fun account(): Account = error("not used")
+        override suspend fun notifySettings(): NotifySettings = error("not used")
+        override suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean) = error("not used")
         override suspend fun deleteInvite(id: String) = error("not used")
         override suspend fun acknowledgeRecoveryNotice() = error("not used")
         override suspend fun createInvite(name: String): CreatedLink = error("not used")

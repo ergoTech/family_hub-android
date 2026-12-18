@@ -26,4 +26,6 @@
     <string name="android_hub_remove_this">Bu hub\'ı kaldır</string>
     <string name="android_hub_remove_failed_title">Hub\'dan çıkış onaylanmadı</string>
     <string name="android_hub_remove_failed_text">Hub çıkışı onaylamadı, bu nedenle bu aygıtın oturumu sona erene kadar orada açık kalabilir. Hub yine de bu aygıttan kaldırıldı. Oturumu şimdi sonlandırmak için başka bir aygıtta “Oturum Açtığınız Yerler” bölümünü açın.</string>
+    <string name="android_notify_later">Android’de bildirimler ve aramalar daha sonra gelecek. Şimdilik onayları görmek için uygulamayı açın.</string>
+    <string name="android_notify_switch_description">%1$s: %2$s</string>
 </resources>

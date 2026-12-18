@@ -52,6 +52,8 @@ import familyhub.app.ui.family.FamilyPage
 import familyhub.app.ui.family.FamilyRoot
 import familyhub.app.ui.family.INVITE_PAGE_KEY
 import familyhub.app.ui.family.InviteScreen
+import familyhub.app.ui.family.NOTIFY_PAGE_KEY
+import familyhub.app.ui.family.NotifySettingsScreen
 import familyhub.app.ui.family.PersonScreen
 import familyhub.app.ui.family.RecoveryScreen
 import familyhub.app.ui.family.recoveryPageKey
@@ -83,6 +85,9 @@ private sealed interface TabRoute {
     /** F4 over F3: «Restore access» for the person. */
     data class Recovery(val id: String, val name: String) : TabRoute
 
+    /** «Notifications and calls», in the Family tab. */
+    data object Notify : TabRoute
+
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
     data class Soon(val page: FamilyPage) : TabRoute
 }
@@ -111,6 +116,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "hub" -> this[tab] += TabRoute.Hub
                             "appearance" -> this[tab] += TabRoute.Appearance
                             "invite" -> this[tab] += TabRoute.Invite
+                            "notify" -> this[tab] += TabRoute.Notify
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                         }
@@ -123,6 +129,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Hub -> "hub"
             TabRoute.Appearance -> "appearance"
             TabRoute.Invite -> "invite"
+            TabRoute.Notify -> "notify"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             else -> null
@@ -229,6 +236,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                             TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(hub, stack) })
                             TabRoute.Appearance -> AppearanceScreen(back = { pop(hub, stack) })
                             TabRoute.Invite -> InviteScreen(hub, family, close = { pop(hub, stack) })
+                            TabRoute.Notify -> NotifySettingsScreen(hub, back = { pop(hub, stack) })
                             is TabRoute.Person -> PersonScreen(
                                 family, route.id, route.name,
                                 openRecovery = { push(stack, TabRoute.Recovery(route.id, route.name)) },
@@ -266,6 +274,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
     subList(from, size).toList().forEach { route ->
         when (route) {
             TabRoute.Invite -> hub.forget(INVITE_PAGE_KEY)
+            TabRoute.Notify -> hub.forget(NOTIFY_PAGE_KEY)
             is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
             else -> Unit
         }
@@ -278,7 +287,7 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
     FamilyDestination.Appearance -> TabRoute.Appearance
     FamilyDestination.Invite -> TabRoute.Invite
     is FamilyDestination.Person -> TabRoute.Person(id, name)
-    is FamilyDestination.Page -> TabRoute.Soon(page)
+    is FamilyDestination.Page -> if (page == FamilyPage.Notify) TabRoute.Notify else TabRoute.Soon(page)
 }
 
 /** The live recovery link of a person the viewer may recover. */

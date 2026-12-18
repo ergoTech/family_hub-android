@@ -17,6 +17,9 @@ import familyhub.hubkit.models.ModuleAccessJson
 import familyhub.hubkit.models.ModuleJson
 import familyhub.hubkit.models.ModuleStatus
 import familyhub.hubkit.models.ModuleStatusJson
+import familyhub.hubkit.models.NotifyJson
+import familyhub.hubkit.models.NotifySettings
+import familyhub.hubkit.models.NotifySettingsJson
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.RotatedSession
 import familyhub.hubkit.models.SessionInfo
@@ -28,6 +31,7 @@ import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.push.NotifyKind
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -353,6 +357,13 @@ class HubClient(
         perform("DELETE", "/api/me/sessions/${seg(id)}")
         if (currentSession()?.sessionId == id) forgetSession()
     }
+
+    // Notifications
+
+    override suspend fun notifySettings(): NotifySettings = call(NotifySettingsJson, "GET", "/api/me/notify")
+
+    override suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean) =
+        perform("PUT", "/api/me/notify/${seg(moduleId)}", body = NotifyJson.switchBody(kind, on))
 
     // Account
 

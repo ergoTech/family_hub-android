@@ -26,4 +26,6 @@
     <string name="android_hub_remove_this">Retirer ce hub</string>
     <string name="android_hub_remove_failed_title">Déconnexion du hub non confirmée</string>
     <string name="android_hub_remove_failed_text">Le hub n’a pas confirmé la déconnexion\u00a0: la session de cet appareil peut y rester ouverte jusqu’à son expiration. Le hub a tout de même été retiré de cet appareil. Pour fermer la session maintenant, ouvrez «\u00a0Où vous êtes connecté\u00a0» sur un autre appareil.</string>
+    <string name="android_notify_later">Les notifications et les appels sur Android arriveront plus tard. En attendant, ouvrez l’app pour voir les confirmations.</string>
+    <string name="android_notify_switch_description">%1$s : %2$s</string>
 </resources>
