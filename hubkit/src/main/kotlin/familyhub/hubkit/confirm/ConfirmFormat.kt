@@ -72,6 +72,18 @@ object ConfirmFormat {
 
     // Encodings
 
+    /**
+     * The hub's name of a module followed by its id (docs/PUSH.md, "Confirmations"): a module picks its own name, even
+     * another module's, never its id. A hub that names it so already (`… · id`) is taken as it is; a name that is empty
+     * or the id itself gives the id alone (`ConfirmRequest.moduleLabel`).
+     */
+    fun moduleLabel(name: String?, module: String): String {
+        val trimmed = name.orEmpty().trim { it.isWhitespace() }
+        if (module.isEmpty()) return trimmed
+        if (trimmed.isEmpty() || trimmed == module) return module
+        return if (trimmed.endsWith(" · $module")) trimmed else "$trimmed · $module"
+    }
+
     /** base64url without padding: every key, signature, hash and ciphertext. */
     fun encode(data: ByteArray): String = WebAuthnWire.base64Url(data)
 

@@ -1,5 +1,7 @@
 package familyhub.hubkit.client
 
+import familyhub.hubkit.confirm.ConfirmJson
+import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.Discovery
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
@@ -398,6 +400,14 @@ class HubClient(
 
     override suspend fun moduleStatus(id: String): ModuleStatus =
         call(ModuleStatusJson, "GET", "/api/account/modules/${seg(id)}/status")
+
+    override suspend fun pendingConfirms(): List<PendingConfirm> = try {
+        call(ConfirmJson, "GET", "/api/me/confirms")
+    } catch (e: HubError) {
+        // A hub from before confirmations has no such route: its 404 (a Go mux's plain-text one is not JSON, so it reads
+        // as `unreachable` with the status) says there are none, not that the hub is down.
+        if (e.status == 404) emptyList() else throw e
+    }
 
     override suspend fun moduleIcons(): Map<String, String> = call(IconHashesJson, "GET", "/api/account/icons")
 

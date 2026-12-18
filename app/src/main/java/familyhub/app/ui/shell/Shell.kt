@@ -43,6 +43,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
+import familyhub.app.ui.ConfirmBannerHost
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
 import familyhub.app.ui.blockTouches
@@ -185,6 +186,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         model.tab = model.leftmostTab
     }
     Scaffold(
+        // A confirmation waits for the person. Its sheet is a later card's: until then the banner only tells.
+        topBar = { ConfirmBannerHost(hub.confirms.items, open = null) },
         bottomBar = {
             Column {
                 problem?.let { ConnectionBanner(it, connection.isRetrying, retry = connection::retryNow) }

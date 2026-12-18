@@ -6,6 +6,7 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubJson
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
@@ -113,6 +114,11 @@ class FakeHub(
         val accessEnded: Boolean = false,
         /** The hub sends no pushes (`FH_RELAY_URL` unset): discovery says `push: false`, and no notification goes out. */
         val pushOff: Boolean = false,
+        /**
+         * The hub takes device keys and sends confirmations (with `push`): discovery says `confirm`. Off, it is an older
+         * hub: it has no `GET /api/me/confirms`, and that answers `404`.
+         */
+        val confirm: Boolean = false,
         /** Discovery says `recovery: false`: the hub does not restore access, so the app offers no recovery. */
         val recoveryOff: Boolean = false,
         /** Ending a connection needs a fresh step-up, so `revokeConnection` can answer `step_up_required`. */
@@ -248,6 +254,7 @@ class FakeHub(
                 gatekeeper = gatekeeper,
                 app = DiscoveryDocument.AppLinks(scheme = "familyhub", appStoreUrl = null),
                 push = !conditions.pushOff,
+                confirm = !conditions.pushOff && conditions.confirm,
                 // The hub says both with its relay (`fh:internal/wellknown/wellknown.go`).
                 watchAlerts = !conditions.pushOff,
                 // Every person starts with every tab pinned (`TabPinMode.startsOn` of the iOS fake).
@@ -1036,6 +1043,32 @@ class FakeHub(
     private fun iconModules(v: MPerson): List<MModule> =
         if (v.superadmin) db.modules else db.modules.filter { reachable(v, it) }
 
+    /**
+     * `GET /api/me/confirms`: the viewer's open confirmations, newest first. The hub drops one a little after its
+     * `expires_at` (the grace of a phone's answer), so a client that filters by the time is not redundant. A hub without
+     * [Conditions.confirm] is an older one with no such route: its `404` is none (what [HubApi.pendingConfirms] says
+     * [familyhub.hubkit.client.HubClient] makes of it), though a session is still asked for first.
+     */
+    override suspend fun pendingConfirms(): List<PendingConfirm> {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (!conditions.confirm) return@synchronized emptyList()
+            val at = now()
+            db.push.confirms
+                .filter { it.person == v.id && it.expiresAt.plus(CONFIRM_GRACE) > at }
+                .reversed()
+                .map { c ->
+                    PendingConfirm(
+                        id = c.id, module = c.module, moduleName = c.moduleName, title = c.title, lines = c.lines,
+                        code = c.code, requires = c.requires, createdAt = c.createdAt.toString(),
+                        expiresAt = c.expiresAt.toString(), web = c.web,
+                        receiver = c.receiverName?.let { PendingConfirm.Receiver(it, c.receiverFingerprint.orEmpty()) },
+                    )
+                }
+        }
+    }
+
     override suspend fun moduleIcons(): Map<String, String> {
         gate()
         return synchronized(lock) {
@@ -1185,6 +1218,38 @@ class FakeHub(
     /** The hub clears a device's alert token, as the real one does after the relay's `410`. */
     fun clearAlertToken(ofDevice: String) = synchronized(lock) {
         updateDevice(ofDevice) { it.copy(alertToken = null) }
+    }
+
+    /**
+     * A module's confirmation for [person] (the viewer when null), open until [expiresIn] from now: what
+     * `GET /api/me/confirms` lists, newest first. Not a [HubApi] call: the module's own request is not the app's.
+     *
+     * @param receiver the receiver of a bundle: its name and the fingerprint of its identity key.
+     * @param web the web app may approve it (`requires: any` and no bundle).
+     */
+    fun addConfirm(
+        id: String,
+        title: String,
+        moduleId: String = "school",
+        moduleName: String = "School diary · school",
+        lines: List<String> = emptyList(),
+        code: String = "4821",
+        requires: String = "any",
+        expiresIn: Duration = Duration.ofMinutes(5),
+        person: String? = null,
+        receiver: Pair<String, String>? = null,
+        web: Boolean = requires == "any" && receiver == null,
+    ) = synchronized(lock) {
+        val owner = person ?: db.viewer ?: throw IllegalStateException("nobody to ask")
+        require(db.people.any { it.id == owner }) { "no person $owner" }
+        require(db.push.confirms.none { it.id == id }) { "the confirmation id is taken" }
+        val at = now()
+        val confirm = MConfirm(
+            id = id, person = owner, module = moduleId, moduleName = moduleName, title = title, lines = lines, code = code,
+            requires = requires, createdAt = at, expiresAt = at.plus(expiresIn), web = web,
+            receiverName = receiver?.first, receiverFingerprint = receiver?.second,
+        )
+        db = db.copy(push = db.push.copy(confirms = db.push.confirms + confirm))
     }
 
     /** Every push sent so far, oldest first. */
@@ -1455,6 +1520,9 @@ class FakeHub(
 
         /** The devices a person may have on a hub. */
         private const val MAX_DEVICES = 8
+
+        /** How long the hub still lists a confirmation after its `expires_at` (`fh:docs/PUSH.md`: the phone's grace). */
+        private val CONFIRM_GRACE: Duration = Duration.ofSeconds(15)
 
         /** A device's secret and a call's capability: 32 bytes, 43 characters of base64url. */
         private const val SECRET_BYTES = 32
