@@ -156,6 +156,12 @@ class AppModel(
         }
 
     /**
+     * Set with `tab = AppTab.Admin`: the Admin tab lands on its install screen (the empty Services list's «Install a
+     * module»). The Admin tab takes it and clears it when it is built (T4).
+     */
+    var opensInstall: Boolean by mutableStateOf(false)
+
+    /**
      * The app opens on the leftmost tab: set with the hub, applied when its module tabs are known, dropped by the first
      * selection of any tab.
      */

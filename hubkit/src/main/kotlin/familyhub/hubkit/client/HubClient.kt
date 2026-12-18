@@ -390,6 +390,9 @@ class HubClient(
     override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess =
         call(ModuleAccessJson, "PUT", "/api/account/modules/${seg(id)}/access", body = ModuleJson.accessBody(access))
 
+    override suspend fun setTabPin(moduleId: String, pinned: Boolean) =
+        perform("PUT", "/api/me/tabs/${seg(moduleId)}", body = JsonObject(mapOf("pinned" to JsonPrimitive(pinned))))
+
     override suspend fun setup(moduleId: String): SetupState =
         call(SetupStateJson, "GET", "/api/account/modules/${seg(moduleId)}/setup")
 

@@ -4,6 +4,7 @@ import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.RecoveryNotice
 import familyhub.hubkit.models.Role
+import familyhub.hubkit.models.SealKey
 import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupScope
@@ -23,8 +24,8 @@ import java.time.Instant
  * family's modules read: accounts, people, invites, modules with their setup fields and icons, the per-account
  * switches, passkeys, sessions and the assistants' grants (the connections), the recovery notices, for the scenarios of
  * [Scenario]; and of the pushes, the devices, the modules' notifications and calls ([PushState]). The rest of the iOS
- * state (audit, the allowlist, deployer jobs, alerts, personal setups, the push switches' API, tabs) joins FakeHub with
- * the calls that read it.
+ * state (audit, the allowlist, deployer jobs, alerts, the push switches' API, tab documents) joins FakeHub with the calls
+ * that read it. The personal setups and the tab pins are here.
  */
 
 /** The web mocks' scenarios (`?mock=<name>`), with the same names. */
@@ -43,6 +44,21 @@ enum class Scenario(val wire: String) {
 
     /** The school diary refuses the saved login, the photo album does not answer, hello failed. */
     Trouble("trouble"),
+
+    /** A personal service (the notebook) on for the family: Bob signed in to his, Alice not yet. */
+    Personal("personal"),
+
+    /** As [Personal], seen by Bob. */
+    PersonalMember("personal-member"),
+
+    /** The notebook switched off for the family, seen by Bob, who is still signed in to it. */
+    PersonalOff("personal-off"),
+
+    /** The notebook switched off, seen by Alice, who is signed in to it too. */
+    PersonalOffOwner("personal-off-owner"),
+
+    /** The notebook hidden from the family by the superadmin, while Alice and Bob are signed in to it. */
+    PersonalHidden("personal-hidden"),
     ;
 
     companion object {
@@ -126,6 +142,20 @@ internal data class MSwitch(
     val access: ModuleAccess = ModuleAccess.All,
 )
 
+/**
+ * A person's own setup of a person-scoped module (`MPersonal` of `FakeHubSeed.swift`): the fields that hold a value, the
+ * step a stepped form is at, the module's error code, and whether they are signed in.
+ */
+internal data class MPersonal(
+    val account: String,
+    val person: String,
+    val module: String,
+    val set: Map<String, Boolean> = emptyMap(),
+    val step: String? = null,
+    val error: String? = null,
+    val configured: Boolean = false,
+)
+
 /** An assistant's grant: what a connection of the account is (`MGrant` of `FakeHubSeed.swift`). */
 internal data class MGrant(
     val grantId: String,
@@ -175,6 +205,10 @@ internal data class State(
     val sessions: List<MSession>,
     /** The assistants' grants: the connections of the accounts. */
     val grants: List<MGrant> = emptyList(),
+    /** The people's own setups of person-scoped modules. */
+    val personal: List<MPersonal> = emptyList(),
+    /** "<person> <module>" → whether the person pinned the module's tab; a pin never set follows `TabPinMode`. */
+    val pins: Map<String, Boolean> = emptyMap(),
     /** The access-restored notices waiting for their person (a recovery link was redeemed), by the person's id. */
     val notices: Map<String, RecoveryNotice> = emptyMap(),
     /** Every access change that reached the hub, oldest first: `module:mode:person,person`. */
@@ -284,6 +318,53 @@ internal object FakeData {
     val hello = Manifest(
         name = "Заметки",
         description = "Пример модуля: общие заметки семьи.",
+    )
+
+    /** A personal setup in two steps: an email address, then the emailed code and a sealed password. */
+    val notes = Manifest(
+        name = "Блокнот",
+        description = "Личные заметки: у каждого в семье свой блокнот.",
+        setup = listOf(
+            ManifestSetupField("login", label("Почта", "Email"), SetupFieldType.Text, required = true, step = "login"),
+            ManifestSetupField("code", label("Код из письма", "Code from the email"), SetupFieldType.Text, required = true, step = "code"),
+            ManifestSetupField(
+                "password", label("Пароль (если включён)", "Password (if you set one)"), SetupFieldType.Sealed,
+                required = false, step = "code",
+            ),
+        ),
+        setupScope = SetupScope.Person,
+        setupSteps = listOf(
+            SetupStep("login", label("Блокнот пришлёт на эту почту код для входа.", "The notebook emails a sign-in code to this address.")),
+            SetupStep(
+                "code",
+                label(
+                    "Введите код из письма. Если в Блокноте включён пароль, введите и его.",
+                    "Enter the code from the email, and your notebook password if you set one.",
+                ),
+            ),
+        ),
+        setupErrors = mapOf(
+            "invalid_code" to label(
+                "Код не подошёл. Проверьте письмо и введите код ещё раз.",
+                "That code didn't work. Check the email and enter it again.",
+            ),
+            "password_required" to label(
+                "В Блокноте включён пароль: введите его вместе с кодом.",
+                "Your notebook has a password: enter it with the code.",
+            ),
+        ),
+    )
+
+    /** The notebook's sealing key: the throwaway test key of `pkg/contract/sealed/testdata/test-key.json`. */
+    val sealKey = SealKey(
+        kid = "test-only-key-1",
+        alg = "RSA-OAEP-256",
+        spki = "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAngPIqPWQ0ZYqDGPN7Y0owVoeU0nHIYpHqY5BSGukQdc85u/X81H9dlvN" +
+            "S4950GujyJP/9ajqXp8G9Zi7EAoPppeSWhf6xI/704dsYn4BDMgCgBrLNK19Fymzx4SOuTJE2JGch1+ONn+j+Q89bULzxSR3ZeQ2" +
+            "u2f+KMBDPcOra912O1W0BT6KXSdzTtOkFiKNN7hWmUPzP5mtAvhr2UPM6hl3qlkQ082rKU+e68oicBHrDNcG1S3axsBg1qdnDZRK" +
+            "A/+ZYIgx11VNpHluoXgO5VjC1p3dpGtHhVzhezKPw526/QibZeyw7Nx7Bj4943WQZ84xNMnhLiWhtRYn+rirh9jQRC4zR5dx6cIm" +
+            "ND03Vw0FKRefmORQ9LbPmAQGI4Ifs4Zks5HxdlDZvy7nNmot+Xv1VM/2siCdgIcJRg6+oc6dHsQpL5lQCCC4uAdDxU44YlkOs8Bv" +
+            "CVyHkWAVCg6jAFRR9FGjtEE+7znmzZnyGsAkfJ80wOT+AJGONLCXAvatAgMBAAE=",
     )
 
     /** An icon of the mocks: the hub's hash of the PNG and the PNG itself. */
@@ -415,6 +496,25 @@ internal object FakeData {
                 },
                 modules = base.modules.map { if (it.id == "hello") it.copy(state = ModuleState.Failed) else it },
             )
+            Scenario.Personal, Scenario.PersonalMember, Scenario.PersonalOff, Scenario.PersonalOffOwner,
+            Scenario.PersonalHidden,
+            -> {
+                val bob = scenario == Scenario.PersonalMember || scenario == Scenario.PersonalOff
+                val off = scenario == Scenario.PersonalOff || scenario == Scenario.PersonalOffOwner
+                val hidden = scenario == Scenario.PersonalHidden
+                val alice = scenario == Scenario.PersonalOffOwner || hidden
+                val signedIn = { person: String -> MPersonal(FAM, person, "notes", set = mapOf("login" to true), configured = true) }
+                base.copy(
+                    viewer = if (bob) "per_bob" else base.viewer,
+                    sessionId = if (bob) "ses_bobphone22222222" else base.sessionId,
+                    modules = base.modules + MModule(
+                        "notes", ModuleState.Running, visibleToAll = false, visibleTo = if (hidden) emptyList() else listOf(FAM),
+                        manifest = notes,
+                    ),
+                    switches = base.switches + MSwitch(FAM, "notes", enabled = !off, set = emptyMap(), healthy = true),
+                    personal = listOf(signedIn("per_bob")) + if (alice) listOf(signedIn("per_alice")) else emptyList(),
+                )
+            }
         }
     }
 }

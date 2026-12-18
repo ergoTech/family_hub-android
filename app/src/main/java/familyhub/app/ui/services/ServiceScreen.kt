@@ -1,0 +1,548 @@
+package familyhub.app.ui.services
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import familyhub.app.R
+import familyhub.app.model.ActiveHub
+import familyhub.app.model.ConnectSummary
+import familyhub.app.model.ServiceCard
+import familyhub.app.model.ServicesModel
+import familyhub.app.model.isSite
+import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.family.Chevron
+import familyhub.app.ui.family.ErrorDialog
+import familyhub.app.ui.family.PlaceholderRows
+import familyhub.app.ui.family.Section
+import familyhub.hubkit.models.AccountConnection
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.util.Locale
+
+/**
+ * C2: one service's page (one card of the web's /connect): its status, «Open» (the service's own screen) and the «Show in
+ * tab bar» switch, a collapsible section (collapsed by default) with the address and the person's connections with their
+ * revoke buttons, the setup row, the owner's switch and «Who can use it» (a sheet), and the sign-out of a personal service
+ * the person can only leave (`fh:ios/FamilyHub/UI/Services/ServiceView.swift`, family-hub v1.11.0).
+ *
+ * The ChatGPT and Claude buttons (C4, T3.7) and the setup page behind the Setup row (C3, T3.4) are not built yet: the
+ * Setup row shows its state only.
+ *
+ * @param openScreen opens the service's own screen (what its tab shows).
+ * @param home back to C1 (G8 «Go home»).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ServiceScreen(
+    hub: ActiveHub,
+    model: ServicesModel,
+    id: String,
+    openScreen: (String) -> Unit,
+    home: () -> Unit,
+    back: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    // The page reads on its own: the list under it is not composed while the page shows, so its read stops with it.
+    LaunchedEffect(model, hub.refreshEpoch) { model.load() }
+    // A service the person does not see (a member, and the owner switched it off) is not found, as on iOS.
+    val card = model.cards.firstOrNull { it.id == id }
+    var pulling by remember { mutableStateOf(false) }
+    FlashSnackbar(model, snackbar, leavesPage = { it is ServicesModel.Flash.SignedOut && (card == null || card.isBare) })
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = { Text(card?.name.orEmpty(), maxLines = 1) },
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = pulling,
+            onRefresh = {
+                pulling = true
+                scope.launch {
+                    try {
+                        model.load(force = true)
+                        hub.refreshBadges()
+                    } finally {
+                        pulling = false
+                    }
+                }
+            },
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) {
+            when {
+                card != null -> ServicePage(hub, model, card, openScreen, back, snackbar)
+                model.account != null -> NotFound(home)
+                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { PlaceholderRows() }
+            }
+        }
+    }
+    model.error?.let { ErrorDialog(it, dismiss = { model.error = null }) }
+}
+
+@Composable
+private fun NotFound(home: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text(stringResource(R.string.notfound_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(
+            stringResource(R.string.error_not_found),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Button(onClick = home) { Text(stringResource(R.string.common_home)) }
+    }
+}
+
+@Composable
+private fun ServicePage(
+    hub: ActiveHub,
+    model: ServicesModel,
+    card: ServiceCard,
+    openScreen: (String) -> Unit,
+    back: () -> Unit,
+    snackbar: SnackbarHostState,
+) {
+    var accessOpen by rememberSaveable(card.id) { mutableStateOf(false) }
+    // The connect section starts closed.
+    var connectOpen by rememberSaveable(card.id) { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        ServiceHeader(hub, card, model)
+        if (card.enabled) {
+            if (model.hasScreen(card)) ScreenSection(hub, model, card, openScreen)
+            ConnectSection(hub, model, card, connectOpen, toggle = { connectOpen = !connectOpen }, snackbar)
+            if (card.isPersonal || hub.isOwner) SetupSection(model, card)
+        }
+        if (hub.isOwner && !card.isBare) {
+            SwitchSection(model, card)
+            card.module?.access?.let { AccessSection(model, it, open = { accessOpen = true }) }
+        }
+        if (card.canOnlyLeave) LeaveSection(model, card, back)
+    }
+    if (accessOpen) AccessSheet(card, model, dismiss = { accessOpen = false })
+}
+
+/** The page's header: the 64 dp tile, the name, the status capsule, the description, and why it is unwell. */
+@Composable
+private fun ServiceHeader(hub: ActiveHub, card: ServiceCard, model: ServicesModel) {
+    val look = model.look(card)
+    val detail = model.detail(card)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ModuleTile(hub, card.id, size = TileSize.Header, dimmed = !card.enabled)
+        Text(card.name, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        if (look != null) StatusCapsule(look)
+        val leaving = card.leaving
+        if (card.isBare && leaving != null) {
+            Text(
+                stringResource(if (leaving.hidden) R.string.connect_leaving_hidden else R.string.connect_leaving_off),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        } else if (card.description.isNotEmpty()) {
+            Text(
+                card.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (detail != null) {
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = FamilyHubTheme.colors.warningText, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** «Open» opens the service's own screen; «Show in tab bar» pins it, on hubs that keep pins. */
+@Composable
+private fun ScreenSection(hub: ActiveHub, model: ServicesModel, card: ServiceCard, openScreen: (String) -> Unit) {
+    Section(footer = if (hub.hasTabPins) stringResource(R.string.ios_services_pin_footer) else null) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.ios_services_open)) },
+            trailingContent = { Chevron() },
+            modifier = Modifier.clickable(role = Role.Button) { openScreen(card.id) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        if (hub.hasTabPins) {
+            val pinned = model.isPinned(card)
+            val busy = card.id in model.pinning
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.ios_services_pin)) },
+                trailingContent = { Switch(checked = pinned, onCheckedChange = null, enabled = !busy) },
+                modifier = Modifier.toggleable(
+                    value = pinned,
+                    enabled = !busy,
+                    role = Role.Switch,
+                    onValueChange = { on -> hub.launch { model.setPinned(card, on) } },
+                ),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+        }
+    }
+}
+
+/**
+ * The address and the connections: one collapsible section, closed by default, whose header says who the service is
+ * connected to.
+ */
+@Composable
+private fun ConnectSection(
+    hub: ActiveHub,
+    model: ServicesModel,
+    card: ServiceCard,
+    open: Boolean,
+    toggle: () -> Unit,
+    snackbar: SnackbarHostState,
+) {
+    val summary = when (val s = model.connectSummary(card)) {
+        ConnectSummary.Unknown -> null
+        ConnectSummary.None -> stringResource(R.string.ios_services_connect_none)
+        is ConnectSummary.Some -> stringResource(R.string.ios_services_connect_some, s.names.joinToString(", "))
+    }
+    Section {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.ios_services_connect_title)) },
+            supportingContent = summary?.let { { Text(it) } },
+            trailingContent = {
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    modifier = Modifier.rotate(if (open) OPEN_ROTATION else 0f),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            modifier = Modifier.clickable(role = Role.Button, onClick = toggle),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        if (open) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.connect_address),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                CopyField(card.mcpUrl, snackbar)
+                ConnectionsRows(hub, model, card)
+            }
+        }
+    }
+}
+
+/**
+ * A value to copy (IA `CopyField`): monospaced, wrapping after each `/`, a copy button; «Copied» in the snackbar.
+ */
+@Composable
+fun CopyField(value: String, snackbar: SnackbarHostState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val copied = stringResource(R.string.common_copied)
+    val label = stringResource(R.string.connect_address)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            value.replace("/", "/" + ZERO_WIDTH_SPACE),
+            modifier = Modifier.weight(1f).semantics { contentDescription = value },
+            style = MaterialTheme.typography.bodyMedium,
+            fontFamily = FontFamily.Monospace,
+        )
+        IconButton(
+            onClick = {
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
+                scope.launch { snackbar.showSnackbar(copied) }
+            },
+        ) {
+            Icon(painterResource(R.drawable.ic_copy), contentDescription = stringResource(R.string.common_copy))
+        }
+    }
+}
+
+/** The service's connections the person sees, each with its revoke button (or a Site key's). */
+@Composable
+private fun ConnectionsRows(hub: ActiveHub, model: ServicesModel, card: ServiceCard) {
+    val scope = rememberCoroutineScope()
+    Text(
+        stringResource(R.string.connect_connections),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val list = model.connections(card)
+    when {
+        list != null && list.isEmpty() -> Text(
+            stringResource(R.string.connect_connections_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        list != null -> list.forEach { ConnectionRow(hub, model, it, card) }
+        model.connectionsError != null -> TextButton(onClick = { scope.launch { model.load(force = true) } }) {
+            Text(stringResource(R.string.offline_retry))
+        }
+        else -> PlaceholderRows()
+    }
+}
+
+/** One connection: the assistant's tile, its name, whose it is (to the owner), since when and when last used, and revoke. */
+@Composable
+private fun ConnectionRow(hub: ActiveHub, model: ServicesModel, connection: AccountConnection, card: ServiceCard) {
+    val scope = rememberCoroutineScope()
+    var asks by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    val locale = Locale.forLanguageTag(hub.language())
+    val now = Instant.now()
+    val name = model.nameOf(connection)
+    val subtitle = buildList {
+        if (hub.isOwner && model.isOthers(connection)) add(connection.person.name)
+        if (connection.isSite) {
+            add(stringResource(R.string.connect_site))
+        } else {
+            connection.createdAt?.let { add(stringResource(R.string.connect_connected_on, ServicesFormat.date(it, now, locale))) }
+        }
+        connection.lastUsedAt?.let { add(stringResource(R.string.connect_used, ServicesFormat.relative(it, now, locale))) }
+    }.joinToString(" · ")
+    val site = connection.isSite
+    val action = stringResource(if (site) R.string.connect_site_revoke else R.string.connect_revoke)
+    val label = if (site) {
+        stringResource(R.string.connect_site_revoke_label, name, connection.person.name)
+    } else {
+        stringResource(R.string.connect_revoke_label, name, connection.person.name)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AssistantTile(connection.assistant)
+        Column(Modifier.weight(1f)) {
+            Text(name)
+            if (subtitle.isNotEmpty()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (model.canRevoke(connection)) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            } else {
+                TextButton(
+                    onClick = { asks = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = FamilyHubTheme.colors.dangerText),
+                    modifier = Modifier.semantics { contentDescription = label },
+                ) { Text(action) }
+            }
+        }
+    }
+    if (asks) {
+        AlertDialog(
+            onDismissRequest = { asks = false },
+            title = {
+                Text(
+                    if (site) {
+                        stringResource(R.string.connect_site_revoke_confirm, ServicesFormat.quote(name, hub.language()))
+                    } else {
+                        stringResource(R.string.connect_revoke_confirm, name, ServicesFormat.quote(card.name, hub.language()))
+                    },
+                )
+            },
+            text = {
+                Text(
+                    when {
+                        site -> stringResource(R.string.connect_site_revoke_text)
+                        model.isOthers(connection) -> stringResource(R.string.connect_revoke_other, connection.person.name)
+                        else -> stringResource(R.string.connect_revoke_text)
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        asks = false
+                        scope.launch {
+                            busy = true
+                            try {
+                                model.revoke(connection)
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = FamilyHubTheme.colors.dangerText),
+                ) { Text(action) }
+            },
+            dismissButton = { TextButton(onClick = { asks = false }) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
+}
+
+/** The Setup row: whether the person (or, for the family's service, the owner) has set the service up. */
+@Composable
+private fun SetupSection(model: ServicesModel, card: ServiceCard) {
+    val setup = model.setupState(card)
+    Section {
+        ListItem(
+            headlineContent = {
+                Text(if (card.isPersonal) stringResource(R.string.connect_setup_mine, card.name) else stringResource(R.string.connect_setup))
+            },
+            trailingContent = setup.configured?.let { configured ->
+                {
+                    Text(
+                        stringResource(if (configured) R.string.connect_setup_done else R.string.connect_setup_needed),
+                        color = if (setup.warns) FamilyHubTheme.colors.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+}
+
+/** The owner's switch of the service for the family (optimistic). */
+@Composable
+private fun SwitchSection(model: ServicesModel, card: ServiceCard) {
+    val busy = card.id in model.switching
+    Section(footer = if (!card.enabled) stringResource(R.string.connect_enabled_off) else null) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.connect_enabled)) },
+            trailingContent = { Switch(checked = card.enabled, onCheckedChange = null, enabled = !busy) },
+            modifier = Modifier.toggleable(
+                value = card.enabled,
+                enabled = !busy,
+                role = Role.Switch,
+                onValueChange = { on -> model.hub.launch { model.setEnabled(card, on) } },
+            ),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+}
+
+/** The owner's «Who can use it»: the row says who, and opens the sheet that changes it. */
+@Composable
+private fun AccessSection(model: ServicesModel, access: familyhub.hubkit.models.ModuleAccess, open: () -> Unit) {
+    val resources = LocalContext.current.resources
+    Section {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.access_title)) },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(accessText(resources, access, model.members), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Chevron()
+                }
+            },
+            modifier = Modifier.clickable(role = Role.Button, onClick = open),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+}
+
+/** «Sign out» of a personal service the person can only leave, after its question. */
+@Composable
+private fun LeaveSection(model: ServicesModel, card: ServiceCard, back: () -> Unit) {
+    var asks by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    Section {
+        ListItem(
+            headlineContent = {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    if (leaving) {
+                        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(R.string.setup_signout), color = FamilyHubTheme.colors.dangerText)
+                    }
+                }
+            },
+            modifier = Modifier.clickable(enabled = !leaving, role = Role.Button) { asks = true },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+    }
+    if (asks) {
+        val language = model.hub.language()
+        AlertDialog(
+            onDismissRequest = { asks = false },
+            title = { Text(stringResource(R.string.setup_signout_confirm, ServicesFormat.quote(card.name, language))) },
+            text = { Text(stringResource(R.string.setup_signout_text_off)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        asks = false
+                        leaving = true
+                        // The app's scope: the page goes with the bare card, and the sign-out must still finish and go back.
+                        model.hub.launch {
+                            val left = try {
+                                model.leave(card)
+                            } finally {
+                                leaving = false
+                            }
+                            // A bare card is gone once the person signed out: back to the list.
+                            if (left && model.cards.none { it.id == card.id }) back()
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = FamilyHubTheme.colors.dangerText),
+                ) { Text(stringResource(R.string.setup_signout)) }
+            },
+            dismissButton = { TextButton(onClick = { asks = false }) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
+}
+
+private const val OPEN_ROTATION = 90f
+
+/** Lets a long address break after each slash. */
+private const val ZERO_WIDTH_SPACE = "\u200B"

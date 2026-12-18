@@ -43,6 +43,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
+import familyhub.app.model.ServicesModel
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
 import familyhub.app.ui.blockTouches
@@ -56,6 +57,8 @@ import familyhub.app.ui.family.PersonScreen
 import familyhub.app.ui.family.RecoveryScreen
 import familyhub.app.ui.family.recoveryPageKey
 import familyhub.app.ui.hubs.HubSettingsScreen
+import familyhub.app.ui.services.ServiceScreen
+import familyhub.app.ui.services.ServicesRoot
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.RecoveryLinkInfo
 import familyhub.hubkit.models.RecoveryState
@@ -82,6 +85,12 @@ private sealed interface TabRoute {
 
     /** F4 over F3: «Restore access» for the person. */
     data class Recovery(val id: String, val name: String) : TabRoute
+
+    /** C2, a service's page, in the Services tab. */
+    data class Service(val id: String) : TabRoute
+
+    /** A module's own screen, opened from C2's «Open»: a placeholder until the module screens are built. */
+    data class ModuleScreen(val id: String) : TabRoute
 
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
     data class Soon(val page: FamilyPage) : TabRoute
@@ -113,6 +122,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "invite" -> this[tab] += TabRoute.Invite
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
+                            "service" -> if (parts.size >= 2) this[tab] += TabRoute.Service(parts.drop(1).joinToString("/"))
                         }
                     }
                 }
@@ -125,6 +135,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Invite -> "invite"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
+            is TabRoute.Service -> "service/$id"
             else -> null
         }
     }
@@ -176,6 +187,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     val stacks = rememberSaveable(hub, saver = TabStacks.Saver) { TabStacks() }
     // F1's model outlives its screens (the pages over it, the other tabs), as a `@State` of the tab's stack does on iOS.
     val family = remember(hub) { FamilyModel(hub) }
+    // C1 and C2 share one model, so the page opens on what the list read (`ServicesModel` is a `@State` of the tab on iOS).
+    val services = remember(hub) { ServicesModel(hub) }
     val saved = rememberSaveableStateHolder()
     val selected = model.tab
     val stack = stacks[selected]
@@ -225,7 +238,22 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                 entryProvider = { route ->
                     NavEntry(route) {
                         when (route) {
-                            is TabRoute.Root -> TabRoot(route.tab, hub, family, open = { push(stack, it.toRoute()) })
+                            is TabRoute.Root -> TabRoot(
+                                route.tab, hub, family, services,
+                                open = { push(stack, it.toRoute()) },
+                                openService = { push(stack, TabRoute.Service(it)) },
+                                install = {
+                                    model.opensInstall = true
+                                    model.tab = AppTab.Admin
+                                },
+                            )
+                            is TabRoute.Service -> ServiceScreen(
+                                hub, services, route.id,
+                                openScreen = { push(stack, TabRoute.ModuleScreen(it)) },
+                                home = { stack.drop(hub, 1) },
+                                back = { pop(hub, stack) },
+                            )
+                            is TabRoute.ModuleScreen -> ModuleScreenSoon(hub, route.id, back = { pop(hub, stack) })
                             TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(hub, stack) })
                             TabRoute.Appearance -> AppearanceScreen(back = { pop(hub, stack) })
                             TabRoute.Invite -> InviteScreen(hub, family, close = { pop(hub, stack) })
@@ -284,10 +312,22 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
 /** The live recovery link of a person the viewer may recover. */
 private fun Member.liveRecovery(): RecoveryLinkInfo? = (recovery as? RecoveryState.Allowed)?.link
 
-/** A tab's root. Family's is F1; the others are placeholders until their screens are built. */
+/** A tab's root. Family's is F1, Services' is C1; the others are placeholders until their screens are built. */
 @Composable
-private fun TabRoot(tab: AppTab, hub: ActiveHub, family: FamilyModel, open: (FamilyDestination) -> Unit) {
-    if (tab == AppTab.Family) FamilyRoot(hub, family, open) else RootPlaceholder(tab)
+private fun TabRoot(
+    tab: AppTab,
+    hub: ActiveHub,
+    family: FamilyModel,
+    services: ServicesModel,
+    open: (FamilyDestination) -> Unit,
+    openService: (String) -> Unit,
+    install: () -> Unit,
+) {
+    when (tab) {
+        AppTab.Family -> FamilyRoot(hub, family, open)
+        AppTab.Services -> ServicesRoot(hub, services, openService, install)
+        else -> RootPlaceholder(tab)
+    }
 }
 
 @Composable
@@ -317,6 +357,27 @@ private fun SoonScreen(page: FamilyPage, back: () -> Unit) {
         FamilyPage.Audit -> stringResource(R.string.audit_account_title)
         FamilyPage.Delete -> stringResource(R.string.account_delete)
     }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Placeholder(text = stringResource(R.string.ios_placeholder_text), modifier = Modifier.padding(padding))
+    }
+}
+
+/** A module's own screen, under its title: the module screens are built later. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModuleScreenSoon(hub: ActiveHub, id: String, back: () -> Unit) {
+    val title = hub.moduleScreens?.firstOrNull { it.id == id }?.label ?: id
     Scaffold(
         topBar = {
             TopAppBar(

@@ -1,0 +1,462 @@
+package familyhub.app.model
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import familyhub.app.R
+import familyhub.app.ui.services.ServicesFormat
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.SetupState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+
+/**
+ * The data of the Services tab (C1, C2), read through [ActiveHub.call]: the family's services and the ones the person can
+ * only leave, the person's connections, their own setup of each personal service and why a service is unwell
+ * (`fh:ios/FamilyHub/UI/Services/ServicesModel.swift`, family-hub v1.11.0). Read and changed on the main thread; Compose
+ * observes its fields.
+ *
+ * Starts from the hub's snapshot: the last account, drawn at once and read again by [load]. The snapshot does not hold
+ * the connections, the personal setups or the reasons yet, so they are empty until the first read.
+ *
+ * @param now the clock behind the ten seconds a read stays fresh (`IA §1.3`), in milliseconds.
+ * @param quoting puts a name in its language's quotation marks (ICU on a device, a plain pair in a JVM test).
+ */
+@Stable
+class ServicesModel(
+    val hub: ActiveHub,
+    private val now: () -> Long = System::currentTimeMillis,
+    private val quoting: (text: String, language: String) -> String = ServicesFormat::quote,
+) {
+    /** `GET /api/account`; null before the first answer. */
+    var account: Account? by mutableStateOf(hub.snapshot?.account)
+        private set
+
+    /** The first read failed (shown in place of the list while there is no account). */
+    var loadError: Throwable? by mutableStateOf(null)
+        private set
+
+    /** `GET /api/account/connections`; null while it loads. */
+    var connections: List<AccountConnection>? by mutableStateOf(null)
+        private set
+
+    var connectionsError: Throwable? by mutableStateOf(null)
+        private set
+
+    /** The viewer's own setup of each switched-on personal service; a failed read makes the service "down". */
+    private val ownSetup = mutableStateMapOf<String, OwnSetup>()
+
+    /** Why a service is unwell (`GET …/status` `detail`), for the services that are not `ok`. */
+    private val details = mutableStateMapOf<String, String>()
+
+    /** The services whose switch is being written. */
+    val switching: List<String> get() = switchingIds
+
+    /** The services whose tab-bar pin is being written. */
+    val pinning: List<String> get() = pinningIds
+
+    private val switchingIds = mutableStateListOf<String>()
+    private val pinningIds = mutableStateListOf<String>()
+
+    /** An action's error, for the screen's alert. */
+    var error: Throwable? by mutableStateOf(null)
+
+    /** What the last action said, for the screen's snackbar; [consumeFlash] takes it. */
+    var flash: Flash? by mutableStateOf(null)
+        private set
+
+    /** A short confirmation of an action (`AppModel.showToast` on iOS). */
+    sealed interface Flash {
+        /** A connection was revoked: the assistant's name. */
+        data class Revoked(val name: String) : Flash
+
+        /** A Site's key was revoked: its name. */
+        data class SiteRevoked(val name: String) : Flash
+
+        /** The person signed out of a service: its name. */
+        data class SignedOut(val name: String) : Flash
+    }
+
+    /** The screen showed [shown]: it is not shown again. */
+    fun consumeFlash(shown: Flash) {
+        if (flash == shown) flash = null
+    }
+
+    private var loadedAt: Long? = null
+
+    /** A read again failed while the screen showed what it had: said once, until a read succeeds. */
+    private var toldRevalidation = false
+
+    /** The viewer's own setup of a personal service. */
+    sealed interface OwnSetup {
+        data class Known(val state: SetupState) : OwnSetup
+
+        data object Failed : OwnSetup
+
+        /** The service's setup is signed in, or not: what a snapshot would keep of it, never its fields. */
+        val configured: Boolean? get() = (this as? Known)?.state?.configured
+    }
+
+    private val owner: Boolean get() = hub.isOwner
+    private val viewerId: String get() = hub.me?.person?.id.orEmpty()
+
+    // What the screens show
+
+    /** Every card of the account, in the account's order. */
+    val allCards: List<ServiceCard> get() = account?.let(ServiceCard::cards).orEmpty()
+
+    /** C1's rows. */
+    val cards: List<ServiceCard> get() = ServiceCard.shown(allCards, owner)
+
+    /** The card of a service, null when the account no longer has it. */
+    fun card(id: String): ServiceCard? = allCards.firstOrNull { it.id == id }
+
+    /** What an empty C1 says. */
+    val empty: ServicesEmpty get() = ServicesEmpty.of(hub.isSuperadmin, owner, allCards.size)
+
+    /** The family's members, for the access row and sheet. */
+    val members get() = account?.members.orEmpty()
+
+    /**
+     * How the viewer sees a service; null for a bare card, and while the viewer's own setup of a personal service loads.
+     */
+    fun look(card: ServiceCard): ServiceLook? {
+        val m = card.module ?: return null
+        if (!m.isPersonal || !m.enabled) return ServiceLook.of(m.enabled, m.configured, m.healthy)
+        return when (val own = ownSetup[m.id]) {
+            OwnSetup.Failed -> ServiceLook.Down
+            is OwnSetup.Known -> ServiceLook.of(enabled = true, configured = own.state.configured, healthy = m.healthy)
+            null -> null
+        }
+    }
+
+    /** Why a service is unwell, while it is enabled and not `ok`. */
+    fun detail(card: ServiceCard): String? {
+        val look = look(card) ?: return null
+        if (look == ServiceLook.Ok || look == ServiceLook.Off) return null
+        return details[card.id]
+    }
+
+    /** The Setup row's state: whether it is set up (null while unknown), and whether that wants attention. */
+    data class SetupRow(val configured: Boolean?, val warns: Boolean)
+
+    fun setupState(card: ServiceCard): SetupRow {
+        val m = card.module ?: return SetupRow(null, false)
+        if (m.isPersonal) {
+            val configured = ownSetup[m.id]?.configured
+            return if (configured != null) SetupRow(configured, warns = !configured) else SetupRow(null, false)
+        }
+        return SetupRow(m.configured, warns = look(card) == ServiceLook.Setup)
+    }
+
+    /** The service has a screen of its own (a tab in its manifest): «Open», and a pin when the hub keeps them. */
+    fun hasScreen(card: ServiceCard): Boolean = card.enabled && card.module?.tab != null
+
+    /** The person's pin of the service's tab: in their tab bar. */
+    fun isPinned(card: ServiceCard): Boolean = card.module?.tab?.pinned == true
+
+    /** The service's connections the viewer sees. */
+    fun connections(of: ServiceCard): List<AccountConnection>? = connections?.filter { it.resource.id == of.id }
+
+    /** What the connect section's header says: who the viewer connected this service to. */
+    fun connectSummary(card: ServiceCard): ConnectSummary = ConnectSummary.of(connections(card), viewerId)
+
+    /** The footnote under the Connect buttons: a member whose family's service is not set up hears so. */
+    @StringRes
+    fun hint(card: ServiceCard): Int = hint(card.isPersonal, look(card), owner)
+
+    /** Whether the viewer may revoke a connection. */
+    fun canRevoke(c: AccountConnection): Boolean = c.canRevoke(viewerId, owner)
+
+    /** The connection is someone else's (the owner sees everyone's). */
+    fun isOthers(c: AccountConnection): Boolean = c.person.id != viewerId
+
+    /** The words of a connection: the assistant's, or a Site key's label. */
+    fun nameOf(c: AccountConnection): String = c.displayName(hub.text(R.string.connect_site_fallback))
+
+    // Reading
+
+    /** Reads everything again, unless the last read is under 10 s old (IA §1.3) and [force] is off. */
+    suspend fun load(force: Boolean = false) {
+        val at = loadedAt
+        if (!force && at != null && now() - at < FRESH_MS && account != null) return
+        coroutineScope {
+            listOf(async { loadAccount() }, async { loadConnections() }).awaitAll()
+        }
+    }
+
+    private suspend fun loadAccount() {
+        try {
+            val fresh = hub.call { it.account() }
+            if (fresh != account) account = fresh
+            hub.accountRead(fresh)
+            loadError = null
+            loadedAt = now()
+            toldRevalidation = false
+            hub.keep { it.withAccount(fresh) }
+        } catch (_: ActionDroppedException) {
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (account == null) loadError = e else tell(e)
+            return
+        }
+        loadOwnSetups()
+        loadDetails()
+    }
+
+    private suspend fun loadConnections() {
+        try {
+            val fresh = hub.call { it.connections() }
+            if (fresh != connections) connections = fresh
+            connectionsError = null
+        } catch (_: ActionDroppedException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (connections == null) connectionsError = e else tell(e)
+        }
+    }
+
+    /**
+     * A read again failed while the list shows: the banner says a connectivity problem; another error is said once with
+     * the actions' alert, and the list stays.
+     */
+    private fun tell(e: Exception) {
+        if ((e as? HubError)?.isConnectivity == true || toldRevalidation) return
+        toldRevalidation = true
+        error = e
+    }
+
+    /** The viewer's own setup of every switched-on personal service (the web's `useOwnSetup`), read side by side. */
+    private suspend fun loadOwnSetups() {
+        val personal = account?.modules.orEmpty().filter { it.isPersonal && it.enabled }.map { it.id }
+        val reads = coroutineScope {
+            personal.map { id ->
+                async {
+                    id to try {
+                        Result.success(hub.call { it.setup(id) })
+                    } catch (e: CancellationException) {
+                        if (e is ActionDroppedException) Result.failure(e) else throw e
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
+                }
+            }.awaitAll()
+        }
+        for ((id, read) in reads) {
+            val e = read.exceptionOrNull()
+            when {
+                e == null -> {
+                    val fresh = OwnSetup.Known(read.getOrThrow())
+                    if (ownSetup[id] != fresh) ownSetup[id] = fresh
+                }
+                e is ActionDroppedException -> Unit
+                // The banner says it; the last known state stays.
+                (e as? HubError)?.isConnectivity == true && ownSetup[id] != null -> Unit
+                else -> ownSetup[id] = OwnSetup.Failed
+            }
+        }
+    }
+
+    /** Why each unwell service is unwell (the web's `Detail`: only an enabled service that is not `ok`). */
+    private suspend fun loadDetails() {
+        val unwell = cards.filter { card -> card.enabled && look(card).let { it != null && it != ServiceLook.Ok } }.map { it.id }
+        val reads = coroutineScope {
+            unwell.map { id ->
+                async {
+                    id to try {
+                        Result.success(hub.call { it.moduleStatus(id) })
+                    } catch (e: CancellationException) {
+                        if (e is ActionDroppedException) Result.failure(e) else throw e
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    }
+                }
+            }.awaitAll()
+        }
+        for ((id, read) in reads) {
+            val e = read.exceptionOrNull()
+            // A dropped answer, or the banner's: the words stay.
+            if (e is ActionDroppedException || (e as? HubError)?.isConnectivity == true) continue
+            val detail = read.getOrNull()?.detail?.takeIf { it.isNotEmpty() }
+            if (detail == null) details.remove(id) else if (details[id] != detail) details[id] = detail
+        }
+    }
+
+    // Writing
+
+    /**
+     * The owner's switch (optimistic, as the web's): flips at once, rolls back on an error or a cancelled step-up.
+     */
+    suspend fun setEnabled(card: ServiceCard, on: Boolean) {
+        val index = account?.modules?.indexOfFirst { it.id == card.id } ?: return
+        if (index < 0) return
+        val before = account!!.modules[index].enabled
+        replace(card.id) { it.copy(enabled = on) }
+        switchingIds += card.id
+        val name = quote(card.name)
+        try {
+            hub.call(stepUp = hub.text(if (on) R.string.stepup_action_enable else R.string.stepup_action_disable, name)) {
+                it.setModuleEnabled(card.id, on)
+            }
+        } catch (e: ActionDroppedException) {
+            replace(card.id) { it.copy(enabled = before) }
+        } catch (e: CancellationException) {
+            replace(card.id) { it.copy(enabled = before) }
+            switchingIds -= card.id
+            throw e
+        } catch (e: Exception) {
+            replace(card.id) { it.copy(enabled = before) }
+            error = e
+        }
+        switchingIds -= card.id
+        load(force = true)
+        hub.refreshBadges()
+    }
+
+    /**
+     * The owner's «Who can use it»: the hub's answer is kept at once and the account read again. True when the hub stored
+     * it; a cancelled step-up changes nothing and says nothing, an error goes to [error].
+     */
+    suspend fun setAccess(card: ServiceCard, access: ModuleAccess): Boolean {
+        val stored = try {
+            hub.call(stepUp = hub.text(R.string.stepup_action_access, quote(card.name))) { it.setModuleAccess(card.id, access) }
+        } catch (_: ActionDroppedException) {
+            return false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e
+            return false
+        }
+        replace(card.id) { it.copy(access = stored) }
+        load(force = true)
+        return true
+    }
+
+    /**
+     * The person's pin of a service's tab (optimistic, as the owner's switch): the switch and the tab bar flip at once,
+     * and roll back with the hub's words on an error.
+     */
+    suspend fun setPinned(card: ServiceCard, on: Boolean) {
+        if (card.id in pinningIds || account?.modules?.firstOrNull { it.id == card.id }?.tab == null) return
+        val before = isPinned(card)
+        pinningIds += card.id
+        apply(pin = on, to = card.id)
+        try {
+            hub.call { it.setTabPin(card.id, on) }
+        } catch (e: ActionDroppedException) {
+            apply(pin = before, to = card.id)
+            pinningIds -= card.id
+            return
+        } catch (e: CancellationException) {
+            apply(pin = before, to = card.id)
+            pinningIds -= card.id
+            throw e
+        } catch (e: Exception) {
+            apply(pin = before, to = card.id)
+            pinningIds -= card.id
+            error = e
+            return
+        }
+        pinningIds -= card.id
+        load(force = true)
+    }
+
+    /** The pin in the account the screens draw, in the tab bar and in the snapshot. */
+    private fun apply(pin: Boolean, to: String) {
+        replace(to) { m -> m.copy(tab = m.tab?.copy(pinned = pin)) }
+        hub.setLocalPin(to, pin)
+        account?.let { fresh -> hub.keep { it.withAccount(fresh) } }
+    }
+
+    private fun replace(id: String, change: (familyhub.hubkit.models.AccountModule) -> familyhub.hubkit.models.AccountModule) {
+        val current = account ?: return
+        if (current.modules.none { it.id == id }) return
+        account = current.copy(modules = current.modules.map { if (it.id == id) change(it) else it })
+    }
+
+    /** Revokes a connection: a grant at once; a Site's key with step-up when the hub asks. */
+    suspend fun revoke(c: AccountConnection) {
+        try {
+            if (c.isSite) {
+                hub.call(stepUp = hub.text(R.string.stepup_action_site_revoke)) { it.revokeConnection(c.id) }
+            } else {
+                hub.call { it.revokeConnection(c.id) }
+            }
+        } catch (_: ActionDroppedException) {
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e
+            return
+        }
+        connections = connections?.filterNot { it.id == c.id }
+        val name = nameOf(c)
+        flash = if (c.isSite) Flash.SiteRevoked(quote(name)) else Flash.Revoked(name)
+    }
+
+    /**
+     * «Sign out» of a service the viewer can only leave (the web's card `SignOutRow`): reads the setup's keys, then sends
+     * every one of them "" with step-up. True when it went through.
+     */
+    suspend fun leave(card: ServiceCard): Boolean {
+        val name = quote(card.name)
+        try {
+            val state = hub.call { it.setup(card.id) }
+            val values = state.fields.associate { it.key to "" }
+            val after = hub.call(stepUp = hub.text(R.string.stepup_action_signout, name)) { it.putSetup(card.id, values) }
+            ownSetup[card.id] = OwnSetup.Known(after)
+        } catch (_: ActionDroppedException) {
+            return false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e
+            return false
+        }
+        flash = Flash.SignedOut(name)
+        load(force = true)
+        hub.refreshBadges()
+        return true
+    }
+
+    /**
+     * A setup page's answer: the caches follow it (a personal setup is the viewer's own, not the family's), then the
+     * account is read again.
+     */
+    suspend fun setupChanged(card: ServiceCard, state: SetupState) {
+        if (card.isPersonal) {
+            ownSetup[card.id] = OwnSetup.Known(state)
+        } else {
+            replace(card.id) { it.copy(configured = state.configured) }
+        }
+        load(force = true)
+        hub.refreshBadges()
+    }
+
+    /** A name in the language's quotation marks (the web's `quote`). */
+    private fun quote(text: String): String = quoting(text, hub.language())
+
+    companion object {
+        /** A read stays fresh for this long (`IA §1.3`). */
+        const val FRESH_MS = 10_000L
+
+        /** The footnote under the Connect buttons (`ServicesModel.hint`). */
+        @StringRes
+        fun hint(personal: Boolean, look: ServiceLook?, owner: Boolean): Int =
+            if (!personal && look == ServiceLook.Setup && !owner) R.string.connect_not_configured_member else R.string.connect_hint
+    }
+}

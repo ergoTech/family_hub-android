@@ -17,6 +17,8 @@ import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.icons.IconCache
+import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.PendingRecovery
 import familyhub.hubkit.models.Role
@@ -72,12 +74,22 @@ class ActiveHub internal constructor(
     var state: HubState by mutableStateOf(HubState.Starting)
         private set
 
+    /** The hub keeps per-person pins of module tabs (discovery's `tab_pins`). */
+    val hasTabPins: Boolean get() = document?.tabPins == true
+
     /** The signed-in person; null until read. */
     var person: Person? by mutableStateOf(null)
         private set
 
     /** The tab bar's module tabs; null until the account was read. */
     var moduleTabs: List<ModuleTab>? by mutableStateOf(null)
+        private set
+
+    /**
+     * Every module that has a tab, pinned or not: what a service's page opens («Open») and a notification falls back to.
+     * Null until the account was read.
+     */
+    var moduleScreens: List<ModuleScreen>? by mutableStateOf(null)
         private set
 
     var badges: Badges by mutableStateOf(Badges())
@@ -360,6 +372,12 @@ class ActiveHub internal constructor(
     /** The app's words [id] with [args], in the app's language: the step-up prompts' titles of the writes a screen makes. */
     fun text(@StringRes id: Int, vararg args: Any): String = model.env.text(id, *args)
 
+    /** The app's language, a BCP 47 tag. */
+    fun language(): String = model.env.language()
+
+    /** Where module icons are kept on this device; null keeps none (a store then holds them in memory). */
+    internal val iconCache: IconCache? get() = model.env.icons
+
     /**
      * Signs out of this hub on this device (F1's «Sign out»): `POST /api/auth/logout`, the session and the snapshot
      * forgotten here, then the hub's sign-in (O7). Runs in the app's scope: the tabs, whose button this is, go away
@@ -463,9 +481,61 @@ class ActiveHub internal constructor(
         // Only the superadmin has the Admin tab, so only they get its badge.
         badges = if (info.person.superadmin) info.badges else info.badges.copy(admin = 0)
         moduleTabs = info.moduleTabs
+        moduleScreens = info.account?.let { moduleScreens(it.modules, model.env.language(), hasTabPins) }
+            ?: info.moduleTabs.map { ModuleScreen(it.id, it.label) }
         shown = info
         model.hubChanged(this)
         keepShown()
+    }
+
+    /**
+     * Reads the tab badges and the module tabs again (`ActiveHub.refreshBadges`): after a write that changes them, and
+     * on return. A failed read leaves them as they are.
+     */
+    suspend fun refreshBadges() {
+        if (state != HubState.Ready || me == null) return
+        val account = try {
+            call { it.account() }
+        } catch (_: ActionDroppedException) {
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        keep { it.withAccount(account) }
+        accountRead(account)
+    }
+
+    /**
+     * The Services tab read the account: the tab bar and the Services badge follow it (a module's tab pinned on another
+     * device, a module switched on), as they do after [refreshBadges].
+     */
+    fun accountRead(account: Account) {
+        val owner = me?.person?.role == Role.Owner
+        val services = servicesBadge(account.modules, owner)
+        if (services != badges.services) badges = badges.copy(services = services)
+        shown = shown?.copy(account = account)
+        setTabs(moduleScreens(account.modules, model.env.language(), hasTabPins))
+    }
+
+    private fun setTabs(screens: List<ModuleScreen>) {
+        if (screens != moduleScreens) moduleScreens = screens
+        val tabs = tabBar(screens)
+        if (tabs != moduleTabs) {
+            moduleTabs = tabs
+            model.hubChanged(this)
+        }
+    }
+
+    /**
+     * A pin the person just set (or took back on a failure): the tab bar follows at once, before the account is read
+     * again.
+     */
+    fun setLocalPin(moduleId: String, pinned: Boolean) {
+        val screens = moduleScreens ?: return
+        if (screens.none { it.id == moduleId }) return
+        setTabs(screens.map { if (it.id == moduleId) it.copy(pinned = pinned) else it })
     }
     // Calling the hub (for every screen)
 
@@ -646,6 +716,7 @@ class ActiveHub internal constructor(
         session = null
         person = null
         moduleTabs = null
+        moduleScreens = null
         badges = Badges()
         model.env.forgetSession(saved)
         state = HubState.SignedOut(expired = expired)

@@ -37,9 +37,12 @@ class FakeHubTest {
     }
 
     @Test
-    fun theWiresOfTheFiveScenariosAreTheWebMocksNames() {
+    fun theWiresOfTheScenariosAreTheWebMocksNamesAndTheAndroidOnes() {
         assertEquals(
-            listOf("default", "member", "signed-out", "fresh", "trouble"),
+            listOf(
+                "default", "member", "signed-out", "fresh", "trouble",
+                "personal", "personal-member", "personal-off", "personal-off-owner", "personal-hidden",
+            ),
             Scenario.entries.map { it.wire },
         )
         Scenario.entries.forEach { assertEquals(it, Scenario.fromWire(it.wire)) }

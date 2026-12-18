@@ -57,6 +57,7 @@ class ModuleIconsTest {
         override suspend fun account(): Account = error("not used")
         override suspend fun deleteInvite(id: String) = error("not used")
         override suspend fun acknowledgeRecoveryNotice() = error("not used")
+        override suspend fun setTabPin(moduleId: String, pinned: Boolean) = error("not used")
         override suspend fun createInvite(name: String): CreatedLink = error("not used")
         override suspend fun removeMember(id: String) = error("not used")
         override suspend fun createMemberRecovery(personId: String): CreatedRecoveryLink = error("not used")

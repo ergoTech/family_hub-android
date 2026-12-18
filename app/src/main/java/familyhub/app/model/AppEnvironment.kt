@@ -7,6 +7,7 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
+import familyhub.hubkit.icons.IconCache
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.SignedIn
@@ -94,6 +95,9 @@ interface AppEnvironment {
 
     /** Where the [snapshots]' work runs: the store blocks on the disk and the Keystore. */
     val snapshotContext: CoroutineContext get() = Dispatchers.IO
+
+    /** Where module icons are kept (`IconCache.defaultDirectory` on iOS); null keeps them in memory only. */
+    val icons: IconCache? get() = null
 
     /** Now, by the device's clock: a snapshot past its person's access term or the session's end is not shown. */
     fun now(): Instant = Instant.now()
@@ -193,6 +197,12 @@ data class Person(val name: String, val superadmin: Boolean)
 
 /** A module's tab in the tab bar (`ModuleTabItem`). */
 data class ModuleTab(val id: String, val label: String)
+
+/**
+ * A module that has a tab, whether the person pinned it or not (`ModuleTabItem` with its `pinned` flag): the bar holds
+ * the pinned ones, and a service's page opens the others («Open»).
+ */
+data class ModuleScreen(val id: String, val label: String, val pinned: Boolean = true)
 
 /**
  * The tab badges (IA §1.2): counts. The hub's session computes them for now; the rules of `ActiveHub.Badges` move

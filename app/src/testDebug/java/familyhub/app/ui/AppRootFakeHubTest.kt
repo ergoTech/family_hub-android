@@ -3,6 +3,8 @@ package familyhub.app.ui
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -45,7 +47,7 @@ class AppRootFakeHubTest {
         assertEquals("Алиса", model.active?.person?.name)
         // The diary's tab (the leftmost, so the one that is open), Services, Family, Admin.
         compose.onNodeWithText("Diary").assertExists()
-        compose.onNodeWithText(text(R.string.tab_connect)).assertExists()
+        compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertExists()
         compose.onNodeWithText(text(R.string.tab_account)).assertExists()
         compose.onNodeWithText(text(R.string.tab_admin)).assertExists()
     }

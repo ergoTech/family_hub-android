@@ -22,8 +22,8 @@ import familyhub.hubkit.models.WebAuthnOptions
  * cancellation).
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
- * recovery links, passkeys and sessions, and the family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
- * with the tasks that need it.
+ * recovery links, passkeys and sessions, and the family's modules, their icons and the tab pins exist yet; the rest of the iOS interface (other writes, admin, pushes, tab
+ * documents) joins with the tasks that need it.
  */
 interface HubApi {
     /** `GET /.well-known/family-hub` of this hub. */
@@ -119,6 +119,13 @@ interface HubApi {
      * hub stored (the owner's id dropped, sorted).
      */
     suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess
+
+    /**
+     * `PUT /api/me/tabs/{id}` with `{"pinned": <bool>}` (`fh:docs/DESIGN.md`, "Tab pins"): the viewer's own pin of a
+     * module's tab, which puts it in their tab bar. `404 not_found` for a module the viewer does not see, one that is
+     * switched off or one without a tab.
+     */
+    suspend fun setTabPin(moduleId: String, pinned: Boolean)
 
     /** `GET /api/account/modules/{id}/setup`. */
     suspend fun setup(moduleId: String): SetupState

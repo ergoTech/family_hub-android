@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import familyhub.app.BuildConfig
 import familyhub.hubkit.android.AndroidClient
+import familyhub.hubkit.android.AndroidIcons
 import familyhub.hubkit.android.BiometricUserVerifier
 import familyhub.hubkit.android.DataStoreSavedHubs
 import familyhub.hubkit.android.KeystoreAppKeyStore
@@ -17,6 +18,7 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.client.SavedHubs
 import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.icons.IconCache
 import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -49,6 +51,9 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
      * The Keystore is first used on a read.
      */
     override val snapshots: SnapshotStore = KeystoreSnapshotStore.of(this.context)
+
+    /** The module icons, on disk in the app's cache directory. */
+    override val icons: IconCache = AndroidIcons.cache(this.context)
 
     /**
      * Read when the app model starts and after each change it makes: iOS reads `UserDefaults` there too. DataStore reads

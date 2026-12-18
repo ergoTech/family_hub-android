@@ -15,6 +15,7 @@ import familyhub.hubkit.models.AccountRef
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.InviteRow
+import familyhub.hubkit.models.LeavingModule
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.MePerson
 import familyhub.hubkit.models.Member
@@ -32,6 +33,7 @@ import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SetupField
 import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.models.SetupScope
 import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
@@ -117,7 +119,21 @@ class FakeHub(
         val recoveryOff: Boolean = false,
         /** Ending a connection needs a fresh step-up, so `revokeConnection` can answer `step_up_required`. */
         val revokeNeedsStepUp: Boolean = false,
+        /** What the hub does about the per-person pins of module tabs. */
+        val tabPins: TabPinMode = TabPinMode.StartsOn,
     )
+
+    /** What the hub does about the per-person pins of module tabs (`FakeHub.TabPinMode` on iOS). */
+    enum class TabPinMode {
+        /** An older hub: no `tab_pins` in discovery, no `pinned` on a tab, `PUT /api/me/tabs/{id}` answers 404. */
+        Unsupported,
+
+        /** A hub with pins where nobody has pinned anything yet: every module's tab starts off, as the real hub's do. */
+        StartsOff,
+
+        /** A hub where each person starts with every tab pinned, so the tab bar looks as it did before pins. */
+        StartsOn,
+    }
 
     /** What `discovery()` answers (`FakeHub.DiscoveryMode` on iOS). */
     sealed interface DiscoveryMode {
@@ -250,8 +266,7 @@ class FakeHub(
                 push = !conditions.pushOff,
                 // The hub says both with its relay (`fh:internal/wellknown/wellknown.go`).
                 watchAlerts = !conditions.pushOff,
-                // Every person starts with every tab pinned (`TabPinMode.startsOn` of the iOS fake).
-                tabPins = true,
+                tabPins = conditions.tabPins != TabPinMode.Unsupported,
             ),
         )
     }
@@ -702,11 +717,12 @@ class FakeHub(
                     // The owner reads who may use each module; a member never does. The tab carries the viewer's pin.
                     module.copy(
                         access = if (v.role == Role.Owner) s.access else null,
-                        tab = module.tab?.copy(pinned = true),
+                        tab = module.tab?.let { tab ->
+                            if (conditions.tabPins == TabPinMode.Unsupported) tab else tab.copy(pinned = isPinned(v, module.id))
+                        },
                     )
                 }
-            // Person-scoped services the viewer left (`leaving`) join with the personal setups.
-            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving = emptyList())
+            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving = leaving(v))
         }
     }
 
@@ -922,6 +938,27 @@ class FakeHub(
         }
     }
 
+    /** Whether the person pinned the module's tab; a pin never set follows [Conditions.tabPins]. */
+    private fun isPinned(v: MPerson, module: String): Boolean =
+        db.pins["${v.id} $module"] ?: (conditions.tabPins == TabPinMode.StartsOn)
+
+    /**
+     * `PUT /api/me/tabs/{id}`: only for a module the person can see, that is on, that has a tab and that the person
+     * is not left out of. Everything else is a 404, as is the whole route on a hub without pins.
+     */
+    override suspend fun setTabPin(moduleId: String, pinned: Boolean) {
+        gate()
+        synchronized(lock) {
+            val v = viewer()
+            if (conditions.tabPins == TabPinMode.Unsupported) throw fail(404, "not_found", "no such route")
+            val m = db.modules.firstOrNull { it.id == moduleId && reachable(v, it) }
+            if (m == null || !switchOf(v.account, moduleId).enabled || FakeData.tabs[moduleId] == null) {
+                throw fail(404, "not_found", "no such module")
+            }
+            db = db.copy(pins = db.pins + ("${v.id} $moduleId" to pinned))
+        }
+    }
+
     override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess {
         gate()
         return synchronized(lock) {
@@ -949,21 +986,67 @@ class FakeHub(
     /** Every access change that reached the hub so far, oldest first: `module:mode:person,person`. */
     fun receivedAccessChanges(): List<String> = synchronized(lock) { db.accessChanges }
 
+    // The people's own setups (person-scoped modules)
+
+    /** The person's own setup of a module: what the hub has kept, or the blank one of a person who never started. */
+    private fun personalOf(v: MPerson, module: String): MPersonal =
+        db.personal.firstOrNull { it.account == v.account && it.person == v.id && it.module == module }
+            ?: MPersonal(v.account, v.id, module)
+
+    private fun updatePersonal(v: MPersonal, change: (MPersonal) -> MPersonal) {
+        val next = change(v)
+        val same = { p: MPersonal -> p.account == v.account && p.person == v.person && p.module == v.module }
+        db = db.copy(personal = if (db.personal.any(same)) db.personal.map { if (same(it)) next else it } else db.personal + next)
+    }
+
+    /** The person is signed in to the person-scoped module. */
+    private fun connected(v: MPerson, module: String): Boolean = personalOf(v, module).configured
+
+    /** The person-scoped services the viewer is signed in to that the family no longer offers (`leaving`). */
+    private fun leaving(v: MPerson): List<LeavingModule> =
+        db.modules.filter { it.manifest.setupScope == SetupScope.Person && connected(v, it.id) }.mapNotNull { m ->
+            val isVisible = visible(v.account).any { it.id == m.id }
+            if (isVisible && switchOf(v.account, m.id).enabled) null else LeavingModule(m.id, m.manifest.name, hidden = !isVisible)
+        }
+
+    /**
+     * The module the person may set up: one the family sees and has not left them out of, or a personal one they are
+     * still signed in to (to sign out of).
+     */
+    private fun writable(v: MPerson, id: String): MModule? {
+        val m = db.modules.firstOrNull { it.id == id } ?: return null
+        if (visible(v.account).any { it.id == m.id }) return m.takeIf { reachable(v, it) }
+        return m.takeIf { it.manifest.setupScope == SetupScope.Person && connected(v, it.id) }
+    }
+
     override suspend fun setup(moduleId: String): SetupState {
         gate()
         return synchronized(lock) {
             val v = viewer()
             // A person left out of the module is answered as for one that does not exist.
-            val m = visibleModule(v, moduleId).takeIf { reachable(v, it) } ?: throw fail(404, "not_found", "no such module")
+            val m = writable(v, moduleId) ?: throw fail(404, "not_found", "no such module")
             setupState(v, m)
         }
     }
 
+    /** Every key of the manifest set to "": the disconnect. */
+    private fun isSignOut(setup: List<ManifestSetupField>, values: Map<String, String>): Boolean =
+        setup.isNotEmpty() && values.size == setup.size && setup.all { values[it.key] == "" }
+
     override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState {
         gate()
         return synchronized(lock) {
-            val v = viewer(owner = true, stepUp = true)
-            val m = visibleModule(v, moduleId)
+            val v = viewer()
+            val m = writable(v, moduleId)
+            val personal = m?.manifest?.setupScope == SetupScope.Person
+            if (m != null && personal) {
+                val on = visible(v.account).any { it.id == m.id } && switchOf(v.account, m.id).enabled
+                if (!on && !isSignOut(m.manifest.setup, values)) {
+                    throw fail(403, "module_off", "the module is switched off for the account")
+                }
+            }
+            viewer(owner = !personal, stepUp = true)
+            if (m == null) throw fail(404, "not_found", "no such module")
             for ((key, value) in values) {
                 val field = m.manifest.setup.firstOrNull { it.key == key }
                     ?: throw fail(400, "invalid", "$key is not a setup field of this module")
@@ -971,29 +1054,82 @@ class FakeHub(
                     throw fail(400, "invalid", "the value of $key must be sealed in the app")
                 }
             }
-            updateSwitch(v.account, m.id) { s ->
-                val set = s.set + values.mapValues { it.value.isNotEmpty() }
-                // The mock portal refuses the password "wrong", like a real one refusing bad credentials.
-                if (values["password"] == "wrong") {
-                    s.copy(set = set + ("password" to false), error = "invalid_credentials")
-                } else {
-                    s.copy(set = set, error = null, healthy = true)
+            if (personal) {
+                putPersonal(personalOf(v, m.id), m.manifest.setup, values)
+            } else {
+                updateSwitch(v.account, m.id) { s ->
+                    val set = s.set + values.mapValues { it.value.isNotEmpty() }
+                    // The mock portal refuses the password "wrong", like a real one refusing bad credentials.
+                    if (values["password"] == "wrong") {
+                        s.copy(set = set + ("password" to false), error = "invalid_credentials")
+                    } else {
+                        s.copy(set = set, error = null, healthy = true)
+                    }
                 }
             }
             setupState(v, m)
         }
     }
 
+    /** The notebook's two-step sign-in (the web mocks' `personal.ts`), without opening the sealed password. */
+    private fun putPersonal(p: MPersonal, setup: List<ManifestSetupField>, values: Map<String, String>) {
+        if (values.isEmpty()) return
+        if (isSignOut(setup, values)) {
+            updatePersonal(p) { it.copy(set = emptyMap(), step = null, error = null, configured = false) }
+            return
+        }
+        if ((p.step ?: "login") == "login") {
+            val login = values["login"]
+            updatePersonal(p) {
+                if (!login.isNullOrEmpty()) it.copy(set = mapOf("login" to true), step = "code", error = null, configured = false)
+                else it.copy(error = null)
+            }
+            return
+        }
+        // "000000" is the code the mock refuses.
+        val code = values["code"]
+        val codeSet = if (code == "000000") false else if (!code.isNullOrEmpty()) true else p.set["code"] == true
+        val withCode = p.copy(set = p.set + ("code" to codeSet), error = null)
+        if (!codeSet) return updatePersonal(p) { withCode.copy(error = "invalid_code") }
+        val password = values["password"]
+        if (password.isNullOrEmpty() || !isSealedForm(password)) {
+            return updatePersonal(p) { withCode.copy(error = "password_required") }
+        }
+        if (password.split('.')[2] != FakeData.sealKey.kid) return updatePersonal(p) { withCode.copy(error = "key_expired") }
+        updatePersonal(p) { withCode.copy(set = mapOf("login" to true), step = null, error = null, configured = true) }
+    }
+
     private fun setupState(v: MPerson, m: MModule): SetupState {
-        val s = switchOf(v.account, m.id)
+        val personal = m.manifest.setupScope == SetupScope.Person
+        val set: Map<String, Boolean>
+        val error: String?
+        val configured: Boolean
+        var current: String? = null
+        if (personal) {
+            val p = personalOf(v, m.id)
+            set = p.set
+            error = p.error
+            configured = p.configured
+            current = p.step
+        } else {
+            val s = switchOf(v.account, m.id)
+            set = s.set
+            error = s.error
+            configured = configured(m, s)
+        }
+        val steps = m.manifest.setupSteps
+        val step = steps.firstOrNull { it.id == current } ?: steps.firstOrNull()
+        val sealedHere = m.manifest.setup.any { it.type == SetupFieldType.Sealed && (step == null || it.step == step.id) }
         return SetupState(
             fields = m.manifest.setup.map { f ->
-                SetupField(f.key, f.label, f.type, f.required, set = s.set[f.key] == true, step = f.step)
+                SetupField(f.key, f.label, f.type, f.required, set = set[f.key] == true, step = f.step)
             },
-            configured = configured(m, s),
-            error = s.error,
-            // No account-scoped module of the mocks has steps or a sealed field: there is no step and no key.
-            errorText = s.error?.let { m.manifest.setupErrors[it] },
+            configured = configured,
+            error = error,
+            step = step?.id,
+            key = if (sealedHere) FakeData.sealKey else null,
+            note = step?.note,
+            errorText = error?.let { m.manifest.setupErrors[it] },
         )
     }
 
@@ -1020,6 +1156,9 @@ class FakeHub(
                 ?: throw fail(404, "not_found", "no such module")
             val s = switchOf(v.account, id)
             val healthy = s.healthy && m.state == ModuleState.Running
+            if (m.manifest.setupScope == SetupScope.Person) {
+                return@synchronized ModuleStatus(configured = personalOf(v, id).configured, healthy = healthy)
+            }
             ModuleStatus(
                 configured = configured(m, s),
                 healthy = healthy,
