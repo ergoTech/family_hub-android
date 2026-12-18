@@ -9,8 +9,11 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
 import familyhub.hubkit.models.AccountRef
+import familyhub.hubkit.models.CreatedLink
+import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.InviteRow
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.MePerson
@@ -21,7 +24,9 @@ import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.PendingRecovery
 import familyhub.hubkit.models.PersonRef
 import familyhub.hubkit.models.RecoveryLinkInfo
+import familyhub.hubkit.models.RecoveryNotice
 import familyhub.hubkit.models.RecoveryState
+import familyhub.hubkit.models.ResourceRef
 import familyhub.hubkit.models.Role
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SessionKind
@@ -110,6 +115,8 @@ class FakeHub(
         val pushOff: Boolean = false,
         /** Discovery says `recovery: false`: the hub does not restore access, so the app offers no recovery. */
         val recoveryOff: Boolean = false,
+        /** Ending a connection needs a fresh step-up, so `revokeConnection` can answer `step_up_required`. */
+        val revokeNeedsStepUp: Boolean = false,
     )
 
     /** What `discovery()` answers (`FakeHub.DiscoveryMode` on iOS). */
@@ -401,7 +408,10 @@ class FakeHub(
                 InviteKind.Recovery -> {
                     val target = linkTarget(inv) ?: throw deadLink()
                     // Every old passkey, session and live link of the person goes (NATIVE.md, "Redeeming").
+                    val issuer = db.people.firstOrNull { it.id == inv.createdBy }
+                    val notice = issuer?.let { target.id to RecoveryNotice(t, PersonRef(it.id, it.name)) }
                     db = db.copy(
+                        notices = if (notice == null) db.notices else db.notices + notice,
                         passkeys = db.passkeys.filter { it.person != target.id },
                         sessions = db.sessions.filter { it.person != target.id },
                         invites = db.invites.map {
@@ -615,8 +625,18 @@ class FakeHub(
             person = MePerson(v.id, v.name, v.role, v.superadmin),
             account = AccountRef(v.account, account?.name.orEmpty()),
             stepUpUntil = db.stepUpUntil.takeIf { it > t },
+            recoveryNotice = db.notices[v.id],
             pendingRecovery = liveRecovery(v)?.let { PendingRecovery(it.createdBy, it.expiresAt) },
         )
+    }
+
+    /** `DELETE /api/me/recovery-notice`: the notice goes once it was shown. */
+    override suspend fun acknowledgeRecoveryNotice() {
+        gate()
+        synchronized(lock) {
+            val v = viewer()
+            db = db.copy(notices = db.notices - v.id)
+        }
     }
 
     override suspend fun passkeys(): List<Passkey> {
@@ -699,6 +719,142 @@ class FakeHub(
                 it.id == id && it.account == v.account && it.kind in OPEN_INVITE_KINDS
             } ?: throw fail(404, "not_found", "no such invite")
             db = db.copy(invites = db.invites - invite)
+        }
+    }
+
+    override suspend fun createInvite(name: String): CreatedLink {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(owner = true, stepUp = true)
+            val trimmed = name.trim()
+            if (trimmed.isEmpty()) throw fail(400, "invalid", "name is required")
+            val t = now()
+            val invite = MInvite(
+                id = newId("inv"), token = newToken(), kind = InviteKind.Member, account = v.account, name = trimmed,
+                createdAt = t, expiresAt = t.plus(LINK_LIFETIME), createdBy = v.id,
+            )
+            db = db.copy(invites = db.invites + invite)
+            CreatedLink(invite.id, joinUrl(invite.token), invite.expiresAt)
+        }
+    }
+
+    /** `DELETE /api/account/members/{id}` (owner, step-up): the person, their keys, sessions and grants go. */
+    override suspend fun removeMember(id: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer(owner = true, stepUp = true)
+            if (id == v.id) throw fail(400, "invalid", "you cannot remove yourself")
+            val person = db.people.firstOrNull { it.id == id && it.account == v.account }
+                ?: throw fail(404, "not_found", "no such member")
+            db = db.copy(
+                people = db.people - person,
+                grants = db.grants.filter { it.person != person.id },
+                passkeys = db.passkeys.filter { it.person != person.id },
+                sessions = db.sessions.filter { it.person != person.id },
+                notices = db.notices - person.id,
+            )
+        }
+    }
+
+    override suspend fun createMemberRecovery(personId: String): CreatedRecoveryLink {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(owner = true, stepUp = true)
+            val target = db.people.firstOrNull { it.id == personId && it.account == v.account }
+                ?: throw fail(404, "not_found", "no such member")
+            issueRecovery(v, target)
+        }
+    }
+
+    override suspend fun deleteMemberRecovery(personId: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer(owner = true)
+            val target = db.people.firstOrNull { it.id == personId && it.account == v.account }
+                ?: throw fail(404, "not_found", "no such member")
+            withdrawRecovery(v, target)
+        }
+    }
+
+    override suspend fun createOwnerRecovery(personId: String): CreatedRecoveryLink {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(stepUp = true)
+            if (!v.superadmin) throw fail(403, "forbidden", "the hub's administrator only")
+            val target = db.people.firstOrNull { it.id == personId && it.role == Role.Owner }
+                ?: throw fail(404, "not_found", "no such owner")
+            issueRecovery(v, target)
+        }
+    }
+
+    override suspend fun deleteOwnerRecovery(personId: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer()
+            if (!v.superadmin) throw fail(403, "forbidden", "the hub's administrator only")
+            val target = db.people.firstOrNull { it.id == personId && it.role == Role.Owner }
+                ?: throw fail(404, "not_found", "no such owner")
+            withdrawRecovery(v, target)
+        }
+    }
+
+    /** A new recovery link replaces any live one of the person (`MayRecover` first, as the hub's route checks it). */
+    private fun issueRecovery(issuer: MPerson, target: MPerson): CreatedRecoveryLink {
+        if (!mayRecover(issuer, target)) throw fail(403, "recovery_refused", "you may not recover this person")
+        val t = now()
+        val invite = MInvite(
+            id = newId("inv"), token = newToken(), kind = InviteKind.Recovery, account = target.account,
+            name = target.name, createdAt = t, expiresAt = t.plus(LINK_LIFETIME), personId = target.id,
+            createdBy = issuer.id,
+        )
+        db = db.copy(
+            invites = db.invites.map {
+                if (it.kind == InviteKind.Recovery && it.personId == target.id) it.copy(used = true) else it
+            } + invite,
+        )
+        return CreatedRecoveryLink(invite.id, joinUrl(invite.token), invite.expiresAt, PersonRef(target.id, target.name))
+    }
+
+    private fun withdrawRecovery(issuer: MPerson, target: MPerson) {
+        val t = now()
+        val index = db.invites.indexOfLast {
+            it.kind == InviteKind.Recovery && it.personId == target.id && !it.used && it.expiresAt > t
+        }
+        if (index < 0 || !(db.invites[index].createdBy == issuer.id || mayRecover(issuer, target))) {
+            throw fail(404, "not_found", "no live recovery link")
+        }
+        db = db.copy(invites = db.invites.mapIndexed { i, inv -> if (i == index) inv.copy(used = true) else inv })
+    }
+
+    private fun joinUrl(token: String): String = "$origin/join#t=$token"
+
+    override suspend fun connections(): List<AccountConnection> {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            db.grants.filter { it.account == v.account && (v.role == Role.Owner || it.person == v.id) }.map { g ->
+                AccountConnection(
+                    id = g.grantId,
+                    resource = ResourceRef(g.module),
+                    assistant = g.assistant,
+                    clientName = g.clientName,
+                    label = null,
+                    person = PersonRef(g.person, db.people.firstOrNull { it.id == g.person }?.name.orEmpty()),
+                    createdAt = g.createdAt,
+                    lastUsedAt = g.lastUsedAt,
+                )
+            }
+        }
+    }
+
+    override suspend fun revokeConnection(id: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer(stepUp = conditions.revokeNeedsStepUp)
+            val grant = db.grants.firstOrNull { it.grantId == id && it.account == v.account }
+                ?: throw fail(404, "not_found", "no such connection")
+            if (grant.person != v.id && v.role != Role.Owner) throw fail(403, "forbidden", "not yours")
+            db = db.copy(grants = db.grants - grant)
         }
     }
 
@@ -916,6 +1072,20 @@ class FakeHub(
             if (!mayRecover(issuer, person)) return null
         }
         return person
+    }
+
+    /**
+     * Leaves «Access restored» for [personId], as the redemption of a recovery link of [issuerId] does: `me` carries it
+     * until it is acknowledged. Not a [HubApi] call.
+     */
+    fun leaveRecoveryNotice(personId: String, issuerId: String) = synchronized(lock) {
+        val issuer = db.people.firstOrNull { it.id == issuerId } ?: throw IllegalArgumentException("no $issuerId")
+        db = db.copy(notices = db.notices + (personId to RecoveryNotice(now(), PersonRef(issuer.id, issuer.name))))
+    }
+
+    /** The live recovery link of [personId], whoever may read it: for a test of the hub's route to an owner. */
+    fun liveRecoveryLink(personId: String): RecoveryLinkInfo? = synchronized(lock) {
+        db.people.firstOrNull { it.id == personId }?.let(::liveRecovery)
     }
 
     private fun liveRecovery(person: MPerson): RecoveryLinkInfo? {

@@ -42,7 +42,7 @@ class HubErrorMappingTest {
             Triple(403, "step_up_required", HubErrorCode.StepUpRequired),
             Triple(403, "forbidden", HubErrorCode.Forbidden),
             Triple(403, "access_ended", HubErrorCode.AccessEnded),
-            Triple(403, "recovery_refused", HubErrorCode.Other("recovery_refused")),
+            Triple(403, "recovery_refused", HubErrorCode.RecoveryRefused),
             Triple(404, "not_found", HubErrorCode.NotFound),
             Triple(409, "conflict", HubErrorCode.Conflict),
             Triple(400, "invalid", HubErrorCode.Invalid),

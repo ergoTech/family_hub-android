@@ -1,9 +1,12 @@
 package familyhub.app.ui
 
 import android.icu.text.DisplayContext
+import android.icu.text.MeasureFormat
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.Direction
 import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import android.icu.util.ULocale
 import java.text.DateFormat
 import java.time.Duration
@@ -47,6 +50,18 @@ object AppFormat {
     /** «Dec 10, 2026, 4:30 PM». */
     fun dateTime(time: Instant, locale: Locale): String =
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date.from(time))
+
+    /** «23 hr 59 min»: the time left, in hours and minutes; never less than a minute (`AppFormat.duration`). */
+    fun duration(seconds: Long, locale: Locale): String {
+        val minutes = Math.max(MINUTE, seconds).let { (it + MINUTE - 1) / MINUTE }
+        val hours = minutes / 60
+        val parts = buildList {
+            if (hours > 0) add(Measure(hours, MeasureUnit.HOUR))
+            if (minutes % 60 > 0 || hours == 0L) add(Measure(minutes % 60, MeasureUnit.MINUTE))
+        }
+        return MeasureFormat.getInstance(ULocale.forLocale(locale), MeasureFormat.FormatWidth.SHORT)
+            .formatMeasures(*parts.toTypedArray())
+    }
 
     /** A joined subtitle: the parts that exist, with the web's middle dot. */
     fun join(vararg parts: String?): String = parts.filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")

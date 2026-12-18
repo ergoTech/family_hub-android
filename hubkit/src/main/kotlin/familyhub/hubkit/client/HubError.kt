@@ -19,6 +19,9 @@ sealed interface HubErrorCode {
     /** 403: the role does not allow it, or the CSRF header is missing. */
     data object Forbidden : HubErrorCode { override val wire = "forbidden" }
 
+    /** 403: the recovery chain does not allow restoring this person's access from here. */
+    data object RecoveryRefused : HubErrorCode { override val wire = "recovery_refused" }
+
     /** 403 at sign-in: the person's term has ended. */
     data object AccessEnded : HubErrorCode { override val wire = "access_ended" }
 
@@ -54,8 +57,8 @@ sealed interface HubErrorCode {
 
     companion object {
         private val known: Map<String, HubErrorCode> = listOf(
-            NoSession, StepUpRequired, Forbidden, AccessEnded, NotFound, Conflict, Invalid, RateLimited, Upstream,
-            Internal, Unreachable, Offline, BadAnswer,
+            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, NotFound, Conflict, Invalid, RateLimited,
+            Upstream, Internal, Unreachable, Offline, BadAnswer,
         ).associateBy { it.wire }
 
         /** Reads the hub's `error` field. */

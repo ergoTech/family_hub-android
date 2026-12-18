@@ -139,6 +139,16 @@ class FakeHubAuthTest {
     }
 
     @Test
+    fun aRecoveredPersonMeetsTheNoticeOnceWithWhoRestoredTheAccess() = runBlocking {
+        val token = hub.issueRecoveryLink("per_bob", issuerId = "per_alice")
+        register(token)
+        val notice = hub.me().recoveryNotice
+        assertEquals("Алиса", notice?.by?.name)
+        hub.acknowledgeRecoveryNotice()
+        assertNull(hub.me().recoveryNotice)
+    }
+
+    @Test
     fun aRecoveryLinkWhoseIssuerMayNotRecoverIsDead() {
         // A member may not recover the owner.
         val token = hub.issueRecoveryLink("per_alice", issuerId = "per_bob")

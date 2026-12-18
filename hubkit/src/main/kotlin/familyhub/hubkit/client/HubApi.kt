@@ -2,6 +2,9 @@ package familyhub.hubkit.client
 
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.CreatedLink
+import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.ModuleStatus
@@ -18,8 +21,8 @@ import familyhub.hubkit.models.WebAuthnOptions
  * it over HTTP, `FakeHub` in memory, for debug builds, previews and tests. Every method throws [HubError] (or a
  * cancellation).
  *
- * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, passkeys and sessions, and the
- * family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
+ * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
+ * recovery links, passkeys and sessions, and the family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
  * with the tasks that need it.
  */
 interface HubApi {
@@ -63,6 +66,42 @@ interface HubApi {
 
     /** `DELETE /api/account/invites/{id}` (owner): revokes an open invite, whose link stops working. */
     suspend fun deleteInvite(id: String)
+
+    /** `DELETE /api/me/recovery-notice`: the access-restored notice was shown, and is not shown again. */
+    suspend fun acknowledgeRecoveryNotice()
+
+    /**
+     * `POST /api/account/invites` (owner, step-up): an invite for [name] (1–40 characters). The link in the answer is
+     * shown once and never read again.
+     */
+    suspend fun createInvite(name: String): CreatedLink
+
+    /** `DELETE /api/account/members/{id}` (owner, step-up): takes a person out of the family. */
+    suspend fun removeMember(id: String)
+
+    /**
+     * `POST /api/account/members/{id}/recovery` (owner, step-up): a one-time link that gives [personId] their access back;
+     * a new one replaces the older. `recovery_refused` when the recovery chain does not allow it.
+     */
+    suspend fun createMemberRecovery(personId: String): CreatedRecoveryLink
+
+    /** `DELETE /api/account/members/{id}/recovery` (owner): withdraws the person's live recovery link. */
+    suspend fun deleteMemberRecovery(personId: String)
+
+    /** `POST /api/admin/owners/{id}/recovery` (the hub's administrator, step-up): the same for an owner of any family. */
+    suspend fun createOwnerRecovery(personId: String): CreatedRecoveryLink
+
+    /** `DELETE /api/admin/owners/{id}/recovery` (the hub's administrator). */
+    suspend fun deleteOwnerRecovery(personId: String)
+
+    /**
+     * `GET /api/account/connections`: the AI connections of the account; an owner reads the whole family's, a member
+     * their own.
+     */
+    suspend fun connections(): List<AccountConnection>
+
+    /** `DELETE /api/account/connections/{id}`: ends a connection (the person's own, or any as an owner; step-up). */
+    suspend fun revokeConnection(id: String)
 
     /** `GET /api/me/passkeys`. */
     suspend fun passkeys(): List<Passkey>

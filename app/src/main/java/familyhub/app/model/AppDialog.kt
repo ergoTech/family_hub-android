@@ -26,3 +26,22 @@ sealed interface AppDialog {
         }
     }
 }
+
+/**
+ * O10's notice over everything (`Presenter.recoveryNotice`): «Access restored», the person's own assistant connections
+ * and «Disconnect all». [AppModel.notice] holds the one on screen; the model waits until the person closes it.
+ */
+class RecoveryNoticeDialog internal constructor(
+    val title: String,
+    val message: String,
+    val button: String,
+    val connections: List<NoticeConnection>,
+    /** «Disconnect all»: ends every connection of [connections]; throws what the hub refused. */
+    val disconnectAll: suspend () -> Unit,
+    private val closed: CompletableDeferred<Unit>,
+) {
+    /** The button was pressed, or the notice was dismissed. */
+    fun close() {
+        closed.complete(Unit)
+    }
+}

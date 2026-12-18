@@ -50,7 +50,15 @@ import familyhub.app.ui.family.AppearanceScreen
 import familyhub.app.ui.family.FamilyDestination
 import familyhub.app.ui.family.FamilyPage
 import familyhub.app.ui.family.FamilyRoot
+import familyhub.app.ui.family.INVITE_PAGE_KEY
+import familyhub.app.ui.family.InviteScreen
+import familyhub.app.ui.family.PersonScreen
+import familyhub.app.ui.family.RecoveryScreen
+import familyhub.app.ui.family.recoveryPageKey
 import familyhub.app.ui.hubs.HubSettingsScreen
+import familyhub.hubkit.models.Member
+import familyhub.hubkit.models.RecoveryLinkInfo
+import familyhub.hubkit.models.RecoveryState
 import java.text.NumberFormat
 
 /** How dim the content is while the device has no network (`ShellView`'s `.opacity(0.55)`). */
@@ -66,8 +74,17 @@ private sealed interface TabRoute {
     /** F10 «Appearance», in the Family tab. */
     data object Appearance : TabRoute
 
+    /** F2 «Invite to the family», in the Family tab. */
+    data object Invite : TabRoute
+
+    /** F3, a person's page, in the Family tab. */
+    data class Person(val id: String, val name: String) : TabRoute
+
+    /** F4 over F3: «Restore access» for the person. */
+    data class Recovery(val id: String, val name: String) : TabRoute
+
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
-    data class Soon(val page: FamilyPage, val label: String) : TabRoute
+    data class Soon(val page: FamilyPage) : TabRoute
 }
 
 /** Each tab's stack, its root first. */
@@ -78,7 +95,8 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
     companion object {
         /**
          * Kept across a rotation and the death of the process: the screens shown over a tab's root that are more than a
-         * placeholder, as `<screen>@<tab key>` (a placeholder page opens again from its row).
+         * placeholder, as `<screen>@<tab key>` (a placeholder page opens again from its row). A person's name may hold
+         * any character, so the tab key is read from the last `@`.
          */
         val Saver: Saver<TabStacks, Any> = listSaver(
             save = { all ->
@@ -87,10 +105,14 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             restore = { entries ->
                 TabStacks().apply {
                     entries.forEach { entry ->
-                        val tab = AppTab.of(entry.substringAfter('@')) ?: return@forEach
-                        when (entry.substringBefore('@')) {
+                        val tab = AppTab.of(entry.substringAfterLast('@')) ?: return@forEach
+                        val parts = entry.substringBeforeLast('@').split('/', limit = 3)
+                        when (parts[0]) {
                             "hub" -> this[tab] += TabRoute.Hub
                             "appearance" -> this[tab] += TabRoute.Appearance
+                            "invite" -> this[tab] += TabRoute.Invite
+                            "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
+                            "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                         }
                     }
                 }
@@ -100,6 +122,9 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
         private fun TabRoute.savedKey(): String? = when (this) {
             TabRoute.Hub -> "hub"
             TabRoute.Appearance -> "appearance"
+            TabRoute.Invite -> "invite"
+            is TabRoute.Person -> "person/$id/$name"
+            is TabRoute.Recovery -> "recovery/$id/$name"
             else -> null
         }
     }
@@ -171,7 +196,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                             onClick = {
                                 if (isSelected) {
                                     // Tapping the current tab pops to its root (IA §1.2).
-                                    stacks[item.tab].let { it.removeRange(1, it.size) }
+                                    stacks[item.tab].let { it.drop(hub, 1) }
                                 } else {
                                     model.tab = item.tab
                                 }
@@ -196,14 +221,27 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                     .consumeWindowInsets(padding)
                     .alpha(contentAlpha)
                     .then(if (deviceOffline) Modifier.blockTouches() else Modifier),
-                onBack = { pop(stack) },
+                onBack = { pop(hub, stack) },
                 entryProvider = { route ->
                     NavEntry(route) {
                         when (route) {
                             is TabRoute.Root -> TabRoot(route.tab, hub, family, open = { push(stack, it.toRoute()) })
-                            TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(stack) })
-                            TabRoute.Appearance -> AppearanceScreen(back = { pop(stack) })
-                            is TabRoute.Soon -> SoonScreen(route.page, route.label, back = { pop(stack) })
+                            TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(hub, stack) })
+                            TabRoute.Appearance -> AppearanceScreen(back = { pop(hub, stack) })
+                            TabRoute.Invite -> InviteScreen(hub, family, close = { pop(hub, stack) })
+                            is TabRoute.Person -> PersonScreen(
+                                family, route.id, route.name,
+                                openRecovery = { push(stack, TabRoute.Recovery(route.id, route.name)) },
+                                close = { pop(hub, stack) },
+                            )
+                            is TabRoute.Recovery -> RecoveryScreen(
+                                hub, family, route.id, route.name,
+                                live = family.account?.members?.firstOrNull { it.id == route.id }?.liveRecovery(),
+                                // F4 and F3 close together; the people are read again by whoever opened them.
+                                finish = { pop(hub, stack, 2) },
+                                back = { pop(hub, stack) },
+                            )
+                            is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
                         }
                     }
                 },
@@ -217,15 +255,34 @@ private fun push(stack: SnapshotStateList<TabRoute>, route: TabRoute) {
     if (stack.last() != route) stack += route
 }
 
-private fun pop(stack: SnapshotStateList<TabRoute>) {
-    if (stack.size > 1) stack.removeAt(stack.lastIndex)
+/** Leaves the top [count] screens (never the root): a one-time link they held is forgotten. */
+private fun pop(hub: ActiveHub, stack: SnapshotStateList<TabRoute>, count: Int = 1) {
+    stack.drop(hub, (stack.size - count).coerceAtLeast(1))
+}
+
+/** Removes the screens from index [from] up, and what they kept for a rotation. */
+private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
+    if (size <= from) return
+    subList(from, size).toList().forEach { route ->
+        when (route) {
+            TabRoute.Invite -> hub.forget(INVITE_PAGE_KEY)
+            is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
+            else -> Unit
+        }
+    }
+    removeRange(from, size)
 }
 
 private fun FamilyDestination.toRoute(): TabRoute = when (this) {
     FamilyDestination.Hub -> TabRoute.Hub
     FamilyDestination.Appearance -> TabRoute.Appearance
-    is FamilyDestination.Page -> TabRoute.Soon(page, label)
+    FamilyDestination.Invite -> TabRoute.Invite
+    is FamilyDestination.Person -> TabRoute.Person(id, name)
+    is FamilyDestination.Page -> TabRoute.Soon(page)
 }
+
+/** The live recovery link of a person the viewer may recover. */
+private fun Member.liveRecovery(): RecoveryLinkInfo? = (recovery as? RecoveryState.Allowed)?.link
 
 /** A tab's root. Family's is F1; the others are placeholders until their screens are built. */
 @Composable
@@ -252,15 +309,13 @@ private fun count(value: Int): String =
 /** A page of the Family tab that a later task builds, under its own title. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SoonScreen(page: FamilyPage, label: String, back: () -> Unit) {
+private fun SoonScreen(page: FamilyPage, back: () -> Unit) {
     val title = when (page) {
         FamilyPage.Notify -> stringResource(R.string.push_title)
         FamilyPage.Passkeys -> stringResource(R.string.passkeys_title)
         FamilyPage.Sessions -> stringResource(R.string.sessions_list_title)
         FamilyPage.Audit -> stringResource(R.string.audit_account_title)
         FamilyPage.Delete -> stringResource(R.string.account_delete)
-        FamilyPage.Invite -> stringResource(R.string.account_invite)
-        FamilyPage.Person -> label
     }
     Scaffold(
         topBar = {

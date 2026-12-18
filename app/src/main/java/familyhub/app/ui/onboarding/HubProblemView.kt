@@ -252,6 +252,7 @@ fun errorText(code: HubErrorCode): String = stringResource(
         HubErrorCode.Invalid -> R.string.error_invalid
         HubErrorCode.NoSession -> R.string.error_no_session
         HubErrorCode.NotFound -> R.string.error_not_found
+        HubErrorCode.RecoveryRefused -> R.string.error_recovery_refused
         HubErrorCode.RateLimited -> R.string.error_rate_limited
         HubErrorCode.StepUpRequired -> R.string.error_step_up_required
         HubErrorCode.Upstream -> R.string.error_upstream
