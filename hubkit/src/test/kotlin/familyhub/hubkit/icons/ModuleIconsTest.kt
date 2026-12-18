@@ -3,6 +3,7 @@ package familyhub.hubkit.icons
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
@@ -44,6 +45,7 @@ class ModuleIconsTest {
             return bytes(id)
         }
 
+        override suspend fun pendingConfirms(): List<PendingConfirm> = error("not used")
         override suspend fun discovery(): DiscoveryFetch = error("not used")
         override suspend fun tokenInfo(token: String): TokenInfo = error("not used")
         override suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions =

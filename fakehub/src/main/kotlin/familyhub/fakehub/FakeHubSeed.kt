@@ -255,8 +255,29 @@ internal data class MCall(
     val by: String? = null,
 )
 
+/**
+ * A module's confirmation of a person that is still open, as `GET /api/me/confirms` lists it. [web] is what the hub
+ * says about the web app's right to approve it (`requires: any` and no bundle).
+ */
+internal data class MConfirm(
+    val id: String,
+    val person: String,
+    val module: String,
+    val moduleName: String,
+    val title: String,
+    val lines: List<String>,
+    val code: String,
+    val requires: String,
+    val createdAt: Instant,
+    val expiresAt: Instant,
+    val web: Boolean,
+    val receiverName: String?,
+    val receiverFingerprint: String?,
+)
+
 /** The part of the fake hub's state that belongs to pushes (`PushState` of `FakeHubPush.swift`). */
 internal data class PushState(
+    val confirms: List<MConfirm> = emptyList(),
     val devices: List<MDevice> = emptyList(),
     val switches: List<MNotifySwitch> = emptyList(),
     val calls: List<MCall> = emptyList(),

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import familyhub.app.R
 import familyhub.hubkit.auth.AppKey
 import familyhub.hubkit.auth.RelyingParty
@@ -26,6 +27,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -177,6 +179,9 @@ class AppModel(
     /** The shell's reads while it is in front. */
     private var watching: Job? = null
 
+    /** The reads of the open confirmations while the shell is in front. */
+    private var watchingConfirms: Job? = null
+
     /** Starts the active hub. */
     fun start(): Job = scope.launch { active?.connect() }
 
@@ -198,7 +203,8 @@ class AppModel(
     /**
      * The shell came to the front (it appeared, or the app returned to the foreground): the person, the tabs and the
      * badges are read now (unless the launch has just read them for it), then again every [BADGE_INTERVAL_MS] while the
-     * person is the superadmin (IA §1.2).
+     * person is the superadmin (IA §1.2). The open confirmations are read at once, every [CONFIRMS_INTERVAL_MS], and
+     * whenever the hub answers again after a problem (`ConfirmBanner`).
      */
     fun shellStarted(hub: ActiveHub) {
         watching?.cancel()
@@ -207,6 +213,15 @@ class AppModel(
             while (hub.isSuperadmin) {
                 delay(BADGE_INTERVAL_MS)
                 hub.refresh()
+            }
+        }
+        watchingConfirms?.cancel()
+        watchingConfirms = scope.launch {
+            // The epoch grows when the hub answers again and when the app returns; the first value is what is read now.
+            launch { snapshotFlow { hub.refreshEpoch }.drop(1).collect { hub.confirms.refresh() } }
+            while (true) {
+                hub.confirms.refresh()
+                delay(CONFIRMS_INTERVAL_MS)
             }
         }
     }
@@ -236,6 +251,8 @@ class AppModel(
     fun shellStopped() {
         watching?.cancel()
         watching = null
+        watchingConfirms?.cancel()
+        watchingConfirms = null
     }
 
     /** The leftmost tab: the first module tab of the active hub, else Services. */
@@ -856,5 +873,8 @@ class AppModel(
 
         /** How often the superadmin's badges are read while the app is in front (`ShellView`). */
         const val BADGE_INTERVAL_MS = 60_000L
+
+        /** How often the open confirmations are read while the app is in front (`ConfirmBanner`). */
+        const val CONFIRMS_INTERVAL_MS = 20_000L
     }
 }

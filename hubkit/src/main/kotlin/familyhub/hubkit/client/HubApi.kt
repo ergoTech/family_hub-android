@@ -1,5 +1,6 @@
 package familyhub.hubkit.client
 
+import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
@@ -23,7 +24,8 @@ import familyhub.hubkit.models.WebAuthnOptions
  * cancellation).
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
- * recovery links, passkeys and sessions, the audit logs, the account's deletion, and the family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
+ * recovery links, passkeys and sessions, the audit logs, the account's deletion, the family's modules and their icons,
+ * and the list of open confirmations exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
  * with the tasks that need it.
  */
 interface HubApi {
@@ -169,4 +171,12 @@ interface HubApi {
      * answer only to one byte past `PngCheck.MAX_BYTES`, which the check then refuses as too large.
      */
     suspend fun moduleIcon(id: String, hash: String): ByteArray
+
+    // Confirmations (`fh:docs/PUSH.md`, "Session routes")
+
+    /**
+     * `GET /api/me/confirms`: the viewer's open confirmations, newest first. A hub that has no such route answers `404`:
+     * that is no confirmations, an empty list, not an error.
+     */
+    suspend fun pendingConfirms(): List<PendingConfirm>
 }
