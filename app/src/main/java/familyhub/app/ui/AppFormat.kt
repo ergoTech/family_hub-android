@@ -47,6 +47,10 @@ object AppFormat {
     fun day(time: Instant, locale: Locale): String =
         DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date.from(time))
 
+    /** «4:30 PM». */
+    fun time(time: Instant, locale: Locale): String =
+        DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(Date.from(time))
+
     /** «Dec 10, 2026, 4:30 PM». */
     fun dateTime(time: Instant, locale: Locale): String =
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date.from(time))

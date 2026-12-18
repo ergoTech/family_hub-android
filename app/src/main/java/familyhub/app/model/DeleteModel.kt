@@ -1,0 +1,99 @@
+package familyhub.app.model
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import familyhub.app.R
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.models.AccountModule
+import kotlinx.coroutines.CancellationException
+
+/** Why «Delete everything» did not finish: a module of the family failed, and the family is still there. */
+sealed interface DeleteFailure {
+    /** The module's name for the person: as the family's list names it, else its id. */
+    val module: String
+
+    /** The module did not answer or refused to erase the family's data. */
+    data class Upstream(override val module: String) : DeleteFailure
+
+    /** The module is not installed (any more) but may still hold the family's data (`reason` `not_deployed`). */
+    data class NotDeployed(override val module: String) : DeleteFailure
+}
+
+/**
+ * F12's logic: «Delete everything». The owner types the family's name; the hub asks every module to erase the family's
+ * data (a module that fails keeps the family until a retry works), then deletes the family (`DeleteModel` of
+ * `fh:ios/FamilyHub/UI/Family/DeleteView.swift`, family-hub v1.11.0). Read and changed on the main thread; Compose
+ * observes its fields.
+ */
+@Stable
+class DeleteModel(private val hub: ActiveHub, private val family: FamilyModel) {
+    /** What the owner typed in the name field. */
+    var typed: String by mutableStateOf("")
+
+    var busy: Boolean by mutableStateOf(false)
+        private set
+
+    /** A module failed: shown in a card, and the button says «Retry». */
+    var failure: DeleteFailure? by mutableStateOf(null)
+        private set
+
+    /** Another refusal, or what failed on the way (the step-up's key): the page's alert says it. */
+    var error: Throwable? by mutableStateOf(null)
+
+    /** Called when the family is gone (the app shows the farewell). Set by the page. */
+    var onDeleted: (suspend () -> Unit)? = null
+
+    /** The family's name: the account's, else the person's. */
+    val familyName: String get() = family.account?.name ?: hub.me?.account?.name.orEmpty()
+
+    /** The typed name equals the family's (the spaces around it do not count; the case does). */
+    val matches: Boolean get() = familyName.isNotEmpty() && typed.trim() == familyName
+
+    /** The modules that erase the family's data: the enabled ones. */
+    val modules: List<AccountModule> get() = family.account?.modules.orEmpty().filter { it.enabled }
+
+    val isRetry: Boolean get() = failure != null
+
+    /** [delete] in the app's scope: a rotation or leaving the page must not drop the answer that ends the family. */
+    fun submit() {
+        hub.launch { delete() }
+    }
+
+    /**
+     * Deletes the family (the owner's step-up first). `502 upstream` names the module that failed, or says it is not
+     * installed. Cancelling the step-up changes nothing.
+     */
+    suspend fun delete() {
+        if (!matches || busy) return
+        busy = true
+        failure = null
+        error = null
+        val confirm = typed.trim()
+        try {
+            hub.call(stepUp = hub.text(R.string.stepup_action_delete_all)) { it.deleteAccount(confirm) }
+            onDeleted?.invoke()
+        } catch (_: ActionDroppedException) {
+            // Cancelled, or no longer wanted: nothing to say.
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HubError) {
+            if (e.code == HubErrorCode.Upstream) {
+                val module = modules.firstOrNull { it.id == e.module }?.name ?: e.module.orEmpty()
+                failure = if (e.reason == NOT_DEPLOYED) DeleteFailure.NotDeployed(module) else DeleteFailure.Upstream(module)
+            } else {
+                error = e
+            }
+        } catch (e: Exception) {
+            error = e
+        } finally {
+            busy = false
+        }
+    }
+
+    private companion object {
+        const val NOT_DEPLOYED = "not_deployed"
+    }
+}

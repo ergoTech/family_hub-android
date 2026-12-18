@@ -6,6 +6,7 @@ import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.Me
@@ -67,6 +68,11 @@ class ModuleIconsTest {
         override suspend fun revokeConnection(id: String) = error("not used")
         override suspend fun passkeys(): List<Passkey> = error("not used")
         override suspend fun sessions(): List<SessionInfo> = error("not used")
+        override suspend fun deleteSession(id: String) = error("not used")
+        override suspend fun revokeOtherSessions() = error("not used")
+        override suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry> = error("not used")
+        override suspend fun adminAudit(before: String?, limit: Int): List<AuditEntry> = error("not used")
+        override suspend fun deleteAccount(confirm: String) = error("not used")
         override suspend fun setModuleEnabled(id: String, enabled: Boolean) = error("not used")
         override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess = error("not used")
         override suspend fun setup(moduleId: String): SetupState = error("not used")

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.app.R
 import familyhub.hubkit.auth.AppKey
+import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.links.HubAddress
@@ -134,8 +135,13 @@ class AppModel(
     /** The removals that still run, by the hub's origin. */
     private val removals = HashMap<String, Job>()
 
-    /** O1 and its steps: the app's first screen while it has no hub. */
-    val rootOnboarding = Onboarding(this)
+    /** O1 and its steps: the app's first screen while it has no hub. A new one starts after the farewell. */
+    var rootOnboarding: Onboarding by mutableStateOf(Onboarding(this))
+        private set
+
+    /** F13: the family was deleted, and the farewell covers everything until «Close» ([closeFarewell]). */
+    var showsFarewell: Boolean by mutableStateOf(false)
+        private set
 
     /** A link's step over the tabs, while the app has a hub; null when there is none. */
     var overlay: Onboarding? by mutableStateOf(null)
@@ -621,6 +627,55 @@ class AppModel(
         }
         job.start()
         return job
+    }
+
+    /**
+     * The active hub's family was deleted (F12): its snapshots, its session, the app's own key for it and its saved
+     * record are forgotten now, and the farewell (F13) shows over everything (`AppModel.accountDeleted` of
+     * `fh:ios/FamilyHub/Model/AppModel.swift`, family-hub v1.11.0). The hub has no family any more: nothing is asked of it.
+     *
+     * Android: the key and the record go even if the process dies half-way, in the order a launch can recover from: the
+     * snapshots and the session first (no file outlives the session), the record last (a record left over is a hub that
+     * shows its sign-in, never a session without a record).
+     */
+    suspend fun accountDeleted() {
+        val hub = active ?: return
+        val origin = HubOrigin.parse(hub.saved.origin)
+        withContext(NonCancellable) {
+            try {
+                origin?.let { wipeSnapshots(it) }
+            } finally {
+                try {
+                    env.forgetSession(hub.saved)
+                } finally {
+                    try {
+                        hub.document?.let { document ->
+                            withContext(env.keyContext) { env.authenticator(RelyingParty.of(document)).forgetKeys() }
+                        }
+                    } catch (_: Exception) {
+                        // The family is gone on the hub already: a key store that refuses must not keep the record
+                        // and the farewell from the person (the key is useless without the hub's account).
+                    }
+                    storing { env.removeHub(hub.saved) }
+                }
+            }
+        }
+        reloadHubs()
+        closeOverlay()
+        replaceActive(null)
+        showsFarewell = true
+    }
+
+    /** «Close» on the farewell: the next saved hub's tabs or sign-in, else the welcome (O1). */
+    fun closeFarewell() {
+        if (!showsFarewell) return
+        showsFarewell = false
+        val next = hubs.firstOrNull()
+        if (next != null) {
+            activate(next)
+        } else {
+            rootOnboarding = Onboarding(this)
+        }
     }
 
     /**
