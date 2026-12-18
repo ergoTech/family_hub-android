@@ -3,6 +3,7 @@ package familyhub.hubkit.client
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.Me
@@ -22,7 +23,7 @@ import familyhub.hubkit.models.WebAuthnOptions
  * cancellation).
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
- * recovery links, passkeys and sessions, and the family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
+ * recovery links, passkeys and sessions, the audit logs, the account's deletion, and the family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
  * with the tasks that need it.
  */
 interface HubApi {
@@ -108,6 +109,34 @@ interface HubApi {
 
     /** `GET /api/me/sessions`. */
     suspend fun sessions(): List<SessionInfo>
+
+    /**
+     * `DELETE /api/me/sessions/{id}` (step-up for another session; the person's own is a sign-out): ends one session.
+     * `404` when it ended meanwhile.
+     */
+    suspend fun deleteSession(id: String)
+
+    /**
+     * `POST /api/me/sessions/revoke` (step-up): ends every other session of the person. The hub answers this device's
+     * new session, which the client keeps.
+     */
+    suspend fun revokeOtherSessions()
+
+    /**
+     * `GET /api/account/audit?before=<id>&limit=<n>`: the family's log, newest first (an owner reads all of it, a
+     * member only their own entries). [before] is the id of the last entry read; null reads from the newest.
+     */
+    suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry>
+
+    /** `GET /api/admin/audit?before=<id>&limit=<n>` (the hub's administrator): the hub's own log, paged the same way. */
+    suspend fun adminAudit(before: String?, limit: Int): List<AuditEntry>
+
+    /**
+     * `DELETE /api/account` (owner, step-up) with `{"confirm": <the family's name>}`: every module erases the family's
+     * data, then the family goes; this device's session is forgotten. `502 upstream` names the module that failed
+     * ([HubError.module]) and, when it is not installed, says `not_deployed` ([HubError.reason]); the family stays then.
+     */
+    suspend fun deleteAccount(confirm: String)
 
     // The family's modules (the hub's `internal/admin`)
 

@@ -12,6 +12,7 @@ import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
 import familyhub.hubkit.models.AccountRef
+import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.InviteRow
@@ -222,6 +223,13 @@ class FakeHub(
         return person
     }
 
+    /** Adds a line to the log, the viewer as its actor (`audit(_:account:target:detail:)` of the iOS FakeHub). */
+    private fun audit(action: String, account: String? = null, target: String? = null, detail: Map<String, String> = emptyMap()) {
+        val seq = db.auditSeq + 1
+        val entry = MAudit("b" + "%023x".format(seq), now(), account, db.viewer, action, target, detail, AUDIT_IP)
+        db = db.copy(auditSeq = seq, audit = listOf(entry) + db.audit)
+    }
+
     // Discovery
 
     override suspend fun discovery(): DiscoveryFetch {
@@ -404,7 +412,9 @@ class FakeHub(
             val t = now()
             db = db.copy(pending = null, invites = db.invites.map { if (it.id == inv.id) it.copy(used = true) else it })
             val person = when (inv.kind) {
-                InviteKind.Device -> linkTarget(inv) ?: throw deadLink()
+                InviteKind.Device -> (linkTarget(inv) ?: throw deadLink()).also {
+                    audit("auth.device", account = it.account, target = it.id)
+                }
                 InviteKind.Recovery -> {
                     val target = linkTarget(inv) ?: throw deadLink()
                     // Every old passkey, session and live link of the person goes (NATIVE.md, "Redeeming").
@@ -420,6 +430,7 @@ class FakeHub(
                         viewer = db.viewer.takeIf { it != target.id },
                         sessionId = db.sessionId.takeIf { db.viewer != target.id },
                     )
+                    audit("auth.recover", account = target.account, target = target.id, detail = mapOf("by" to inv.createdBy.orEmpty()))
                     target
                 }
                 InviteKind.Owner, InviteKind.Member -> {
@@ -470,7 +481,7 @@ class FakeHub(
             if (conditions().accessEnded) throw fail(403, "access_ended", "your access has ended")
             val t = now()
             db = db.copy(passkeys = db.passkeys.map { if (it.id == passkey.id) it.copy(lastUsedAt = t) else it })
-            signIn(person)
+            signIn(person).also { audit("auth.login", account = person.account) }
         }
     }
 
@@ -513,12 +524,14 @@ class FakeHub(
                 passkeys = db.passkeys.map { if (it.id == passkey.id) it.copy(lastUsedAt = t) else it },
                 stepUpUntil = t.plus(STEP_UP_WINDOW),
             )
+            audit("auth.stepup", account = v.account)
             StepUp(db.stepUpUntil)
         }
     }
 
     override suspend fun logout() {
         synchronized(lock) {
+            db.people.firstOrNull { it.id == db.viewer }?.let { audit("auth.logout", account = it.account) }
             db = db.copy(
                 sessions = db.sessions.filter { it.id != db.sessionId },
                 viewer = null,
@@ -667,6 +680,40 @@ class FakeHub(
         }
     }
 
+    /**
+     * `DELETE /api/me/sessions/{id}`: this device's own session is a sign-out; another needs a fresh step-up, and `404`
+     * when it is gone or not the viewer's.
+     */
+    override suspend fun deleteSession(id: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer()
+            if (id == db.sessionId) {
+                audit("auth.logout", account = v.account)
+                db = db.copy(sessions = db.sessions.filter { it.id != id }, viewer = null, sessionId = null, stepUpUntil = Instant.MIN)
+                return@synchronized
+            }
+            if (db.sessions.none { it.id == id && it.person == v.id }) throw fail(404, "not_found", "no such session")
+            viewer(stepUp = true)
+            db = db.copy(sessions = db.sessions.filter { it.id != id })
+            audit("auth.session.revoke", account = v.account, detail = mapOf("session" to id))
+        }
+    }
+
+    /**
+     * `POST /api/me/sessions/revoke` (step-up): every other session of the viewer ends, and this one stays. (The iOS
+     * fake also gives this device a new id and token, which a client's transport keeps; here the fake has no transport,
+     * and the real client's rotation is read by `HubClient`.)
+     */
+    override suspend fun revokeOtherSessions() {
+        gate()
+        synchronized(lock) {
+            val v = viewer(stepUp = true)
+            db = db.copy(sessions = db.sessions.filter { it.person != v.id || it.id == db.sessionId })
+            audit("auth.sessions.revoke", account = v.account)
+        }
+    }
+
     /** The label as the hub builds it (`gk:docs/NATIVE.md`, "Kind and label"). */
     private fun label(s: MSession): String = when {
         s.client != null && s.platform != null -> "${s.client} on ${s.platform}"
@@ -719,6 +766,7 @@ class FakeHub(
                 it.id == id && it.account == v.account && it.kind in OPEN_INVITE_KINDS
             } ?: throw fail(404, "not_found", "no such invite")
             db = db.copy(invites = db.invites - invite)
+            audit("account.invite.revoke", account = v.account, target = invite.name)
         }
     }
 
@@ -734,6 +782,7 @@ class FakeHub(
                 createdAt = t, expiresAt = t.plus(LINK_LIFETIME), createdBy = v.id,
             )
             db = db.copy(invites = db.invites + invite)
+            audit("account.invite.create", account = v.account, target = trimmed)
             CreatedLink(invite.id, joinUrl(invite.token), invite.expiresAt)
         }
     }
@@ -753,6 +802,7 @@ class FakeHub(
                 sessions = db.sessions.filter { it.person != person.id },
                 notices = db.notices - person.id,
             )
+            audit("account.member.remove", account = v.account, target = person.name)
         }
     }
 
@@ -812,6 +862,7 @@ class FakeHub(
                 if (it.kind == InviteKind.Recovery && it.personId == target.id) it.copy(used = true) else it
             } + invite,
         )
+        audit("account.recovery.create", account = target.account, target = target.id, detail = mapOf("invite" to invite.id))
         return CreatedRecoveryLink(invite.id, joinUrl(invite.token), invite.expiresAt, PersonRef(target.id, target.name))
     }
 
@@ -823,10 +874,90 @@ class FakeHub(
         if (index < 0 || !(db.invites[index].createdBy == issuer.id || mayRecover(issuer, target))) {
             throw fail(404, "not_found", "no live recovery link")
         }
+        val withdrawn = db.invites[index]
         db = db.copy(invites = db.invites.mapIndexed { i, inv -> if (i == index) inv.copy(used = true) else inv })
+        audit("account.recovery.revoke", account = target.account, target = target.id, detail = mapOf("invite" to withdrawn.id))
     }
 
     private fun joinUrl(token: String): String = "$origin/join#t=$token"
+
+    /**
+     * `GET /api/account/audit`: an owner reads the family's log, a member what they did or what was done to them, and no
+     * one else's address.
+     */
+    override suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry> {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val family = db.audit.filter { it.account == v.account }
+            if (v.role == Role.Owner) {
+                page(family, before, limit)
+            } else {
+                val own = family.filter { it.actor == v.id || it.target == v.id }.map { if (it.actor == v.id) it else it.copy(ip = null) }
+                page(own, before, limit)
+            }
+        }
+    }
+
+    /** `GET /api/admin/audit` (the superadmin): the entries of no family. */
+    override suspend fun adminAudit(before: String?, limit: Int): List<AuditEntry> {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (!v.superadmin) throw fail(403, "forbidden", "superadmin only")
+            page(db.audit.filter { it.account == null }, before, limit)
+        }
+    }
+
+    /** [limit] entries (50 when it is not positive) after [before], newest first: the log's paging by id. */
+    private fun page(list: List<MAudit>, before: String?, limit: Int): List<AuditEntry> {
+        val sorted = list.sortedByDescending { it.id }
+        val from = if (before == null) 0 else sorted.indexOfFirst { it.id < before }.let { if (it < 0) sorted.size else it }
+        return sorted.drop(from).take(if (limit > 0) limit else DEFAULT_AUDIT_LIMIT).map { e ->
+            val name = e.actor?.let { actor -> db.people.firstOrNull { it.id == actor }?.name }
+            AuditEntry(e.id, e.at, e.action, e.actor, name, e.target, e.detail, e.ip)
+        }
+    }
+
+    /**
+     * `DELETE /api/account` (owner, step-up): the name must be typed as it is. A module that fails is named in a `502
+     * upstream` and the family stays; a switch of a module that is not installed any more says `not_deployed`, as the
+     * hub does when a module cannot be asked to erase its data.
+     */
+    override suspend fun deleteAccount(confirm: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer(owner = true, stepUp = true)
+            val account = db.accounts.firstOrNull { it.id == v.account }
+            if (account == null || confirm != account.name) throw fail(400, "invalid", "confirm must equal the account name")
+            db.failDeleteOnce?.let { module ->
+                db = db.copy(failDeleteOnce = null)
+                throw HubError(HubErrorCode.Upstream, 502, "a module did not erase the account", module = module)
+            }
+            db.switches.firstOrNull { s -> s.account == account.id && db.modules.none { it.id == s.module } }?.let { kept ->
+                throw HubError(
+                    HubErrorCode.Upstream, 502, "a module is not installed and may hold the family data",
+                    module = kept.module, reason = "not_deployed",
+                )
+            }
+            val people = db.people.filter { it.account == account.id }.map { it.id }.toSet()
+            db = db.copy(
+                accounts = db.accounts - account,
+                people = db.people.filter { it.id !in people },
+                passkeys = db.passkeys.filter { it.person !in people },
+                sessions = db.sessions.filter { it.person !in people },
+                grants = db.grants.filter { it.account != account.id },
+                switches = db.switches.filter { it.account != account.id },
+                invites = db.invites.filter { it.account != account.id },
+                notices = db.notices - people,
+                audit = db.audit.filter { it.account != account.id },
+                viewer = null,
+                sessionId = null,
+                stepUpUntil = Instant.MIN,
+            )
+            audit("account.delete", target = account.id)
+        }
+    }
 
     override suspend fun connections(): List<AccountConnection> {
         gate()
@@ -855,6 +986,7 @@ class FakeHub(
                 ?: throw fail(404, "not_found", "no such connection")
             if (grant.person != v.id && v.role != Role.Owner) throw fail(403, "forbidden", "not yours")
             db = db.copy(grants = db.grants - grant)
+            audit("oauth.grant.revoke", account = v.account, target = grant.module)
         }
     }
 
@@ -919,6 +1051,7 @@ class FakeHub(
             val v = viewer(owner = true, stepUp = true)
             visibleModule(v, id)
             updateSwitch(v.account, id) { it.copy(enabled = enabled) }
+            audit(if (enabled) "module.enable" else "module.disable", account = v.account, target = id)
         }
     }
 
@@ -941,6 +1074,10 @@ class FakeHub(
             updateSwitch(v.account, id) { it.copy(access = stored) }
             db = db.copy(
                 accessChanges = db.accessChanges + "$id:${stored.mode.wire}:${stored.people.joinToString(",")}",
+            )
+            audit(
+                "module.access", account = v.account, target = id,
+                detail = mapOf("mode" to stored.mode.wire, "people" to stored.people.size.toString()),
             )
             stored
         }
@@ -980,6 +1117,7 @@ class FakeHub(
                     s.copy(set = set, error = null, healthy = true)
                 }
             }
+            audit("module.setup", account = v.account, target = m.id)
             setupState(v, m)
         }
     }
@@ -1423,6 +1561,12 @@ class FakeHub(
 
         /** A device or recovery link's lifetime. */
         private val LINK_LIFETIME: Duration = Duration.ofHours(24)
+
+        /** The address every entry the fake adds comes from. */
+        private const val AUDIT_IP = "203.0.113.7"
+
+        /** The page's size when a read gives none. */
+        private const val DEFAULT_AUDIT_LIMIT = 50
 
         /** The app's name, as `auth.Options.Apps` names it, and the platform its User-Agent gives. */
         private const val APP = "Family Hub AI"
