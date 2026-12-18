@@ -6,16 +6,31 @@ import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.AdminAccount
+import familyhub.hubkit.models.AdminAccountCreated
+import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeployRequest
+import familyhub.hubkit.models.DeployerJob
+import familyhub.hubkit.models.KeptModule
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.ModuleAlert
+import familyhub.hubkit.models.ModuleDataChoice
+import familyhub.hubkit.models.ModuleRelease
 import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
+import familyhub.hubkit.models.PlanRequest
+import familyhub.hubkit.models.PlanResponse
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
+import familyhub.hubkit.models.TelegramSettings
+import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 import kotlinx.coroutines.runBlocking
@@ -72,6 +87,26 @@ class ModuleIconsTest {
         override suspend fun setup(moduleId: String): SetupState = error("not used")
         override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState = error("not used")
         override suspend fun moduleStatus(id: String): ModuleStatus = error("not used")
+        override suspend fun adminAccounts(): List<AdminAccount> = error("not used")
+        override suspend fun createAdminAccount(name: String, ownerName: String): AdminAccountCreated = error("not used")
+        override suspend fun deleteAdminAccount(id: String, confirm: String) = error("not used")
+        override suspend fun adminModules(): List<AdminModule> = error("not used")
+        override suspend fun keptModules(): List<KeptModule> = error("not used")
+        override suspend fun release(moduleId: String, refresh: Boolean): ModuleRelease = error("not used")
+        override suspend fun plan(request: PlanRequest): PlanResponse = error("not used")
+        override suspend fun deploy(moduleId: String, request: DeployRequest): DeployerJob = error("not used")
+        override suspend fun rollback(moduleId: String): DeployerJob = error("not used")
+        override suspend fun start(moduleId: String): DeployerJob = error("not used")
+        override suspend fun stop(moduleId: String): DeployerJob = error("not used")
+        override suspend fun removeModule(id: String, data: ModuleDataChoice, confirm: String?): DeployerJob? = error("not used")
+        override suspend fun setSecrets(moduleId: String, values: Map<String, String>) = error("not used")
+        override suspend fun setVisibility(moduleId: String, visibility: ModuleVisibility): AdminModule = error("not used")
+        override suspend fun job(id: String): DeployerJob = error("not used")
+        override suspend fun allowlist(): Allowlist = error("not used")
+        override suspend fun alerts(): List<ModuleAlert> = error("not used")
+        override suspend fun telegramSettings(): TelegramSettings = error("not used")
+        override suspend fun updateTelegramSettings(update: TelegramUpdate): TelegramSettings = error("not used")
+        override suspend fun testTelegram() = error("not used")
     }
 
     @Test

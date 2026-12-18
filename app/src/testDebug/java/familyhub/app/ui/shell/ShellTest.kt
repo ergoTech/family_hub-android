@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -81,7 +82,9 @@ class ShellTest {
         val hub = ScriptedHub(person = SUPERADMIN, moduleTabs = listOf(SCHOOL))
         val model = show(hub)
         compose.onNodeWithText(text(R.string.tab_admin)).performClick()
-        compose.onNodeWithText(text(R.string.tab_admin)).assertIsSelected()
+        // The tab, not the Admin screen's own title.
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText(text(R.string.tab_admin)))
+            .assertIsSelected()
 
         hub.person = MEMBER
         refresh(model)

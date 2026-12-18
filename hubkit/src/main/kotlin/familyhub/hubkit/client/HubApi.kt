@@ -3,16 +3,31 @@ package familyhub.hubkit.client
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.AdminAccount
+import familyhub.hubkit.models.AdminAccountCreated
+import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeployRequest
+import familyhub.hubkit.models.DeployerJob
+import familyhub.hubkit.models.KeptModule
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.ModuleAlert
+import familyhub.hubkit.models.ModuleDataChoice
+import familyhub.hubkit.models.ModuleRelease
 import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
+import familyhub.hubkit.models.PlanRequest
+import familyhub.hubkit.models.PlanResponse
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
+import familyhub.hubkit.models.TelegramSettings
+import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 
@@ -22,8 +37,9 @@ import familyhub.hubkit.models.WebAuthnOptions
  * cancellation).
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
- * recovery links, passkeys and sessions, and the family's modules and their icons exist yet; the rest of the iOS interface (other writes, admin, pushes, tabs) joins
- * with the tasks that need it.
+ * recovery links, passkeys and sessions, the family's modules and their icons, and the superadmin's routes
+ * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, the logs, pushes,
+ * tabs) joins with the tasks that need it.
  */
 interface HubApi {
     /** `GET /.well-known/family-hub` of this hub. */
@@ -140,4 +156,71 @@ interface HubApi {
      * answer only to one byte past `PngCheck.MAX_BYTES`, which the check then refuses as too large.
      */
     suspend fun moduleIcon(id: String, hash: String): ByteArray
+
+    // Superadmin: families (gatekeeper `people`)
+
+    /** `GET /api/admin/accounts`. */
+    suspend fun adminAccounts(): List<AdminAccount>
+
+    /** `POST /api/admin/accounts` (step-up): a new family and its owner's invite. */
+    suspend fun createAdminAccount(name: String, ownerName: String): AdminAccountCreated
+
+    /** `DELETE /api/admin/accounts/{id}` (step-up); [confirm] is the account's name. */
+    suspend fun deleteAdminAccount(id: String, confirm: String)
+
+    // Superadmin: modules (the hub's `internal/admin`)
+
+    /** `GET /api/admin/modules`. */
+    suspend fun adminModules(): List<AdminModule>
+
+    /** `GET /api/admin/modules/kept`. */
+    suspend fun keptModules(): List<KeptModule>
+
+    /** `GET /api/admin/modules/{id}/release[?refresh=1]`. */
+    suspend fun release(moduleId: String, refresh: Boolean = false): ModuleRelease
+
+    /** `POST /api/admin/modules/plan`: may take minutes. */
+    suspend fun plan(request: PlanRequest): PlanResponse
+
+    /** `POST /api/admin/modules/{id}/deploy` (step-up). */
+    suspend fun deploy(moduleId: String, request: DeployRequest): DeployerJob
+
+    /** `POST /api/admin/modules/{id}/rollback` (step-up). */
+    suspend fun rollback(moduleId: String): DeployerJob
+
+    /** `POST /api/admin/modules/{id}/start` (step-up). */
+    suspend fun start(moduleId: String): DeployerJob
+
+    /** `POST /api/admin/modules/{id}/stop` (step-up). */
+    suspend fun stop(moduleId: String): DeployerJob
+
+    /**
+     * `DELETE /api/admin/modules/{id}?data=keep|wipe` (step-up). Wiping the kept data of a module that is not installed
+     * needs [confirm] = its id. Null when nothing was left to do (`204`).
+     */
+    suspend fun removeModule(id: String, data: ModuleDataChoice, confirm: String?): DeployerJob?
+
+    /** `PUT /api/admin/modules/{id}/secrets` (step-up). The values are never read back. */
+    suspend fun setSecrets(moduleId: String, values: Map<String, String>)
+
+    /** `PUT /api/admin/modules/{id}/visibility` (step-up). */
+    suspend fun setVisibility(moduleId: String, visibility: ModuleVisibility): AdminModule
+
+    /** `GET /api/admin/jobs/{id}`. */
+    suspend fun job(id: String): DeployerJob
+
+    /** `GET /api/admin/allowlist`. */
+    suspend fun allowlist(): Allowlist
+
+    /** `GET /api/admin/alerts`. */
+    suspend fun alerts(): List<ModuleAlert>
+
+    /** `GET /api/admin/alerts/telegram`. */
+    suspend fun telegramSettings(): TelegramSettings
+
+    /** `PUT /api/admin/alerts/telegram` (step-up). */
+    suspend fun updateTelegramSettings(update: TelegramUpdate): TelegramSettings
+
+    /** `POST /api/admin/alerts/telegram/test`. */
+    suspend fun testTelegram()
 }

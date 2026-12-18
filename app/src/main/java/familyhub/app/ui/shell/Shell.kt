@@ -35,16 +35,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
+import familyhub.app.model.AdminStore
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
+import familyhub.app.ui.admin.AdminDestination
+import familyhub.app.ui.admin.AdminRoot
 import familyhub.app.ui.blockTouches
 import familyhub.app.ui.family.AppearanceScreen
 import familyhub.app.ui.family.FamilyDestination
@@ -85,6 +89,9 @@ private sealed interface TabRoute {
 
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
     data class Soon(val page: FamilyPage) : TabRoute
+
+    /** A page or a sheet of the Admin tab that a later task builds (T4.2 to T4.5): a placeholder under its title. */
+    data class AdminSoon(val destination: AdminDestination) : TabRoute
 }
 
 /** Each tab's stack, its root first. */
@@ -176,6 +183,13 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     val stacks = rememberSaveable(hub, saver = TabStacks.Saver) { TabStacks() }
     // F1's model outlives its screens (the pages over it, the other tabs), as a `@State` of the tab's stack does on iOS.
     val family = remember(hub) { FamilyModel(hub) }
+    // The same for A1: its lists outlive the pages over it. Only the superadmin has the tab.
+    val admin = remember(hub) { AdminStore(hub) }
+    // The modules and the alerts are read again every minute while the Admin tab is on the front (A1, IA §1.3).
+    val adminOnFront = hub.isSuperadmin && model.tab == AppTab.Admin
+    LaunchedEffect(admin, adminOnFront, lifecycle) {
+        if (adminOnFront) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { admin.poll() }
+    }
     val saved = rememberSaveableStateHolder()
     val selected = model.tab
     val stack = stacks[selected]
@@ -225,7 +239,12 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                 entryProvider = { route ->
                     NavEntry(route) {
                         when (route) {
-                            is TabRoute.Root -> TabRoot(route.tab, hub, family, open = { push(stack, it.toRoute()) })
+                            is TabRoute.Root -> TabRoot(
+                                route.tab, hub, family, admin,
+                                open = { push(stack, it.toRoute()) },
+                                openAdmin = { push(stack, TabRoute.AdminSoon(it)) },
+                                goHome = { model.tab = AppTab.Services },
+                            )
                             TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(hub, stack) })
                             TabRoute.Appearance -> AppearanceScreen(back = { pop(hub, stack) })
                             TabRoute.Invite -> InviteScreen(hub, family, close = { pop(hub, stack) })
@@ -242,6 +261,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 back = { pop(hub, stack) },
                             )
                             is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
+                            is TabRoute.AdminSoon -> AdminSoonScreen(route.destination, admin, back = { pop(hub, stack) })
                         }
                     }
                 },
@@ -284,10 +304,22 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
 /** The live recovery link of a person the viewer may recover. */
 private fun Member.liveRecovery(): RecoveryLinkInfo? = (recovery as? RecoveryState.Allowed)?.link
 
-/** A tab's root. Family's is F1; the others are placeholders until their screens are built. */
+/** A tab's root. Family's is F1, Admin's A1; the others are placeholders until their screens are built. */
 @Composable
-private fun TabRoot(tab: AppTab, hub: ActiveHub, family: FamilyModel, open: (FamilyDestination) -> Unit) {
-    if (tab == AppTab.Family) FamilyRoot(hub, family, open) else RootPlaceholder(tab)
+private fun TabRoot(
+    tab: AppTab,
+    hub: ActiveHub,
+    family: FamilyModel,
+    admin: AdminStore,
+    open: (FamilyDestination) -> Unit,
+    openAdmin: (AdminDestination) -> Unit,
+    goHome: () -> Unit,
+) {
+    when (tab) {
+        AppTab.Family -> FamilyRoot(hub, family, open)
+        AppTab.Admin -> AdminRoot(hub, admin, goHome, openAdmin)
+        else -> RootPlaceholder(tab)
+    }
 }
 
 @Composable
@@ -316,6 +348,36 @@ private fun SoonScreen(page: FamilyPage, back: () -> Unit) {
         FamilyPage.Sessions -> stringResource(R.string.sessions_list_title)
         FamilyPage.Audit -> stringResource(R.string.audit_account_title)
         FamilyPage.Delete -> stringResource(R.string.account_delete)
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Placeholder(text = stringResource(R.string.ios_placeholder_text), modifier = Modifier.padding(padding))
+    }
+}
+
+/** A page or a sheet of the Admin tab that a later task builds, under its own title. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdminSoonScreen(destination: AdminDestination, store: AdminStore, back: () -> Unit) {
+    val title = when (destination) {
+        is AdminDestination.Module -> store.name(destination.id)
+        AdminDestination.Install -> stringResource(R.string.deploy_title)
+        AdminDestination.Alerts -> stringResource(R.string.alerts_title)
+        AdminDestination.Allowlist -> stringResource(R.string.allowlist_title)
+        AdminDestination.Audit -> stringResource(R.string.audit_admin_title)
+        is AdminDestination.Family -> store.accounts?.firstOrNull { it.id == destination.id }?.name.orEmpty()
+        AdminDestination.CreateFamily -> stringResource(R.string.admin_family_create)
+        is AdminDestination.Kept -> destination.id
     }
     Scaffold(
         topBar = {

@@ -282,6 +282,12 @@ class ActiveHub internal constructor(
     }
 
     /**
+     * Reads the tab badges again (`ActiveHub.refreshBadges`): after a write that changes them. The person, the account and,
+     * for the superadmin, the modules and the alerts are read as [refresh] does.
+     */
+    suspend fun refreshBadges() = refresh()
+
+    /**
      * Reads the person again (`ActiveHub.refreshMe`): the pending recovery link, a changed role. A failed read keeps what
      * is shown.
      */
@@ -356,6 +362,9 @@ class ActiveHub internal constructor(
     fun forget(key: String) {
         kept.remove(key)
     }
+
+    /** The app's language as a locale: the names in the words of a write ([quoted]) are quoted by it. */
+    internal val locale: Locale get() = Locale.forLanguageTag(model.env.language())
 
     /** The app's words [id] with [args], in the app's language: the step-up prompts' titles of the writes a screen makes. */
     fun text(@StringRes id: Int, vararg args: Any): String = model.env.text(id, *args)
@@ -460,8 +469,14 @@ class ActiveHub internal constructor(
     private fun apply(info: ShellInfo) {
         person = info.person
         info.me?.let { me = it }
-        // Only the superadmin has the Admin tab, so only they get its badge.
-        badges = if (info.person.superadmin) info.badges else info.badges.copy(admin = 0)
+        // Only the superadmin has the Admin tab, so only they get its badge; a read that failed leaves it as it was.
+        val admin = when {
+            !info.person.superadmin -> 0
+            info.admin != null -> Badges.admin(info.admin.modules, info.admin.alerts)
+            info.keepsAdminBadge -> badges.admin
+            else -> info.badges.admin
+        }
+        badges = info.badges.copy(admin = admin)
         moduleTabs = info.moduleTabs
         shown = info
         model.hubChanged(this)
@@ -676,7 +691,12 @@ class ActiveHub internal constructor(
         if (state != HubState.Starting || retired) return false
         snapshot = stored
         needsRevalidation = true
-        apply(shellInfo(me, account, document.tabPins, model.env.language()))
+        val admin = stored.admin.let { lists ->
+            val modules = lists.modules
+            val alerts = lists.alerts
+            if (me.person.superadmin && modules != null && alerts != null) AdminLists(modules, alerts) else null
+        }
+        apply(shellInfo(me, account, document.tabPins, model.env.language(), admin))
         state = HubState.Ready
         return true
     }
@@ -840,6 +860,8 @@ class ActiveHub internal constructor(
             var next = s.withDocument(session?.document ?: s.document)
             info?.me?.let { next = next.withMe(it) }
             info?.account?.let { next = next.withAccount(it) }
+            // The superadmin's lists, when this read got them; Admin's own reads keep them up to date after.
+            info?.admin?.let { lists -> next = next.withAdmin { it.copy(modules = lists.modules, alerts = lists.alerts) } }
             next
         }
     }
