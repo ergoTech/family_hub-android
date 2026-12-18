@@ -648,8 +648,13 @@ class AppModel(
                 try {
                     env.forgetSession(hub.saved)
                 } finally {
-                    hub.document?.let { document ->
-                        withContext(env.keyContext) { env.authenticator(RelyingParty.of(document)).forgetKeys() }
+                    try {
+                        hub.document?.let { document ->
+                            withContext(env.keyContext) { env.authenticator(RelyingParty.of(document)).forgetKeys() }
+                        }
+                    } catch (_: Exception) {
+                        // The family is gone on the hub already: a key store that refuses must not keep the record
+                        // and the farewell from the person (the key is useless without the hub's account).
                     }
                     storing { env.removeHub(hub.saved) }
                 }
@@ -663,6 +668,7 @@ class AppModel(
 
     /** «Close» on the farewell: the next saved hub's tabs or sign-in, else the welcome (O1). */
     fun closeFarewell() {
+        if (!showsFarewell) return
         showsFarewell = false
         val next = hubs.firstOrNull()
         if (next != null) {

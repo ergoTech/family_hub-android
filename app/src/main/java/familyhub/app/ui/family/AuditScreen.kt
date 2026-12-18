@@ -171,8 +171,9 @@ private fun LogList(model: AuditModel, locale: Locale, open: (AuditEntry) -> Uni
     val groups = model.groups()
     LazyColumn(Modifier.fillMaxSize().navigationBarsPadding(), contentPadding = PaddingValues(bottom = 16.dp)) {
         if (model.isMine) item(key = "intro") { IntroText() }
-        groups.forEach { group ->
-            item(key = "day-${group.date}") {
+        groups.forEachIndexed { index, group ->
+            // By position: entries out of order around a midnight may open the same date twice.
+            item(key = "day-$index") {
                 Text(
                     dayText(group.day, locale),
                     modifier = Modifier.padding(start = 32.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },

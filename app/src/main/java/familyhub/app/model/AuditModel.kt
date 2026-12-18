@@ -61,7 +61,7 @@ class AuditModel(private val hub: ActiveHub, val scope: AuditScope) {
         private set
 
     /** The family's people, to name an actor the entry carries only as an id. */
-    private var names: Map<String, String> = emptyMap()
+    private var names: Map<String, String> by mutableStateOf(emptyMap())
 
     /** Grows with every [load]: a «Show more» that started before it must not add its page to the new list. */
     private var generation = 0
@@ -122,7 +122,9 @@ class AuditModel(private val hub: ActiveHub, val scope: AuditScope) {
             val page = fetch(before = last.id)
             // A refresh came in meanwhile: this page belongs to a list that is gone.
             if (started != generation) return
-            entries = entries.orEmpty() + page
+            // A hub that repeats an entry across two pages must not show it twice (the rows are keyed by id).
+            val known = entries.orEmpty().mapTo(HashSet()) { it.id }
+            entries = entries.orEmpty() + page.filter { it.id !in known }
             hasMore = page.size >= PAGE_SIZE
         } catch (_: ActionDroppedException) {
             // Nothing to say.
