@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.app.R
 import familyhub.app.ui.AppFormat
+import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.PasskeyException
 import familyhub.hubkit.auth.RelyingParty
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import java.time.Instant
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -361,6 +363,20 @@ class ActiveHub internal constructor(
     fun text(@StringRes id: Int, vararg args: Any): String = model.env.text(id, *args)
 
     /**
+     * The app authenticator of this hub's sign-in keys (`PasskeysModel.makeCeremony` on iOS), made from the discovery this
+     * run read: never from the snapshot's, since a ceremony signs for the hub as it is now. Null while no session has
+     * read discovery. Throws [PasskeyException] ([PasskeyError.INVALID_RELYING_PARTY]) for a document that names no
+     * valid relying party.
+     */
+    internal fun authenticator(): AppAuthenticator? {
+        val document = session?.document ?: return null
+        return model.env.authenticator(RelyingParty.of(document))
+    }
+
+    /** Where the [authenticator]'s key work runs (the Keystore blocks its caller). */
+    internal val keyContext: CoroutineContext get() = model.env.keyContext
+
+    /**
      * Signs out of this hub on this device (F1's «Sign out»): `POST /api/auth/logout`, the session and the snapshot
      * forgotten here, then the hub's sign-in (O7). Runs in the app's scope: the tabs, whose button this is, go away
      * meanwhile.
@@ -484,9 +500,11 @@ class ActiveHub internal constructor(
      *
      * @param stepUp the words of a write that may need a step-up, one of the `stepup_action_*` strings ("connect a
      *   device"), shown in the prompt; null for reads.
+     * @param signInAgain false: a `no_session` answer is the caller's, not a reason to sign in again (a call that carries
+     *   a one-time credential of the old session, which a new session must not send again).
      * @param body the call, on the hub's client.
      */
-    suspend fun <T> call(stepUp: String? = null, body: suspend (HubApi) -> T): T {
+    suspend fun <T> call(stepUp: String? = null, signInAgain: Boolean = true, body: suspend (HubApi) -> T): T {
         // An answer belongs to this hub and this session: one that lands after the session ended, or after another hub
         // became the active one, is dropped.
         val epoch = epoch
@@ -519,7 +537,7 @@ class ActiveHub internal constructor(
                         steppedUp = true
                         sharedStepUp(stepUp)
                     }
-                    e.code == HubErrorCode.NoSession && !signedInAgain -> {
+                    e.code == HubErrorCode.NoSession && signInAgain && !signedInAgain -> {
                         signedInAgain = true
                         if (!signInAgain()) throw ActionDroppedException()
                     }

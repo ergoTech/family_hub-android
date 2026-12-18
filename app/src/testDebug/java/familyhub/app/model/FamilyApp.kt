@@ -3,6 +3,7 @@ package familyhub.app.model
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.auth.RelyingParty
+import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.discovery.DiscoveryFetch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,12 +33,17 @@ class FamilyApp private constructor(
     companion object {
         /**
          * The app started on a hub of [scenario] with its viewer signed in. A fresh step-up ([stepUpFresh]) means no
-         * ceremony; otherwise the first write that needs one asks for it.
+         * ceremony; otherwise the first write that needs one asks for it. [client] wraps the hub's client, to script what it
+         * answers (`ScriptedHub` on iOS).
          */
-        fun make(scenario: Scenario = Scenario.Default, stepUpFresh: Boolean = false): FamilyApp = runBlocking {
+        fun make(
+            scenario: Scenario = Scenario.Default,
+            stepUpFresh: Boolean = false,
+            client: (FakeHub) -> HubApi = { it },
+        ): FamilyApp = runBlocking {
             val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
             val fake = FakeHub(scenario, FakeHub.Conditions(), stepUpFresh = false)
-            val env = FakeAppEnvironment(listOf(fake), language = { "en" })
+            val env = FakeAppEnvironment(listOf(fake), language = { "en" }, client = client)
             val viewer = fake.viewerId() ?: error("a scenario with a viewer")
             val document = (fake.discovery() as DiscoveryFetch.Document).document
             val authenticator = env.authenticator(RelyingParty.of(document))

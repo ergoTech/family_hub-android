@@ -10,6 +10,7 @@ import familyhub.hubkit.models.AccountJson
 import familyhub.hubkit.models.ConnectionsJson
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeviceLink
 import familyhub.hubkit.models.IconHashesJson
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
@@ -330,8 +331,16 @@ class HubClient(
 
     override suspend fun passkeys(): List<Passkey> = list(Passkey.serializer(), "/api/me/passkeys")
 
+    override suspend fun passkeyBegin(): WebAuthnOptions = options("/api/me/passkeys/begin")
+
+    override suspend fun passkeyFinish(credential: ByteArray, name: String?): Passkey =
+        call(Passkey.serializer(), "POST", "/api/me/passkeys/finish", body = finishBody(credential, transport = null, name = name))
+
+    override suspend fun renamePasskey(id: String, name: String): Passkey =
+        call(Passkey.serializer(), "PATCH", "/api/me/passkeys/${seg(id)}", body = obj("name" to name))
+
     /** `DELETE /api/me/passkeys/{id}`: a rotation, the hub answers this device's new session. */
-    suspend fun deletePasskey(id: String) = rotate("DELETE", "/api/me/passkeys/${seg(id)}")
+    override suspend fun deletePasskey(id: String) = rotate("DELETE", "/api/me/passkeys/${seg(id)}")
 
     /** `POST /api/me/sessions/revoke` ("sign out on other devices"): a rotation. */
     suspend fun revokeOtherSessions() = rotate("POST", "/api/me/sessions/revoke")
@@ -353,6 +362,12 @@ class HubClient(
         perform("DELETE", "/api/me/sessions/${seg(id)}")
         if (currentSession()?.sessionId == id) forgetSession()
     }
+
+    override suspend fun deviceLinks(): List<DeviceLink> = list(DeviceLink.serializer(), "/api/me/device-links")
+
+    override suspend fun createDeviceLink(): CreatedLink = call(CreatedLink.serializer(), "POST", "/api/me/device-links")
+
+    override suspend fun deleteDeviceLink(id: String) = perform("DELETE", "/api/me/device-links/${seg(id)}")
 
     // Account
 

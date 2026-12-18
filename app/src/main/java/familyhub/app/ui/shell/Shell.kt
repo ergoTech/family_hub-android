@@ -50,8 +50,13 @@ import familyhub.app.ui.family.AppearanceScreen
 import familyhub.app.ui.family.FamilyDestination
 import familyhub.app.ui.family.FamilyPage
 import familyhub.app.ui.family.FamilyRoot
+import familyhub.app.ui.family.DEVICE_LINK_PAGE_KEY
+import familyhub.app.ui.family.DeviceLinkScreen
 import familyhub.app.ui.family.INVITE_PAGE_KEY
 import familyhub.app.ui.family.InviteScreen
+import familyhub.app.ui.family.PASSKEYS_PAGE_KEY
+import familyhub.app.ui.family.PasskeyScreen
+import familyhub.app.ui.family.PasskeysScreen
 import familyhub.app.ui.family.PersonScreen
 import familyhub.app.ui.family.RecoveryScreen
 import familyhub.app.ui.family.recoveryPageKey
@@ -83,6 +88,18 @@ private sealed interface TabRoute {
     /** F4 over F3: «Restore access» for the person. */
     data class Recovery(val id: String, val name: String) : TabRoute
 
+    /** F5 «Passkeys», in the Family tab. */
+    data object Passkeys : TabRoute
+
+    /** F6 over F5: one passkey. */
+    data class Passkey(val id: String) : TabRoute
+
+    /**
+     * F7 over F5: «Connect a device». A rotation keeps the page and its link (the model is [ActiveHub.kept]); the death of
+     * the process opens a page that makes a new link, asking for the step-up again.
+     */
+    data object DeviceLink : TabRoute
+
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
     data class Soon(val page: FamilyPage) : TabRoute
 }
@@ -113,6 +130,9 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "invite" -> this[tab] += TabRoute.Invite
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
+                            "passkeys" -> this[tab] += TabRoute.Passkeys
+                            "device-link" -> this[tab] += TabRoute.DeviceLink
+                            "passkey" -> if (parts.size >= 2) this[tab] += TabRoute.Passkey(parts[1])
                         }
                     }
                 }
@@ -125,6 +145,9 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Invite -> "invite"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
+            TabRoute.Passkeys -> "passkeys"
+            is TabRoute.Passkey -> "passkey/$id"
+            TabRoute.DeviceLink -> "device-link"
             else -> null
         }
     }
@@ -241,6 +264,14 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 finish = { pop(hub, stack, 2) },
                                 back = { pop(hub, stack) },
                             )
+                            TabRoute.Passkeys -> PasskeysScreen(
+                                hub, family,
+                                openPasskey = { push(stack, TabRoute.Passkey(it.id)) },
+                                openDeviceLink = { push(stack, TabRoute.DeviceLink) },
+                                back = { popIfTop(hub, stack, route) },
+                            )
+                            is TabRoute.Passkey -> PasskeyScreen(hub, family, route.id, back = { popIfTop(hub, stack, route) })
+                            TabRoute.DeviceLink -> DeviceLinkScreen(hub, back = { popIfTop(hub, stack, route) })
                             is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
                         }
                     }
@@ -260,6 +291,14 @@ private fun pop(hub: ActiveHub, stack: SnapshotStateList<TabRoute>, count: Int =
     stack.drop(hub, (stack.size - count).coerceAtLeast(1))
 }
 
+/**
+ * Leaves [route] when it is still the top: a page that closes itself when something answers (a key removed, a step-up
+ * cancelled) may do so while it is leaving already, and must not take the page under it along.
+ */
+private fun popIfTop(hub: ActiveHub, stack: SnapshotStateList<TabRoute>, route: TabRoute) {
+    if (stack.lastOrNull() == route) pop(hub, stack)
+}
+
 /** Removes the screens from index [from] up, and what they kept for a rotation. */
 private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
     if (size <= from) return
@@ -267,6 +306,8 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
         when (route) {
             TabRoute.Invite -> hub.forget(INVITE_PAGE_KEY)
             is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
+            TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
+            TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
             else -> Unit
         }
     }
@@ -278,7 +319,7 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
     FamilyDestination.Appearance -> TabRoute.Appearance
     FamilyDestination.Invite -> TabRoute.Invite
     is FamilyDestination.Person -> TabRoute.Person(id, name)
-    is FamilyDestination.Page -> TabRoute.Soon(page)
+    is FamilyDestination.Page -> if (page == FamilyPage.Passkeys) TabRoute.Passkeys else TabRoute.Soon(page)
 }
 
 /** The live recovery link of a person the viewer may recover. */

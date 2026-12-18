@@ -8,6 +8,7 @@ import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeviceLink
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.ModuleStatus
@@ -66,6 +67,13 @@ class ModuleIconsTest {
         override suspend fun connections(): List<AccountConnection> = error("not used")
         override suspend fun revokeConnection(id: String) = error("not used")
         override suspend fun passkeys(): List<Passkey> = error("not used")
+        override suspend fun passkeyBegin(): WebAuthnOptions = error("not used")
+        override suspend fun passkeyFinish(credential: ByteArray, name: String?): Passkey = error("not used")
+        override suspend fun renamePasskey(id: String, name: String): Passkey = error("not used")
+        override suspend fun deletePasskey(id: String) = error("not used")
+        override suspend fun deviceLinks(): List<DeviceLink> = error("not used")
+        override suspend fun createDeviceLink(): CreatedLink = error("not used")
+        override suspend fun deleteDeviceLink(id: String) = error("not used")
         override suspend fun sessions(): List<SessionInfo> = error("not used")
         override suspend fun setModuleEnabled(id: String, enabled: Boolean) = error("not used")
         override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess = error("not used")
