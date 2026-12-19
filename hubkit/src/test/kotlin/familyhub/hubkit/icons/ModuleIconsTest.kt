@@ -42,6 +42,10 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import familyhub.hubkit.tabs.TabActionRequest
+import familyhub.hubkit.tabs.TabActionResult
+import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPin
 import org.junit.Test
 
 /** `moduleIconsFromAHub` of `IconTests.swift` (family-hub v1.11.0), over a hub that answers what it is told. */
@@ -81,6 +85,10 @@ class ModuleIconsTest {
         override suspend fun deleteInvite(id: String) = error("not used")
         override suspend fun acknowledgeRecoveryNotice() = error("not used")
         override suspend fun setTabPin(moduleId: String, pinned: Boolean) = error("not used")
+        override suspend fun tabPins(): List<TabPin> = error("not used")
+        override suspend fun tab(moduleId: String, language: String): TabDocument = error("not used")
+        override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult =
+            error("not used")
         override suspend fun createInvite(name: String): CreatedLink = error("not used")
         override suspend fun removeMember(id: String) = error("not used")
         override suspend fun createMemberRecovery(personId: String): CreatedRecoveryLink = error("not used")

@@ -77,6 +77,10 @@ import familyhub.app.ui.services.ServiceScreen
 import familyhub.app.ui.services.SetupScreen
 import familyhub.app.ui.services.setupPageKey
 import familyhub.app.ui.services.ServicesRoot
+import familyhub.app.ui.tabs.ModuleScreenPage
+import familyhub.app.ui.tabs.ModuleTabRoot
+import familyhub.app.ui.tabs.TabIconRes
+import familyhub.app.ui.tabs.moduleTabKey
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.RecoveryLinkInfo
 import familyhub.hubkit.models.RecoveryState
@@ -110,7 +114,7 @@ private sealed interface TabRoute {
     /** C3 over C2: a service's setup page. */
     data class ServiceSetup(val id: String) : TabRoute
 
-    /** A module's own screen, opened from C2's «Open»: a placeholder until the module screens are built. */
+    /** A module's own screen, opened from C2's «Open» or a link for a tab that is not in the bar. */
     data class ModuleScreen(val id: String) : TabRoute
 
     /** «Notifications and calls», in the Family tab. */
@@ -179,6 +183,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "passkeys" -> this[tab] += TabRoute.Passkeys
                             "device-link" -> this[tab] += TabRoute.DeviceLink
                             "passkey" -> if (parts.size >= 2) this[tab] += TabRoute.Passkey(parts[1])
+                            "module-screen" -> if (parts.size >= 2) this[tab] += TabRoute.ModuleScreen(parts.drop(1).joinToString("/"))
                         }
                     }
                 }
@@ -196,6 +201,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
+            is TabRoute.ModuleScreen -> "module-screen/$id"
             is TabRoute.ServiceSetup -> "setup/$id"
             TabRoute.Passkeys -> "passkeys"
             is TabRoute.Passkey -> "passkey/$id"
@@ -240,7 +246,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     val deviceOffline = problem == HubConnection.Problem.DeviceOffline
     val contentAlpha by animateFloatAsState(if (deviceOffline) OFFLINE_ALPHA else 1f, label = "contentAlpha")
     val tabs = buildList {
-        hub.moduleTabs.orEmpty().forEach { add(ShellTab(AppTab.Module(it.id), it.label, R.drawable.ic_tab_module)) }
+        hub.moduleTabs.orEmpty().forEach { add(ShellTab(AppTab.Module(it.id), it.label, TabIconRes.orNeutral(it.icon))) }
         add(ShellTab(AppTab.Services, stringResource(R.string.tab_connect), R.drawable.ic_tab_services, hub.badges.services))
         add(ShellTab(AppTab.Family, stringResource(R.string.tab_account), R.drawable.ic_tab_family))
         if (hub.isSuperadmin) {
@@ -263,6 +269,21 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     val saved = rememberSaveableStateHolder()
     val selected = model.tab
     val stack = stacks[selected]
+    // A module whose tab is not in the bar (`AppModel.openModule`): its screen, or its page, over the Services list.
+    val opensScreen = model.opensScreen
+    LaunchedEffect(opensScreen) {
+        if (opensScreen != null) {
+            stacks[AppTab.Services].let { it.drop(hub, 1); push(it, TabRoute.ModuleScreen(opensScreen)) }
+            model.consumeOpensScreen(opensScreen)
+        }
+    }
+    val opensService = model.opensService
+    LaunchedEffect(opensService) {
+        if (opensService != null) {
+            stacks[AppTab.Services].let { it.drop(hub, 1); push(it, TabRoute.Service(opensService)) }
+            model.consumeOpensService(opensService)
+        }
+    }
     // Android: back on another tab's root goes to the leftmost tab first (Material's bottom navigation), then leaves the
     // app; iOS has no back there. Inside a tab NavDisplay pops; an onboarding over the tabs takes back itself.
     BackHandler(enabled = model.overlay == null && stack.size == 1 && selected != model.leftmostTab) {
@@ -333,7 +354,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 openSetup = { push(stack, TabRoute.ServiceSetup(it)) },
                             )
                             is TabRoute.ServiceSetup -> SetupScreen(hub, services, route.id, back = { popIfTop(hub, stack, route) })
-                            is TabRoute.ModuleScreen -> ModuleScreenSoon(hub, route.id, back = { pop(hub, stack) })
+                            is TabRoute.ModuleScreen -> ModuleScreenPage(hub, route.id, back = { popIfTop(hub, stack, route) })
                             TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(hub, stack) })
                             TabRoute.Appearance -> AppearanceScreen(back = { pop(hub, stack) })
                             TabRoute.Invite -> InviteScreen(hub, family, close = { pop(hub, stack) })
@@ -401,6 +422,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
             TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
             TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
+            is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
             is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
             else -> Unit
         }
@@ -443,19 +465,8 @@ private fun TabRoot(
         AppTab.Family -> FamilyRoot(hub, family, open)
         AppTab.Admin -> AdminRoot(hub, admin, goHome, openAdmin)
         AppTab.Services -> ServicesRoot(hub, services, openService, install)
-        else -> RootPlaceholder(tab)
+        is AppTab.Module -> ModuleTabRoot(hub, tab.id)
     }
-}
-
-@Composable
-private fun RootPlaceholder(tab: AppTab, modifier: Modifier = Modifier) {
-    val icon = when (tab) {
-        AppTab.Services -> R.drawable.ic_tab_services
-        AppTab.Family -> R.drawable.ic_tab_family
-        AppTab.Admin -> R.drawable.ic_tab_admin
-        is AppTab.Module -> R.drawable.ic_tab_module
-    }
-    Placeholder(text = stringResource(R.string.ios_placeholder_text), modifier = modifier, icon = icon)
 }
 
 /** A badge's count in the app's language. */
@@ -501,27 +512,6 @@ private fun AdminSoonScreen(destination: AdminDestination, store: AdminStore, ba
         AdminDestination.CreateFamily -> stringResource(R.string.admin_family_create)
         is AdminDestination.Kept -> destination.id
     }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Placeholder(text = stringResource(R.string.ios_placeholder_text), modifier = Modifier.padding(padding))
-    }
-}
-
-/** A module's own screen, under its title: the module screens are built later. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ModuleScreenSoon(hub: ActiveHub, id: String, back: () -> Unit) {
-    val title = hub.moduleScreens?.firstOrNull { it.id == id }?.label ?: id
     Scaffold(
         topBar = {
             TopAppBar(

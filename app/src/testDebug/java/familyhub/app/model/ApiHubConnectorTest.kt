@@ -26,14 +26,14 @@ class ApiHubConnectorTest {
         val info = shell(env(Scenario.Default))
 
         assertEquals(Person(name = "Алиса", superadmin = true), info.person)
-        assertEquals(listOf(ModuleTab("school", "Diary")), info.moduleTabs)
+        assertEquals(listOf(ModuleTab("school", "Diary", "school")), info.moduleTabs)
         assertEquals(Badges(services = 0, admin = 0), info.badges)
     }
 
     @Test
     fun theTabsLabelFollowsTheAppsLanguage() {
-        assertEquals(listOf(ModuleTab("school", "Дневник")), shell(env(Scenario.Default, language = "ru")).moduleTabs)
-        assertEquals(listOf(ModuleTab("school", "Diary")), shell(env(Scenario.Default, language = "de")).moduleTabs)
+        assertEquals(listOf(ModuleTab("school", "Дневник", "school")), shell(env(Scenario.Default, language = "ru")).moduleTabs)
+        assertEquals(listOf(ModuleTab("school", "Diary", "school")), shell(env(Scenario.Default, language = "de")).moduleTabs)
     }
 
     @Test
@@ -41,7 +41,7 @@ class ApiHubConnectorTest {
         val info = shell(env(Scenario.Member))
 
         assertEquals(Person(name = "Боб", superadmin = false), info.person)
-        assertEquals(listOf(ModuleTab("school", "Diary")), info.moduleTabs)
+        assertEquals(listOf(ModuleTab("school", "Diary", "school")), info.moduleTabs)
     }
 
     @Test

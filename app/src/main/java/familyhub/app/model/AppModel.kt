@@ -255,6 +255,42 @@ class AppModel(
         watchingConfirms = null
     }
 
+    /** A module's screen the Services tab should open (a tapped link, a notification): its tab is not in the bar. */
+    var opensScreen: String? by mutableStateOf(null)
+        private set
+
+    /** A service's page the Services tab should open: the module has no tab. */
+    var opensService: String? by mutableStateOf(null)
+        private set
+
+    /**
+     * Shows a module: its own tab when the bar has one; else, for a module with a tab that is not pinned, its screen in
+     * Services; else its page in Services (`AppModel.openModule`).
+     */
+    fun openModule(moduleId: String) {
+        when (val destination = moduleDestination(moduleId, active?.moduleScreens)) {
+            is ModuleDestination.Tab -> tab = AppTab.Module(destination.id)
+            is ModuleDestination.Screen -> {
+                tab = AppTab.Services
+                opensScreen = destination.id
+            }
+            is ModuleDestination.Service -> {
+                tab = AppTab.Services
+                opensService = destination.id
+            }
+        }
+    }
+
+    /** The Services tab opened [id]'s screen. */
+    fun consumeOpensScreen(id: String) {
+        if (opensScreen == id) opensScreen = null
+    }
+
+    /** The Services tab opened [id]'s page. */
+    fun consumeOpensService(id: String) {
+        if (opensService == id) opensService = null
+    }
+
     /** The leftmost tab: the first module tab of the active hub, else Services. */
     val leftmostTab: AppTab
         get() = active?.moduleTabs?.firstOrNull()?.let { AppTab.Module(it.id) } ?: AppTab.Services
@@ -721,6 +757,9 @@ class AppModel(
         retrying = null
         selected = AppTab.Services
         landsOnLeftmost = true
+        // What the former hub's module links asked for is not asked of the next one.
+        opensScreen = null
+        opensService = null
         active?.retire()
         active = saved?.let { ActiveHub(it, this) }
     }

@@ -1,5 +1,9 @@
 package familyhub.app.ui
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
@@ -70,7 +74,7 @@ class ConnectionBannerTest {
     fun withoutNetworkTheContentTakesNoTouches() {
         show("fakeBreak" to "offline", "fakeBreakAfter" to "1")
         // The default scenario opens on the diary's tab.
-        compose.onNodeWithText("Diary").assertIsSelected()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Diary")).assertIsSelected()
         passTime(1)
         compose.onNodeWithText(text(R.string.ios_offline_device_title)).assertExists()
 
@@ -79,7 +83,7 @@ class ConnectionBannerTest {
 
         // The tab bar is dimmed and blocked with the content.
         compose.onNodeWithText(text(R.string.tab_account)).assertIsNotSelected()
-        compose.onNodeWithText("Diary").assertIsSelected()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Diary")).assertIsSelected()
     }
 
     @Test

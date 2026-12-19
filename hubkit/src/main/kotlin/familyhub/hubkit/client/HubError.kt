@@ -25,6 +25,12 @@ sealed interface HubErrorCode {
     /** 403 at sign-in: the person's term has ended. */
     data object AccessEnded : HubErrorCode { override val wire = "access_ended" }
 
+    /** 403: the module is switched off for the family. */
+    data object ModuleOff : HubErrorCode { override val wire = "module_off" }
+
+    /** 422 from a tab action: the module refused it; [HubError.refusal] is its sentence for the person. */
+    data object ActionRefused : HubErrorCode { override val wire = "action_refused" }
+
     /** 404: gone, or out of reach. */
     data object NotFound : HubErrorCode { override val wire = "not_found" }
 
@@ -57,7 +63,7 @@ sealed interface HubErrorCode {
 
     companion object {
         private val known: Map<String, HubErrorCode> = listOf(
-            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, NotFound, Conflict, Invalid, RateLimited,
+            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, NotFound, Conflict, Invalid, RateLimited,
             Upstream, Internal, Unreachable, Offline, BadAnswer,
         ).associateBy { it.wire }
 
@@ -69,7 +75,7 @@ sealed interface HubErrorCode {
 /**
  * A failed hub request (`fh:ios/HubKit/Sources/HubKit/Client/HubError.swift`). [code] decides what the app does; the
  * English [message] is for logs, never for the screen. The codes of the contract the app does not meet yet
- * (`app_connect`, the device API, tab actions, forms) join [HubErrorCode] with the calls that return them.
+ * (`app_connect`, the device API, forms) join [HubErrorCode] with the calls that return them.
  *
  * @param status the HTTP status, 0 when no answer came.
  * @param module the module that failed, on `upstream`.
@@ -95,6 +101,12 @@ class HubError(
 
     /** No network, or no answer the app can read: the hub cannot be reached (`HubError.isConnectivity`). */
     val isConnectivity: Boolean get() = code == HubErrorCode.Offline || code == HubErrorCode.Unreachable
+
+    /**
+     * The module's sentence for the person when it refused a tab action (`action_refused`): show it as plain text. Null
+     * for any other error.
+     */
+    val refusal: String? get() = if (code == HubErrorCode.ActionRefused && !message.isNullOrEmpty()) message else null
 
     override fun toString(): String = buildString {
         append("HubError(").append(code.wire)

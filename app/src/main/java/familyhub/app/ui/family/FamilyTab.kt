@@ -436,7 +436,8 @@ fun ErrorDialog(error: Throwable, dismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(R.string.error_title)) },
-        text = { Text(errorText((error as? HubError)?.code ?: HubErrorCode.Internal)) },
+        // A module's refusal of an action is its own sentence for the person (`ErrorWords.text` on iOS).
+        text = { Text((error as? HubError)?.refusal ?: errorText((error as? HubError)?.code ?: HubErrorCode.Internal)) },
         confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.common_ok)) } },
     )
 }

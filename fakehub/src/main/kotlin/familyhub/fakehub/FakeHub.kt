@@ -75,6 +75,12 @@ import familyhub.hubkit.push.PushKind
 import familyhub.hubkit.push.PushPayload
 import familyhub.hubkit.push.PushPublicApi
 import familyhub.hubkit.push.PushSeal
+import familyhub.hubkit.tabs.TabAction
+import familyhub.hubkit.tabs.TabActionRequest
+import familyhub.hubkit.tabs.TabActionResult
+import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPin
+import familyhub.hubkit.tabs.TabSection
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -1253,6 +1259,118 @@ class FakeHub(
             }
             db = db.copy(pins = db.pins + ("${v.id} $moduleId" to pinned))
         }
+    }
+
+    /** The modules the viewer sees among the family's services that declare a tab, switched on and not left out. */
+    private fun pinnable(v: MPerson): List<MModule> = db.modules.filter {
+        FakeData.tabs[it.id] != null && reachable(v, it) && switchOf(v.account, it.id).enabled
+    }
+
+    override suspend fun tabPins(): List<TabPin> {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (conditions.tabPins == TabPinMode.Unsupported) throw fail(404, "not_found", "not found")
+            pinnable(v).map { TabPin(it.id, it.manifest.name, isPinned(v, it.id)) }
+        }
+    }
+
+    /** The module whose tab the viewer may open; otherwise the hub's answer: 404, 403 `module_off`, 502 `upstream`. */
+    private fun tabModule(v: MPerson, id: String): MModule {
+        val m = db.modules.firstOrNull { it.id == id && reachable(v, it) }
+        if (m == null || FakeData.tabs[id] == null) throw fail(404, "not_found", "no such tab")
+        val s = switchOf(v.account, id)
+        if (!s.enabled) throw fail(403, "module_off", "the module is off for the family")
+        if (m.state != ModuleState.Running || !s.healthy) {
+            throw HubError(HubErrorCode.Upstream, 502, "the module did not answer", module = id, reason = "tab")
+        }
+        return m
+    }
+
+    private fun tabSections(v: MPerson, id: String): List<TabSection> =
+        db.push.tabs["${v.id} $id"] ?: FakeData.tabSections(id).also {
+            db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $id" to it)))
+        }
+
+    private fun docActions(module: String): List<TabAction> = db.push.docActions[module] ?: FakeData.docActions[module].orEmpty()
+
+    private fun tabDocument(v: MPerson, id: String) = TabDocument(
+        sections = tabSections(v, id),
+        empty = FakeData.tabEmpty,
+        refreshAfter = 300,
+        actions = docActions(id),
+    )
+
+    override suspend fun tab(moduleId: String, language: String): TabDocument {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            tabModule(v, moduleId)
+            tabDocument(v, moduleId)
+        }
+    }
+
+    override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            db = db.copy(push = db.push.copy(tabActions = db.push.tabActions + request))
+            tabModule(v, moduleId)
+            fun refuse(message: String) = HubError(HubErrorCode.ActionRefused, 422, message)
+            if (request.section.isEmpty() && request.row.isEmpty()) return@synchronized documentAction(v, moduleId, request.action)
+            val sections = tabSections(v, moduleId).toMutableList()
+            val si = sections.indexOfFirst { it.id == request.section }
+            val ri = if (si < 0) -1 else sections[si].rows.indexOfFirst { it.id == request.row }
+            if (ri < 0 || sections[si].rows[ri].actions.none { it.id == request.action }) {
+                throw refuse("Этого уже нет: обновите вкладку.")
+            }
+            val rows = sections[si].rows.toMutableList()
+            val toast: String
+            when (request.action) {
+                "read" -> {
+                    rows[ri] = rows[ri].copy(badge = null, actions = rows[ri].actions.filter { it.id != "read" })
+                    toast = "Отмечено прочитанным"
+                }
+                "delete" -> {
+                    rows.removeAt(ri)
+                    toast = "Удалено"
+                }
+                else -> throw refuse("Это действие в демо недоступно.")
+            }
+            sections[si] = sections[si].copy(rows = rows)
+            db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $moduleId" to sections)))
+            TabActionResult(tabDocument(v, moduleId), toast)
+        }
+    }
+
+    /** A document action that is posted (one with a form is opened, never posted: an old app's post is refused). */
+    private fun documentAction(v: MPerson, moduleId: String, action: String): TabActionResult {
+        fun refuse(message: String) = HubError(HubErrorCode.ActionRefused, 422, message)
+        val found = docActions(moduleId).firstOrNull { it.id == action } ?: throw refuse("This is no longer there: reload the tab.")
+        if (found.form != null) throw refuse("This opens a form: update the app.")
+        return when (action) {
+            "read_all" -> {
+                val sections = tabSections(v, moduleId).map { s ->
+                    s.copy(
+                        rows = s.rows.map { r ->
+                            if (r.actions.any { it.id == "read" }) r.copy(badge = null, actions = r.actions.filter { it.id != "read" }) else r
+                        },
+                    )
+                }
+                db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $moduleId" to sections)))
+                TabActionResult(tabDocument(v, moduleId), "All read")
+            }
+            else -> throw refuse("This action is not in the demo.")
+        }
+    }
+
+    /** Every tab action that reached the hub so far, oldest first, the refused ones too. */
+    fun receivedTabActions(): List<TabActionRequest> = synchronized(lock) { db.push.tabActions }
+
+    /** Sets a module's own document actions (at most 2), in place of the mock's. */
+    fun setDocActions(moduleId: String, actions: List<TabAction>) = synchronized(lock) {
+        require(actions.size <= TabDocument.MAX_ACTIONS) { "a document has at most ${TabDocument.MAX_ACTIONS} actions" }
+        db = db.copy(push = db.push.copy(docActions = db.push.docActions + (moduleId to actions)))
     }
 
     override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess {

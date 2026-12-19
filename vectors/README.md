@@ -63,3 +63,10 @@ in `SOURCES.md`. `PushVectorTest` opens it on the JVM; `PushSealOnDeviceTest` of
 `push/` as its assets and opens it with the cipher of an Android device. `PushVectorTest` also writes the same cases,
 sealed by `PushSeal` of `:hubkit` under new nonces, to `build/vectors-out/push-vector.json`; the CI job `reference`
 hands that file to the hub's `TestSealVectors` in the place of its own.
+
+## Tab icons (`tabs/tab-icons.json`)
+
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.11.0` (`bc9d1e6`), `docs/snippets/tab-icons.json`:
+the icon names a module's tab may use, each with its SF Symbol and its lucide icon. Pinned by its SHA-256 in `SOURCES.md`.
+`TabIconsVectorTest` checks `TabIcons` of `:hubkit` against it; `TabIconsTest` of `:app` reads the same file and checks
+that every name has a drawable (`tools/lucide2android.py` makes them from the lucide column).

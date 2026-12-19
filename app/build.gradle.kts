@@ -69,6 +69,8 @@ kotlin {
 // translation would leave the test up to date.
 tasks.withType<Test>().configureEach {
     inputs.dir("src/main/res").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("resourceXml")
+    // The same for the contract's list of tab icons (a copy in :vectors), which TabIconsTest reads.
+    inputs.dir("../vectors/tabs").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("tabIcons")
 }
 
 dependencies {

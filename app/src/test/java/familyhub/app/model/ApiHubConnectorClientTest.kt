@@ -75,7 +75,7 @@ class ApiHubConnectorClientTest {
         assertTrue("$connection", connection is Connection.SignedIn)
         val shell = (connection as Connection.SignedIn).session.shell()
         assertEquals(Person("Alice", superadmin = true), shell.person)
-        assertEquals(listOf(ModuleTab("school", "Diary")), shell.moduleTabs)
+        assertEquals(listOf(ModuleTab("school", "Diary", "book")), shell.moduleTabs)
         assertEquals("Session $token", hub.last.headers["Authorization"])
     }
 

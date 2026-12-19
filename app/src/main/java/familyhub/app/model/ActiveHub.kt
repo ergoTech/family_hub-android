@@ -516,7 +516,7 @@ class ActiveHub internal constructor(
         badges = info.badges.copy(admin = admin)
         moduleTabs = info.moduleTabs
         moduleScreens = info.account?.let { moduleScreens(it.modules, model.env.language(), hasTabPins) }
-            ?: info.moduleTabs.map { ModuleScreen(it.id, it.label) }
+            ?: info.moduleTabs.map { ModuleScreen(it.id, it.label, icon = it.icon) }
         shown = info
         model.hubChanged(this)
         keepShown()

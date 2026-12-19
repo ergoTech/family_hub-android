@@ -198,14 +198,17 @@ data class SavedHub(
 /** The signed-in person, as far as the shell needs it. */
 data class Person(val name: String, val superadmin: Boolean)
 
-/** A module's tab in the tab bar (`ModuleTabItem`). */
-data class ModuleTab(val id: String, val label: String)
+/**
+ * A module's tab in the tab bar (`ModuleTabItem`). [icon] is the name the manifest gives ([familyhub.hubkit.tabs.TabIcons]);
+ * "" for one that did not say.
+ */
+data class ModuleTab(val id: String, val label: String, val icon: String = "")
 
 /**
  * A module that has a tab, whether the person pinned it or not (`ModuleTabItem` with its `pinned` flag): the bar holds
  * the pinned ones, and a service's page opens the others («Open»).
  */
-data class ModuleScreen(val id: String, val label: String, val pinned: Boolean = true)
+data class ModuleScreen(val id: String, val label: String, val pinned: Boolean = true, val icon: String = "")
 
 /**
  * The tab badges (IA §1.2): counts. The hub's session computes them for now; the rules of `ActiveHub.Badges` move
