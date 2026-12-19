@@ -4,8 +4,12 @@
 
 **Еталон.** Обидва репозиторії публічні, лише для читання. Клонуйте їх у тимчасову теку на тегах і нічого туди не
 пушіть:
-- `fh:` — devXpro/family-hub **v1.11.0** (`bc9d1e6`): `git clone --depth 1 --branch v1.11.0 https://github.com/devXpro/family-hub`.
-- `gk:` — devXpro/mcp-gatekeeper **v0.9.0** (`7bf8229`): `git clone --depth 1 --branch v0.9.0 https://github.com/devXpro/mcp-gatekeeper`.
+- `fh:` — devXpro/family-hub **v1.16.0** (`dccaee4`): `git clone --depth 1 --branch v1.16.0 https://github.com/devXpro/family-hub`.
+- `gk:` — devXpro/mcp-gatekeeper **v0.10.1** (`020cb7a`): `git clone --depth 1 --branch v0.10.1 https://github.com/devXpro/mcp-gatekeeper`.
+
+Картки писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`). Змерджені картки (E0–E2, T3.1–T3.3, T4.1, T5.1, T5.3, T6.1, T7.1,
+T7.2, T8.1) зроблено за тими версіями: версії й номери рядків у них не змінено. T3.4, T3.5 і T3.7 у роботі, їхні брифи
+теж за v1.11.0. Що змінилося і які картки заведено: [android/etalon-v1.16.0.md](android/etalon-v1.16.0.md).
 
 **Що спершу прочитати агентові.**
 - `AGENTS.md` у корені репозиторію.
@@ -450,6 +454,11 @@
   - На `key_expired` повторюємо один раз.
   - Підказки автозаповнення беремо з `fh:docs/snippets/autocomplete.json` і зіставляємо з Android autofill hints.
   - Поля `seal: device` поки показують «заповніть на iPhone» (B2).
+- **Зміни у v1.16.0.**
+  - Нові типи полів `textarea`, `emoji`, `choice`, `people` (варіанти — в `options`), ознаки `scan: qr`,
+    `pins: receiver`, `help`.
+  - Форму, ключі полів якої не унікальні чи не відповідають `^[a-z][a-z0-9_]{0,31}$`, не малюємо й не надсилаємо.
+  - `confirm` у відповіді без правил R1–R9 не відкриваємо; `bundle` у стані форми — це T8.5.
 - **Критерії.** Перенесено кейси `ModuleFormTests` і `FormModelsTests` (крім device-форм).
 - **Залежності:** T3.5, T3.3. **Етап:** E3. **Оцінка:** 6 год.
 
@@ -495,6 +504,7 @@
   - Сторінка модуля за `fh:ios/FamilyHub/UI/Admin/AdminModulePage.swift`: start, stop, rollback, видимість, видалення
     з keep чи wipe.
   - Секрети з правилом імені `[A-Z][A-Z0-9_]{0,63}`, крім `HUB_KEK` і `HUB_DB_URL`.
+- **Зміни у v1.16.0.** Посилання на репозиторій і «Що нового» iOS відкриває в зовнішньому браузері.
 - **Критерії.** Unit-тест правил імен секретів, UI-тест видалення.
 - **Залежності:** T4.3. **Етап:** E4. **Оцінка:** 6 год.
 
@@ -521,11 +531,13 @@
 - **Бриф.**
   - На аркуші: мітка модуля, title, lines як звичайний текст, великий код і відлік до `expires_at`.
   - «Схвалити» — це `POST /api/me/confirms/{id}` з `{"decision":"approved"}`, через HubCaller зі step-up
-    (`fh:docs/PUSH.md:481-486`).
+    (`fh:docs/PUSH.md:487-492`).
   - «Відхилити» — це `{"decision":"denied"}`, без біометрії.
   - Обробка відповідей: `409` показує, хто вирішив; `410` означає «прострочено»; `403 device_required` означає
     «підтвердьте на iPhone».
   - Для `requires: device` або бандла (поле `web: false` у списку) показуємо лише «Відхилити» і пояснення.
+- **Зміни у v1.16.0.** Запит на пару (`trust`) завжди `requires: device`, тож його теж можна лише відхилити. Після
+  закриття аркуша відкриті екрани модулів перечитуються.
 - **Критерії.**
   - FakeHub-тести:
     - схвалити;
@@ -578,7 +590,7 @@
   - Масштаб шрифту до 200 % без обрізання: аналог `AdaptiveHStack`, `fh:ios/FamilyHub/UI/Common/AdaptiveLayout.swift`.
   - Арабська з дзеркаленням.
   - `ANIMATOR_DURATION_SCALE`.
-  - Хаптика за `fh:ios/README.md:213-237`.
+  - Хаптика за `fh:ios/README.md:432-456`.
 - **Критерії.**
   - Roborazzi-знімки ключових екранів з `ar` і `fontScale 2.0`.
   - Accessibility Scanner (або Compose `assertAccessibility`) без помилок на O1, F1 і C1.
@@ -632,13 +644,14 @@
 - **Критерії.**
   - Хаб із виправленням B1 приймає реєстрацію Android-платформи.
   - Тестовий пуш з налаштувань доходить.
+- **Зміни у v1.16.0.** Нове необов'язкове поле реєстрації `confirm_features`; `["trust"]` надсилаємо лише після T8.4.
 - **Залежності:** T7.2, **B1** (PR прийнято, реліз, оновлений хаб, relay з Firebase). **Етап:** E7. **Оцінка:** 10 год.
 
 ### T7.4 Сповіщення
 - **Бриф.**
   - `onMessageReceived` розшифровує пуш і будує сповіщення: група = модуль, відправник = `module_name`.
   - Термінові йдуть у канал `IMPORTANCE_HIGH`; повтори протягом 24 год — тихо.
-  - Натискання маршрутизуємо як `fh:ios/FamilyHub/Push/PushCenter.swift:275-301`: чужий https-хост спершу питає.
+  - Натискання маршрутизуємо як `fh:ios/FamilyHub/Push/PushCenter.swift:282-308`: чужий https-хост спершу питає.
   - Кожен high-priority пуш закінчується видимим сповіщенням.
 - **Критерії.** Перенесено кейси `AlertContentTests`, і всі зелені. Ручна перевірка: пуш приходить на заблокований
   телефон.
@@ -651,6 +664,7 @@
   - Відповідь і відхилення: через `CallRetry`.
   - Озвучення через `TextToSpeech` з визначенням мови (`fh:ios/Shared/CallCoordinator.swift`, `CallSpeaker.swift`).
   - Full-screen intent лише з `canUseFullScreenIntent()`; якщо його немає — heads-up.
+- **Зміни у v1.16.0.** Контракт уточнено: `title` — той, хто дзвонить, назва модуля — handle.
 - **Критерії.** Перенесено кейси `CallCoordinatorTests` (21). Ручна перевірка: дзвінок на заблокованому телефоні;
   відповідь із годинника, якщо він є.
 - **Залежності:** T7.4. **Етап:** E7. **Оцінка:** 16 год.
@@ -711,6 +725,7 @@
   - Доказ `fh-device-keys/v1`.
   - Реєстрація за контрактом, який зафіксує серверне виправлення B2.
   - Якщо біометрія змінилася, ключі вважаються втраченими і їх треба створити знову.
+- **Зміни у v1.16.0.** Потрібен виклик, який однією біометрією відмикає лише agree (автозаповнення форм, T8.5).
 - **Критерії.**
   - Instrumented-тест: один BiometricPrompt відмикає sign і agree.
   - Хаб із виправленням B2 приймає `keys` від Android.
@@ -726,13 +741,21 @@
     - значення `show` під `FLAG_SECURE` і ховаються на `onPause`.
   - Список довірених отримувачів.
   - Відповідь іде через публічний маршрут із `cap` з `GET /api/me/confirms/{id}?device=`.
+- **Зміни у v1.16.0.**
+  - Аркуш пари (`trust`): схвалити можна лише після збігу коду, код зберігається 10 хвилин. Формат — ERG-4KR1P.
+  - Після цього реєстрація каже `confirm_features: ["trust"]`.
+  - `confirm` у відповіді вкладки чи форми відкриваємо за правилами R1–R9 (`fh:docs/CONTRACT.md`, «A confirmation in
+    place»).
+  - Пара й R1–R9 в оцінку не входили.
 - **Критерії.** Перенесено кейси `ConfirmEngineTests` і `ConfirmSheetModelTests` (21), і всі зелені.
-- **Залежності:** T8.3. **Етап:** E8. **Оцінка:** 10 год.
+- **Залежності:** T8.3, ERG-4KR1P. **Етап:** E8. **Оцінка:** 10 год.
 
 ### T8.5 Форми з `seal: device`
 - **Бриф.**
   - `DeviceGate` і запечатування бандла для форми: `fh:docs/PUSH.md`, «Forms sealed to the device».
   - Піни sealed-форм.
+- **Зміни у v1.16.0.** Запечатане автозаповнення: стан форми має `bundle`, правила A1–A5 і C1–C5 у `fh:docs/CONTRACT.md`
+  та `fh:docs/PUSH.md`, вектор `fh:docs/snippets/prefill-vector.json`. В оцінку не входило.
 - **Критерії.**
   - Перенесено кейси `DeviceFormModelTests` і `FormSealPinsTests`.
   - Ручна перевірка: форма Vault на хабі з виправленням B2.
@@ -760,7 +783,8 @@
 
 ### T9.2 Перевірка Chrome на справжньому хабі (можна до виправлень сервера)
 - **Бриф.**
-  - Тестовий хаб v1.11.0 з `FH_APP_ATTEST_APP_IDS=none` і `FH_APP_SCHEME=familyhub`.
+  - Тестовий хаб v1.16.0 з `FH_APP_ATTEST_APP_IDS=none`. `FH_APP_SCHEME` за замовчуванням уже `familyhub`;
+    `FH_APP_CONNECT` не має бути `off`.
   - Перевір, що Custom Tab отримує `/connect-app`: сторінку віддають лише з `Sec-Fetch-Site: none` чи
     `same-origin`, `fh:internal/web/web.go:187-200`.
   - Перевір, що Chrome передає `familyhub://connect` після `fetch` (`gk:ui/src/lib/appconnect.ts:45-47`).
@@ -772,6 +796,9 @@
 ### T9.3 Атестація Android
 - **Бриф.**
   - Ключ Keystore з `setAttestationChallenge(SHA-256(clientData))` за рядком `mcp-gatekeeper-app-connect-v1` (`gk:docs/NATIVE.md`, «App Attest»).
-  - Ланцюжок сертифікатів передаємо в обмін за форматом, який зафіксує серверне виправлення B3.
+  - Ланцюжок сертифікатів передаємо в обмін за форматом, який зафіксувало серверне виправлення B3:
+    `attestation_format: "android-key"` і `certificate_chain` (`main` gatekeeper, `docs/NATIVE.md`, «Android Key
+    Attestation»; у v0.10.1 цього ще немає).
 - **Критерії.** Хаб із виправленням B3 приймає обмін з Android-атестацією, а підроблений пакет відхиляє.
-- **Залежності:** T9.2, **B3** (PR прийнято, реліз gatekeeper і хаба, оновлений хаб). **Етап:** E9. **Оцінка:** 8 год.
+- **Залежності:** T9.2, **B3** (PR прийнято 12.12.2026; потрібні реліз gatekeeper, реліз хаба й оновлений хаб). **Етап:** E9.
+  **Оцінка:** 8 год.
