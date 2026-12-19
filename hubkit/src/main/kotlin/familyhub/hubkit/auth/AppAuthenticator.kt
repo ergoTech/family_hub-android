@@ -155,6 +155,22 @@ class AppAuthenticator(
      */
     fun forgetKeys() = store.deleteKeys(relyingParty.origin)
 
+    /**
+     * Forgets this hub's keys whose credential id is among [credentialIds], and no other: the person removed those
+     * passkeys on the hub. Keys of other hubs, of other credentials and of other people stay. Ids this device holds no
+     * key for are ignored.
+     */
+    fun forgetKeys(credentialIds: Collection<ByteArray>) {
+        for (key in ownKeys()) if (credentialIds.any { key.hasCredentialId(it) }) store.delete(key)
+    }
+
+    /**
+     * The credential ids a `stepup/begin` lists in `allowCredentials`: the keys the hub holds for the signed-in person.
+     * Throws [PasskeyError.WRONG_RELYING_PARTY] and [PasskeyError.INVALID_OPTIONS] as [assert] does.
+     */
+    fun listedCredentialIds(options: WebAuthnOptions): List<ByteArray> =
+        WebAuthnWire.assertionRequest(options, relyingParty.id).allowedCredentialIds
+
     /** This hub's keys: the store's keys of its RP ID that were made for its origin. */
     private fun heldKeys(matching: AppKey): List<AppKey> {
         if (matching.rpId != relyingParty.id || matching.origin != relyingParty.origin) {

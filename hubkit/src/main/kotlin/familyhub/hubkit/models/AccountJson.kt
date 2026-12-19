@@ -52,7 +52,8 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
         )
     }
 
-    private fun recovery(o: JsonObject): RecoveryState {
+    /** A row's `recovery` key: three states (absent, `null`, a link). */
+    internal fun recovery(o: JsonObject): RecoveryState {
         if (!o.containsKey("recovery")) return RecoveryState.NotAllowed
         return RecoveryState.Allowed(o.optional("recovery")?.let(::recoveryLink))
     }
@@ -147,7 +148,7 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
         },
     )
 
-    private fun writeRecoveryLink(l: RecoveryLinkInfo): JsonObject = obj(
+    internal fun writeRecoveryLink(l: RecoveryLinkInfo): JsonObject = obj(
         "id" to text(l.id),
         "created_at" to time(l.createdAt),
         "expires_at" to time(l.expiresAt),

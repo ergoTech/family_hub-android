@@ -63,6 +63,7 @@ class ApiHubConnectorClientTest {
                 "/.well-known/family-hub" -> json(200, discoveryAnswer)
                 "/api/me" -> meAnswer
                 "/api/account" -> json(200, account)
+                "/api/admin/modules", "/api/admin/alerts" -> json(200, "[]")
                 else -> html(404)
             }
         }
@@ -90,7 +91,11 @@ class ApiHubConnectorClientTest {
         assertEquals("Session $token", hub.requests[1].headers["Authorization"])
         // The shell reads through the same client, with the same session.
         (connection as Connection.SignedIn).session.shell()
-        assertEquals(listOf("/api/me", "/api/account"), hub.requests.drop(2).map { it.url.encodedPath })
+        // Alice is the superadmin: the lists of the Admin badge are read beside the account, in no fixed order.
+        val paths = hub.requests.drop(2).map { it.url.encodedPath }
+        assertEquals("/api/me", paths.first())
+        assertEquals(setOf("/api/account", "/api/admin/modules", "/api/admin/alerts"), paths.drop(1).toSet())
+        assertEquals(4, paths.size)
     }
 
     @Test

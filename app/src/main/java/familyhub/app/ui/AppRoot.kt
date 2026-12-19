@@ -67,7 +67,8 @@ fun AppRoot(model: AppModel, camera: QrCamera = CameraXQrCamera) {
 private fun AppRootContent(model: AppModel, camera: QrCamera) {
     val hub = model.active
     if (hub == null) {
-        OnboardingStack(model, model.rootOnboarding, camera)
+        // A new welcome after the farewell starts from scratch.
+        key(model.rootOnboarding) { OnboardingStack(model, model.rootOnboarding, camera) }
     } else {
         Box(Modifier.fillMaxSize()) {
             // Another hub starts from scratch: nothing of the last one's screens stays.
@@ -80,6 +81,8 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
             }
         }
     }
+    // F13: over everything, the dialogs included in its own back handling.
+    if (model.showsFarewell) FarewellScreen(close = model::closeFarewell)
     model.notice?.let { RecoveryNoticeSheet(it) }
     model.dialog?.let { ModelDialog(model, it) }
 }

@@ -41,6 +41,18 @@ class SnapshotStoreTest {
     }
 
     @Test
+    fun theAdminListsAreKeptForTheSuperadminOnly() {
+        val store = tempStore()
+        assertTrue(store.write(fullSnapshot()))
+        assertEquals(SnapshotFixtures.admin, store.found(origin, "per_alice")?.admin)
+        // A person who is no longer the superadmin keeps no list: the snapshot is never read back with it.
+        val demoted = fullSnapshot().withMe(me.copy(person = me.person.copy(superadmin = false)))
+        assertEquals(AdminSnapshot(), demoted.admin)
+        assertTrue(store.write(demoted))
+        assertEquals(AdminSnapshot(), store.found(origin, "per_alice")?.admin)
+    }
+
+    @Test
     fun theRecoveryNoticeIsNeverKept() {
         val noticed = me.copy(recoveryNotice = RecoveryNotice(Instant.parse("2026-12-15T10:00:00Z"), PersonRef("per_dana", "Dana")))
         val s = HubSnapshot(origin, "per_alice").withMe(noticed)

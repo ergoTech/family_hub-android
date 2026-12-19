@@ -1,19 +1,37 @@
 package familyhub.hubkit.client
 
+import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.AdminAccount
+import familyhub.hubkit.models.AdminAccountCreated
+import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.Allowlist
+import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeviceLink
+import familyhub.hubkit.models.DeployRequest
+import familyhub.hubkit.models.DeployerJob
+import familyhub.hubkit.models.KeptModule
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.ModuleAlert
+import familyhub.hubkit.models.ModuleDataChoice
+import familyhub.hubkit.models.ModuleRelease
 import familyhub.hubkit.models.ModuleStatus
 import familyhub.hubkit.models.NotifySettings
+import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
+import familyhub.hubkit.models.PlanRequest
+import familyhub.hubkit.models.PlanResponse
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
+import familyhub.hubkit.models.TelegramSettings
+import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.push.NotifyKind
@@ -24,9 +42,10 @@ import familyhub.hubkit.push.NotifyKind
  * cancellation).
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
- * recovery links, passkeys and sessions, the family's modules and their icons, and the person's notification switches
- * exist yet; the rest of the iOS interface (other writes, admin, devices, pushes, tabs) joins
- * with the tasks that need it.
+ * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
+ * deletion, the family's modules and their icons, the list of open confirmations, the person's notification switches and the superadmin's routes
+ * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes, tabs)
+ * joins with the tasks that need it.
  */
 interface HubApi {
     /** `GET /.well-known/family-hub` of this hub. */
@@ -109,6 +128,37 @@ interface HubApi {
     /** `GET /api/me/passkeys`. */
     suspend fun passkeys(): List<Passkey>
 
+    /** `POST /api/me/passkeys/begin` (step-up): the creation options for one more passkey of the person. */
+    suspend fun passkeyBegin(): WebAuthnOptions
+
+    /**
+     * `POST /api/me/passkeys/finish`: stores the passkey [credential] (raw JSON of the ceremony) made from
+     * [passkeyBegin]'s options, under [name] (null: the hub names it); answers it.
+     */
+    suspend fun passkeyFinish(credential: ByteArray, name: String?): Passkey
+
+    /** `PATCH /api/me/passkeys/{id}`: the passkey's new name. */
+    suspend fun renamePasskey(id: String, name: String): Passkey
+
+    /**
+     * `DELETE /api/me/passkeys/{id}` (step-up): `409 conflict` for the person's only passkey. Every other session of the
+     * person ends and every live device link is withdrawn; this session continues under a new token, which [HubClient]
+     * stores.
+     */
+    suspend fun deletePasskey(id: String)
+
+    /** `GET /api/me/device-links`: the person's live device links ("Connect a device"). */
+    suspend fun deviceLinks(): List<DeviceLink>
+
+    /**
+     * `POST /api/me/device-links` (step-up): a one-time link that adds a passkey of a new device to the person. The link
+     * in the answer is shown once and never read again; `409 conflict` while five wait already.
+     */
+    suspend fun createDeviceLink(): CreatedLink
+
+    /** `DELETE /api/me/device-links/{id}`: withdraws a waiting link; `404` when it was used or expired meanwhile. */
+    suspend fun deleteDeviceLink(id: String)
+
     /** `GET /api/me/sessions`. */
     suspend fun sessions(): List<SessionInfo>
 
@@ -122,6 +172,34 @@ interface HubApi {
      * person may not use, `400 invalid` for a kind the module does not declare.
      */
     suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean)
+
+    /**
+     * `DELETE /api/me/sessions/{id}` (step-up for another session; the person's own is a sign-out): ends one session.
+     * `404` when it ended meanwhile.
+     */
+    suspend fun deleteSession(id: String)
+
+    /**
+     * `POST /api/me/sessions/revoke` (step-up): ends every other session of the person. The hub answers this device's
+     * new session, which the client keeps.
+     */
+    suspend fun revokeOtherSessions()
+
+    /**
+     * `GET /api/account/audit?before=<id>&limit=<n>`: the family's log, newest first (an owner reads all of it, a
+     * member only their own entries). [before] is the id of the last entry read; null reads from the newest.
+     */
+    suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry>
+
+    /** `GET /api/admin/audit?before=<id>&limit=<n>` (the hub's administrator): the hub's own log, paged the same way. */
+    suspend fun adminAudit(before: String?, limit: Int): List<AuditEntry>
+
+    /**
+     * `DELETE /api/account` (owner, step-up) with `{"confirm": <the family's name>}`: every module erases the family's
+     * data, then the family goes; this device's session is forgotten. `502 upstream` names the module that failed
+     * ([HubError.module]) and, when it is not installed, says `not_deployed` ([HubError.reason]); the family stays then.
+     */
+    suspend fun deleteAccount(confirm: String)
 
     // The family's modules (the hub's `internal/admin`)
 
@@ -154,4 +232,79 @@ interface HubApi {
      * answer only to one byte past `PngCheck.MAX_BYTES`, which the check then refuses as too large.
      */
     suspend fun moduleIcon(id: String, hash: String): ByteArray
+
+    // Superadmin: families (gatekeeper `people`)
+
+    /** `GET /api/admin/accounts`. */
+    suspend fun adminAccounts(): List<AdminAccount>
+
+    /** `POST /api/admin/accounts` (step-up): a new family and its owner's invite. */
+    suspend fun createAdminAccount(name: String, ownerName: String): AdminAccountCreated
+
+    /** `DELETE /api/admin/accounts/{id}` (step-up); [confirm] is the account's name. */
+    suspend fun deleteAdminAccount(id: String, confirm: String)
+
+    // Superadmin: modules (the hub's `internal/admin`)
+
+    /** `GET /api/admin/modules`. */
+    suspend fun adminModules(): List<AdminModule>
+
+    /** `GET /api/admin/modules/kept`. */
+    suspend fun keptModules(): List<KeptModule>
+
+    /** `GET /api/admin/modules/{id}/release[?refresh=1]`. */
+    suspend fun release(moduleId: String, refresh: Boolean = false): ModuleRelease
+
+    /** `POST /api/admin/modules/plan`: may take minutes. */
+    suspend fun plan(request: PlanRequest): PlanResponse
+
+    /** `POST /api/admin/modules/{id}/deploy` (step-up). */
+    suspend fun deploy(moduleId: String, request: DeployRequest): DeployerJob
+
+    /** `POST /api/admin/modules/{id}/rollback` (step-up). */
+    suspend fun rollback(moduleId: String): DeployerJob
+
+    /** `POST /api/admin/modules/{id}/start` (step-up). */
+    suspend fun start(moduleId: String): DeployerJob
+
+    /** `POST /api/admin/modules/{id}/stop` (step-up). */
+    suspend fun stop(moduleId: String): DeployerJob
+
+    /**
+     * `DELETE /api/admin/modules/{id}?data=keep|wipe` (step-up). Wiping the kept data of a module that is not installed
+     * needs [confirm] = its id. Null when nothing was left to do (`204`).
+     */
+    suspend fun removeModule(id: String, data: ModuleDataChoice, confirm: String?): DeployerJob?
+
+    /** `PUT /api/admin/modules/{id}/secrets` (step-up). The values are never read back. */
+    suspend fun setSecrets(moduleId: String, values: Map<String, String>)
+
+    /** `PUT /api/admin/modules/{id}/visibility` (step-up). */
+    suspend fun setVisibility(moduleId: String, visibility: ModuleVisibility): AdminModule
+
+    /** `GET /api/admin/jobs/{id}`. */
+    suspend fun job(id: String): DeployerJob
+
+    /** `GET /api/admin/allowlist`. */
+    suspend fun allowlist(): Allowlist
+
+    /** `GET /api/admin/alerts`. */
+    suspend fun alerts(): List<ModuleAlert>
+
+    /** `GET /api/admin/alerts/telegram`. */
+    suspend fun telegramSettings(): TelegramSettings
+
+    /** `PUT /api/admin/alerts/telegram` (step-up). */
+    suspend fun updateTelegramSettings(update: TelegramUpdate): TelegramSettings
+
+    /** `POST /api/admin/alerts/telegram/test`. */
+    suspend fun testTelegram()
+
+    // Confirmations (`fh:docs/PUSH.md`, "Session routes")
+
+    /**
+     * `GET /api/me/confirms`: the viewer's open confirmations, newest first. A hub that has no such route answers `404`:
+     * that is no confirmations, an empty list, not an error.
+     */
+    suspend fun pendingConfirms(): List<PendingConfirm>
 }
