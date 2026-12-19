@@ -42,6 +42,9 @@ import familyhub.hubkit.models.ModuleRelease
 import familyhub.hubkit.models.ModuleReleaseJson
 import familyhub.hubkit.models.ModuleStatus
 import familyhub.hubkit.models.ModuleStatusJson
+import familyhub.hubkit.models.NotifyJson
+import familyhub.hubkit.models.NotifySettings
+import familyhub.hubkit.models.NotifySettingsJson
 import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.PlanRequest
@@ -60,6 +63,7 @@ import familyhub.hubkit.models.TelegramSettingsJson
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.push.NotifyKind
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -395,6 +399,12 @@ class HubClient(
         if (currentSession()?.sessionId == id) forgetSession()
     }
 
+    // Notifications
+
+    override suspend fun notifySettings(): NotifySettings = call(NotifySettingsJson, "GET", "/api/me/notify")
+
+    override suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean) =
+        perform("PUT", "/api/me/notify/${seg(moduleId)}", body = NotifyJson.switchBody(kind, on))
     override suspend fun deviceLinks(): List<DeviceLink> = list(DeviceLink.serializer(), "/api/me/device-links")
 
     override suspend fun createDeviceLink(): CreatedLink = call(CreatedLink.serializer(), "POST", "/api/me/device-links")

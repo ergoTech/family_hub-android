@@ -36,6 +36,8 @@ import familyhub.hubkit.models.ModuleManifest
 import familyhub.hubkit.models.ModuleRelease
 import familyhub.hubkit.models.ModuleState
 import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.NotifyModule
+import familyhub.hubkit.models.NotifySettings
 import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.PendingRecovery
@@ -1887,6 +1889,49 @@ class FakeHub(
         )
         putDevice(device)
         entry.withSecret(secret)
+    }
+
+    // Notification switches (`fh:internal/notify/switches.go`; `notifySettings` and `setNotify` of `FakeHubPush.swift`)
+
+    /**
+     * The modules the person sees among the family's services that declare `notify`, with their switches. The mock
+     * modules never declare `confirm`: no module of the mocks asks for confirmations.
+     */
+    private fun notifyModules(v: MPerson): List<NotifyModule> =
+        visible(v.account).filter { switchOf(v.account, it.id).enabled && reachable(v, it) }.sortedBy { it.id }.mapNotNull { m ->
+            val kinds = FakeData.notify[m.id] ?: return@mapNotNull null
+            val s = db.push.switches.firstOrNull { it.person == v.id && it.module == m.id }
+            NotifyModule(
+                id = m.id, name = m.manifest.name, kinds = kinds,
+                alert = s?.alert ?: true, call = s?.call ?: true, confirm = s?.confirm ?: true,
+            )
+        }
+
+    override suspend fun notifySettings(): NotifySettings {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            NotifySettings(push = !conditions.pushOff, modules = notifyModules(v))
+        }
+    }
+
+    override suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean) {
+        gate()
+        synchronized(lock) {
+            val v = viewer()
+            val m = notifyModules(v).firstOrNull { it.id == moduleId } ?: throw fail(404, "not_found", "no such module")
+            if (!m.declares(kind)) throw fail(400, "invalid", "the module does not send that kind")
+            val current = db.push.switches.firstOrNull { it.person == v.id && it.module == moduleId }
+                ?: MNotifySwitch(v.id, moduleId)
+            val next = when (kind) {
+                NotifyKind.ALERT -> current.copy(alert = on)
+                NotifyKind.CALL -> current.copy(call = on)
+                NotifyKind.CONFIRM -> current.copy(confirm = on)
+            }
+            val all = db.push.switches
+            val switches = if (current in all) all.map { if (it == current) next else it } else all + next
+            db = db.copy(push = db.push.copy(switches = switches))
+        }
     }
 
     /** The tokens the hub keeps for a device, voip first; null for an unknown id. */

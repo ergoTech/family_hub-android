@@ -21,6 +21,7 @@ import familyhub.hubkit.models.ModuleAlert
 import familyhub.hubkit.models.ModuleDataChoice
 import familyhub.hubkit.models.ModuleRelease
 import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.NotifySettings
 import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.PlanRequest
@@ -33,6 +34,7 @@ import familyhub.hubkit.models.TelegramSettings
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.push.NotifyKind
 
 /**
  * Everything the app asks a hub, typed (`fh:ios/HubKit/Sources/HubKit/Client/HubAPI.swift`). [HubClient] implements
@@ -41,7 +43,7 @@ import familyhub.hubkit.models.WebAuthnOptions
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
  * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
- * deletion, the family's modules and their icons, the list of open confirmations and the superadmin's routes
+ * deletion, the family's modules and their icons, the list of open confirmations, the person's notification switches and the superadmin's routes
  * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes, tabs)
  * joins with the tasks that need it.
  */
@@ -159,6 +161,17 @@ interface HubApi {
 
     /** `GET /api/me/sessions`. */
     suspend fun sessions(): List<SessionInfo>
+
+    // Notifications (`fh:internal/notify/switches.go`; no session of the app is needed, any session of the person does)
+
+    /** `GET /api/me/notify`: whether the hub sends pushes, and the person's switch of every module that notifies. */
+    suspend fun notifySettings(): NotifySettings
+
+    /**
+     * `PUT /api/me/notify/{module}`: the person's switch of one [kind] of a module. `404 not_found` for a module the
+     * person may not use, `400 invalid` for a kind the module does not declare.
+     */
+    suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean)
 
     /**
      * `DELETE /api/me/sessions/{id}` (step-up for another session; the person's own is a sign-out): ends one session.

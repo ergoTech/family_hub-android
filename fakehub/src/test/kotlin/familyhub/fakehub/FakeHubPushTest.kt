@@ -370,6 +370,49 @@ class FakeHubPushTest {
         refused("no pushes") { hub.addDevice(entry("pushOffDevice000000001"), BUNDLE, person = "per_bob") }
     }
 
+    // Switches
+
+    @Test
+    fun theSettingsListTheModulesTheViewerSeesThatNotifyWithTheirSwitches() = runBlocking {
+        val hub = hub()
+        val settings = hub.notifySettings()
+        assertTrue(settings.push)
+        assertEquals(
+            "a module the viewer does not see is not there; Alice turned the album's alerts off",
+            listOf("photos" to listOf(NotifyKind.ALERT), "school" to listOf(NotifyKind.ALERT, NotifyKind.CALL)),
+            settings.modules.map { it.id to it.kinds },
+        )
+        assertEquals(false, settings.modules.first { it.id == "photos" }.alert)
+        assertEquals(true, settings.modules.first { it.id == "school" }.alert)
+        hub.update { it.copy(pushOff = true) }
+        assertFalse(hub.notifySettings().push)
+    }
+
+    @Test
+    fun aSwitchWriteChangesOnlyItsKindAndTheNextReadAndNotificationFollowIt() = runBlocking {
+        val hub = hub()
+        add(hub)
+        hub.setNotify("school", NotifyKind.CALL, on = false)
+        val school = hub.notifySettings().modules.first { it.id == "school" }
+        assertTrue(school.alert)
+        assertFalse(school.call)
+        assertEquals(FakeHub.NotifyOutcome.Off, hub.notify("school", NotifyKind.CALL, "Hi"))
+        assertEquals(FakeHub.NotifyOutcome.Delivered(1), hub.notify("school", NotifyKind.ALERT, "Hi"))
+        hub.setNotify("photos", NotifyKind.ALERT, on = true)
+        assertEquals(true, hub.notifySettings().modules.first { it.id == "photos" }.alert)
+    }
+
+    @Test
+    fun aSwitchWriteIsRefusedAsTheHubRefusesIt() {
+        val hub = hub()
+        assertEquals("a kind the module does not declare", HubErrorCode.Invalid, code { hub.setNotify("photos", NotifyKind.CALL, on = false) })
+        assertEquals("confirm is declared by no mock module", HubErrorCode.Invalid, code { hub.setNotify("school", NotifyKind.CONFIRM, on = false) })
+        assertEquals("a module the viewer does not see", HubErrorCode.NotFound, code { hub.setNotify("hello", NotifyKind.ALERT, on = false) })
+        assertEquals(HubErrorCode.NotFound, code { hub.setNotify("nope", NotifyKind.ALERT, on = false) })
+        assertEquals(HubErrorCode.NoSession, code { hub(Scenario.SignedOut).setNotify("school", NotifyKind.ALERT, on = false) })
+        assertEquals(HubErrorCode.NoSession, code { hub(Scenario.SignedOut).notifySettings() })
+    }
+
     private companion object {
         const val BUNDLE = "org.example.familyhub"
 

@@ -302,7 +302,13 @@ internal class MDevice(
 }
 
 /** A person's switch of a module's notifications; a kind never set is on. */
-internal data class MNotifySwitch(val person: String, val module: String, val alert: Boolean? = null, val call: Boolean? = null)
+internal data class MNotifySwitch(
+    val person: String,
+    val module: String,
+    val alert: Boolean? = null,
+    val call: Boolean? = null,
+    val confirm: Boolean? = null,
+)
 
 /**
  * A call: whose it is and of which module, device id → its capability, when it stops ringing, its state and the device

@@ -26,4 +26,6 @@
     <string name="android_hub_remove_this">Rimuovi questo hub</string>
     <string name="android_hub_remove_failed_title">Disconnessione dall’hub non confermata</string>
     <string name="android_hub_remove_failed_text">L’hub non ha confermato la disconnessione, quindi la sessione di questo dispositivo potrebbe restare aperta lì fino alla scadenza. L’hub è stato comunque rimosso da questo dispositivo. Per chiudere subito la sessione, apri “Dove hai effettuato l’accesso” su un altro dispositivo.</string>
+    <string name="android_notify_later">Le notifiche e le chiamate su Android arriveranno più avanti. Per ora apri l’app per vedere le conferme.</string>
+    <string name="android_notify_switch_description">%1$s: %2$s</string>
 </resources>

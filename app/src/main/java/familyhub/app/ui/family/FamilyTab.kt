@@ -65,9 +65,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The pages the Family tab opens (`FamilyRoute` of `FamilyTab.swift`) that this build has not made yet. */
+/** The pages the Family tab opens (`FamilyRoute` of `FamilyTab.swift`), the shell's own screens for them where made. */
 enum class FamilyPage {
-    /** «Notifications and calls»: for a hub with pushes, the page that explains them while there are none (T5.3). */
+    /** «Notifications and calls»: for a hub with pushes, the switches and a note that the phone gets none yet (T5.3). */
     Notify,
 
     /** F5 «Passkeys». */

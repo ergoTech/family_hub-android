@@ -31,4 +31,10 @@
     <!-- Alert text under android_hub_remove_failed_title. “Where you're signed in” is the sessions screen's title
          (sessions_list_title). -->
     <string name="android_hub_remove_failed_text">The hub didn\'t confirm the sign-out, so this device\'s session may stay open there until it expires. The hub is removed from this device all the same. To end the session now, open “Where you\'re signed in” on another device.</string>
+    <!-- F1 «Notifications and calls», above the switches: this phone gets no notifications or calls yet (the hub takes
+         pushes only from an iPhone), so confirmations are seen by opening the app. Plain statement, no apology. -->
+    <string name="android_notify_later">Notifications and calls on Android will come later. For now, open the app to see confirmations.</string>
+    <!-- The words a screen reader says for a service's switch on «Notifications and calls»: %1$s is the service's name,
+         %2$s the kind («Notifications», «Calls», «Confirmation Requests»). Not shown on screen. -->
+    <string name="android_notify_switch_description">%1$s: %2$s</string>
 </resources>

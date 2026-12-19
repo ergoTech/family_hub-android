@@ -26,4 +26,6 @@
     <string name="android_hub_remove_this">Quitar este hub</string>
     <string name="android_hub_remove_failed_title">No se confirmó el cierre de sesión en el hub</string>
     <string name="android_hub_remove_failed_text">El hub no confirmó el cierre de sesión, así que la sesión de este dispositivo puede seguir abierta allí hasta que caduque. El hub se ha quitado de este dispositivo de todos modos. Para cerrar la sesión ahora, abre «Dónde has iniciado sesión» en otro dispositivo.</string>
+    <string name="android_notify_later">Las notificaciones y las llamadas en Android llegarán más adelante. Mientras tanto, abre la app para ver las confirmaciones.</string>
+    <string name="android_notify_switch_description">%1$s: %2$s</string>
 </resources>

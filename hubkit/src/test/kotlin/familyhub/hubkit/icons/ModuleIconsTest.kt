@@ -24,6 +24,7 @@ import familyhub.hubkit.models.ModuleAlert
 import familyhub.hubkit.models.ModuleDataChoice
 import familyhub.hubkit.models.ModuleRelease
 import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.NotifySettings
 import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.PlanRequest
@@ -36,6 +37,7 @@ import familyhub.hubkit.models.TelegramSettings
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.push.NotifyKind
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -74,6 +76,8 @@ class ModuleIconsTest {
         override suspend fun logout() = error("not used")
         override suspend fun me(): Me = error("not used")
         override suspend fun account(): Account = error("not used")
+        override suspend fun notifySettings(): NotifySettings = error("not used")
+        override suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean) = error("not used")
         override suspend fun deleteInvite(id: String) = error("not used")
         override suspend fun acknowledgeRecoveryNotice() = error("not used")
         override suspend fun createInvite(name: String): CreatedLink = error("not used")

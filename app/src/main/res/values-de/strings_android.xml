@@ -26,4 +26,6 @@
     <string name="android_hub_remove_this">Diesen Hub entfernen</string>
     <string name="android_hub_remove_failed_title">Abmeldung am Hub nicht bestätigt</string>
     <string name="android_hub_remove_failed_text">Der Hub hat die Abmeldung nicht bestätigt, daher kann die Sitzung dieses Geräts dort offen bleiben, bis sie abläuft. Der Hub wurde trotzdem von diesem Gerät entfernt. Um die Sitzung jetzt zu beenden, öffne „Wo du angemeldet bist“ auf einem anderen Gerät.</string>
+    <string name="android_notify_later">Mitteilungen und Anrufe auf Android kommen später. Öffne bis dahin die App, um Bestätigungen zu sehen.</string>
+    <string name="android_notify_switch_description">%1$s: %2$s</string>
 </resources>
