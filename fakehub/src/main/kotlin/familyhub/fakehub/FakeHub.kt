@@ -13,21 +13,40 @@ import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
 import familyhub.hubkit.models.AccountRef
+import familyhub.hubkit.models.AdminAccount
+import familyhub.hubkit.models.AdminAccountCreated
+import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.AdminOwner
+import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeployRequest
+import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.InviteRow
+import familyhub.hubkit.models.KeptModule
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.MePerson
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.ModuleAlert
+import familyhub.hubkit.models.ModuleDataChoice
+import familyhub.hubkit.models.ModuleManifest
+import familyhub.hubkit.models.ModuleRelease
+import familyhub.hubkit.models.ModuleState
 import familyhub.hubkit.models.ModuleStatus
+import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.PendingRecovery
 import familyhub.hubkit.models.PersonRef
+import familyhub.hubkit.models.PlanProblem
+import familyhub.hubkit.models.PlanRequest
+import familyhub.hubkit.models.PlanResponse
 import familyhub.hubkit.models.RecoveryLinkInfo
 import familyhub.hubkit.models.RecoveryNotice
 import familyhub.hubkit.models.RecoveryState
+import familyhub.hubkit.models.ReleaseRef
+import familyhub.hubkit.models.ReleaseState
 import familyhub.hubkit.models.ResourceRef
 import familyhub.hubkit.models.Role
 import familyhub.hubkit.models.SessionInfo
@@ -37,6 +56,8 @@ import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
+import familyhub.hubkit.models.TelegramSettings
+import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.push.CallPhase
@@ -124,6 +145,8 @@ class FakeHub(
         val recoveryOff: Boolean = false,
         /** Ending a connection needs a fresh step-up, so `revokeConnection` can answer `step_up_required`. */
         val revokeNeedsStepUp: Boolean = false,
+        /** Every owner or superadmin route answers `403 forbidden` (a role lost meanwhile). */
+        val noAccess: Boolean = false,
     )
 
     /** What `discovery()` answers (`FakeHub.DiscoveryMode` on iOS). */
@@ -216,13 +239,14 @@ class FakeHub(
     private fun fail(status: Int, code: String, message: String) = HubError(HubErrorCode.fromWire(code), status, message)
 
     /**
-     * The rules of a route: a session, and with [owner] an owner of the account, and with [stepUp] a fresh step-up.
-     * Moves the session's last-seen mark.
+     * The rules of a route: a session, with [owner] an owner of the account, with [superadmin] the hub's administrator,
+     * and with [stepUp] a fresh step-up. Moves the session's last-seen mark.
      */
-    private fun viewer(owner: Boolean = false, stepUp: Boolean = false): MPerson {
+    private fun viewer(owner: Boolean = false, stepUp: Boolean = false, superadmin: Boolean = false): MPerson {
         val id = db.viewer
         val person = id?.let { v -> db.people.firstOrNull { it.id == v } } ?: throw fail(401, "no_session", "no session")
-        if (owner && person.role != Role.Owner) throw fail(403, "forbidden", "owner only")
+        if (superadmin && (!person.superadmin || conditions.noAccess)) throw fail(403, "forbidden", "superadmin only")
+        if (owner && (person.role != Role.Owner || conditions.noAccess)) throw fail(403, "forbidden", "owner only")
         if (stepUp && db.stepUpUntil < now()) throw fail(403, "step_up_required", "this needs a fresh passkey")
         val session = db.sessionId
         db = db.copy(sessions = db.sessions.map { if (it.id == session) it.copy(lastSeenAt = now()) else it })
@@ -1225,6 +1249,412 @@ class FakeHub(
         }
     }
 
+    // Superadmin: families
+
+    override suspend fun adminAccounts(): List<AdminAccount> {
+        gate()
+        return synchronized(lock) {
+            val viewer = viewer(superadmin = true)
+            db.accounts.map { a ->
+                val owners = db.people.filter { it.account == a.id && it.role == Role.Owner && !it.superadmin }
+                    .sortedBy { it.joinedAt }
+                    .map { AdminOwner(it.id, it.name, recoveryState(it, viewer)) }
+                AdminAccount(
+                    id = a.id, name = a.name, members = db.people.count { it.account == a.id },
+                    modules = db.switches.count { s -> s.account == a.id && s.enabled && db.modules.any { it.id == s.module } },
+                    createdAt = a.createdAt, owners = owners,
+                )
+            }
+        }
+    }
+
+    override suspend fun createAdminAccount(name: String, ownerName: String): AdminAccountCreated {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(superadmin = true, stepUp = true)
+            val n = name.trim()
+            val o = ownerName.trim()
+            if (n.isEmpty() || o.isEmpty()) throw fail(400, "invalid", "name and owner_name are required")
+            val t = now()
+            val account = MAccount(newId("acc"), n, t)
+            val invite = MInvite(
+                id = newId("inv"), token = newToken(), kind = InviteKind.Owner, account = account.id, name = o,
+                createdAt = t, expiresAt = t.plus(LINK_LIFETIME), createdBy = v.id,
+            )
+            db = db.copy(accounts = db.accounts + account, invites = db.invites + invite)
+            AdminAccountCreated(
+                AccountRef(account.id, account.name),
+                AdminAccountCreated.Invite(joinUrl(invite.token), invite.expiresAt),
+            )
+        }
+    }
+
+    override suspend fun deleteAdminAccount(id: String, confirm: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer(superadmin = true, stepUp = true)
+            if (id == v.account) throw fail(409, "conflict", "delete your own account from the account page")
+            val account = db.accounts.firstOrNull { it.id == id } ?: throw fail(404, "not_found", "no such account")
+            if (confirm != account.name) throw fail(400, "invalid", "confirm must equal the account name")
+            val people = db.people.filter { it.account == account.id }.map { it.id }.toSet()
+            db = db.copy(
+                accounts = db.accounts.filter { it.id != account.id },
+                people = db.people.filter { it.account != account.id },
+                passkeys = db.passkeys.filter { it.person !in people },
+                sessions = db.sessions.filter { it.person !in people },
+                switches = db.switches.filter { it.account != account.id },
+                grants = db.grants.filter { it.account != account.id },
+                invites = db.invites.filter { it.account != account.id },
+            )
+        }
+    }
+
+    // Superadmin: modules
+
+    private fun adminModule(m: MModule): AdminModule = AdminModule(
+        id = m.id, name = m.manifest.name, version = m.manifest.version, repo = m.repo, path = m.path, commit = m.commit,
+        tag = m.tag, state = m.state, deployedAt = m.deployedAt,
+        visibility = ModuleVisibility(m.visibleToAll, if (m.visibleToAll) emptyList() else m.visibleTo),
+        enabledIn = db.switches.count { it.module == m.id && it.enabled }, secrets = m.manifest.secrets,
+    )
+
+    override suspend fun adminModules(): List<AdminModule> {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            applyFinishedJobs()
+            db.modules.map(::adminModule)
+        }
+    }
+
+    override suspend fun keptModules(): List<KeptModule> {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            applyFinishedJobs()
+            db.switches.map { it.module }.filter { id -> db.modules.none { it.id == id } }.toSortedSet().map { id ->
+                KeptModule(id, db.switches.filter { it.module == id }.map { it.account }.toSet().size)
+            }
+        }
+    }
+
+    override suspend fun release(moduleId: String, refresh: Boolean): ModuleRelease {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            applyFinishedJobs()
+            val m = db.modules.firstOrNull { it.id == moduleId } ?: throw fail(404, "not_found", "no such module")
+            val tags = FakeData.releases[m.repo].orEmpty()
+            val installed = ReleaseRef(m.commit, tag = m.tag ?: tags.firstOrNull { it.second == m.commit }?.first, version = m.manifest.version)
+            if (db.scenario == Scenario.Trouble) {
+                return@synchronized ModuleRelease(
+                    m.id, ReleaseState.Unknown, update = false, installed = installed,
+                    message = "git clone: unable to access https://github.com/", checkedAt = now(),
+                )
+            }
+            val latest = tags.firstOrNull()
+            if (latest == null) {
+                val head = FakeData.commitOf("${m.repo}@main")
+                return@synchronized ModuleRelease(
+                    m.id, ReleaseState.NoReleases, update = head != m.commit, installed = installed,
+                    latest = ReleaseRef(head, branch = "main"), checkedAt = now(),
+                )
+            }
+            val version = latest.first.drop(1)
+            val update = latest.second != m.commit &&
+                (!FakeAdminRules.isVersion(m.manifest.version) || FakeAdminRules.above(version, m.manifest.version))
+            ModuleRelease(
+                m.id, if (update) ReleaseState.Update else ReleaseState.Latest, update = update, installed = installed,
+                latest = ReleaseRef(latest.second, tag = latest.first, version = version, url = "https://${m.repo}/releases/tag/${latest.first}"),
+                checkedAt = now(),
+            )
+        }
+    }
+
+    override suspend fun plan(request: PlanRequest): PlanResponse {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            if (request.repo.isEmpty()) throw fail(400, "invalid", "repo is required")
+            if (request.path.isNotEmpty()) throw fail(400, "invalid", PATH_MUST_BE_EMPTY)
+            val repo = request.repo
+            val ref = request.ref.ifEmpty { "main" }
+            // A repo the deployer cannot plan: it fails the way the hub reports it (502 upstream), not as a finding.
+            if ("unplannable" in repo) throw fail(502, "upstream", "the deployer did not answer")
+            if (db.allowlist.none { FakeAdminRules.matchAllow(it, repo, ref) }) {
+                return@synchronized PlanResponse(
+                    allowed = false, commit = "",
+                    manifest = ModuleManifest(
+                        contract = 0, id = "", name = "", description = "", version = "",
+                        http = ModuleManifest.Http(port = 0, health = "", mcp = ""),
+                    ),
+                    problems = listOf(PlanProblem("allowlist", "$repo is not in the allowlist", fatal = true)),
+                )
+            }
+            val known = FakeData.known[repo]
+            val manifest = known ?: FakeData.genericManifest(repo)
+            val problems = mutableListOf<PlanProblem>()
+            if (known == null) {
+                problems += PlanProblem("egress.host", "egress api.example.com: the module reaches the internet", fatal = false)
+            }
+            if ("fatal" in repo) {
+                problems += PlanProblem("manifest.tools", "tools: at least one tool is required", fatal = true)
+                problems += PlanProblem("manifest.http.health", "http.health: must start with /", fatal = true)
+            }
+            if (ref == "broken") problems += PlanProblem("manifest.tools", "tools: at least one tool is required", fatal = true)
+            if (FakeAdminRules.isReleaseTag(ref)) {
+                val release = FakeData.releases[repo].orEmpty().firstOrNull { it.first == ref }
+                    ?: return@synchronized PlanResponse(
+                        allowed = true, commit = "", manifest = manifest.wire(),
+                        problems = listOf(PlanProblem("source.ref", "ref not found: $repo has no tag $ref", fatal = true)),
+                    )
+                return@synchronized PlanResponse(
+                    allowed = true, commit = release.second, tag = ref,
+                    manifest = manifest.copy(version = ref.drop(1)).wire(), problems = problems,
+                )
+            }
+            PlanResponse(allowed = true, commit = FakeData.commitOf("$repo@$ref"), manifest = manifest.wire(), problems = problems)
+        }
+    }
+
+    /** A manifest as the deployer's plan shows it. */
+    private fun Manifest.wire(): ModuleManifest = ModuleManifest(
+        id = id, name = name, description = description, version = version, tools = tools, processes = processes,
+        storage = storage, egress = egress,
+        setup = setup.map { familyhub.hubkit.models.ManifestSetupField(it.key, it.label, it.type, it.required, it.step) },
+        setupScope = setupScope, setupSteps = setupSteps, setupErrors = setupErrors, secrets = secrets,
+    )
+
+    private fun startJob(module: String, kind: String, effect: MEffect, failAt: String? = null): DeployerJob {
+        val job = MJob(
+            id = "job_${newId("").drop(1).take(JOB_ID_LENGTH)}", module = module, kind = kind,
+            steps = FakeAdminRules.jobSteps[kind] ?: listOf(kind), started = now(), fail = failAt, effect = effect,
+        )
+        db = db.copy(jobs = db.jobs + job)
+        return jobOut(db.jobs.size - 1)
+    }
+
+    /** A job as the deployer shows it at `now`; a job that just succeeded takes effect. */
+    private fun jobOut(index: Int): DeployerJob {
+        val j = db.jobs[index]
+        val view = FakeAdminRules.view(j, now())
+        if (view.succeeded && !j.applied) applyJob(index)
+        return view.job
+    }
+
+    /** Lets every job that has finished by now take effect. */
+    private fun applyFinishedJobs() {
+        for (i in db.jobs.indices) if (!db.jobs[i].applied) jobOut(i)
+    }
+
+    private fun applyJob(index: Int) {
+        val j = db.jobs[index]
+        db = db.copy(jobs = db.jobs.mapIndexed { i, job -> if (i == index) job.copy(applied = true) else job })
+        val mi = db.modules.indexOfFirst { it.id == j.module }
+        fun change(change: (MModule) -> MModule) {
+            if (mi >= 0) db = db.copy(modules = db.modules.mapIndexed { i, m -> if (i == mi) change(m) else m })
+        }
+        when (val effect = j.effect) {
+            is MEffect.Deploy -> {
+                if (mi >= 0) {
+                    change {
+                        it.copy(
+                            prevCommit = it.commit, prevTag = it.tag, commit = effect.commit, tag = effect.tag,
+                            repo = effect.repo, path = effect.path, manifest = effect.manifest, state = ModuleState.Running,
+                            deployedAt = now(),
+                        )
+                    }
+                } else {
+                    db = db.copy(
+                        modules = db.modules + MModule(
+                            id = j.module, state = ModuleState.Running, visibleToAll = false, manifest = effect.manifest,
+                            repo = effect.repo, path = effect.path, commit = effect.commit, tag = effect.tag, deployedAt = now(),
+                        ),
+                    )
+                }
+            }
+            is MEffect.SetState -> change { it.copy(state = effect.to) }
+            MEffect.Rollback -> change {
+                it.copy(
+                    commit = it.prevCommit ?: it.commit, tag = if (it.prevCommit != null) it.prevTag else it.tag,
+                    prevCommit = if (it.prevCommit != null) it.commit else null,
+                    prevTag = if (it.prevCommit != null) it.tag else it.prevTag,
+                    state = ModuleState.Running, deployedAt = now(),
+                )
+            }
+            is MEffect.Remove -> db = db.copy(
+                modules = db.modules.filter { it.id != j.module },
+                grants = db.grants.filter { it.module != j.module },
+                switches = if (effect.wipe) db.switches.filter { it.module != j.module } else db.switches,
+            )
+            MEffect.Wipe -> db = db.copy(switches = db.switches.filter { it.module != j.module })
+        }
+    }
+
+    private fun jobRunning(module: String): Boolean =
+        db.jobs.indices.any { db.jobs[it].module == module && jobOut(it).finishedAt == null }
+
+    override suspend fun deploy(moduleId: String, request: DeployRequest): DeployerJob {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true, stepUp = true)
+            if (request.repo.isEmpty() || request.commit.length != COMMIT_LENGTH || !request.commit.all { it in '0'..'9' || it in 'a'..'f' }) {
+                throw fail(400, "invalid", "repo and a 40-character commit are required")
+            }
+            if (request.path.isNotEmpty()) throw fail(400, "invalid", PATH_MUST_BE_EMPTY)
+            request.tag?.let {
+                if (!FakeAdminRules.isReleaseTag(it)) throw fail(400, "invalid", "tag $it is not a release tag vMAJOR.MINOR.PATCH")
+            }
+            if (jobRunning(moduleId)) throw fail(409, "conflict", "a job is running for this module")
+            db.modules.firstOrNull { it.id == moduleId }?.let { current ->
+                if (current.commit == request.commit && current.path.isEmpty()) {
+                    throw fail(409, "conflict", "conflict: already installed: ${current.id} runs commit ${request.commit.take(SHORT_COMMIT)}")
+                }
+            }
+            var manifest = FakeData.known[request.repo] ?: FakeData.genericManifest(request.repo)
+            request.tag?.let { manifest = manifest.copy(version = it.drop(1)) }
+            startJob(
+                moduleId, "deploy", MEffect.Deploy(request.repo, "", request.commit, request.tag, manifest),
+                failAt = if ("broken" in request.repo) "sandbox" else null,
+            )
+        }
+    }
+
+    private fun simpleJob(moduleId: String, action: String): DeployerJob {
+        val m = db.modules.firstOrNull { it.id == moduleId } ?: throw fail(404, "not_found", "no such module")
+        return when (action) {
+            "start" -> startJob(m.id, "start", MEffect.SetState(ModuleState.Running))
+            "stop" -> startJob(m.id, "stop", MEffect.SetState(ModuleState.Stopped))
+            else -> {
+                if (m.prevCommit == null) throw fail(409, "conflict", "there is no previous version")
+                startJob(m.id, "rollback", MEffect.Rollback)
+            }
+        }
+    }
+
+    override suspend fun rollback(moduleId: String): DeployerJob = adminJob(moduleId, "rollback")
+
+    override suspend fun start(moduleId: String): DeployerJob = adminJob(moduleId, "start")
+
+    override suspend fun stop(moduleId: String): DeployerJob = adminJob(moduleId, "stop")
+
+    private suspend fun adminJob(moduleId: String, action: String): DeployerJob {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true, stepUp = true)
+            applyFinishedJobs()
+            simpleJob(moduleId, action)
+        }
+    }
+
+    override suspend fun removeModule(id: String, data: ModuleDataChoice, confirm: String?): DeployerJob? {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true, stepUp = true)
+            applyFinishedJobs()
+            if (db.modules.none { it.id == id }) {
+                // A module the registry lacks: only its kept data can be wiped, with the id typed.
+                if (data != ModuleDataChoice.Wipe) throw fail(404, "not_found", "no such module")
+                if (confirm != id) throw fail(400, "invalid", "confirm must equal the module id")
+                if (db.switches.none { it.module == id }) return@synchronized null
+                return@synchronized startJob(id, "wipe", MEffect.Wipe)
+            }
+            startJob(id, "remove", MEffect.Remove(wipe = data == ModuleDataChoice.Wipe))
+        }
+    }
+
+    override suspend fun setSecrets(moduleId: String, values: Map<String, String>) {
+        gate()
+        synchronized(lock) {
+            viewer(superadmin = true, stepUp = true)
+            if (db.modules.none { it.id == moduleId }) throw fail(404, "not_found", "no such module")
+            if (values.isEmpty() || !values.keys.all(FakeAdminRules::isSecretName)) throw fail(400, "invalid", "bad secret name")
+        }
+    }
+
+    override suspend fun setVisibility(moduleId: String, visibility: ModuleVisibility): AdminModule {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true, stepUp = true)
+            val i = db.modules.indexOfFirst { it.id == moduleId }
+            if (i < 0) throw fail(404, "not_found", "no such module")
+            db = db.copy(
+                modules = db.modules.mapIndexed { j, m ->
+                    if (j == i) m.copy(visibleToAll = visibility.all, visibleTo = if (visibility.all) emptyList() else visibility.accounts) else m
+                },
+            )
+            adminModule(db.modules[i])
+        }
+    }
+
+    override suspend fun job(id: String): DeployerJob {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            val i = db.jobs.indexOfFirst { it.id == id }
+            if (i < 0) throw fail(404, "not_found", "no such job")
+            jobOut(i)
+        }
+    }
+
+    override suspend fun allowlist(): Allowlist {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            Allowlist(db.allowlist)
+        }
+    }
+
+    override suspend fun alerts(): List<ModuleAlert> {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            db.alerts
+        }
+    }
+
+    private fun telegramOut() = TelegramSettings(db.telegramChatId, db.telegramToken.isNotEmpty(), db.watched)
+
+    override suspend fun telegramSettings(): TelegramSettings {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            telegramOut()
+        }
+    }
+
+    override suspend fun updateTelegramSettings(update: TelegramUpdate): TelegramSettings {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true, stepUp = true)
+            update.watched?.let { if (!it.all(FakeAdminRules::isModuleId)) throw fail(400, "invalid", "watched must hold module ids") }
+            update.chatId?.let {
+                if (it.isNotEmpty() && !FakeAdminRules.isChatId(it)) {
+                    throw fail(400, "invalid", "chat_id must be a numeric chat id or an @channel")
+                }
+            }
+            update.token?.let {
+                if (it.isNotEmpty() && !FakeAdminRules.isBotToken(it)) throw fail(400, "invalid", "token must be a Telegram bot token")
+            }
+            db = db.copy(
+                telegramChatId = update.chatId ?: db.telegramChatId,
+                telegramToken = update.token ?: db.telegramToken,
+                watched = update.watched?.toSortedSet()?.toList() ?: db.watched,
+            )
+            telegramOut()
+        }
+    }
+
+    override suspend fun testTelegram() {
+        gate()
+        synchronized(lock) {
+            viewer(superadmin = true)
+            if (db.telegramToken.isEmpty() || db.telegramChatId.isEmpty()) {
+                throw fail(400, "invalid", "set the bot token and the chat id first")
+            }
+        }
+    }
+
     // Recovery
 
     /** `core.MayRecover`: an owner recovers a member or a co-owner of their account; the superadmin recovers owners. */
@@ -1611,6 +2041,12 @@ class FakeHub(
 
     companion object {
         const val DEFAULT_ORIGIN = "https://hub.example.org"
+
+        private const val PATH_MUST_BE_EMPTY =
+            "invalid: path must be empty: a module's hub-module.yaml and Dockerfile are at its repo's root"
+        private const val COMMIT_LENGTH = 40
+        private const val SHORT_COMMIT = 12
+        private const val JOB_ID_LENGTH = 8
 
         /** The step-up window. */
         val STEP_UP_WINDOW: Duration = Duration.ofMinutes(5)

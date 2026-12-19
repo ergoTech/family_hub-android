@@ -8,7 +8,10 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AdminModule
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.ModuleAlert
+import familyhub.hubkit.models.ModuleState
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.Dispatchers
@@ -147,7 +150,7 @@ interface HubSession {
 
     /**
      * The person, the module tabs and the badges (`GET /api/me`, `GET /api/account`, and for the superadmin
-     * `GET /api/admin/modules` and `GET /api/admin/alerts`).
+     * `GET /api/admin/modules` and `GET /api/admin/alerts`; a failed read of those two leaves the Admin badge as it was).
      *
      * @param me the person when they have just been read ([Connection.SignedIn.me]): not asked for again.
      * @throws HubCallException when the hub did not answer or refused.
@@ -203,7 +206,16 @@ data class Badges(
     val services: Int = 0,
     /** Failed modules plus active alerts (the superadmin only). */
     val admin: Int = 0,
-)
+) {
+    companion object {
+        /** The Admin badge (`ActiveHub.Badges.admin`): the failed modules and the active alerts. */
+        fun admin(modules: List<AdminModule>, alerts: List<ModuleAlert>): Int =
+            modules.count { it.state == ModuleState.Failed } + alerts.size
+    }
+}
+
+/** The superadmin's modules and alerts, as the Admin badge and the Admin tab's snapshot take them. */
+data class AdminLists(val modules: List<AdminModule>, val alerts: List<ModuleAlert>)
 
 /** What the shell reads from a hub once signed in. */
 data class ShellInfo(
@@ -214,4 +226,11 @@ data class ShellInfo(
     /** The answers they come from, which the snapshot keeps; null for a session that has none (scripted tests). */
     val me: Me? = null,
     val account: Account? = null,
+    /**
+     * The superadmin's modules and alerts, when they were read (or the snapshot has them): the Admin badge counts them.
+     * Null: not read, and the badge stays as it was.
+     */
+    val admin: AdminLists? = null,
+    /** The superadmin's lists were not read (a read failed): the Admin badge stays as it was, [Badges.admin] is not it. */
+    val keepsAdminBadge: Boolean = false,
 )

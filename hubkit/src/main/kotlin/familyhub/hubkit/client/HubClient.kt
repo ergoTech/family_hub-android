@@ -9,19 +9,43 @@ import familyhub.hubkit.icons.PngCheck
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountJson
+import familyhub.hubkit.models.AdminAccount
+import familyhub.hubkit.models.AdminAccountCreated
+import familyhub.hubkit.models.AdminAccountCreatedJson
+import familyhub.hubkit.models.AdminAccountsJson
+import familyhub.hubkit.models.AdminJson
+import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.AdminModuleJson
+import familyhub.hubkit.models.AdminModulesJson
+import familyhub.hubkit.models.Allowlist
+import familyhub.hubkit.models.AllowlistJson
 import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.AuditJson
 import familyhub.hubkit.models.ConnectionsJson
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeployRequest
+import familyhub.hubkit.models.DeployerJob
+import familyhub.hubkit.models.DeployerJobJson
 import familyhub.hubkit.models.IconHashesJson
+import familyhub.hubkit.models.KeptModule
+import familyhub.hubkit.models.KeptModulesJson
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.ModuleAccessJson
+import familyhub.hubkit.models.ModuleAlert
+import familyhub.hubkit.models.ModuleAlertsJson
+import familyhub.hubkit.models.ModuleDataChoice
 import familyhub.hubkit.models.ModuleJson
+import familyhub.hubkit.models.ModuleRelease
+import familyhub.hubkit.models.ModuleReleaseJson
 import familyhub.hubkit.models.ModuleStatus
 import familyhub.hubkit.models.ModuleStatusJson
+import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
+import familyhub.hubkit.models.PlanRequest
+import familyhub.hubkit.models.PlanResponse
+import familyhub.hubkit.models.PlanResponseJson
 import familyhub.hubkit.models.RotatedSession
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SessionKind
@@ -30,6 +54,9 @@ import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.models.SetupStateJson
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.StepUp
+import familyhub.hubkit.models.TelegramSettings
+import familyhub.hubkit.models.TelegramSettingsJson
+import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 import kotlinx.serialization.DeserializationStrategy
@@ -437,6 +464,76 @@ class HubClient(
         if (!type.startsWith("image/png")) throw HubError.badAnswer(answer.status, "an icon that is not image/png")
         return answer.body
     }
+
+    // Superadmin: families
+
+    override suspend fun adminAccounts(): List<AdminAccount> = call(AdminAccountsJson, "GET", "/api/admin/accounts")
+
+    override suspend fun createAdminAccount(name: String, ownerName: String): AdminAccountCreated =
+        call(AdminAccountCreatedJson, "POST", "/api/admin/accounts", body = obj("name" to name, "owner_name" to ownerName))
+
+    override suspend fun deleteAdminAccount(id: String, confirm: String) =
+        perform("DELETE", "/api/admin/accounts/${seg(id)}", body = obj("confirm" to confirm))
+
+    // Superadmin: modules
+
+    override suspend fun adminModules(): List<AdminModule> = call(AdminModulesJson, "GET", "/api/admin/modules")
+
+    override suspend fun keptModules(): List<KeptModule> = call(KeptModulesJson, "GET", "/api/admin/modules/kept")
+
+    override suspend fun release(moduleId: String, refresh: Boolean): ModuleRelease = decode(
+        ModuleReleaseJson,
+        send(
+            "GET", "/api/admin/modules/${seg(moduleId)}/release",
+            query = if (refresh) listOf("refresh" to "1") else emptyList(),
+        ),
+    )
+
+    override suspend fun plan(request: PlanRequest): PlanResponse =
+        call(PlanResponseJson, "POST", "/api/admin/modules/plan", body = AdminJson.planBody(request))
+
+    override suspend fun deploy(moduleId: String, request: DeployRequest): DeployerJob =
+        call(DeployerJobJson, "POST", "/api/admin/modules/${seg(moduleId)}/deploy", body = AdminJson.deployBody(request))
+
+    override suspend fun rollback(moduleId: String): DeployerJob =
+        call(DeployerJobJson, "POST", "/api/admin/modules/${seg(moduleId)}/rollback")
+
+    override suspend fun start(moduleId: String): DeployerJob =
+        call(DeployerJobJson, "POST", "/api/admin/modules/${seg(moduleId)}/start")
+
+    override suspend fun stop(moduleId: String): DeployerJob =
+        call(DeployerJobJson, "POST", "/api/admin/modules/${seg(moduleId)}/stop")
+
+    override suspend fun removeModule(id: String, data: ModuleDataChoice, confirm: String?): DeployerJob? {
+        val answer = send(
+            "DELETE", "/api/admin/modules/${seg(id)}",
+            body = confirm?.let { obj("confirm" to it) },
+            query = listOf("data" to data.wire),
+        )
+        return if (answer.status == 204) null else decode(DeployerJobJson, answer)
+    }
+
+    override suspend fun setSecrets(moduleId: String, values: Map<String, String>) = perform(
+        "PUT", "/api/admin/modules/${seg(moduleId)}/secrets",
+        body = JsonObject(mapOf("values" to JsonObject(values.mapValues { JsonPrimitive(it.value) }))),
+    )
+
+    override suspend fun setVisibility(moduleId: String, visibility: ModuleVisibility): AdminModule = call(
+        AdminModuleJson, "PUT", "/api/admin/modules/${seg(moduleId)}/visibility", body = AdminJson.writeVisibility(visibility),
+    )
+
+    override suspend fun job(id: String): DeployerJob = call(DeployerJobJson, "GET", "/api/admin/jobs/${seg(id)}")
+
+    override suspend fun allowlist(): Allowlist = call(AllowlistJson, "GET", "/api/admin/allowlist")
+
+    override suspend fun alerts(): List<ModuleAlert> = call(ModuleAlertsJson, "GET", "/api/admin/alerts")
+
+    override suspend fun telegramSettings(): TelegramSettings = call(TelegramSettingsJson, "GET", "/api/admin/alerts/telegram")
+
+    override suspend fun updateTelegramSettings(update: TelegramUpdate): TelegramSettings =
+        call(TelegramSettingsJson, "PUT", "/api/admin/alerts/telegram", body = AdminJson.telegramBody(update))
+
+    override suspend fun testTelegram() = perform("POST", "/api/admin/alerts/telegram/test")
 
     companion object {
         private const val HTTPS_PORT = 443
