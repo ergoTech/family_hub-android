@@ -28,6 +28,7 @@ import familyhub.hubkit.models.InviteRow
 import familyhub.hubkit.models.KeptModule
 import familyhub.hubkit.models.LeavingModule
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.MePerson
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.ModuleAccess
@@ -243,6 +244,23 @@ class FakeHub(
         val person = db.people.firstOrNull { it.id == db.viewer } ?: return null
         db.accounts.firstOrNull { it.id == person.account }?.name
     }
+
+    /**
+     * One more field on a module's setup form (`addSetupField` of the iOS FakeHub), for the debug launch's `fakeLongForms`:
+     * a form taller than the screen with the keyboard up. Nothing happens for a module the hub does not hold.
+     */
+    fun addSetupField(module: String, key: String, label: Map<String, String>, type: SetupFieldType = SetupFieldType.Text) =
+        synchronized(lock) {
+            db = db.copy(
+                modules = db.modules.map { m ->
+                    if (m.id != module) {
+                        m
+                    } else {
+                        m.copy(manifest = m.manifest.copy(setup = m.manifest.setup + ManifestSetupField(key, LocalizedText(label), type, required = false)))
+                    }
+                },
+            )
+        }
 
     /** The scenario the hub was seeded with. */
     val scenario: Scenario get() = synchronized(lock) { db.scenario }

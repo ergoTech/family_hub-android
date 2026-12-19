@@ -74,6 +74,8 @@ import familyhub.app.ui.family.SessionsScreen
 import familyhub.app.ui.family.recoveryPageKey
 import familyhub.app.ui.hubs.HubSettingsScreen
 import familyhub.app.ui.services.ServiceScreen
+import familyhub.app.ui.services.SetupScreen
+import familyhub.app.ui.services.setupPageKey
 import familyhub.app.ui.services.ServicesRoot
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.RecoveryLinkInfo
@@ -104,6 +106,9 @@ private sealed interface TabRoute {
 
     /** C2, a service's page, in the Services tab. */
     data class Service(val id: String) : TabRoute
+
+    /** C3 over C2: a service's setup page. */
+    data class ServiceSetup(val id: String) : TabRoute
 
     /** A module's own screen, opened from C2's «Open»: a placeholder until the module screens are built. */
     data class ModuleScreen(val id: String) : TabRoute
@@ -170,6 +175,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                             "service" -> if (parts.size >= 2) this[tab] += TabRoute.Service(parts.drop(1).joinToString("/"))
+                            "setup" -> if (parts.size >= 2) this[tab] += TabRoute.ServiceSetup(parts.drop(1).joinToString("/"))
                             "passkeys" -> this[tab] += TabRoute.Passkeys
                             "device-link" -> this[tab] += TabRoute.DeviceLink
                             "passkey" -> if (parts.size >= 2) this[tab] += TabRoute.Passkey(parts[1])
@@ -190,6 +196,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
+            is TabRoute.ServiceSetup -> "setup/$id"
             TabRoute.Passkeys -> "passkeys"
             is TabRoute.Passkey -> "passkey/$id"
             TabRoute.DeviceLink -> "device-link"
@@ -323,7 +330,9 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 openScreen = { push(stack, TabRoute.ModuleScreen(it)) },
                                 home = { stack.drop(hub, 1) },
                                 back = { pop(hub, stack) },
+                                openSetup = { push(stack, TabRoute.ServiceSetup(it)) },
                             )
+                            is TabRoute.ServiceSetup -> SetupScreen(hub, services, route.id, back = { popIfTop(hub, stack, route) })
                             is TabRoute.ModuleScreen -> ModuleScreenSoon(hub, route.id, back = { pop(hub, stack) })
                             TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(hub, stack) })
                             TabRoute.Appearance -> AppearanceScreen(back = { pop(hub, stack) })
@@ -392,6 +401,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
             TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
             TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
+            is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
             else -> Unit
         }
     }
