@@ -72,15 +72,6 @@ enum class FamilyPage {
 
     /** F5 «Passkeys». */
     Passkeys,
-
-    /** F8 «Where you're signed in». */
-    Sessions,
-
-    /** F11 «Family log» / «My activity». */
-    Audit,
-
-    /** F12 «Delete everything». */
-    Delete,
 }
 
 /** Where a tap on the Family tab's root goes. */
@@ -96,6 +87,15 @@ sealed interface FamilyDestination {
 
     /** F3, the page of the person [id]. */
     data class Person(val id: String, val name: String) : FamilyDestination
+
+    /** F8 «Where you're signed in». */
+    data object Sessions : FamilyDestination
+
+    /** F11 «Family log» / «My activity». */
+    data object Audit : FamilyDestination
+
+    /** F12 «Delete everything». */
+    data object Delete : FamilyDestination
 
     /** A page this build has not made yet. */
     data class Page(val page: FamilyPage) : FamilyDestination
@@ -246,7 +246,7 @@ private fun FamilyList(
             TileRow(
                 R.drawable.ic_phone, TileColor.Blue.color(), stringResource(R.string.sessions_list_title),
                 value = family.sessionCount?.toString(),
-            ) { open(FamilyDestination.Page(FamilyPage.Sessions)) }
+            ) { open(FamilyDestination.Sessions) }
         }
         Section(
             header = stringResource(R.string.account_appearance),
@@ -266,7 +266,7 @@ private fun FamilyList(
             TileRow(
                 R.drawable.ic_history, TileColor.Teal.color(),
                 stringResource(if (owner) R.string.audit_account_title else R.string.audit_mine_title),
-            ) { open(FamilyDestination.Page(FamilyPage.Audit)) }
+            ) { open(FamilyDestination.Audit) }
         }
         Section {
             SignOutRow(hub)
@@ -276,7 +276,7 @@ private fun FamilyList(
                 TileRow(
                     R.drawable.ic_delete, Color(0xFFFF3B30), stringResource(R.string.account_delete),
                     titleColor = FamilyHubTheme.colors.dangerText,
-                ) { open(FamilyDestination.Page(FamilyPage.Delete)) }
+                ) { open(FamilyDestination.Delete) }
             }
         }
     }
