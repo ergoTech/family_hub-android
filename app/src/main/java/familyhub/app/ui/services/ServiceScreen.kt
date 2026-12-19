@@ -74,10 +74,11 @@ import java.util.Locale
  * revoke buttons, the setup row, the owner's switch and «Who can use it» (a sheet), and the sign-out of a personal service
  * the person can only leave (`fh:ios/FamilyHub/UI/Services/ServiceView.swift`, family-hub v1.11.0).
  *
- * The ChatGPT and Claude buttons (C4, T3.7) and the setup page behind the Setup row (C3, T3.4) are not built yet: the
- * Setup row shows its state only.
+ * The ChatGPT and Claude buttons (C4, T3.7) are not built yet. The Setup row shows the setup's state and opens C3, the
+ * setup page ([SetupScreen]).
  *
  * @param openScreen opens the service's own screen (what its tab shows).
+ * @param openSetup opens the service's setup page.
  * @param home back to C1 (G8 «Go home»).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,6 +91,7 @@ fun ServiceScreen(
     home: () -> Unit,
     back: () -> Unit,
     modifier: Modifier = Modifier,
+    openSetup: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -129,7 +131,7 @@ fun ServiceScreen(
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             when {
-                card != null -> ServicePage(hub, model, card, openScreen, back, snackbar)
+                card != null -> ServicePage(hub, model, card, openScreen, openSetup, back, snackbar)
                 model.account != null -> NotFound(home)
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { PlaceholderRows() }
             }
@@ -162,6 +164,7 @@ private fun ServicePage(
     model: ServicesModel,
     card: ServiceCard,
     openScreen: (String) -> Unit,
+    openSetup: (String) -> Unit,
     back: () -> Unit,
     snackbar: SnackbarHostState,
 ) {
@@ -173,7 +176,7 @@ private fun ServicePage(
         if (card.enabled) {
             if (model.hasScreen(card)) ScreenSection(hub, model, card, openScreen)
             ConnectSection(hub, model, card, connectOpen, toggle = { connectOpen = !connectOpen }, snackbar)
-            if (card.isPersonal || hub.isOwner) SetupSection(model, card)
+            if (card.isPersonal || hub.isOwner) SetupSection(model, card, open = { openSetup(card.id) })
         }
         if (hub.isOwner && !card.isBare) {
             SwitchSection(model, card)
@@ -434,21 +437,25 @@ private fun ConnectionRow(hub: ActiveHub, model: ServicesModel, connection: Acco
 
 /** The Setup row: whether the person (or, for the family's service, the owner) has set the service up. */
 @Composable
-private fun SetupSection(model: ServicesModel, card: ServiceCard) {
+private fun SetupSection(model: ServicesModel, card: ServiceCard, open: () -> Unit) {
     val setup = model.setupState(card)
     Section {
         ListItem(
             headlineContent = {
                 Text(if (card.isPersonal) stringResource(R.string.connect_setup_mine, card.name) else stringResource(R.string.connect_setup))
             },
-            trailingContent = setup.configured?.let { configured ->
-                {
-                    Text(
-                        stringResource(if (configured) R.string.connect_setup_done else R.string.connect_setup_needed),
-                        color = if (setup.warns) FamilyHubTheme.colors.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    setup.configured?.let { configured ->
+                        Text(
+                            stringResource(if (configured) R.string.connect_setup_done else R.string.connect_setup_needed),
+                            color = if (setup.warns) FamilyHubTheme.colors.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Chevron()
                 }
             },
+            modifier = Modifier.clickable(role = Role.Button, onClick = open),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }

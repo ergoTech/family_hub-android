@@ -39,6 +39,20 @@ class DebugLaunchTest {
     }
 
     @Test
+    fun fakeLongFormsAddsSixFieldsToTheSchoolSetupOnly() {
+        fun fields(vararg extras: Pair<String, String>): List<String> {
+            val env = env(launch(DebugLaunch.EXTRA_HUB to "default", *extras))
+            return runBlocking { env.hubs.single().setup("school").fields.map { it.key } }
+        }
+        assertEquals(listOf("login", "password"), fields())
+        assertEquals(listOf("login", "password"), fields(DebugLaunch.EXTRA_LONG_FORMS to "NO"))
+        assertEquals(
+            listOf("login", "password") + (1..6).map { "extra$it" },
+            fields(DebugLaunch.EXTRA_LONG_FORMS to "YES"),
+        )
+    }
+
+    @Test
     fun signedOutLeavesTheAppWithNoHub() {
         assertTrue(env(launch(DebugLaunch.EXTRA_HUB to "signed-out")).savedHubs().isEmpty())
     }
