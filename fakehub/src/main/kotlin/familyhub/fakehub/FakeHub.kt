@@ -21,6 +21,7 @@ import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeviceLink
 import familyhub.hubkit.models.DeployRequest
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.InviteRow
@@ -423,7 +424,7 @@ class FakeHub(
                 InviteKind.Setup -> throw deadLink()
             }
             db = db.copy(pending = pending)
-            creationOptions(pending, excluded)
+            creationOptions(pending.userId, pending.name, excluded)
         }
     }
 
@@ -592,16 +593,16 @@ class FakeHub(
     }
 
     /** `PublicKeyCredentialCreationOptionsJSON` as the hub answers `register/begin` (NATIVE.md). */
-    private fun creationOptions(p: PendingRegistration, excluded: List<String>): WebAuthnOptions = options(
+    private fun creationOptions(userId: String, name: String, excluded: List<String>): WebAuthnOptions = options(
         buildJsonObject {
             putJsonObject("rp") {
                 put("name", "Family Hub")
                 put("id", rpId)
             }
             putJsonObject("user") {
-                put("id", WebAuthnWire.base64Url(p.userId.encodeToByteArray()))
-                put("name", p.name)
-                put("displayName", p.name)
+                put("id", WebAuthnWire.base64Url(userId.encodeToByteArray()))
+                put("name", name)
+                put("displayName", name)
             }
             put("challenge", challenge())
             putJsonArray("pubKeyCredParams") {
@@ -689,6 +690,116 @@ class FakeHub(
             val v = viewer()
             db.passkeys.filter { it.person == v.id }
                 .map { Passkey(it.id, it.name, it.createdAt, it.lastUsedAt, it.app) }
+        }
+    }
+
+    /**
+     * `POST /api/me/passkeys/begin` (step-up): creation options for the viewer, whose `excludeCredentials` list the
+     * passkeys they hold on this hub (an authenticator that holds one says so at once, as at a device link).
+     */
+    override suspend fun passkeyBegin(): WebAuthnOptions {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(stepUp = true)
+            creationOptions(v.id, v.name, db.passkeys.filter { it.person == v.id }.mapNotNull { it.credentialId })
+        }
+    }
+
+    /**
+     * `POST /api/me/passkeys/finish` (step-up, as the hub's route is): a new passkey of the viewer, named [name] or "Passkey N". The signature is not
+     * checked, as at the sign-in; a credential id the hub holds is `409 conflict`.
+     */
+    override suspend fun passkeyFinish(credential: ByteArray, name: String?): Passkey {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(stepUp = true)
+            val credentialId = credentialId(credential)
+            if (db.passkeys.any { it.credentialId == credentialId }) {
+                throw fail(409, "conflict", "this credential is already registered")
+            }
+            val t = now()
+            val count = db.passkeys.count { it.person == v.id } + 1
+            val passkey = MPasskey(
+                newId("pk"), v.id, name?.trim()?.takeIf { it.isNotEmpty() } ?: "Passkey $count", createdAt = t,
+                app = APP, credentialId = credentialId,
+            )
+            db = db.copy(passkeys = db.passkeys + passkey)
+            Passkey(passkey.id, passkey.name, passkey.createdAt, passkey.lastUsedAt, passkey.app)
+        }
+    }
+
+    override suspend fun renamePasskey(id: String, name: String): Passkey {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val passkey = db.passkeys.firstOrNull { it.id == id && it.person == v.id }
+                ?: throw fail(404, "not_found", "no such passkey")
+            val trimmed = name.trim()
+            if (trimmed.isEmpty()) throw fail(400, "invalid", "name is required")
+            val renamed = passkey.copy(name = trimmed)
+            db = db.copy(passkeys = db.passkeys.map { if (it.id == id) renamed else it })
+            Passkey(renamed.id, renamed.name, renamed.createdAt, renamed.lastUsedAt, renamed.app)
+        }
+    }
+
+    /**
+     * `DELETE /api/me/passkeys/{id}` (step-up): never the viewer's only one (`409 conflict`). A rotation
+     * (`gk:docs/NATIVE.md`, "Relation to «sign out on other devices» and to deleting a passkey"): every other session
+     * of the person ends and every live device link is withdrawn; this session goes on.
+     */
+    override suspend fun deletePasskey(id: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer(stepUp = true)
+            val mine = db.passkeys.filter { it.person == v.id }
+            if (mine.none { it.id == id }) throw fail(404, "not_found", "no such passkey")
+            if (mine.size <= 1) throw fail(409, "conflict", "the last passkey cannot be deleted")
+            db = db.copy(
+                passkeys = db.passkeys.filter { it.id != id },
+                sessions = db.sessions.filter { it.person != v.id || it.id == db.sessionId },
+                invites = db.invites.filterNot { it.isLiveDeviceLinkOf(v.id, now()) },
+            )
+        }
+    }
+
+    private fun MInvite.isLiveDeviceLinkOf(person: String, at: Instant): Boolean =
+        kind == InviteKind.Device && personId == person && !used && expiresAt > at
+
+    override suspend fun deviceLinks(): List<DeviceLink> {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val t = now()
+            db.invites.filter { it.isLiveDeviceLinkOf(v.id, t) }.map { DeviceLink(it.id, it.createdAt, it.expiresAt) }
+        }
+    }
+
+    /** `POST /api/me/device-links` (step-up): at most five wait at once, then `409 conflict`. */
+    override suspend fun createDeviceLink(): CreatedLink {
+        gate()
+        return synchronized(lock) {
+            val v = viewer(stepUp = true)
+            val t = now()
+            if (db.invites.count { it.isLiveDeviceLinkOf(v.id, t) } >= MAX_DEVICE_LINKS) {
+                throw fail(409, "conflict", "withdraw a pending device link first")
+            }
+            val invite = MInvite(
+                id = newId("inv"), token = newToken(), kind = InviteKind.Device, account = v.account, name = v.name,
+                createdAt = t, expiresAt = t.plus(LINK_LIFETIME), personId = v.id, createdBy = v.id,
+            )
+            db = db.copy(invites = db.invites + invite)
+            CreatedLink(invite.id, joinUrl(invite.token), invite.expiresAt)
+        }
+    }
+
+    /** `DELETE /api/me/device-links/{id}`: `404` for an unknown, used, expired or another person's link. */
+    override suspend fun deleteDeviceLink(id: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer()
+            val link = db.invites.firstOrNull { it.id == id && it.isLiveDeviceLinkOf(v.id, now()) }
+                ?: throw fail(404, "not_found", "no such link")
+            db = db.copy(invites = db.invites - link)
         }
     }
 
@@ -2062,6 +2173,9 @@ class FakeHub(
 
         /** A device or recovery link's lifetime. */
         private val LINK_LIFETIME: Duration = Duration.ofHours(24)
+
+        /** Device links that may wait at once (`gk:docs/NATIVE.md`, "Device links"). */
+        private const val MAX_DEVICE_LINKS = 5
 
         /** The address every entry the fake adds comes from. */
         private const val AUDIT_IP = "203.0.113.7"

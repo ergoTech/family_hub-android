@@ -9,6 +9,7 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.WebAuthnOptions
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -102,6 +103,36 @@ object SignInCoordinator {
         val options = api.stepUpBegin()
         val assertion = assert(authenticator, options, reason, keys, chooser)
         finish(authenticator, assertion.key, keys, refused = { false }) { api.stepUpFinish(assertion.credential) }
+    }
+
+    /** Whether a finish may have reached the hub, for [addKey]: set by the caller's `send` around its call. */
+    class FinishAttempt {
+        @Volatile
+        var mayHaveReachedHub = false
+    }
+
+    /**
+     * Adds a passkey to the signed-in person (`me/passkeys/begin`'s [options]): the ceremony (the owner's prompt first),
+     * then [send] with the credential, which calls `me/passkeys/finish` and tells [FinishAttempt] when a call may have
+     * reached the hub. The new key is pending until the hub answers: a success keeps it, a refusal (a 4xx) deletes it,
+     * and a finish that was dropped before the hub could have taken it (a cancelled step-up) deletes it too. Anything
+     * else (no answer, a 5xx, a malformed answer) leaves it pending, as at a registration.
+     */
+    suspend fun <T> addKey(
+        authenticator: AppAuthenticator,
+        options: WebAuthnOptions,
+        reason: String,
+        keys: CoroutineContext = EmptyCoroutineContext,
+        send: suspend (credential: ByteArray, attempt: FinishAttempt) -> T,
+    ): T {
+        val registration = withContext(keys) { authenticator.register(options, reason) }
+        val attempt = FinishAttempt()
+        try {
+            return finish(authenticator, registration.key, keys, ::isRefusal) { send(registration.credential, attempt) }
+        } catch (e: ActionDroppedException) {
+            if (!attempt.mayHaveReachedHub) withContext(NonCancellable + keys) { settle(authenticator, registration.key, accepted = false) }
+            throw e
+        }
     }
 
     /**

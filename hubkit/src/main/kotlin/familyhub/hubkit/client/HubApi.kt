@@ -11,6 +11,7 @@ import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeviceLink
 import familyhub.hubkit.models.DeployRequest
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.KeptModule
@@ -39,9 +40,10 @@ import familyhub.hubkit.models.WebAuthnOptions
  * cancellation).
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
- * recovery links, passkeys and sessions, the audit logs, the account's deletion, the family's modules and their icons,
- * the list of open confirmations and the superadmin's routes (`/api/admin/...`, but the system's log) exist yet; the
- * rest of the iOS interface (other writes, pushes, tabs) joins with the tasks that need it.
+ * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
+ * deletion, the family's modules and their icons, the list of open confirmations and the superadmin's routes
+ * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes, tabs)
+ * joins with the tasks that need it.
  */
 interface HubApi {
     /** `GET /.well-known/family-hub` of this hub. */
@@ -123,6 +125,37 @@ interface HubApi {
 
     /** `GET /api/me/passkeys`. */
     suspend fun passkeys(): List<Passkey>
+
+    /** `POST /api/me/passkeys/begin` (step-up): the creation options for one more passkey of the person. */
+    suspend fun passkeyBegin(): WebAuthnOptions
+
+    /**
+     * `POST /api/me/passkeys/finish`: stores the passkey [credential] (raw JSON of the ceremony) made from
+     * [passkeyBegin]'s options, under [name] (null: the hub names it); answers it.
+     */
+    suspend fun passkeyFinish(credential: ByteArray, name: String?): Passkey
+
+    /** `PATCH /api/me/passkeys/{id}`: the passkey's new name. */
+    suspend fun renamePasskey(id: String, name: String): Passkey
+
+    /**
+     * `DELETE /api/me/passkeys/{id}` (step-up): `409 conflict` for the person's only passkey. Every other session of the
+     * person ends and every live device link is withdrawn; this session continues under a new token, which [HubClient]
+     * stores.
+     */
+    suspend fun deletePasskey(id: String)
+
+    /** `GET /api/me/device-links`: the person's live device links ("Connect a device"). */
+    suspend fun deviceLinks(): List<DeviceLink>
+
+    /**
+     * `POST /api/me/device-links` (step-up): a one-time link that adds a passkey of a new device to the person. The link
+     * in the answer is shown once and never read again; `409 conflict` while five wait already.
+     */
+    suspend fun createDeviceLink(): CreatedLink
+
+    /** `DELETE /api/me/device-links/{id}`: withdraws a waiting link; `404` when it was used or expired meanwhile. */
+    suspend fun deleteDeviceLink(id: String)
 
     /** `GET /api/me/sessions`. */
     suspend fun sessions(): List<SessionInfo>

@@ -14,6 +14,7 @@ import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeviceLink
 import familyhub.hubkit.models.DeployRequest
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.KeptModule
@@ -84,6 +85,13 @@ class ModuleIconsTest {
         override suspend fun connections(): List<AccountConnection> = error("not used")
         override suspend fun revokeConnection(id: String) = error("not used")
         override suspend fun passkeys(): List<Passkey> = error("not used")
+        override suspend fun passkeyBegin(): WebAuthnOptions = error("not used")
+        override suspend fun passkeyFinish(credential: ByteArray, name: String?): Passkey = error("not used")
+        override suspend fun renamePasskey(id: String, name: String): Passkey = error("not used")
+        override suspend fun deletePasskey(id: String) = error("not used")
+        override suspend fun deviceLinks(): List<DeviceLink> = error("not used")
+        override suspend fun createDeviceLink(): CreatedLink = error("not used")
+        override suspend fun deleteDeviceLink(id: String) = error("not used")
         override suspend fun sessions(): List<SessionInfo> = error("not used")
         override suspend fun deleteSession(id: String) = error("not used")
         override suspend fun revokeOtherSessions() = error("not used")

@@ -107,6 +107,16 @@ data class Passkey(
     @SerialName("app") val app: String? = null,
 )
 
+/** `GET /api/me/device-links`: a device link of the person that waits to be opened (no URL: it is answered once, at creation). */
+@Serializable
+data class DeviceLink(
+    @SerialName("id") val id: String,
+    /** `created_at`. */
+    @SerialName("created_at") @Serializable(with = InstantSerializer::class) val createdAt: Instant,
+    /** `expires_at`. */
+    @SerialName("expires_at") @Serializable(with = InstantSerializer::class) val expiresAt: Instant,
+)
+
 /** `GET /api/me/sessions`: one of the person's live sessions, browser or app (`gk:docs/NATIVE.md`). */
 @Serializable
 data class SessionInfo(

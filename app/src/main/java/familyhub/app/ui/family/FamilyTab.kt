@@ -380,7 +380,7 @@ private fun PersonRow(id: String, name: String, role: String) {
  * not have asked for it, so they see who made it and are told whom to ask. They cannot withdraw it.
  */
 @Composable
-private fun PendingRecoveryBanner(pending: PendingRecovery, locale: java.util.Locale) {
+internal fun PendingRecoveryBanner(pending: PendingRecovery, locale: java.util.Locale) {
     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.warningText)
         Text(
