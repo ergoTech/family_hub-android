@@ -35,6 +35,10 @@ import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.push.NotifyKind
+import familyhub.hubkit.tabs.TabActionRequest
+import familyhub.hubkit.tabs.TabActionResult
+import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPin
 
 /**
  * Everything the app asks a hub, typed (`fh:ios/HubKit/Sources/HubKit/Client/HubAPI.swift`). [HubClient] implements
@@ -43,8 +47,8 @@ import familyhub.hubkit.push.NotifyKind
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
  * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
- * deletion, the family's modules, their icons and the tab pins, the list of open confirmations, the person's notification switches and the superadmin's routes
- * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes, tabs)
+ * deletion, the family's modules, their icons, the tab pins and the module tabs, the list of open confirmations, the person's notification switches and the superadmin's routes
+ * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes, forms)
  * joins with the tasks that need it.
  */
 interface HubApi {
@@ -218,6 +222,26 @@ interface HubApi {
      * switched off or one without a tab.
      */
     suspend fun setTabPin(moduleId: String, pinned: Boolean)
+
+    /**
+     * `GET /api/me/tabs`: the modules the viewer sees among the family's services that declare a tab, each with whether
+     * it is pinned to their tab bar (a pin never set is off). Hubs whose discovery says `tab_pins`.
+     */
+    suspend fun tabPins(): List<TabPin>
+
+    /**
+     * `GET /api/account/modules/{id}/tab?lang=<language>`: the module's tab for the viewer, in [language] (the one the
+     * app is in). `404 not_found` for a module without a tab, `403 module_off` for one that is off, `502 upstream` for
+     * one that is down or sent a document that breaks a rule.
+     */
+    suspend fun tab(moduleId: String, language: String): TabDocument
+
+    /**
+     * `POST /api/account/modules/{id}/tab/action?lang=<language>`: runs an action of a row, or of the document
+     * ([TabActionRequest.document]); the module answers with the tab as it is now and perhaps a toast. A refusal is
+     * `action_refused` (422): [HubError.refusal] is the module's sentence.
+     */
+    suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult
 
     /** `GET /api/account/modules/{id}/setup`. */
     suspend fun setup(moduleId: String): SetupState

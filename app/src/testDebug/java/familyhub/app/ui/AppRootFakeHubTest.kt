@@ -1,5 +1,8 @@
 package familyhub.app.ui
 
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.Role
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertCountEquals
@@ -46,7 +49,7 @@ class AppRootFakeHubTest {
         assertEquals(HubState.Ready, model.active?.state)
         assertEquals("Алиса", model.active?.person?.name)
         // The diary's tab (the leftmost, so the one that is open), Services, Family, Admin.
-        compose.onNodeWithText("Diary").assertExists()
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Diary")).assertExists()
         compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertExists()
         compose.onNodeWithText(text(R.string.tab_account)).assertExists()
         compose.onNodeWithText(text(R.string.tab_admin)).assertExists()

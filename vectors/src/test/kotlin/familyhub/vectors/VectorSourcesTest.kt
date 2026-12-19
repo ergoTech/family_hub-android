@@ -23,7 +23,7 @@ class VectorSourcesTest {
     @Test
     fun everyVectorFileIsListed() {
         val listed = rows(VectorFiles.dir.resolve("SOURCES.md").readText()).map { it.file }.toSet()
-        for (folder in listOf(VectorFiles.dir, VectorFiles.dir.resolve("push"))) {
+        for (folder in listOf(VectorFiles.dir, VectorFiles.dir.resolve("push"), VectorFiles.dir.resolve("tabs"))) {
             val files = folder.listFiles { file -> file.isFile && file.name.endsWith(".json") }.orEmpty()
             for (file in files) {
                 val path = file.relativeTo(VectorFiles.dir).path

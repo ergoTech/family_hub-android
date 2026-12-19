@@ -290,7 +290,7 @@ class FakeHubModulesTest {
         assertFalse(off.account().leaving.first().hidden)
         assertTrue(off.account().modules.none { it.id == "notes" })
         // It cannot be set up again while it is off, but the person can sign out.
-        assertEquals(HubErrorCode.Other("module_off"), code { off.putSetup("notes", mapOf("login" to "bob@example.org")) })
+        assertEquals(HubErrorCode.ModuleOff, code { off.putSetup("notes", mapOf("login" to "bob@example.org")) })
         val out = off.putSetup("notes", mapOf("login" to "", "code" to "", "password" to ""))
         assertFalse(out.configured)
         assertTrue(off.account().leaving.isEmpty())

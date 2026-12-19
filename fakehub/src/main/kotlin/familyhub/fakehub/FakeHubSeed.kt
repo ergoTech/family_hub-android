@@ -17,6 +17,14 @@ import familyhub.hubkit.models.SetupStep
 import familyhub.hubkit.push.CallPhase
 import familyhub.hubkit.push.NotifyKind
 import familyhub.hubkit.tabs.ModuleTab
+import familyhub.hubkit.tabs.TabAction
+import familyhub.hubkit.tabs.TabActionRequest
+import familyhub.hubkit.tabs.TabActionStyle
+import familyhub.hubkit.tabs.TabBadge
+import familyhub.hubkit.tabs.TabEmpty
+import familyhub.hubkit.tabs.TabRow
+import familyhub.hubkit.tabs.TabSection
+import familyhub.hubkit.tabs.TabTone
 import java.time.Duration
 import java.time.Instant
 
@@ -385,6 +393,12 @@ internal data class PushState(
     val switches: List<MNotifySwitch> = emptyList(),
     val calls: List<MCall> = emptyList(),
     val pushes: List<FakeHub.FakePush> = emptyList(),
+    /** "<person> <module>" → the tab's sections as the person left them (an action changes them). */
+    val tabs: Map<String, List<TabSection>> = emptyMap(),
+    /** A module's document actions, when a test set them; otherwise [FakeData.docActions]. */
+    val docActions: Map<String, List<TabAction>> = emptyMap(),
+    /** Every tab action that reached the hub, oldest first, the refused ones too. */
+    val tabActions: List<TabActionRequest> = emptyList(),
 ) {
     companion object {
         /**
@@ -564,6 +578,78 @@ internal object FakeData {
         "photos" to listOf(NotifyKind.ALERT),
         "hello" to listOf(NotifyKind.ALERT),
     )
+
+    /** The tab's empty state (`FakeData.tabEmpty`). */
+    val tabEmpty = TabEmpty(title = "Всё спокойно", text = "Новых оценок и сообщений нет.")
+
+    /**
+     * The mock modules' own document actions (`FakeData.docActions` in `FakeHubForms.swift`, at most 2). Both open a form
+     * (a later task draws them): the screen's header shows them as buttons.
+     */
+    val docActions: Map<String, List<TabAction>> = mapOf(
+        "school" to listOf(
+            TabAction(id = "add_note", title = "Add a note", form = "note"),
+            TabAction(id = "portal_login", title = "Portal login", form = "portal_login"),
+        ),
+    )
+
+    /** A mock module's tab as it starts: sections, badges in every tone, actions (one the module refuses) and a link. */
+    fun tabSections(module: String): List<TabSection> {
+        val delete = TabAction(id = "delete", title = "Удалить", style = TabActionStyle.Destructive, confirm = "Удалить сообщение?")
+        return when (module) {
+            "school" -> listOf(
+                TabSection(
+                    id = "today", title = "Сегодня",
+                    rows = listOf(
+                        TabRow(id = "l1", title = "Математика", subtitle = "Кабинет 12", detail = "8:00", emoji = "📐"),
+                        TabRow(
+                            id = "l2", title = "Физика", subtitle = "Вместо истории", detail = "8:55", emoji = "🔭",
+                            badge = TabBadge("Замена", TabTone.Warning),
+                        ),
+                        TabRow(id = "l3", title = "Английский", detail = "9:50", emoji = "🇬🇧"),
+                    ),
+                ),
+                TabSection(
+                    id = "grades", title = "Новые оценки", footer = "Оценки за последнюю неделю.",
+                    rows = listOf(
+                        TabRow(id = "g1", title = "Математика", subtitle = "Контрольная", badge = TabBadge("5", TabTone.Success)),
+                        TabRow(id = "g2", title = "Физика", subtitle = "Лабораторная", badge = TabBadge("3", TabTone.Danger)),
+                        TabRow(id = "g3", title = "История", subtitle = "Устный ответ", badge = TabBadge("4", TabTone.Accent)),
+                    ),
+                ),
+                TabSection(
+                    id = "messages", title = "Сообщения",
+                    rows = listOf(
+                        TabRow(
+                            id = "m1", title = "Родительское собрание", subtitle = "Классный руководитель", detail = "вчера",
+                            emoji = "✉️", badge = TabBadge("Новое", TabTone.Accent),
+                            actions = listOf(TabAction(id = "read", title = "Прочитано"), delete),
+                        ),
+                        TabRow(
+                            id = "m2", title = "Экскурсия в музей", subtitle = "Открыть в дневнике", detail = "пн",
+                            emoji = "🏛️", badge = TabBadge("Архив", TabTone.Neutral),
+                            url = "https://school.example.org/messages/42",
+                            actions = listOf(TabAction(id = "archive", title = "В архив"), delete),
+                        ),
+                    ),
+                ),
+            )
+            "hello" -> listOf(
+                TabSection(
+                    id = "notes",
+                    rows = listOf(
+                        TabRow(
+                            id = "n1", title = "Купить молоко", emoji = "🥛",
+                            actions = listOf(
+                                TabAction(id = "delete", title = "Удалить", style = TabActionStyle.Destructive, confirm = "Удалить заметку?"),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+            else -> emptyList()
+        }
+    }
 
     /** Modules' own tabs (`FakeData.tabs` in `FakeHubPush.swift`): only the school diary and the notes have one. */
     val tabs: Map<String, ModuleTab> = mapOf(

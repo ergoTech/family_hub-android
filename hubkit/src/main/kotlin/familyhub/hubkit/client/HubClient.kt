@@ -63,6 +63,14 @@ import familyhub.hubkit.models.TelegramSettingsJson
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.tabs.TabActionRequest
+import familyhub.hubkit.tabs.TabActionResult
+import familyhub.hubkit.tabs.TabActionResultJson
+import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabDocumentJson
+import familyhub.hubkit.tabs.TabJson
+import familyhub.hubkit.tabs.TabPin
+import familyhub.hubkit.tabs.TabPinsJson
 import familyhub.hubkit.push.NotifyKind
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
@@ -464,6 +472,20 @@ class HubClient(
 
     override suspend fun setTabPin(moduleId: String, pinned: Boolean) =
         perform("PUT", "/api/me/tabs/${seg(moduleId)}", body = JsonObject(mapOf("pinned" to JsonPrimitive(pinned))))
+
+    override suspend fun tabPins(): List<TabPin> = call(TabPinsJson, "GET", "/api/me/tabs")
+
+    override suspend fun tab(moduleId: String, language: String): TabDocument =
+        call(TabDocumentJson, "GET", "/api/account/modules/${seg(moduleId)}/tab", query = listOf("lang" to language))
+
+    override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult =
+        call(
+            TabActionResultJson,
+            "POST",
+            "/api/account/modules/${seg(moduleId)}/tab/action",
+            body = TabJson.requestBody(request),
+            query = listOf("lang" to language),
+        )
 
     override suspend fun setup(moduleId: String): SetupState =
         call(SetupStateJson, "GET", "/api/account/modules/${seg(moduleId)}/setup")

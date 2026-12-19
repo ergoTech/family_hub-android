@@ -56,7 +56,7 @@ class ShellTest {
         show(ScriptedHub(person = MEMBER, moduleTabs = listOf(SCHOOL)))
 
         tabs().assertCountEquals(3)
-        compose.onNodeWithText(SCHOOL.label).assertExists()
+        tab(SCHOOL.label).assertExists()
         compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertExists()
         compose.onNodeWithText(text(R.string.tab_account)).assertExists()
         compose.onNodeWithText(text(R.string.tab_admin)).assertDoesNotExist()
@@ -131,20 +131,20 @@ class ShellTest {
         show(ScriptedHub(person = MEMBER, moduleTabs = listOf(ModuleTab("tasks", "Tasks"), ModuleTab("menu", "Menu"))))
 
         tabs().assertCountEquals(4)
-        compose.onNodeWithText("Tasks").assertIsSelected()
+        tab("Tasks").assertIsSelected()
     }
 
     @Test
     fun aTabWhoseModuleWentAwayLeavesForTheLeftmost() {
         val hub = ScriptedHub(person = MEMBER, moduleTabs = listOf(ModuleTab("tasks", "Tasks"), ModuleTab("menu", "Menu")))
         val model = show(hub)
-        compose.onNodeWithText("Menu").performClick()
+        tab("Menu").performClick()
 
         hub.moduleTabs = listOf(ModuleTab("tasks", "Tasks"))
         refresh(model)
 
-        compose.onNodeWithText("Menu").assertDoesNotExist()
-        compose.onNodeWithText("Tasks").assertIsSelected()
+        tab("Menu").assertDoesNotExist()
+        tab("Tasks").assertIsSelected()
     }
 
     @Test
@@ -168,7 +168,7 @@ class ShellTest {
         Espresso.pressBackUnconditionally()
         compose.waitForIdle()
 
-        compose.onNodeWithText(SCHOOL.label).assertIsSelected()
+        tab(SCHOOL.label).assertIsSelected()
         assertEquals(model.leftmostTab, model.tab)
     }
 
@@ -184,6 +184,10 @@ class ShellTest {
         compose.runOnUiThread { scope.launch { model.active!!.refresh() } }
         compose.waitForIdle()
     }
+
+    /** The tab bar's tab named [label]: a module's screen has its title of the same words. */
+    private fun tab(label: String) =
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText(label))
 
     private fun tabs() = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
 

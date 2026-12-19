@@ -43,11 +43,13 @@ class FamilyApp private constructor(
             others: List<FakeHub> = emptyList(),
             /** The hub's clock, for a test that moves it by hand. */
             now: () -> Instant = Instant::now,
+            /** What the hub does about pins, discovery and so on. */
+            conditions: FakeHub.Conditions = FakeHub.Conditions(),
             /** The hub's client: the fake hub itself, unless a test wraps it. */
             client: (FakeHub) -> HubApi = { it },
         ): FamilyApp = runBlocking {
             val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
-            val fake = FakeHub(scenario, FakeHub.Conditions(), now = now, stepUpFresh = false)
+            val fake = FakeHub(scenario, conditions, now = now, stepUpFresh = false)
             val env = FakeAppEnvironment(listOf(fake) + others, language = { "en" }, client = client)
             val viewer = fake.viewerId() ?: error("a scenario with a viewer")
             val document = (fake.discovery() as DiscoveryFetch.Document).document

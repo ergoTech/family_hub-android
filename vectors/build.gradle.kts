@@ -28,7 +28,7 @@ dependencies {
 tasks.test {
     // The tests read the vector copies themselves, which Gradle does not see as their input: without this a changed
     // copy would leave the tests up to date. They run with this project's directory as the working directory.
-    inputs.files(fileTree("sealed"), fileTree("confirm"), "README.md").withPropertyName("vectors")
+    inputs.files(fileTree("sealed"), fileTree("confirm"), fileTree("tabs"), "README.md").withPropertyName("vectors")
         .withPathSensitivity(PathSensitivity.RELATIVE)
 
     // -PkotlinVectorOut=<file> (relative to the repository's root) makes a writeTheKotlinVector test write a fresh

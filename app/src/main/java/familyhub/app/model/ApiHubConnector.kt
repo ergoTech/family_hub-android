@@ -192,11 +192,12 @@ fun moduleScreens(modules: List<AccountModule>, language: String, pins: Boolean)
             id = module.id,
             label = tab.label(language).ifEmpty { module.name },
             pinned = !pins || tab.pinned == true,
+            icon = tab.icon,
         )
     }
 
 /** What the tab bar holds of [screens] (`ModuleTabItem.bar`): the pinned ones. */
-fun tabBar(screens: List<ModuleScreen>): List<ModuleTab> = screens.filter { it.pinned }.map { ModuleTab(it.id, it.label) }
+fun tabBar(screens: List<ModuleScreen>): List<ModuleTab> = screens.filter { it.pinned }.map { ModuleTab(it.id, it.label, it.icon) }
 
 /** The tab bar's module tabs (`ModuleTabItem.list` and `bar`): [moduleScreens] that are pinned. */
 fun moduleTabs(modules: List<AccountModule>, language: String, pins: Boolean): List<ModuleTab> =

@@ -1,0 +1,277 @@
+package familyhub.app.model
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.tabs.TabActionRequest
+import familyhub.hubkit.tabs.TabActionResult
+import familyhub.hubkit.tabs.TabDocument
+import kotlinx.coroutines.CancellationException
+
+/**
+ * One module tab's data: the document the module wrote for this person, its reads and its actions, with the rules of the
+ * web (`fh:docs/CONTRACT.md`, "Tabs"): read on open, on pull, when the app returns and every `refresh_after` seconds
+ * while visible; an action asks its `confirm` first, then the module answers with the document as it is now and perhaps
+ * a toast, or refuses it with a sentence the person reads. An action with a form opens that form (a later task draws
+ * it); the document's own actions are the header's buttons, sent with no section and no row
+ * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabModel.swift`, family-hub v1.11.0). Read and changed on the main thread;
+ * Compose observes its fields.
+ *
+ * The iOS model starts from the hub's snapshot; this app's snapshot keeps no tab documents yet, so a tab starts empty
+ * and reads.
+ *
+ * @param label the tab's label, the title until a document brings its own; the shell updates it.
+ * @param now the clock behind the ten seconds a read stays fresh (IA §1.3), in milliseconds.
+ */
+@Stable
+class ModuleTabModel(
+    val moduleId: String,
+    label: String,
+    val hub: ActiveHub,
+    private val language: String = hub.language(),
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    var label: String by mutableStateOf(label)
+
+    /** The last document the module wrote; null before the first answer, and after the hub's error state. */
+    var document: TabDocument? by mutableStateOf(null)
+        private set
+
+    /** The first read failed, or the hub says the module cannot show its tab now (`502 upstream`, …). */
+    var loadError: Throwable? by mutableStateOf(null)
+        private set
+
+    /** An action's error, for the screen's alert; a module's refusal is its own sentence ([HubError.refusal]). */
+    var error: Throwable? by mutableStateOf(null)
+
+    /** A row's action waiting for the person's yes. */
+    var confirming: PendingAction? by mutableStateOf(null)
+
+    /** A document action waiting for the person's yes. */
+    var confirmingDocument: TabScreen.Action? by mutableStateOf(null)
+
+    /** A row's link waiting for the person's yes: its host is shown first. */
+    var linking: PendingLink? by mutableStateOf(null)
+
+    /** The form an action opened; a later task draws it ([closeForm] ends it). */
+    var openForm: FormOpen? by mutableStateOf(null)
+        private set
+
+    /** What the last action's answer said (a toast of the module's own words); [consumeFlash] takes it. */
+    var flash: String? by mutableStateOf(null)
+        private set
+
+    private var loadedAt: Long? = null
+    private var loading = false
+
+    /** A read was asked for while another ran: it goes out when that one ends. */
+    private var readAgain = false
+
+    /** Moves each time an action's answer (or a refusal) changes what is shown: a read that began before it is stale. */
+    private var version = 0
+    private var acting = false
+
+    /** An action that has a `confirm` question. */
+    data class PendingAction(val row: TabScreen.Row, val action: TabScreen.Action)
+
+    /** A row's link. */
+    data class PendingLink(val host: String, val url: String)
+
+    /** The form an action names, and the action that opened it. */
+    data class FormOpen(val formId: String, val title: String, val opener: TabActionRequest)
+
+    /** What the screen draws; null while there is no document. */
+    val screen: TabScreen? get() = document?.let { TabScreen.of(it, label) }
+
+    /** Seconds until the next read while the tab is on screen; 0: none. */
+    val refreshAfter: Int get() = document?.refreshAfter ?: 0
+
+    // Reading
+
+    /**
+     * Reads the document, unless the last read is under 10 s old (the app's rule, IA §1.3) and [force] is off.
+     * While the hub is known to be unreachable only a read [byHand] goes out: the retry schedule asks the hub, and the
+     * hub's epoch reads the tab again when it answers.
+     */
+    suspend fun load(force: Boolean = false, byHand: Boolean = false) {
+        if (!byHand && hub.connection.problem != null) return
+        val at = loadedAt
+        if (!force && document != null && at != null && now() - at < FRESH_MS) return
+        if (loading) {
+            if (force) readAgain = true
+            return
+        }
+        loading = true
+        val started = version
+        try {
+            val fresh = hub.call { it.tab(moduleId, language) }
+            // An action answered while this read was out: its document is the newer one.
+            if (version == started) {
+                keep(fresh)
+                loadError = null
+                loadedAt = now()
+            }
+        } catch (_: ActionDroppedException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HubError) {
+            when {
+                // The connection banner says it; what is on screen stays.
+                e.isConnectivity -> if (document == null) loadError = e
+                // The module went away or was switched off: its document is forgotten, and the tab bar reads the account
+                // again and drops the tab.
+                e.code == HubErrorCode.ModuleOff || e.code == HubErrorCode.NotFound -> {
+                    document = null
+                    loadError = e
+                    hub.refreshBadges()
+                }
+                // The hub's error state, never a half-drawn tab: the module may refuse this person now (only it knows), so
+                // nothing of the document stays on screen.
+                else -> {
+                    document = null
+                    loadError = e
+                }
+            }
+        } finally {
+            loading = false
+        }
+        if (readAgain) {
+            readAgain = false
+            load(force = true, byHand = byHand)
+        }
+    }
+
+    /** Shows a document the module wrote (only when it changed). */
+    private fun keep(fresh: TabDocument) {
+        if (fresh != document) document = fresh
+    }
+
+    // Actions
+
+    /**
+     * Runs [block] in the app's scope: an action whose answer is in flight is not dropped with the screen (a tab switch,
+     * a pop) that asked for it.
+     */
+    fun launch(block: suspend () -> Unit) {
+        hub.launch(block)
+    }
+
+    /** The person chose an action of a row (a swipe or the menu): its form, else the question first when it has one. */
+    suspend fun choose(action: TabScreen.Action, row: TabScreen.Row) {
+        val form = action.form
+        when {
+            form != null -> open(form, action.title, TabActionRequest(row.section, row.id, action.id))
+            action.confirm != null -> confirming = PendingAction(row, action)
+            else -> perform(action, row)
+        }
+    }
+
+    /**
+     * The person chose one of the document's own actions (a header button): its form, else the question first when it
+     * has one, else it is sent with no section and no row.
+     */
+    suspend fun chooseDocument(action: TabScreen.Action) {
+        val form = action.form
+        when {
+            form != null -> open(form, action.title, TabActionRequest.document(action.id))
+            action.confirm != null -> confirmingDocument = action
+            else -> perform(TabActionRequest.document(action.id))
+        }
+    }
+
+    /** «Yes» of a document action's question. */
+    suspend fun confirmDocument(action: TabScreen.Action) {
+        if (confirmingDocument?.id == action.id) confirmingDocument = null
+        perform(TabActionRequest.document(action.id))
+    }
+
+    /**
+     * «Yes» of the confirmation, with the action the dialog presented: the dialog closing may already have cleared
+     * [confirming] before this runs.
+     */
+    suspend fun confirm(pending: PendingAction) {
+        if (confirming == pending) confirming = null
+        perform(pending.action, pending.row)
+    }
+
+    /**
+     * Sends the action. The module's answer replaces the document (or the tab is read again when it sends none), and its
+     * toast is shown. A refusal (422) shows the module's sentence; the tab is then read again as the row may be gone.
+     */
+    suspend fun perform(action: TabScreen.Action, row: TabScreen.Row) =
+        perform(TabActionRequest(row.section, row.id, action.id))
+
+    /** Sends an action of a row, or of the document (no section, no row). */
+    suspend fun perform(request: TabActionRequest) {
+        if (acting) return
+        acting = true
+        try {
+            val result = hub.call { it.tabAction(moduleId, language, request) }
+            apply(result)
+        } catch (_: ActionDroppedException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HubError) {
+            error = e
+            // The row may be gone: the tab is read again.
+            if (e.code == HubErrorCode.ActionRefused) {
+                version++
+                load(force = true)
+            }
+        } catch (e: Exception) {
+            error = e
+        } finally {
+            acting = false
+        }
+    }
+
+    /**
+     * The module's answer to an action or a form: its document replaces the old one (without one, the tab is read
+     * again), and its toast is shown.
+     */
+    private suspend fun apply(result: TabActionResult) {
+        val fresh = result.document
+        version++
+        if (fresh != null) {
+            keep(fresh)
+            loadError = null
+            loadedAt = now()
+        } else {
+            load(force = true)
+        }
+        result.toast?.let { flash = it }
+    }
+
+    /** The flash [shown] was drawn: it is not drawn twice. */
+    fun consumeFlash(shown: String) {
+        if (flash == shown) flash = null
+    }
+
+    // Forms
+
+    private fun open(form: String, title: String, opener: TabActionRequest) {
+        openForm = FormOpen(form, title, opener)
+    }
+
+    /** The form's sheet closed without an answer. */
+    fun closeForm() {
+        openForm = null
+    }
+
+    // Links
+
+    /** A row with a link was tapped: its host is shown, and the person decides. */
+    fun tap(row: TabScreen.Row) {
+        val url = row.url ?: return
+        val host = row.host ?: return
+        linking = PendingLink(host, url)
+    }
+
+    private companion object {
+        /** A read this young is not repeated (IA §1.3). */
+        const val FRESH_MS = 10_000L
+    }
+}
