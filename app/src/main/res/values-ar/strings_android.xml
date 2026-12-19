@@ -26,4 +26,6 @@
     <string name="android_hub_remove_this">إزالة هذا المركز</string>
     <string name="android_hub_remove_failed_title">لم يتم تأكيد تسجيل الخروج من المركز</string>
     <string name="android_hub_remove_failed_text">لم يؤكد المركز تسجيل الخروج، لذا قد تبقى جلسة هذا الجهاز مفتوحة هناك حتى تنتهي صلاحيتها. ومع ذلك تمت إزالة المركز من هذا الجهاز. لإنهاء الجلسة الآن، افتح «الأماكن التي سجّلت الدخول منها» على جهاز آخر.</string>
+    <string name="android_notify_later">ستتوفر الإشعارات والمكالمات على Android لاحقًا. في الوقت الحالي، افتح التطبيق لعرض التأكيدات.</string>
+    <string name="android_notify_switch_description">%1$s: %2$s</string>
 </resources>

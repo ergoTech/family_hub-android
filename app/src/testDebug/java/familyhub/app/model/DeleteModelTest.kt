@@ -1,0 +1,179 @@
+package familyhub.app.model
+
+import familyhub.app.R
+import familyhub.fakehub.FakeHub
+import familyhub.fakehub.Scenario
+import familyhub.hubkit.auth.PasskeyError
+import familyhub.hubkit.auth.RelyingParty
+import familyhub.hubkit.discovery.DiscoveryFetch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * F12 and F13: the cases of the suite `DeleteModelTests` of `fh:ios/FamilyHubTests/Family/LogAndDeleteTests.swift`
+ * (family-hub v1.11.0) on a `FakeHub`.
+ */
+class DeleteModelTest {
+    private var app: FamilyApp? = null
+
+    @After
+    fun tearDown() {
+        app?.close()
+    }
+
+    private fun app(scenario: Scenario = Scenario.Default, stepUpFresh: Boolean = false, others: List<FakeHub> = emptyList()) =
+        FamilyApp.make(scenario, stepUpFresh, others).also { app = it }
+
+    private suspend fun model(app: FamilyApp): DeleteModel {
+        val family = FamilyModel(app.hub)
+        family.load()
+        return DeleteModel(app.hub, family)
+    }
+
+    @Test
+    fun theButtonWaitsForTheFamilysName() = runBlocking {
+        val delete = model(app())
+        assertEquals("Наша семья", delete.familyName)
+        assertFalse(delete.matches)
+        delete.typed = "наша семья"
+        assertFalse("the name is case sensitive, as on the web", delete.matches)
+        delete.typed = " Наша семья "
+        assertTrue(delete.matches)
+        assertEquals(listOf("photos", "school"), delete.modules.map { it.id }.sorted())
+    }
+
+    @Test
+    fun deletingAsksForAStepUpAndTellsTheApp() = runBlocking {
+        val app = app()
+        val delete = model(app)
+        delete.typed = "Наша семья"
+        var told = false
+        delete.onDeleted = { told = true }
+        delete.delete()
+        assertTrue(told)
+        assertEquals(1, app.reasons.size)
+        assertTrue(app.reasons.first().contains(app.hub.text(R.string.stepup_action_delete_all)))
+        assertNull("the family and its session are gone", app.fake.viewerId())
+    }
+
+    @Test
+    fun aServiceThatFailsKeepsTheFamilyUntilARetryWorks() = runBlocking {
+        val app = app(Scenario.DeleteFails, stepUpFresh = true)
+        val delete = model(app)
+        delete.typed = "Наша семья"
+        var told = 0
+        delete.onDeleted = { told++ }
+        delete.delete()
+        assertEquals(0, told)
+        assertTrue(delete.isRetry)
+        // The failure names the service as the family's list knows it.
+        assertEquals(DeleteFailure.Upstream("Школьный дневник"), delete.failure)
+        assertEquals("Наша семья", app.fake.account().name)
+        delete.delete()
+        assertEquals(1, told)
+        assertFalse(delete.isRetry)
+    }
+
+    @Test
+    fun aServiceThatIsNotInstalledSaysSo() = runBlocking {
+        val app = app(Scenario.DeleteKept, stepUpFresh = true)
+        val delete = model(app)
+        delete.typed = "Наша семья"
+        delete.delete()
+        assertEquals("not the plain failure", DeleteFailure.NotDeployed("weather"), delete.failure)
+        assertTrue(delete.isRetry)
+        assertEquals("Наша семья", app.fake.account().name)
+    }
+
+    @Test
+    fun anotherRefusalIsTheAlertsAndNotTheCard() = runBlocking {
+        // A member has no right to delete: the hub says 403, the page's alert says it.
+        val app = app(Scenario.Member, stepUpFresh = true)
+        val delete = model(app)
+        delete.typed = "Наша семья"
+        delete.delete()
+        assertNull(delete.failure)
+        assertNotNull(delete.error)
+        assertFalse(delete.isRetry)
+    }
+
+    @Test
+    fun aCancelledStepUpChangesNothing() = runBlocking {
+        val app = app()
+        app.env.verifier.failure = PasskeyError.CANCELLED
+        val delete = model(app)
+        delete.typed = "Наша семья"
+        var told = false
+        delete.onDeleted = { told = true }
+        delete.delete()
+        assertTrue(!told && delete.failure == null && delete.error == null)
+        assertFalse(delete.busy)
+    }
+
+    @Test
+    fun aWrongNameNeverCallsTheHub() = runBlocking {
+        val app = app(stepUpFresh = true)
+        val delete = model(app)
+        delete.typed = "Другая"
+        delete.delete()
+        assertEquals(0, app.reasons.size)
+        assertEquals("Наша семья", app.fake.account().name)
+    }
+
+    @Test
+    fun theFarewellForgetsTheHubItsKeyAndShowsOnceUntilClosed() = runBlocking {
+        val app = app()
+        val origin = app.hub.saved.origin
+        val document = (app.fake.discovery() as DiscoveryFetch.Document).document
+        assertTrue("this device has a key for the hub", app.env.keys.keys(RelyingParty.of(document).id).isNotEmpty())
+        val delete = model(app)
+        delete.typed = "Наша семья"
+        delete.onDeleted = { app.model.accountDeleted() }
+        delete.delete()
+        assertTrue(app.model.showsFarewell)
+        assertNull(app.model.active)
+        assertTrue(app.model.hubs.isEmpty())
+        assertTrue(app.env.savedHubs().none { it.origin == origin })
+        assertTrue("the app's own key for the hub is forgotten", app.env.keys.keys(RelyingParty.of(document).id).isEmpty())
+        val before = app.model.rootOnboarding
+        app.model.closeFarewell()
+        assertFalse(app.model.showsFarewell)
+        assertTrue("no other hub: the welcome, from scratch", app.model.onboarding != null && app.model.onboarding !== before)
+    }
+
+    @Test
+    fun closingTheFarewellGoesToTheNextSavedHub() = runBlocking {
+        val second = FakeHub(Scenario.Member, origin = "https://second.example.org")
+        val app = app(stepUpFresh = true, others = listOf(second))
+        assertEquals(2, app.model.hubs.size)
+        val delete = model(app)
+        delete.typed = "Наша семья"
+        delete.onDeleted = { app.model.accountDeleted() }
+        delete.delete()
+        assertTrue(app.model.showsFarewell)
+        app.model.closeFarewell()
+        assertFalse(app.model.showsFarewell)
+        assertEquals("https://second.example.org", app.model.active?.saved?.origin)
+        assertEquals(listOf("https://second.example.org"), app.model.hubs.map { it.origin })
+    }
+
+    @Test
+    fun closingTheFarewellTwiceDoesNotChangeTheHubOnScreen() = runBlocking {
+        val second = FakeHub(Scenario.Member, origin = "https://second.example.org")
+        val app = app(stepUpFresh = true, others = listOf(second))
+        val delete = model(app)
+        delete.typed = "Наша семья"
+        delete.onDeleted = { app.model.accountDeleted() }
+        delete.delete()
+        app.model.closeFarewell()
+        val active = app.model.active
+        app.model.closeFarewell()
+        assertEquals(active, app.model.active)
+    }
+}

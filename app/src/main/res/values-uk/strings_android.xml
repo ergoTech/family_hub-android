@@ -26,4 +26,6 @@
     <string name="android_hub_remove_this">Вилучити цей хаб</string>
     <string name="android_hub_remove_failed_title">Вихід на хабі не підтверджено</string>
     <string name="android_hub_remove_failed_text">Хаб не підтвердив вихід, тож сеанс цього пристрою може лишатися відкритим там, доки не закінчиться. Хаб однаково вилучено з цього пристрою. Щоб завершити сеанс зараз, відкрийте «Де ви ввійшли» на іншому пристрої.</string>
+    <string name="android_notify_later">Сповіщення й дзвінки на Android з’являться пізніше. Поки що відкривайте застосунок, щоб побачити підтвердження.</string>
+    <string name="android_notify_switch_description">%1$s: %2$s</string>
 </resources>

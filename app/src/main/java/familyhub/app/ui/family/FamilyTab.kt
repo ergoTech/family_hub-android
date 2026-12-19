@@ -65,22 +65,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The pages the Family tab opens (`FamilyRoute` of `FamilyTab.swift`) that this build has not made yet. */
+/** The pages the Family tab opens (`FamilyRoute` of `FamilyTab.swift`), the shell's own screens for them where made. */
 enum class FamilyPage {
-    /** «Notifications and calls»: for a hub with pushes, the page that explains them while there are none (T5.3). */
+    /** «Notifications and calls»: for a hub with pushes, the switches and a note that the phone gets none yet (T5.3). */
     Notify,
 
     /** F5 «Passkeys». */
     Passkeys,
-
-    /** F8 «Where you're signed in». */
-    Sessions,
-
-    /** F11 «Family log» / «My activity». */
-    Audit,
-
-    /** F12 «Delete everything». */
-    Delete,
 }
 
 /** Where a tap on the Family tab's root goes. */
@@ -96,6 +87,15 @@ sealed interface FamilyDestination {
 
     /** F3, the page of the person [id]. */
     data class Person(val id: String, val name: String) : FamilyDestination
+
+    /** F8 «Where you're signed in». */
+    data object Sessions : FamilyDestination
+
+    /** F11 «Family log» / «My activity». */
+    data object Audit : FamilyDestination
+
+    /** F12 «Delete everything». */
+    data object Delete : FamilyDestination
 
     /** A page this build has not made yet. */
     data class Page(val page: FamilyPage) : FamilyDestination
@@ -246,7 +246,7 @@ private fun FamilyList(
             TileRow(
                 R.drawable.ic_phone, TileColor.Blue.color(), stringResource(R.string.sessions_list_title),
                 value = family.sessionCount?.toString(),
-            ) { open(FamilyDestination.Page(FamilyPage.Sessions)) }
+            ) { open(FamilyDestination.Sessions) }
         }
         Section(
             header = stringResource(R.string.account_appearance),
@@ -266,7 +266,7 @@ private fun FamilyList(
             TileRow(
                 R.drawable.ic_history, TileColor.Teal.color(),
                 stringResource(if (owner) R.string.audit_account_title else R.string.audit_mine_title),
-            ) { open(FamilyDestination.Page(FamilyPage.Audit)) }
+            ) { open(FamilyDestination.Audit) }
         }
         Section {
             SignOutRow(hub)
@@ -276,7 +276,7 @@ private fun FamilyList(
                 TileRow(
                     R.drawable.ic_delete, Color(0xFFFF3B30), stringResource(R.string.account_delete),
                     titleColor = FamilyHubTheme.colors.dangerText,
-                ) { open(FamilyDestination.Page(FamilyPage.Delete)) }
+                ) { open(FamilyDestination.Delete) }
             }
         }
     }
@@ -380,7 +380,7 @@ private fun PersonRow(id: String, name: String, role: String) {
  * not have asked for it, so they see who made it and are told whom to ask. They cannot withdraw it.
  */
 @Composable
-private fun PendingRecoveryBanner(pending: PendingRecovery, locale: java.util.Locale) {
+internal fun PendingRecoveryBanner(pending: PendingRecovery, locale: java.util.Locale) {
     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.warningText)
         Text(

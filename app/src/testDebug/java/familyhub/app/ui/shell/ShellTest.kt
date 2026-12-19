@@ -83,7 +83,9 @@ class ShellTest {
         val hub = ScriptedHub(person = SUPERADMIN, moduleTabs = listOf(SCHOOL))
         val model = show(hub)
         compose.onNodeWithText(text(R.string.tab_admin)).performClick()
-        compose.onNodeWithText(text(R.string.tab_admin)).assertIsSelected()
+        // The tab, not the Admin screen's own title.
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText(text(R.string.tab_admin)))
+            .assertIsSelected()
 
         hub.person = MEMBER
         refresh(model)

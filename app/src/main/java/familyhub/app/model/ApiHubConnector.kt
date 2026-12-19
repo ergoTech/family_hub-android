@@ -17,6 +17,8 @@ import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.Role
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import familyhub.hubkit.tabs.ModuleTab as HubModuleTab
@@ -126,8 +128,8 @@ class ApiHubConnector(
  * The shell's reads over a [HubApi]: the person (`GET /api/me`) and the account's modules (`GET /api/account`) give
  * the module tabs and the Services badge.
  *
- * The Admin badge (failed modules plus active alerts) needs `GET /api/admin/modules` and `GET /api/admin/alerts`,
- * which `HubApi` does not have yet: it stays 0 until the admin calls join it.
+ * The Admin badge (failed modules plus active alerts) is for the superadmin only: it needs `GET /api/admin/modules` and
+ * `GET /api/admin/alerts`. Either one failing leaves the badge as it was (`refreshBadges` of the iOS `ActiveHub`).
  *
  * @param document the hub's verified discovery document. With `tab_pins` the hub keeps per-person tab pins: the bar
  *   shows the pinned tabs only.
@@ -142,21 +144,40 @@ class ApiHubSession(
     override suspend fun shell(me: Me?): ShellInfo {
         try {
             val person = me ?: api.me()
-            val account = api.account()
-            return shellInfo(person, account, document.tabPins, language())
+            // The lists of the Admin badge are read beside the account: they do not hold the shell back.
+            val (account, admin) = coroutineScope {
+                val lists = if (person.person.superadmin) async { adminLists() } else null
+                api.account() to lists?.await()
+            }
+            return shellInfo(person, account, document.tabPins, language(), admin)
         } catch (e: HubError) {
             throw HubCallException(e.problem(), e)
         }
     }
+
+    /** `try?` of Swift: the lists, or null when either read failed. */
+    private suspend fun adminLists(): AdminLists? = try {
+        coroutineScope {
+            val modules = async { api.adminModules() }
+            val alerts = async { api.alerts() }
+            AdminLists(modules.await(), alerts.await())
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: HubError) {
+        null
+    }
 }
 
 /** The shell's part of [me] and [account] (fresh answers, or a snapshot's): the person, the module tabs, the badges. */
-fun shellInfo(me: Me, account: Account, tabPins: Boolean, language: String): ShellInfo = ShellInfo(
+fun shellInfo(me: Me, account: Account, tabPins: Boolean, language: String, admin: AdminLists? = null): ShellInfo = ShellInfo(
     person = Person(name = me.person.name, superadmin = me.person.superadmin),
     moduleTabs = moduleTabs(account.modules, language, tabPins),
     badges = Badges(services = servicesBadge(account.modules, owner = me.person.role == Role.Owner)),
     me = me,
     account = account,
+    admin = admin,
+    keepsAdminBadge = me.person.superadmin && admin == null,
 )
 
 /**

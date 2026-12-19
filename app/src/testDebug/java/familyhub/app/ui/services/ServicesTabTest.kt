@@ -140,7 +140,8 @@ class ServicesTabTest {
         assertShown(text(R.string.connect_empty_admin))
         tap(text(R.string.connect_empty_install))
         assertEquals(AppTab.Admin, model.tab)
-        assertTrue(model.opensInstall)
+        // The Admin tab lands on its install screen.
+        assertShown(text(R.string.deploy_title))
     }
 
     // C2

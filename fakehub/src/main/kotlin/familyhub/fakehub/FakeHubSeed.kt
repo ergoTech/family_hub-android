@@ -1,7 +1,12 @@
 package familyhub.fakehub
 
+import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.LocalizedText
+import familyhub.hubkit.models.ManifestTool
 import familyhub.hubkit.models.ModuleAccess
+import familyhub.hubkit.models.ModuleAlert
+import familyhub.hubkit.models.ModuleManifest
+import familyhub.hubkit.models.ModuleState
 import familyhub.hubkit.models.RecoveryNotice
 import familyhub.hubkit.models.Role
 import familyhub.hubkit.models.SealKey
@@ -44,6 +49,18 @@ enum class Scenario(val wire: String) {
 
     /** The school diary refuses the saved login, the photo album does not answer, hello failed. */
     Trouble("trouble"),
+
+    /**
+     * As [Default], and the allowlist also holds a repo whose plan comes back with fatal findings
+     * (`github.com/example/fatal-module`) and one whose plan fails with `502 upstream`
+     * (`github.com/example/unplannable-module`).
+     */
+    PlanProblems("plan-problems"),
+    /** The first «Delete everything» fails in the school diary. */
+    DeleteFails("delete-fails"),
+
+    /** The family still holds the data of a module that is not installed («weather»). */
+    DeleteKept("delete-kept"),
 
     /** A personal service (the notebook) on for the family: Bob signed in to his, Alice not yet. */
     Personal("personal"),
@@ -94,8 +111,6 @@ internal data class MInvite(
     val createdBy: String? = null,
 )
 
-internal enum class ModuleState { Deploying, Running, Stopped, Failed }
-
 /** What the hub knows of a module from its manifest and the deployer. */
 internal data class MModule(
     val id: String,
@@ -104,6 +119,43 @@ internal data class MModule(
     val visibleToAll: Boolean,
     val visibleTo: List<String> = emptyList(),
     val manifest: Manifest,
+    /** The repo the deployer installed it from, "github.com/owner/name". */
+    val repo: String = "",
+    /** The directory in the repo: "" (a module is its repo's root), or a folder an older install used. */
+    val path: String = "",
+    val commit: String = "",
+    /** The version the module ran before the last deploy: what a rollback goes back to. */
+    val prevCommit: String? = null,
+    /** The release tag the running version was deployed by. */
+    val tag: String? = null,
+    val prevTag: String? = null,
+    val deployedAt: Instant = Instant.EPOCH,
+)
+
+/** What a deployer job does to the module when it ends well. */
+internal sealed interface MEffect {
+    data class Deploy(val repo: String, val path: String, val commit: String, val tag: String?, val manifest: Manifest) : MEffect
+
+    data class SetState(val to: ModuleState) : MEffect
+
+    data object Rollback : MEffect
+
+    data class Remove(val wipe: Boolean) : MEffect
+
+    data object Wipe : MEffect
+}
+
+/** A deployer job: it moves step by step with the fake hub's clock. */
+internal data class MJob(
+    val id: String,
+    val module: String,
+    val kind: String,
+    val steps: List<String>,
+    val started: Instant,
+    /** The step that fails, if any. */
+    val fail: String? = null,
+    val applied: Boolean = false,
+    val effect: MEffect,
 )
 
 /** A field of a manifest's `setup` (`ManifestSetupField` on iOS). */
@@ -115,16 +167,24 @@ internal data class ManifestSetupField(
     val step: String? = null,
 )
 
-/** The part of a module's manifest the account route shows. */
+/** A module's manifest: what the account route and the deployer's plan show of it. */
 internal data class Manifest(
     val name: String,
     val description: String,
+    val id: String = "",
+    val version: String = "",
+    val tools: List<ManifestTool> = emptyList(),
+    val processes: Map<String, ModuleManifest.ProcessSpec> = emptyMap(),
+    val storage: ModuleManifest.Storage = ModuleManifest.Storage(volume = false),
+    val egress: List<String> = emptyList(),
     /** The setup form's fields, in order. */
     val setup: List<ManifestSetupField> = emptyList(),
     val setupScope: SetupScope = SetupScope.Account,
     val setupSteps: List<SetupStep> = emptyList(),
     /** The texts of the module's setup error codes. */
     val setupErrors: Map<String, LocalizedText> = emptyMap(),
+    /** The secret names the manifest declares. */
+    val secrets: List<String> = emptyList(),
 ) {
     /** The keys of the required setup fields. */
     val requiredSetup: List<String> get() = setup.filter { it.required }.map { it.key }
@@ -190,6 +250,18 @@ internal data class MSession(
     val expiresAt: Instant,
 )
 
+/** One line of the audit log (`MAudit` of `FakeHubSeed.swift`): [account] null is the hub's own (system) log. */
+internal data class MAudit(
+    val id: String,
+    val at: Instant,
+    val account: String?,
+    val actor: String?,
+    val action: String,
+    val target: String? = null,
+    val detail: Map<String, String> = emptyMap(),
+    val ip: String? = null,
+)
+
 /** The mock hub's whole state. */
 internal data class State(
     val scenario: Scenario,
@@ -217,7 +289,25 @@ internal data class State(
     val pending: PendingRegistration? = null,
     /** The devices, the push switches, the calls and the pushes sent. */
     val push: PushState = PushState(),
+    /** The deployer's jobs, oldest first. */
+    val jobs: List<MJob> = emptyList(),
+    /** `host/owner/name[@ref,ref]`. */
+    val allowlist: List<String> = emptyList(),
+    val alerts: List<ModuleAlert> = emptyList(),
+    val telegramChatId: String = "",
+    /** The bot token; never leaves the hub. */
+    val telegramToken: String = "",
+    val watched: List<String> = emptyList(),
+    /** The audit log, newest first. */
+    val audit: List<MAudit> = emptyList(),
+    /** Counts the entries the fake adds: their ids sort after the seed's. */
+    val auditSeq: Int = AUDIT_SEQ_START,
+    /** The module whose erase fails once, on the next «Delete everything» (the scenario [Scenario.DeleteFails]). */
+    val failDeleteOnce: String? = null,
 )
+
+/** The first number of [State.auditSeq]. */
+internal const val AUDIT_SEQ_START = 100
 
 /**
  * A device of a person on the hub (`MDevice` of `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubPush.swift`): what the hub
@@ -246,7 +336,13 @@ internal class MDevice(
 }
 
 /** A person's switch of a module's notifications; a kind never set is on. */
-internal data class MNotifySwitch(val person: String, val module: String, val alert: Boolean? = null, val call: Boolean? = null)
+internal data class MNotifySwitch(
+    val person: String,
+    val module: String,
+    val alert: Boolean? = null,
+    val call: Boolean? = null,
+    val confirm: Boolean? = null,
+)
 
 /**
  * A call: whose it is and of which module, device id → its capability, when it stops ringing, its state and the device
@@ -262,8 +358,29 @@ internal data class MCall(
     val by: String? = null,
 )
 
+/**
+ * A module's confirmation of a person that is still open, as `GET /api/me/confirms` lists it. [web] is what the hub
+ * says about the web app's right to approve it (`requires: any` and no bundle).
+ */
+internal data class MConfirm(
+    val id: String,
+    val person: String,
+    val module: String,
+    val moduleName: String,
+    val title: String,
+    val lines: List<String>,
+    val code: String,
+    val requires: String,
+    val createdAt: Instant,
+    val expiresAt: Instant,
+    val web: Boolean,
+    val receiverName: String?,
+    val receiverFingerprint: String?,
+)
+
 /** The part of the fake hub's state that belongs to pushes (`PushState` of `FakeHubPush.swift`). */
 internal data class PushState(
+    val confirms: List<MConfirm> = emptyList(),
     val devices: List<MDevice> = emptyList(),
     val switches: List<MNotifySwitch> = emptyList(),
     val calls: List<MCall> = emptyList(),
@@ -296,8 +413,21 @@ internal object FakeData {
     private fun label(ru: String, en: String) = LocalizedText(mapOf("ru" to ru, "en" to en))
 
     val school = Manifest(
+        id = "school",
         name = "Школьный дневник",
         description = "Школьный дневник: оценки, расписание и сообщения от учителей.",
+        version = "1.4.0",
+        tools = listOf(
+            ManifestTool("grades", "Оценки", access = "read"),
+            ManifestTool("timetable", "Расписание", access = "read"),
+            ManifestTool("messages_list", "Сообщения от учителей", access = "read"),
+            ManifestTool("announcements", "Объявления школы", access = "read"),
+            ManifestTool("message_send", "Написать учителю", access = "write"),
+            ManifestTool("message_mark_read", "Отметить сообщение прочитанным", access = "write"),
+        ),
+        processes = mapOf("worker" to ModuleManifest.ProcessSpec(listOf("python", "-m", "worker"))),
+        storage = ModuleManifest.Storage(volume = true, database = "mongo"),
+        egress = listOf("portal.example.org", "api.example.org"),
         setup = listOf(
             ManifestSetupField("login", label("Логин дневника", "Diary login"), SetupFieldType.Text, required = true),
             ManifestSetupField("password", label("Пароль дневника", "Diary password"), SetupFieldType.Secret, required = true),
@@ -305,8 +435,18 @@ internal object FakeData {
     )
 
     val photos = Manifest(
+        id = "photos",
         name = "Фотоальбом",
         description = "Семейные альбомы и недавние снимки.",
+        version = "0.9.2",
+        tools = listOf(
+            ManifestTool("albums", "Альбомы", access = "read"),
+            ManifestTool("recent", "Последние снимки", access = "read"),
+            ManifestTool("search", "Поиск по подписям", access = "read"),
+            ManifestTool("album_create", "Создать альбом", access = "write"),
+        ),
+        storage = ModuleManifest.Storage(volume = true),
+        egress = listOf("photos.example.org"),
         setup = listOf(
             ManifestSetupField("login", label("Логин фотосервиса", "Photo service login"), SetupFieldType.Text, required = true),
             ManifestSetupField(
@@ -316,8 +456,14 @@ internal object FakeData {
     )
 
     val hello = Manifest(
+        id = "hello",
         name = "Заметки",
         description = "Пример модуля: общие заметки семьи.",
+        version = "0.1.0",
+        tools = listOf(
+            ManifestTool("note_list", "Список заметок", access = "read"),
+            ManifestTool("note_add", "Добавить заметку", access = "write"),
+        ),
     )
 
     /** A personal setup in two steps: an email address, then the emailed code and a sealed password. */
@@ -367,6 +513,36 @@ internal object FakeData {
             "CVyHkWAVCg6jAFRR9FGjtEE+7znmzZnyGsAkfJ80wOT+AJGONLCXAvatAgMBAAE=",
     )
 
+    /** The manifest the mock deployer finds at a repo's root. */
+    val known: Map<String, Manifest> = mapOf(
+        "github.com/example/school-module" to school,
+        "github.com/example/photos-module" to photos,
+        "github.com/example/hello" to hello,
+    )
+
+    /** The repos' release tags, the highest first. */
+    val releases: Map<String, List<Pair<String, String>>> = mapOf(
+        "github.com/example/school-module" to listOf(
+            "v1.5.0" to commitOf("school-1.5.0"), "v1.4.0" to commitOf("school-1.4.0"),
+            "v1.3.2" to commitOf("school-1.3.2"),
+        ),
+        "github.com/example/photos-module" to listOf("v0.9.2" to commitOf("photos-0.9.2"), "v0.9.1" to commitOf("photos-0.9.1")),
+    )
+
+    /** What an unknown repo "contains": one read tool, one secret. */
+    fun genericManifest(repo: String): Manifest {
+        val last = repo.substringAfterLast('/').ifEmpty { "module" }
+        var id = last.lowercase().map { if (it in 'a'..'z' || it in '0'..'9' || it == '-') it else '-' }.joinToString("")
+        id = id.dropWhile { it !in 'a'..'z' }.ifEmpty { "module" }
+        return Manifest(
+            id = id.take(MAX_ID), name = last.replaceFirstChar { it.uppercase() }, description = "Модуль из $repo.",
+            version = "0.1.0", tools = listOf(ManifestTool("status", "Статус", access = "read")),
+            storage = ModuleManifest.Storage(volume = true), egress = listOf("api.example.com"), secrets = listOf("API_TOKEN"),
+        )
+    }
+
+    private const val MAX_ID = 31
+
     /** An icon of the mocks: the hub's hash of the PNG and the PNG itself. */
     class MockIcon(val hash: String, private val base64: String) {
         /** The PNG's bytes. */
@@ -394,6 +570,22 @@ internal object FakeData {
         "school" to ModuleTab(title = mapOf("en" to "Diary", "ru" to "Дневник"), icon = "school"),
         "hello" to ModuleTab(title = mapOf("en" to "Notes", "ru" to "Заметки"), icon = "list"),
     )
+
+    /** The mocks' commit of a seed: FNV-1a rounds, 40 hex characters (`commitOf` of the web mocks' `data.ts`). */
+    fun commitOf(seed: String): String {
+        var h = 0x811C9DC5.toInt()
+        val out = StringBuilder()
+        var round = 0
+        while (out.length < 40) {
+            for (unit in seed) {
+                h = h xor (unit.code + round)
+                h *= 0x01000193
+            }
+            out.append("%08x".format(h))
+            round++
+        }
+        return out.substring(0, 40)
+    }
 
     private const val FAM = "acc_family"
     private const val FRIENDS = "acc_kowalscy"
@@ -430,9 +622,19 @@ internal object FakeData {
                 MInvite("inv_anna", "owner-ok", InviteKind.Owner, NOWAK, "Анна", ago(h(2)), ahead(h(22))),
             ),
             modules = listOf(
-                MModule("school", ModuleState.Running, visibleToAll = true, manifest = school),
-                MModule("photos", ModuleState.Running, visibleToAll = false, visibleTo = listOf(FAM), manifest = photos),
-                MModule("hello", ModuleState.Stopped, visibleToAll = false, manifest = hello),
+                MModule(
+                    "school", ModuleState.Running, visibleToAll = true, manifest = school,
+                    repo = "github.com/example/school-module", path = "app", commit = commitOf("school-1.4.0"),
+                    prevCommit = commitOf("school-1.3.2"), deployedAt = ago(d(3)),
+                ),
+                MModule(
+                    "photos", ModuleState.Running, visibleToAll = false, visibleTo = listOf(FAM), manifest = photos,
+                    repo = "github.com/example/photos-module", commit = commitOf("photos-0.9.2"), deployedAt = ago(d(6)),
+                ),
+                MModule(
+                    "hello", ModuleState.Stopped, visibleToAll = false, manifest = hello,
+                    repo = "github.com/example/hello", commit = commitOf("hello-0.1.0"), deployedAt = ago(d(9)),
+                ),
             ),
             switches = listOf(
                 MSwitch(FAM, "school", enabled = true, set = mapOf("login" to true, "password" to true), healthy = true),
@@ -456,6 +658,23 @@ internal object FakeData {
                 MPasskey("pk_app", "per_alice", APP, ago(d(1)), ago(m(10)), app = APP),
                 MPasskey("pk_bob", "per_bob", "iPhone", ago(d(39)), ago(h(5))),
             ),
+            audit = listOf(
+                MAudit("a0000000000000000000000a", ago(m(25)), FAM, "per_alice", "auth.login", ip = "203.0.113.7"),
+                MAudit(
+                    "a00000000000000000000009", ago(h(5)), FAM, "per_bob", "oauth.grant.create", "school",
+                    mapOf("assistant" to "claude"), "203.0.113.9",
+                ),
+                MAudit("a00000000000000000000008", ago(h(26)), FAM, "per_alice", "module.setup", "photos"),
+                MAudit(
+                    "a00000000000000000000007", ago(d(3)), null, "per_alice", "module.deploy", "school",
+                    mapOf("commit" to commitOf("school-1.4.0").take(12)),
+                ),
+                MAudit("a00000000000000000000006", ago(d(6)), null, "per_alice", "module.deploy", "photos"),
+                MAudit("a00000000000000000000005", ago(d(12)), null, "per_alice", "account.create", FRIENDS),
+                MAudit("a00000000000000000000004", ago(d(39)), FAM, "per_bob", "auth.join"),
+                MAudit("a00000000000000000000003", ago(d(40)), FAM, "per_alice", "auth.register"),
+                MAudit("a00000000000000000000002", ago(d(40)), null, null, "admin.setup-link"),
+            ),
             sessions = listOf(
                 MSession(
                     "ses_phone22222222222", "per_alice", SessionKind.App, APP, "iPhone",
@@ -470,10 +689,29 @@ internal object FakeData {
                     ago(d(3)), ago(h(5)), ahead(d(4)),
                 ),
             ),
+            allowlist = listOf(
+                "github.com/example/school-module@main,stable",
+                "github.com/example/photos-module@main,stable",
+                "github.com/example/hello@main",
+                "github.com/example/weather-mcp@main",
+                "github.com/example/broken-module@main",
+            ),
         )
 
         return when (scenario) {
             Scenario.Default -> base.copy(push = PushState.seed(now))
+            Scenario.PlanProblems -> base.copy(
+                push = PushState.seed(now),
+                allowlist = base.allowlist + listOf(
+                    "github.com/example/fatal-module@main",
+                    "github.com/example/unplannable-module@main",
+                ),
+            )
+            Scenario.DeleteFails -> base.copy(push = PushState.seed(now), failDeleteOnce = "school")
+            Scenario.DeleteKept -> base.copy(
+                push = PushState.seed(now),
+                switches = base.switches + MSwitch(FAM, "weather", enabled = true, set = emptyMap(), healthy = false),
+            )
             Scenario.Member -> base.copy(viewer = "per_bob", sessionId = "ses_bobphone22222222")
             Scenario.SignedOut -> base.copy(viewer = null, sessionId = null)
             Scenario.Fresh -> base.copy(
@@ -485,6 +723,7 @@ internal object FakeData {
                 modules = emptyList(),
                 switches = emptyList(),
                 grants = emptyList(),
+                audit = base.audit.filter { it.action.startsWith("auth.") || it.action.startsWith("admin.") },
             )
             Scenario.Trouble -> base.copy(
                 switches = base.switches.map { x ->
@@ -495,6 +734,10 @@ internal object FakeData {
                     }
                 },
                 modules = base.modules.map { if (it.id == "hello") it.copy(state = ModuleState.Failed) else it },
+                alerts = listOf(ModuleAlert(module = "school", account = FRIENDS, since = ago(m(40)))),
+                telegramChatId = "-1001234567890",
+                telegramToken = "set",
+                watched = listOf("school"),
             )
             Scenario.Personal, Scenario.PersonalMember, Scenario.PersonalOff, Scenario.PersonalOffOwner,
             Scenario.PersonalHidden,

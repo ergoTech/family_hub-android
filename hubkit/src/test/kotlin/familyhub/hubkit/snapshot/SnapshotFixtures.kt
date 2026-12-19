@@ -6,10 +6,22 @@ import familyhub.hubkit.discovery.Discovery
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountJson
+import familyhub.hubkit.models.AdminAccount
+import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.AdminOwner
+import familyhub.hubkit.models.Allowlist
+import familyhub.hubkit.models.KeptModule
+import familyhub.hubkit.models.ModuleAlert
+import familyhub.hubkit.models.ModuleState
+import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.PersonRef
+import familyhub.hubkit.models.RecoveryLinkInfo
+import familyhub.hubkit.models.RecoveryState
 import familyhub.hubkit.testing.SoftwareSessionCipher
 import java.io.File
 import java.nio.file.Files
+import java.time.Instant
 
 /** The hubs, the answers and the stores of the snapshot tests: the answers as the hub writes them, read by HubKit. */
 internal object SnapshotFixtures {
@@ -75,7 +87,45 @@ internal object SnapshotFixtures {
         """.encodeToByteArray(),
     )
 
+    /** The superadmin's lists: a module with every optional key, one without, a kept module, an alert, an account. */
+    val admin: AdminSnapshot = AdminSnapshot(
+        modules = listOf(
+            AdminModule(
+                id = "school", name = "School", version = "1.4.0", repo = "github.com/example/school-module", path = "app",
+                commit = "0123456789abcdef0123456789abcdef01234567", tag = "v1.4.0", state = ModuleState.Running,
+                deployedAt = Instant.parse("2026-12-10T10:00:00Z"), visibility = ModuleVisibility(all = false, accounts = listOf("acc_family")),
+                enabledIn = 2, secrets = listOf("API_TOKEN"),
+            ),
+            AdminModule(
+                id = "hello", name = "Hello", version = "0.1.0", repo = "github.com/example/hello", commit = "abc",
+                state = ModuleState.Other("paused"), deployedAt = Instant.parse("2026-12-11T10:00:00Z"),
+                visibility = ModuleVisibility(all = true), enabledIn = 0,
+            ),
+        ),
+        kept = listOf(KeptModule("weather", 2)),
+        alerts = listOf(ModuleAlert("school", "acc_family", Instant.parse("2026-12-15T09:00:00Z")), ModuleAlert("hello", null, Instant.parse("2026-12-15T09:30:00Z"))),
+        accounts = listOf(
+            AdminAccount(
+                id = "acc_family", name = "The family", members = 3, modules = 2, createdAt = Instant.parse("2026-10-29T12:00:00Z"),
+                owners = listOf(
+                    AdminOwner("per_alice", "Alice", RecoveryState.NotAllowed),
+                    AdminOwner(
+                        "per_dana", "Dana",
+                        RecoveryState.Allowed(
+                            RecoveryLinkInfo(
+                                "inv_r", Instant.parse("2026-12-08T16:40:00Z"), Instant.parse("2026-12-09T16:40:00Z"),
+                                PersonRef("per_alice", "Alice"),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            AdminAccount("acc_friends", "Friends", members = 1, modules = 0, createdAt = Instant.parse("2026-11-02T12:00:00Z")),
+        ),
+        allowlist = Allowlist(listOf("github.com/example/*@main", "github.com/example/hello")),
+    )
+
     /** Every read the Android app keeps, for Alice. */
     fun fullSnapshot(): HubSnapshot =
-        HubSnapshot(origin, "per_alice").withDocument(document).withMe(me).withAccount(account)
+        HubSnapshot(origin, "per_alice").withDocument(document).withMe(me).withAccount(account).withAdmin { admin }
 }

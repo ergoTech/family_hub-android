@@ -35,26 +35,42 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
+import familyhub.app.model.AdminStore
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
+import familyhub.app.model.AuditScope
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
 import familyhub.app.model.ServicesModel
+import familyhub.app.ui.ConfirmBannerHost
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
+import familyhub.app.ui.admin.AdminDestination
+import familyhub.app.ui.admin.AdminRoot
 import familyhub.app.ui.blockTouches
 import familyhub.app.ui.family.AppearanceScreen
+import familyhub.app.ui.family.AuditScreen
+import familyhub.app.ui.family.DeleteScreen
 import familyhub.app.ui.family.FamilyDestination
 import familyhub.app.ui.family.FamilyPage
 import familyhub.app.ui.family.FamilyRoot
+import familyhub.app.ui.family.DEVICE_LINK_PAGE_KEY
+import familyhub.app.ui.family.DeviceLinkScreen
 import familyhub.app.ui.family.INVITE_PAGE_KEY
 import familyhub.app.ui.family.InviteScreen
+import familyhub.app.ui.family.NOTIFY_PAGE_KEY
+import familyhub.app.ui.family.NotifySettingsScreen
+import familyhub.app.ui.family.PASSKEYS_PAGE_KEY
+import familyhub.app.ui.family.PasskeyScreen
+import familyhub.app.ui.family.PasskeysScreen
 import familyhub.app.ui.family.PersonScreen
 import familyhub.app.ui.family.RecoveryScreen
+import familyhub.app.ui.family.SessionsScreen
 import familyhub.app.ui.family.recoveryPageKey
 import familyhub.app.ui.hubs.HubSettingsScreen
 import familyhub.app.ui.services.ServiceScreen
@@ -92,8 +108,35 @@ private sealed interface TabRoute {
     /** A module's own screen, opened from C2's «Open»: a placeholder until the module screens are built. */
     data class ModuleScreen(val id: String) : TabRoute
 
+    /** «Notifications and calls», in the Family tab. */
+    data object Notify : TabRoute
+
+    /** F5 «Passkeys», in the Family tab. */
+    data object Passkeys : TabRoute
+
+    /** F6 over F5: one passkey. */
+    data class Passkey(val id: String) : TabRoute
+
+    /**
+     * F7 over F5: «Connect a device». A rotation keeps the page and its link (the model is [ActiveHub.kept]); the death of
+     * the process opens a page that makes a new link, asking for the step-up again.
+     */
+    data object DeviceLink : TabRoute
+
+    /** F8 «Where you're signed in», in the Family tab. */
+    data object Sessions : TabRoute
+
+    /** F11 «Family log» / «My activity», in the Family tab. */
+    data object Audit : TabRoute
+
+    /** F12 «Delete everything», in the Family tab. */
+    data object Delete : TabRoute
+
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
     data class Soon(val page: FamilyPage) : TabRoute
+
+    /** A page or a sheet of the Admin tab that a later task builds (T4.2 to T4.5): a placeholder under its title. */
+    data class AdminSoon(val destination: AdminDestination) : TabRoute
 }
 
 /** Each tab's stack, its root first. */
@@ -120,9 +163,16 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "hub" -> this[tab] += TabRoute.Hub
                             "appearance" -> this[tab] += TabRoute.Appearance
                             "invite" -> this[tab] += TabRoute.Invite
+                            "notify" -> this[tab] += TabRoute.Notify
+                            "sessions" -> this[tab] += TabRoute.Sessions
+                            "audit" -> this[tab] += TabRoute.Audit
+                            "delete" -> this[tab] += TabRoute.Delete
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                             "service" -> if (parts.size >= 2) this[tab] += TabRoute.Service(parts.drop(1).joinToString("/"))
+                            "passkeys" -> this[tab] += TabRoute.Passkeys
+                            "device-link" -> this[tab] += TabRoute.DeviceLink
+                            "passkey" -> if (parts.size >= 2) this[tab] += TabRoute.Passkey(parts[1])
                         }
                     }
                 }
@@ -133,9 +183,16 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Hub -> "hub"
             TabRoute.Appearance -> "appearance"
             TabRoute.Invite -> "invite"
+            TabRoute.Notify -> "notify"
+            TabRoute.Sessions -> "sessions"
+            TabRoute.Audit -> "audit"
+            TabRoute.Delete -> "delete"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
+            TabRoute.Passkeys -> "passkeys"
+            is TabRoute.Passkey -> "passkey/$id"
+            TabRoute.DeviceLink -> "device-link"
             else -> null
         }
     }
@@ -187,6 +244,13 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     val stacks = rememberSaveable(hub, saver = TabStacks.Saver) { TabStacks() }
     // F1's model outlives its screens (the pages over it, the other tabs), as a `@State` of the tab's stack does on iOS.
     val family = remember(hub) { FamilyModel(hub) }
+    // The same for A1: its lists outlive the pages over it. Only the superadmin has the tab.
+    val admin = remember(hub) { AdminStore(hub) }
+    // The modules and the alerts are read again every minute while the Admin tab is on the front (A1, IA §1.3).
+    val adminOnFront = hub.isSuperadmin && model.tab == AppTab.Admin
+    LaunchedEffect(admin, adminOnFront, lifecycle) {
+        if (adminOnFront) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { admin.poll() }
+    }
     // C1 and C2 share one model, so the page opens on what the list read (`ServicesModel` is a `@State` of the tab on iOS).
     val services = remember(hub) { ServicesModel(hub) }
     val saved = rememberSaveableStateHolder()
@@ -198,6 +262,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         model.tab = model.leftmostTab
     }
     Scaffold(
+        // A confirmation waits for the person. Its sheet is a later card's: until then the banner only tells.
+        topBar = { ConfirmBannerHost(hub.confirms.items, open = null) },
         bottomBar = {
             Column {
                 problem?.let { ConnectionBanner(it, connection.isRetrying, retry = connection::retryNow) }
@@ -239,11 +305,16 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                     NavEntry(route) {
                         when (route) {
                             is TabRoute.Root -> TabRoot(
-                                route.tab, hub, family, services,
+                                route.tab, hub, family, admin, services,
                                 open = { push(stack, it.toRoute()) },
+                                openAdmin = { push(stack, TabRoute.AdminSoon(it)) },
+                                goHome = { model.tab = AppTab.Services },
                                 openService = { push(stack, TabRoute.Service(it)) },
                                 install = {
-                                    model.opensInstall = true
+                                    // The Admin tab lands on its install screen (`opensInstall` of the iOS `AppModel`).
+                                    val admins = stacks[AppTab.Admin]
+                                    admins.drop(hub, 1)
+                                    push(admins, TabRoute.AdminSoon(AdminDestination.Install))
                                     model.tab = AppTab.Admin
                                 },
                             )
@@ -257,6 +328,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                             TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(hub, stack) })
                             TabRoute.Appearance -> AppearanceScreen(back = { pop(hub, stack) })
                             TabRoute.Invite -> InviteScreen(hub, family, close = { pop(hub, stack) })
+                            TabRoute.Notify -> NotifySettingsScreen(hub, back = { pop(hub, stack) })
                             is TabRoute.Person -> PersonScreen(
                                 family, route.id, route.name,
                                 openRecovery = { push(stack, TabRoute.Recovery(route.id, route.name)) },
@@ -269,7 +341,21 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 finish = { pop(hub, stack, 2) },
                                 back = { pop(hub, stack) },
                             )
+                            TabRoute.Passkeys -> PasskeysScreen(
+                                hub, family,
+                                openPasskey = { push(stack, TabRoute.Passkey(it.id)) },
+                                openDeviceLink = { push(stack, TabRoute.DeviceLink) },
+                                back = { popIfTop(hub, stack, route) },
+                            )
+                            is TabRoute.Passkey -> PasskeyScreen(hub, family, route.id, back = { popIfTop(hub, stack, route) })
+                            TabRoute.DeviceLink -> DeviceLinkScreen(hub, back = { popIfTop(hub, stack, route) })
+
+                            TabRoute.Sessions -> SessionsScreen(hub, onChange = family::invalidate, back = { pop(hub, stack) })
+                            TabRoute.Audit -> AuditScreen(hub, AuditScope.Family, back = { pop(hub, stack) })
+                            // F12 ends in F13: the app forgets this hub and shows the farewell over everything.
+                            TabRoute.Delete -> DeleteScreen(hub, family, onDeleted = model::accountDeleted, back = { pop(hub, stack) })
                             is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
+                            is TabRoute.AdminSoon -> AdminSoonScreen(route.destination, admin, back = { pop(hub, stack) })
                         }
                     }
                 },
@@ -288,13 +374,24 @@ private fun pop(hub: ActiveHub, stack: SnapshotStateList<TabRoute>, count: Int =
     stack.drop(hub, (stack.size - count).coerceAtLeast(1))
 }
 
+/**
+ * Leaves [route] when it is still the top: a page that closes itself when something answers (a key removed, a step-up
+ * cancelled) may do so while it is leaving already, and must not take the page under it along.
+ */
+private fun popIfTop(hub: ActiveHub, stack: SnapshotStateList<TabRoute>, route: TabRoute) {
+    if (stack.lastOrNull() == route) pop(hub, stack)
+}
+
 /** Removes the screens from index [from] up, and what they kept for a rotation. */
 private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
     if (size <= from) return
     subList(from, size).toList().forEach { route ->
         when (route) {
             TabRoute.Invite -> hub.forget(INVITE_PAGE_KEY)
+            TabRoute.Notify -> hub.forget(NOTIFY_PAGE_KEY)
             is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
+            TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
+            TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
             else -> Unit
         }
     }
@@ -305,26 +402,36 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
     FamilyDestination.Hub -> TabRoute.Hub
     FamilyDestination.Appearance -> TabRoute.Appearance
     FamilyDestination.Invite -> TabRoute.Invite
+    FamilyDestination.Sessions -> TabRoute.Sessions
+    FamilyDestination.Audit -> TabRoute.Audit
+    FamilyDestination.Delete -> TabRoute.Delete
     is FamilyDestination.Person -> TabRoute.Person(id, name)
-    is FamilyDestination.Page -> TabRoute.Soon(page)
+    is FamilyDestination.Page -> when (page) {
+        FamilyPage.Notify -> TabRoute.Notify
+        FamilyPage.Passkeys -> TabRoute.Passkeys
+    }
 }
 
 /** The live recovery link of a person the viewer may recover. */
 private fun Member.liveRecovery(): RecoveryLinkInfo? = (recovery as? RecoveryState.Allowed)?.link
 
-/** A tab's root. Family's is F1, Services' is C1; the others are placeholders until their screens are built. */
+/** A tab's root. Family's is F1, Services' is C1, Admin's A1; the others are placeholders until their screens are built. */
 @Composable
 private fun TabRoot(
     tab: AppTab,
     hub: ActiveHub,
     family: FamilyModel,
+    admin: AdminStore,
     services: ServicesModel,
     open: (FamilyDestination) -> Unit,
+    openAdmin: (AdminDestination) -> Unit,
+    goHome: () -> Unit,
     openService: (String) -> Unit,
     install: () -> Unit,
 ) {
     when (tab) {
         AppTab.Family -> FamilyRoot(hub, family, open)
+        AppTab.Admin -> AdminRoot(hub, admin, goHome, openAdmin)
         AppTab.Services -> ServicesRoot(hub, services, openService, install)
         else -> RootPlaceholder(tab)
     }
@@ -353,9 +460,36 @@ private fun SoonScreen(page: FamilyPage, back: () -> Unit) {
     val title = when (page) {
         FamilyPage.Notify -> stringResource(R.string.push_title)
         FamilyPage.Passkeys -> stringResource(R.string.passkeys_title)
-        FamilyPage.Sessions -> stringResource(R.string.sessions_list_title)
-        FamilyPage.Audit -> stringResource(R.string.audit_account_title)
-        FamilyPage.Delete -> stringResource(R.string.account_delete)
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = back) {
+                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        Placeholder(text = stringResource(R.string.ios_placeholder_text), modifier = Modifier.padding(padding))
+    }
+}
+
+/** A page or a sheet of the Admin tab that a later task builds, under its own title. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdminSoonScreen(destination: AdminDestination, store: AdminStore, back: () -> Unit) {
+    val title = when (destination) {
+        is AdminDestination.Module -> store.name(destination.id)
+        AdminDestination.Install -> stringResource(R.string.deploy_title)
+        AdminDestination.Alerts -> stringResource(R.string.alerts_title)
+        AdminDestination.Allowlist -> stringResource(R.string.allowlist_title)
+        AdminDestination.Audit -> stringResource(R.string.audit_admin_title)
+        is AdminDestination.Family -> store.accounts?.firstOrNull { it.id == destination.id }?.name.orEmpty()
+        AdminDestination.CreateFamily -> stringResource(R.string.admin_family_create)
+        is AdminDestination.Kept -> destination.id
     }
     Scaffold(
         topBar = {

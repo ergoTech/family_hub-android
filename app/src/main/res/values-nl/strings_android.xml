@@ -26,4 +26,6 @@
     <string name="android_hub_remove_this">Deze hub verwijderen</string>
     <string name="android_hub_remove_failed_title">Uitloggen bij de hub niet bevestigd</string>
     <string name="android_hub_remove_failed_text">De hub heeft het uitloggen niet bevestigd, dus de sessie van dit apparaat kan daar open blijven tot ze verloopt. De hub is toch van dit apparaat verwijderd. Wil je de sessie nu beëindigen, open dan ‘Waar je bent ingelogd’ op een ander apparaat.</string>
+    <string name="android_notify_later">Meldingen en oproepen op Android komen later. Open tot die tijd de app om bevestigingen te zien.</string>
+    <string name="android_notify_switch_description">%1$s: %2$s</string>
 </resources>

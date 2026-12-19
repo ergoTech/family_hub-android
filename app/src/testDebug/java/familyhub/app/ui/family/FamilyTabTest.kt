@@ -132,8 +132,8 @@ class FamilyTabTest {
 
         tap(text(R.string.push_title))
 
-        // Its own page is T5.3's: a placeholder under the title.
-        assertShown(text(R.string.ios_placeholder_text))
+        // Its own page (T5.3): the honest note that this phone gets no notifications or calls yet.
+        assertShown(text(R.string.android_notify_later))
     }
 
     @Test

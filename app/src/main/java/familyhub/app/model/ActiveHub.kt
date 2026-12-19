@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.app.R
 import familyhub.app.ui.AppFormat
+import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.PasskeyException
 import familyhub.hubkit.auth.RelyingParty
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import java.time.Instant
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -104,6 +106,9 @@ class ActiveHub internal constructor(
 
     /** The recovery link someone made for the person, while it still works at [now] (`ActiveHub.livePendingRecovery`). */
     fun livePendingRecovery(now: Instant): PendingRecovery? = me?.pendingRecovery?.takeIf { it.expiresAt.isAfter(now) }
+
+    /** The open confirmations waiting for the person (the banner over the tabs). */
+    val confirms: PendingConfirms = PendingConfirms(this) { model.env.now() }
 
     /** The person is the hub's superadmin. */
     val isSuperadmin: Boolean get() = person?.superadmin == true
@@ -294,6 +299,12 @@ class ActiveHub internal constructor(
     }
 
     /**
+     * Reads the tab badges again (`ActiveHub.refreshBadges`): after a write that changes them. The person, the account and,
+     * for the superadmin, the modules and the alerts are read as [refresh] does.
+     */
+    suspend fun refreshBadges() = refresh()
+
+    /**
      * Reads the person again (`ActiveHub.refreshMe`): the pending recovery link, a changed role. A failed read keeps what
      * is shown.
      */
@@ -369,6 +380,9 @@ class ActiveHub internal constructor(
         kept.remove(key)
     }
 
+    /** The app's language as a locale: the names in the words of a write ([quoted]) are quoted by it. */
+    internal val locale: Locale get() = Locale.forLanguageTag(model.env.language())
+
     /** The app's words [id] with [args], in the app's language: the step-up prompts' titles of the writes a screen makes. */
     fun text(@StringRes id: Int, vararg args: Any): String = model.env.text(id, *args)
 
@@ -377,6 +391,20 @@ class ActiveHub internal constructor(
 
     /** Where module icons are kept on this device; null keeps none (a store then holds them in memory). */
     internal val iconCache: IconCache? get() = model.env.icons
+
+    /**
+     * The app authenticator of this hub's sign-in keys (`PasskeysModel.makeCeremony` on iOS), made from the discovery this
+     * run read: never from the snapshot's, since a ceremony signs for the hub as it is now. Null while no session has
+     * read discovery. Throws [PasskeyException] ([PasskeyError.INVALID_RELYING_PARTY]) for a document that names no
+     * valid relying party.
+     */
+    internal fun authenticator(): AppAuthenticator? {
+        val document = session?.document ?: return null
+        return model.env.authenticator(RelyingParty.of(document))
+    }
+
+    /** Where the [authenticator]'s key work runs (the Keystore blocks its caller). */
+    internal val keyContext: CoroutineContext get() = model.env.keyContext
 
     /**
      * Signs out of this hub on this device (F1's «Sign out»): `POST /api/auth/logout`, the session and the snapshot
@@ -478,8 +506,14 @@ class ActiveHub internal constructor(
     private fun apply(info: ShellInfo) {
         person = info.person
         info.me?.let { me = it }
-        // Only the superadmin has the Admin tab, so only they get its badge.
-        badges = if (info.person.superadmin) info.badges else info.badges.copy(admin = 0)
+        // Only the superadmin has the Admin tab, so only they get its badge; a read that failed leaves it as it was.
+        val admin = when {
+            !info.person.superadmin -> 0
+            info.admin != null -> Badges.admin(info.admin.modules, info.admin.alerts)
+            info.keepsAdminBadge -> badges.admin
+            else -> info.badges.admin
+        }
+        badges = info.badges.copy(admin = admin)
         moduleTabs = info.moduleTabs
         moduleScreens = info.account?.let { moduleScreens(it.modules, model.env.language(), hasTabPins) }
             ?: info.moduleTabs.map { ModuleScreen(it.id, it.label) }
@@ -489,27 +523,8 @@ class ActiveHub internal constructor(
     }
 
     /**
-     * Reads the tab badges and the module tabs again (`ActiveHub.refreshBadges`): after a write that changes them, and
-     * on return. A failed read leaves them as they are.
-     */
-    suspend fun refreshBadges() {
-        if (state != HubState.Ready || me == null) return
-        val account = try {
-            call { it.account() }
-        } catch (_: ActionDroppedException) {
-            return
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return
-        }
-        keep { it.withAccount(account) }
-        accountRead(account)
-    }
-
-    /**
      * The Services tab read the account: the tab bar and the Services badge follow it (a module's tab pinned on another
-     * device, a module switched on), as they do after [refreshBadges].
+     * device, a module switched on), as they do after [refreshBadges] reads the shell.
      */
     fun accountRead(account: Account) {
         val owner = me?.person?.role == Role.Owner
@@ -554,9 +569,11 @@ class ActiveHub internal constructor(
      *
      * @param stepUp the words of a write that may need a step-up, one of the `stepup_action_*` strings ("connect a
      *   device"), shown in the prompt; null for reads.
+     * @param signInAgain false: a `no_session` answer is the caller's, not a reason to sign in again (a call that carries
+     *   a one-time credential of the old session, which a new session must not send again).
      * @param body the call, on the hub's client.
      */
-    suspend fun <T> call(stepUp: String? = null, body: suspend (HubApi) -> T): T {
+    suspend fun <T> call(stepUp: String? = null, signInAgain: Boolean = true, body: suspend (HubApi) -> T): T {
         // An answer belongs to this hub and this session: one that lands after the session ended, or after another hub
         // became the active one, is dropped.
         val epoch = epoch
@@ -589,7 +606,7 @@ class ActiveHub internal constructor(
                         steppedUp = true
                         sharedStepUp(stepUp)
                     }
-                    e.code == HubErrorCode.NoSession && !signedInAgain -> {
+                    e.code == HubErrorCode.NoSession && signInAgain && !signedInAgain -> {
                         signedInAgain = true
                         if (!signInAgain()) throw ActionDroppedException()
                     }
@@ -747,7 +764,12 @@ class ActiveHub internal constructor(
         if (state != HubState.Starting || retired) return false
         snapshot = stored
         needsRevalidation = true
-        apply(shellInfo(me, account, document.tabPins, model.env.language()))
+        val admin = stored.admin.let { lists ->
+            val modules = lists.modules
+            val alerts = lists.alerts
+            if (me.person.superadmin && modules != null && alerts != null) AdminLists(modules, alerts) else null
+        }
+        apply(shellInfo(me, account, document.tabPins, model.env.language(), admin))
         state = HubState.Ready
         return true
     }
@@ -911,6 +933,8 @@ class ActiveHub internal constructor(
             var next = s.withDocument(session?.document ?: s.document)
             info?.me?.let { next = next.withMe(it) }
             info?.account?.let { next = next.withAccount(it) }
+            // The superadmin's lists, when this read got them; Admin's own reads keep them up to date after.
+            info?.admin?.let { lists -> next = next.withAdmin { it.copy(modules = lists.modules, alerts = lists.alerts) } }
             next
         }
     }

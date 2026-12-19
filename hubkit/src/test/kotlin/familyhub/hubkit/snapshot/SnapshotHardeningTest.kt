@@ -175,6 +175,8 @@ class SnapshotHardeningTest {
             "members", "joined_at", "you", "access_until", "created_at", "invites", "modules", "description", "enabled",
             "configured", "healthy", "mcp_url", "setup_scope", "setup_steps", "note", "setup_errors", "tab", "title", "icon",
             "pinned", "access", "mode", "people", "leaving", "hidden",
+            "admin", "repo", "path", "commit", "tag", "state", "deployed_at", "visibility", "all", "accounts", "enabled_in",
+            "secrets", "kept", "kept_in", "alerts", "module", "since", "allowlist", "patterns", "owners",
         )
 
         /** As `SnapshotKeysTests.banned`. */

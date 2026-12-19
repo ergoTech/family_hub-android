@@ -3,7 +3,12 @@ package familyhub.hubkit.snapshot
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AdminAccount
+import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.Allowlist
+import familyhub.hubkit.models.KeptModule
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.ModuleAlert
 import java.time.Instant
 
 /**
@@ -16,8 +21,9 @@ import java.time.Instant
  * link); `me` loses its one-time recovery notice.
  *
  * Only the reads the Android app makes so far are here: discovery, `GET /api/me` and `GET /api/account` (the module
- * tabs and the Services badge). The iOS snapshot's other parts (connections, tab documents, icons, passkeys, device
- * links, sessions, notification settings, the superadmin's lists) join with the screens that read them.
+ * tabs and the Services badge), and the superadmin's lists ([AdminSnapshot]). The iOS snapshot's other parts
+ * (connections, tab documents, icons, passkeys, device links, sessions, notification settings) join with the screens
+ * that read them.
  */
 @ConsistentCopyVisibility
 data class HubSnapshot private constructor(
@@ -29,15 +35,27 @@ data class HubSnapshot private constructor(
     val me: Me?,
     /** `GET /api/account`: the family, its people, invites and modules (the module tabs come from it). */
     val account: Account?,
+    /** What the Admin tab lists (the superadmin only). */
+    val admin: AdminSnapshot,
 ) {
-    constructor(origin: HubOrigin, personId: String) : this(origin, personId, document = null, me = null, account = null)
+    constructor(origin: HubOrigin, personId: String) :
+        this(origin, personId, document = null, me = null, account = null, admin = AdminSnapshot())
 
     fun withDocument(document: DiscoveryDocument?): HubSnapshot = copy(document = document)
 
-    /** Keeps the person, without the recovery notice (shown once, from a fresh answer only). */
-    fun withMe(me: Me?): HubSnapshot = copy(me = me?.copy(recoveryNotice = null))
+    /**
+     * Keeps the person, without the recovery notice (shown once, from a fresh answer only). A person who is not (or no
+     * longer) the hub's superadmin keeps no admin list.
+     */
+    fun withMe(me: Me?): HubSnapshot = copy(
+        me = me?.copy(recoveryNotice = null),
+        admin = if (me?.person?.superadmin == true) admin else AdminSnapshot(),
+    )
 
     fun withAccount(account: Account?): HubSnapshot = copy(account = account)
+
+    /** Keeps the superadmin's lists, whatever [change] does to them. */
+    fun withAdmin(change: (AdminSnapshot) -> AdminSnapshot): HubSnapshot = copy(admin = change(admin))
 
     /**
      * The snapshot must not be shown at [now]: the person's access term (their own member row's `access_until`) or
@@ -46,3 +64,12 @@ data class HubSnapshot private constructor(
     fun hasExpired(now: Instant, sessionEnd: Instant? = null): Boolean =
         listOf(account?.members?.firstOrNull { it.you }?.accessUntil, sessionEnd).any { it != null && !it.isAfter(now) }
 }
+
+/** The superadmin's lists, each null until read (`HubSnapshot.Admin`). */
+data class AdminSnapshot(
+    val modules: List<AdminModule>? = null,
+    val kept: List<KeptModule>? = null,
+    val alerts: List<ModuleAlert>? = null,
+    val accounts: List<AdminAccount>? = null,
+    val allowlist: Allowlist? = null,
+)
