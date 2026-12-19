@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -56,7 +57,7 @@ class ShellTest {
 
         tabs().assertCountEquals(3)
         compose.onNodeWithText(SCHOOL.label).assertExists()
-        compose.onNodeWithText(text(R.string.tab_connect)).assertExists()
+        compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertExists()
         compose.onNodeWithText(text(R.string.tab_account)).assertExists()
         compose.onNodeWithText(text(R.string.tab_admin)).assertDoesNotExist()
     }
@@ -74,7 +75,7 @@ class ShellTest {
         show(ScriptedHub(person = MEMBER))
 
         tabs().assertCountEquals(2)
-        compose.onNodeWithText(text(R.string.tab_connect)).assertIsSelected()
+        compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertIsSelected()
     }
 
     @Test
@@ -92,7 +93,7 @@ class ShellTest {
         assertEquals(AppTab.Services, model.tab)
         tabs().assertCountEquals(3)
         compose.onNodeWithText(text(R.string.tab_admin)).assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.tab_connect)).assertIsSelected()
+        compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertIsSelected()
     }
 
     @Test

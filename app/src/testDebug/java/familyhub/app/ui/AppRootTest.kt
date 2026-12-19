@@ -2,7 +2,11 @@ package familyhub.app.ui
 
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -92,7 +96,7 @@ class AppRootTest {
         val model = show(ScriptedEnvironment(ScriptedHub()))
 
         assertEquals(HubState.Ready, model.active?.state)
-        compose.onNodeWithText(text(R.string.tab_connect)).assertExists()
+        compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertExists()
     }
 
     @Test
@@ -100,7 +104,7 @@ class AppRootTest {
         val model = show(ScriptedEnvironment(ScriptedHub(signedIn = false)))
 
         assertEquals(HubState.SignedOut(expired = false), model.active?.state)
-        compose.onNodeWithText(text(R.string.tab_connect)).assertDoesNotExist()
+        compose.onAllNodesWithText(text(R.string.tab_connect)).assertCountEquals(0)
     }
 
     @Test
@@ -117,7 +121,7 @@ class AppRootTest {
         compose.waitForIdle()
 
         assertEquals(HubState.Ready, model.active?.state)
-        compose.onNodeWithText(text(R.string.tab_connect)).assertExists()
+        compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertExists()
     }
 
     @Test

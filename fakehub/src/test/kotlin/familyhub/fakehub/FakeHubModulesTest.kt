@@ -249,4 +249,104 @@ class FakeHubModulesTest {
         val m = hub().account().modules.first { it.id == "school" }
         assertTrue(m.setupSteps.isEmpty() && m.setupErrors.isEmpty())
     }
+
+    // Personal services (the notebook)
+
+    @Test
+    fun aPersonalServiceIsSetUpByEachPersonAlone() = runBlocking {
+        val alice = hub(Scenario.Personal, stepUpFresh = true)
+        val bob = hub(Scenario.PersonalMember, stepUpFresh = true)
+        assertEquals(listOf("notes", "photos", "school"), alice.account().modules.map { it.id }.sorted())
+        assertFalse(alice.setup("notes").configured)
+        val s = bob.setup("notes")
+        assertTrue(s.configured)
+        assertEquals(listOf("login", "code", "password"), s.fields.map { it.key })
+        assertEquals(listOf(true, false, false), s.fields.map { it.set })
+        assertTrue(bob.moduleStatus("notes").configured)
+        assertFalse(alice.moduleStatus("notes").configured)
+        assertTrue(alice.account().leaving.isEmpty())
+    }
+
+    @Test
+    fun aPersonalSignInGoesFromTheEmailToTheCodeAndThePassword() = runBlocking {
+        val hub = hub(Scenario.Personal, stepUpFresh = true)
+        val first = hub.putSetup("notes", mapOf("login" to "alice@example.org"))
+        assertEquals("code", first.step)
+        assertFalse(first.configured)
+        // The sealing key is offered for the step that has a sealed field.
+        assertEquals("test-only-key-1", first.key?.kid)
+        val refused = hub.putSetup("notes", mapOf("code" to "000000"))
+        assertEquals("invalid_code", refused.error)
+        val noPassword = hub.putSetup("notes", mapOf("code" to "123456"))
+        assertEquals("password_required", noPassword.error)
+        assertEquals("That code didn't work. Check the email and enter it again.", refused.errorText?.text("en"))
+        assertEquals(HubErrorCode.Invalid, code { hub.putSetup("notes", mapOf("password" to "plain")) })
+    }
+
+    @Test
+    fun aPersonalServiceSwitchedOffOrHiddenCanOnlyBeLeft() = runBlocking {
+        val off = hub(Scenario.PersonalOff, stepUpFresh = true)
+        assertEquals(listOf("notes"), off.account().leaving.map { it.id })
+        assertFalse(off.account().leaving.first().hidden)
+        assertTrue(off.account().modules.none { it.id == "notes" })
+        // It cannot be set up again while it is off, but the person can sign out.
+        assertEquals(HubErrorCode.Other("module_off"), code { off.putSetup("notes", mapOf("login" to "bob@example.org")) })
+        val out = off.putSetup("notes", mapOf("login" to "", "code" to "", "password" to ""))
+        assertFalse(out.configured)
+        assertTrue(off.account().leaving.isEmpty())
+
+        val hidden = hub(Scenario.PersonalHidden)
+        assertTrue(hidden.account().leaving.first().hidden)
+        val owner = hub(Scenario.PersonalOffOwner)
+        assertEquals(listOf("notes"), owner.account().leaving.map { it.id })
+        // The owner still sees it among the family's modules, switched off.
+        assertEquals(false, owner.account().modules.first { it.id == "notes" }.enabled)
+    }
+
+    // Tab pins
+
+    @Test
+    fun thePinsStartOnAndAPutChangesTheAccountsPin() = runBlocking {
+        val hub = hub()
+        assertTrue(hub.discovery().let { (it as familyhub.hubkit.discovery.DiscoveryFetch.Document).document.tabPins })
+        assertEquals(true, hub.account().modules.first { it.id == "school" }.tab?.pinned)
+        hub.setTabPin("school", false)
+        assertEquals(false, hub.account().modules.first { it.id == "school" }.tab?.pinned)
+        hub.setTabPin("school", true)
+        assertEquals(true, hub.account().modules.first { it.id == "school" }.tab?.pinned)
+    }
+
+    @Test
+    fun aPinSetOffIsReadBackOff() = runBlocking {
+        val hub = hub(Scenario.Default)
+        assertEquals(true, hub.account().modules.first { it.id == "school" }.tab?.pinned)
+        hub.setTabPin("school", false)
+        assertEquals(false, hub.account().modules.first { it.id == "school" }.tab?.pinned)
+    }
+
+    @Test
+    fun pinsStartOffWhenTheHubSaysSo() = runBlocking {
+        val hub = FakeHub(conditions = FakeHub.Conditions(tabPins = FakeHub.TabPinMode.StartsOff), now = { clock })
+        assertEquals(false, hub.account().modules.first { it.id == "school" }.tab?.pinned)
+        hub.setTabPin("school", true)
+        assertEquals(true, hub.account().modules.first { it.id == "school" }.tab?.pinned)
+    }
+
+    @Test
+    fun anOlderHubHasNoPins() = runBlocking {
+        val hub = FakeHub(conditions = FakeHub.Conditions(tabPins = FakeHub.TabPinMode.Unsupported), now = { clock })
+        assertFalse((hub.discovery() as familyhub.hubkit.discovery.DiscoveryFetch.Document).document.tabPins)
+        assertNull(hub.account().modules.first { it.id == "school" }.tab?.pinned)
+        assertEquals(HubErrorCode.NotFound, code { hub.setTabPin("school", true) })
+    }
+
+    @Test
+    fun aPinOfAModuleTheViewerCannotPinIsNotFound() {
+        val hub = hub()
+        // No tab, no such module, and a module that is switched off or hidden: the same answer.
+        assertEquals(HubErrorCode.NotFound, code { hub.setTabPin("photos", true) })
+        assertEquals(HubErrorCode.NotFound, code { hub.setTabPin("nope", true) })
+        assertEquals(HubErrorCode.NotFound, code { hub.setTabPin("hello", true) })
+        assertEquals(HubErrorCode.NoSession, code { hub(Scenario.SignedOut).setTabPin("school", true) })
+    }
 }

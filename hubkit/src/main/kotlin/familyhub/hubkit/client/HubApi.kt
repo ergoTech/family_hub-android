@@ -43,7 +43,7 @@ import familyhub.hubkit.push.NotifyKind
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
  * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
- * deletion, the family's modules and their icons, the list of open confirmations, the person's notification switches and the superadmin's routes
+ * deletion, the family's modules, their icons and the tab pins, the list of open confirmations, the person's notification switches and the superadmin's routes
  * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes, tabs)
  * joins with the tasks that need it.
  */
@@ -211,6 +211,13 @@ interface HubApi {
      * hub stored (the owner's id dropped, sorted).
      */
     suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess
+
+    /**
+     * `PUT /api/me/tabs/{id}` with `{"pinned": <bool>}` (`fh:docs/DESIGN.md`, "Tab pins"): the viewer's own pin of a
+     * module's tab, which puts it in their tab bar. `404 not_found` for a module the viewer does not see, one that is
+     * switched off or one without a tab.
+     */
+    suspend fun setTabPin(moduleId: String, pinned: Boolean)
 
     /** `GET /api/account/modules/{id}/setup`. */
     suspend fun setup(moduleId: String): SetupState

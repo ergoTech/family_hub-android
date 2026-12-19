@@ -181,16 +181,26 @@ fun shellInfo(me: Me, account: Account, tabPins: Boolean, language: String, admi
 )
 
 /**
- * The tab bar's module tabs (`ModuleTabItem.list` and `bar`): the modules that are switched on and declare a tab, in
- * the account's order. With [pins] only the ones the person pinned; without, every one. The label is the tab's title
- * in [language], else the module's name.
+ * Every module's tab (`ModuleTabItem.list`), in the account's order: the modules that are switched on and declare a
+ * tab. With [pins] (discovery says `tab_pins`) a tab is pinned when the person pinned it, and a pin the hub did not send
+ * is off; without, every tab is pinned. The label is the tab's title in [language], else the module's name.
  */
-fun moduleTabs(modules: List<AccountModule>, language: String, pins: Boolean): List<ModuleTab> =
+fun moduleScreens(modules: List<AccountModule>, language: String, pins: Boolean): List<ModuleScreen> =
     modules.mapNotNull { module ->
         val tab: HubModuleTab = module.tab?.takeIf { module.enabled } ?: return@mapNotNull null
-        if (pins && tab.pinned != true) return@mapNotNull null
-        ModuleTab(id = module.id, label = tab.label(language).ifEmpty { module.name })
+        ModuleScreen(
+            id = module.id,
+            label = tab.label(language).ifEmpty { module.name },
+            pinned = !pins || tab.pinned == true,
+        )
     }
+
+/** What the tab bar holds of [screens] (`ModuleTabItem.bar`): the pinned ones. */
+fun tabBar(screens: List<ModuleScreen>): List<ModuleTab> = screens.filter { it.pinned }.map { ModuleTab(it.id, it.label) }
+
+/** The tab bar's module tabs (`ModuleTabItem.list` and `bar`): [moduleScreens] that are pinned. */
+fun moduleTabs(modules: List<AccountModule>, language: String, pins: Boolean): List<ModuleTab> =
+    tabBar(moduleScreens(modules, language, pins))
 
 /**
  * The Services badge (`ActiveHub.Badges.services`), the web's rule: a personal service marks only when down; another

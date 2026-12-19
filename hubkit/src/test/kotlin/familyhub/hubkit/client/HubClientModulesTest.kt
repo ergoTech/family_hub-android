@@ -89,6 +89,38 @@ class HubClientModulesTest {
         assertEquals(HubErrorCode.Unreachable, hubError { client().setModuleAccess("school", ModuleAccess.All) }.code)
     }
 
+    // tab pins
+
+    @Test
+    fun aTabPinPutsTheBooleanUnderTheSessionWithTheCsrfHeader() = runBlocking {
+        hub.enqueue(noContent())
+        client().setTabPin("school", true)
+        assertWrite("PUT", "/api/me/tabs/school")
+        assertEquals("""{"pinned":true}""", hub.last.body!!.utf8())
+        assertEquals("application/json", hub.last.headers["Content-Type"]?.substringBefore(";"))
+
+        hub.enqueue(noContent())
+        client().setTabPin("a/b", false)
+        assertEquals("/api/me/tabs/a%2Fb", hub.last.url.encodedPath)
+        assertEquals("""{"pinned":false}""", hub.last.body!!.utf8())
+    }
+
+    @Test
+    fun aTabPinTheHubRefusesComesThroughAsItsCode() {
+        hub.enqueue(json(404, """{"error":"not_found","message":"no such module tab"}"""))
+        assertEquals(HubErrorCode.NotFound, hubError { client().setTabPin("school", true) }.code)
+        hub.enqueue(json(400, """{"error":"invalid","message":"pinned must be a boolean"}"""))
+        assertEquals(HubErrorCode.Invalid, hubError { client().setTabPin("school", true) }.code)
+    }
+
+    @Test
+    fun aTabPinIdThatMovesThePathIsRefusedBeforeAnythingIsSent() {
+        for (id in listOf("", ".", "..")) {
+            assertEquals(HubErrorCode.Invalid, hubError { client().setTabPin(id, true) }.code)
+            assertEquals(id, 0, hub.requests.size)
+        }
+    }
+
     // enable, disable
 
     @Test
