@@ -76,7 +76,8 @@ data class SetupField(
 
 /**
  * A module's public key for sealed fields (`contract.SealKey`): RSA 3072 as standard base64 of the DER
- * SubjectPublicKeyInfo. Sealing itself joins with the sealed-fields task.
+ * SubjectPublicKeyInfo. [Sealed][familyhub.hubkit.sealed.Sealed] checks it before it encrypts to it; [toSealKey] is the
+ * form that takes.
  */
 data class SealKey(
     /** 1-64 characters of `[A-Za-z0-9_-]`. */
@@ -85,7 +86,10 @@ data class SealKey(
     val alg: String,
     /** Standard base64, padded, of the DER SubjectPublicKeyInfo. */
     val spki: String,
-)
+) {
+    /** The same key as [familyhub.hubkit.sealed.Sealed] takes it; nothing is checked here. */
+    fun toSealKey(): familyhub.hubkit.sealed.SealKey = familyhub.hubkit.sealed.SealKey(kid, alg, spki)
+}
 
 /** `GET` and `PUT /api/account/modules/{id}/setup`. */
 data class SetupState(

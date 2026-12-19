@@ -37,6 +37,8 @@ import java.time.Duration
  * - `fakeBreak offline|unreachable`, with `fakeBreakAfter <seconds>` (default 4) and `fakeHealAfter <seconds>` (default
  *   never): the hub (or the network) goes after the tabs showed, and later comes back; the banners of G2 and G3.
  * - `fakeLatency <seconds>`: every fake answer waits (loading states).
+ * - `fakeLongForms YES`: the school module's setup gets six more text fields ("Extra 1" to "Extra 6"), so the setup page is
+ *   taller than the screen with the keyboard up (keyboard-safe layout checks, [addLongForms]).
  * - `screen family|hub|admin`: opens that tab once the hub has answered (`hub` opens the Family tab, whose hub row leads
  *   to S1; iOS opens S1 itself).
  *
@@ -54,6 +56,7 @@ object DebugLaunch {
     const val EXTRA_STATE = "fakeState"
     const val EXTRA_SCREEN = "screen"
     const val EXTRA_LATENCY = "fakeLatency"
+    const val EXTRA_LONG_FORMS = "fakeLongForms"
     const val EXTRA_BREAK = "fakeBreak"
     const val EXTRA_BREAK_AFTER = "fakeBreakAfter"
     const val EXTRA_HEAL_AFTER = "fakeHealAfter"
@@ -63,6 +66,7 @@ object DebugLaunch {
     private const val TAG = "DebugLaunch"
     private const val CALLS_TAG = "FakeHubCalls"
     private const val DEFAULT_BREAK_AFTER_MS = 4_000L
+    private const val LONG_FORM_EXTRAS = 6
 
     /**
      * The launch the intent asks for, or null without `fakeHub`. With [context] the fake hubs keep their snapshots
@@ -87,6 +91,7 @@ object DebugLaunch {
             // The iOS launch starts with a fresh step-up.
             stepUpFresh = true,
         )
+        if (intent.getStringExtra(EXTRA_LONG_FORMS) == "YES") addLongForms(hub)
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(
             hubs = listOfNotNull(hub, second),
@@ -101,6 +106,11 @@ object DebugLaunch {
             else -> Log.w(TAG, "fakeSaved '$saved' is not signed-out or signed-out-second: ignored")
         }
         return AppLaunch(env, tab(intent.getStringExtra(EXTRA_SCREEN)), breakLater(intent, hub, env))
+    }
+
+    /** `fakeLongForms`: six more text fields on the school module's setup (`addLongForms` of the iOS launch). */
+    fun addLongForms(hub: FakeHub) {
+        for (n in 1..LONG_FORM_EXTRAS) hub.addSetupField("school", "extra$n", mapOf("en" to "Extra $n"))
     }
 
     /**

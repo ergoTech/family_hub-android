@@ -84,6 +84,17 @@ class ServicesModel(
 
         /** The person signed out of a service: its name. */
         data class SignedOut(val name: String) : Flash
+
+        /** A service's setup was saved and the service accepted it. */
+        data object SetupSaved : Flash
+
+        /** The owner reset the family's setup of a service: its name, in quotes. */
+        data class SetupReset(val name: String) : Flash
+    }
+
+    /** Says [what] on the page the setup page returns to (`AppModel.showToast` on iOS). */
+    fun announce(what: Flash) {
+        flash = what
     }
 
     /** The screen showed [shown]: it is not shown again. */

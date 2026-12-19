@@ -207,6 +207,8 @@ fun FlashSnackbar(model: ServicesModel, snackbar: SnackbarHostState, leavesPage:
         is ServicesModel.Flash.Revoked -> stringResource(R.string.connect_revoked, flash.name)
         is ServicesModel.Flash.SiteRevoked -> stringResource(R.string.connect_site_revoked, flash.name)
         is ServicesModel.Flash.SignedOut -> stringResource(R.string.setup_signout_done, flash.name)
+        ServicesModel.Flash.SetupSaved -> stringResource(R.string.setup_saved)
+        is ServicesModel.Flash.SetupReset -> stringResource(R.string.setup_reset_done, flash.name)
         null -> null
     }
     LaunchedEffect(flash) {

@@ -1,0 +1,387 @@
+package familyhub.app.model
+
+import familyhub.app.R
+import familyhub.fakehub.FakeHub
+import familyhub.fakehub.Scenario
+import familyhub.hubkit.auth.PasskeyError
+import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.models.AccountRef
+import familyhub.hubkit.models.LocalizedText
+import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.MePerson
+import familyhub.hubkit.models.Role
+import familyhub.hubkit.models.SealKey
+import familyhub.hubkit.models.SetupField
+import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.models.SetupState
+import familyhub.hubkit.models.SetupStep
+import familyhub.hubkit.sealed.SealError
+import familyhub.hubkit.sealed.SealException
+import familyhub.hubkit.sealed.freshKey
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+/**
+ * C3: the module's own setup form, as the web's `SetupSheet` builds it, on FakeHub's family setup (the school diary) and
+ * its stepped personal one with a sealed field (the notebook). The cases of `SetupFormTests`
+ * (`fh:ios/FamilyHubTests/Services/SetupFormTests.swift`, family-hub v1.11.0), and the ones of the brief that the iPhone
+ * app's tests leave to its UI: a key that changed, a key the app must not seal to, an address without its scheme.
+ */
+class SetupModelTest {
+    private var app: FamilyApp? = null
+
+    @After
+    fun tearDown() {
+        app?.close()
+    }
+
+    private class Made(val app: FamilyApp, val form: SetupModel, val answers: MutableList<SetupState>)
+
+    private fun make(scenario: Scenario, module: String, client: (FakeHub) -> HubApi = { it }): Made = runBlocking {
+        val made = FamilyApp.make(scenario, stepUpFresh = true, client = client).also { app = it }
+        val services = ServicesModel(made.hub, quoting = { text, _ -> "“$text”" })
+        services.load()
+        val answers = mutableListOf<SetupState>()
+        val form = SetupModel(services.card(module)!!, made.hub, changed = { answers += it }, quoting = { text, _ -> "“$text”" })
+        form.load()
+        Made(made, form, answers)
+    }
+
+    private fun SetupModel.fill(vararg typed: Pair<String, String>) {
+        values = typed.toMap()
+    }
+
+    // The family's setup
+
+    @Test
+    fun aFamilySetupShowsAllItsFieldsAtOnce() {
+        val form = make(Scenario.Trouble, "school").form
+        assertNull(form.at)
+        assertEquals(listOf("login", "password"), form.fields.map { it.key })
+        assertEquals(listOf(SetupFieldType.Text, SetupFieldType.Secret), form.fields.map { it.type })
+        assertEquals("Diary login", SetupModel.label(form.fields[0], "en"))
+        assertEquals("Логин дневника", SetupModel.label(form.fields[0], "ru"))
+        assertEquals("Diary login", SetupModel.label(form.fields[0], "de"))
+        // The module's error, without words of its own in the manifest: the hub's words for the code.
+        assertEquals(form.hub.text(R.string.setup_error_invalid_credentials), form.problem)
+        assertFalse(form.offersReset)
+    }
+
+    @Test
+    fun requiredFieldsMustBeFilled() = runBlocking {
+        val form = make(Scenario.Trouble, "school").form
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+        assertEquals(setOf("login", "password"), form.missing)
+        form.fill("login" to "carlos")
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+        assertEquals(setOf("password"), form.missing)
+    }
+
+    @Test
+    fun savingSendsTheFieldsAndTheServiceAccepts() = runBlocking {
+        val made = make(Scenario.Trouble, "school")
+        made.form.fill("login" to "carlos", "password" to "secret-1")
+        assertEquals(SetupModel.Outcome.Saved, made.form.submit())
+        assertTrue(made.form.values.isEmpty())
+        assertTrue(made.app.fake.setup("school").configured)
+        assertEquals(1, made.answers.size)
+    }
+
+    @Test
+    fun aRefusedLoginStaysWithTheModulesProblem() = runBlocking {
+        val form = make(Scenario.Trouble, "school").form
+        form.fill("login" to "carlos", "password" to "wrong")
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+        assertEquals("invalid_credentials", form.state?.error)
+        assertNotNull(form.problem)
+    }
+
+    @Test
+    fun nothingTypedOnAKeptSetupClosesWithoutSending() = runBlocking {
+        val made = make(Scenario.Default, "school")
+        assertTrue(made.form.fields.all { it.set })
+        assertEquals(SetupModel.Outcome.NothingToSend, made.form.submit())
+        assertTrue(made.answers.isEmpty())
+    }
+
+    @Test
+    fun aCancelledStepUpKeepsWhatWasTyped() = runBlocking {
+        val made = make(Scenario.Trouble, "school")
+        made.app.fake.expireStepUp()
+        made.app.env.verifier.failure = PasskeyError.CANCELLED
+        made.form.fill("login" to "carlos", "password" to "secret-1")
+        assertEquals(SetupModel.Outcome.Stays, made.form.submit())
+        assertEquals(mapOf("login" to "carlos", "password" to "secret-1"), made.form.values)
+        assertNull(made.form.error)
+        assertFalse(made.form.saving)
+    }
+
+    @Test
+    fun resetClearsTheFamilysSetup() = runBlocking {
+        val made = make(Scenario.Default, "school")
+        assertTrue(made.form.offersReset)
+        assertTrue(made.form.clear(SetupModel.Clearing.Reset))
+        assertEquals(false, made.form.state?.configured)
+        assertTrue(made.app.fake.setup("school").fields.all { !it.set })
+        assertEquals(ServicesModel.Flash.SetupReset("“Школьный дневник”"), made.form.clearedWords(SetupModel.Clearing.Reset))
+    }
+
+    // A stepped personal setup with a sealed field
+
+    @Test
+    fun aSteppedSetupGoesStepByStepAndSealsOnThePhone() = runBlocking {
+        val made = make(Scenario.Personal, "notes")
+        val form = made.form
+        assertEquals(0, form.at?.index)
+        assertEquals(2, form.at?.total)
+        assertEquals(listOf("login"), form.fields.map { it.key })
+        assertNotNull(form.note)
+        form.fill("login" to "alice@example.com")
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+        // The next step is a fresh form.
+        assertEquals(1, form.at?.index)
+        assertEquals(listOf("code", "password"), form.fields.map { it.key })
+        assertEquals(SetupFieldType.Sealed, form.fields.last().type)
+        assertTrue(form.values.isEmpty())
+        assertTrue(form.offersStartOver)
+        form.fill("code" to "123456", "password" to "notebook password")
+        assertEquals(SetupModel.Outcome.Saved, form.submit())
+        assertNull(form.values["password"])
+        // FakeHub takes a sealed field only in its sealed form: it was sealed on the phone.
+        assertTrue(made.app.fake.setup("notes").configured)
+    }
+
+    @Test
+    fun aModulesErrorUsesTheManifestsWords() = runBlocking {
+        val form = make(Scenario.Personal, "notes").form
+        form.fill("login" to "alice@example.com")
+        form.submit()
+        form.fill("code" to "000000")
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+        assertEquals("invalid_code", form.state?.error)
+        assertEquals("That code didn't work. Check the email and enter it again.", form.problem)
+    }
+
+    @Test
+    fun aSealedValueLeavesTheFormEvenWhenTheStepUpIsCancelled() = runBlocking {
+        val made = make(Scenario.Personal, "notes")
+        made.form.fill("login" to "alice@example.com")
+        made.form.submit()
+        made.app.fake.expireStepUp()
+        made.app.env.verifier.failure = PasskeyError.CANCELLED
+        made.form.fill("code" to "123456", "password" to "notebook password")
+        assertEquals(SetupModel.Outcome.Stays, made.form.submit())
+        assertEquals(mapOf("code" to "123456"), made.form.values)
+    }
+
+    @Test
+    fun aSealedValueTooLongIsRefusedBeforeAnythingIsSent() = runBlocking {
+        val made = make(Scenario.Personal, "notes")
+        made.form.fill("login" to "alice@example.com")
+        made.form.submit()
+        made.form.fill("code" to "123456", "password" to "ж".repeat(200))
+        assertEquals(SetupModel.Outcome.Stays, made.form.submit())
+        assertEquals(setOf("password"), made.form.tooLong)
+        assertNotNull(made.form.values["password"])
+        assertEquals(1, made.answers.size)
+    }
+
+    @Test
+    fun startOverGoesBackToTheFirstStep() = runBlocking {
+        val form = make(Scenario.Personal, "notes").form
+        form.fill("login" to "alice@example.com")
+        form.submit()
+        assertEquals(1, form.at?.index)
+        assertTrue(form.clear(SetupModel.Clearing.StartOver))
+        assertEquals(0, form.at?.index)
+        assertNull(form.clearedWords(SetupModel.Clearing.StartOver))
+    }
+
+    @Test
+    fun aFinishedSteppedSetupShowsNoFormOnlyTheSignOut() = runBlocking {
+        val made = make(Scenario.PersonalMember, "notes")
+        assertTrue(made.form.isFinishedSteps)
+        assertTrue(made.form.offersReset)
+        assertTrue(made.form.clear(SetupModel.Clearing.SignOut))
+        assertFalse(made.app.fake.setup("notes").configured)
+        assertEquals(ServicesModel.Flash.SignedOut("“Блокнот”"), made.form.clearedWords(SetupModel.Clearing.SignOut))
+    }
+
+    // The payload
+
+    @Test
+    fun thePayloadSealsSealedFieldsAndSkipsEmptyOnes() = runBlocking {
+        val key = sealingKey(make(Scenario.Personal, "notes"))
+        val me = Me(person = MePerson("per_alice", "Alice", Role.Owner, superadmin = false), account = AccountRef("acc_family", "Rivera"))
+        val fields = listOf(
+            SetupField("code", LocalizedText.plain("Code"), SetupFieldType.Text, required = true, set = false),
+            SetupField("password", LocalizedText.plain("Password"), SetupFieldType.Sealed, required = false, set = false),
+            SetupField("note", LocalizedText.plain("Note"), SetupFieldType.Text, required = false, set = false),
+        )
+        val payload = SetupModel.payload(fields, mapOf("code" to "123456", "password" to "s3cret", "note" to "  "), key, "notes", me)
+        assertEquals(listOf("code", "password"), payload.keys.sorted())
+        assertEquals("123456", payload["code"])
+        val sealed = payload.getValue("password")
+        assertTrue(sealed.startsWith("sealed.v1.test-only-key-1."))
+        assertFalse(sealed.contains("s3cret"))
+        // No key, or no person to seal for: nothing at all.
+        for ((k, who) in listOf(null to me, key to null)) {
+            try {
+                SetupModel.payload(fields, mapOf("password" to "s3cret"), k, "notes", who)
+                fail("sealed without a key or a person")
+            } catch (e: SealException) {
+                assertEquals(SealError.KEY, e.error)
+            }
+        }
+    }
+
+    @Test
+    fun theStepIsTheOneTheModuleNames() {
+        val steps = listOf(SetupStep("login"), SetupStep("code"))
+        assertNull(SetupStepAt.of(emptyList(), "login"))
+        assertEquals(0, SetupStepAt.of(steps, null)?.index)
+        assertEquals(1, SetupStepAt.of(steps, "code")?.index)
+        assertEquals(true, SetupStepAt.of(steps, "code")?.isLast)
+        assertEquals(0, SetupStepAt.of(steps, "gone")?.index)
+    }
+
+    // What the brief adds
+
+    /** The notebook's sealing key, as FakeHub's personal scenario publishes it on the step with the sealed field. */
+    private fun sealingKey(made: Made): familyhub.hubkit.sealed.SealKey = runBlocking {
+        made.app.fake.putSetup("notes", mapOf("login" to "alice@example.com"))
+        made.app.fake.setup("notes").key!!.toSealKey()
+    }
+
+    /** A hub whose setup publishes [key] in place of its own: what a module that rotated its key does. */
+    private class Rotating(private val hub: FakeHub, val key: SealKey) : HubApi by hub {
+        var reads = 0
+
+        override suspend fun setup(moduleId: String): SetupState {
+            reads++
+            return rotated(hub.setup(moduleId))
+        }
+
+        override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState =
+            rotated(hub.putSetup(moduleId, values))
+
+        private fun rotated(state: SetupState) = if (state.key != null) state.copy(key = key) else state
+    }
+
+    private fun rotatedKey(kid: String, alg: String = "RSA-OAEP-256"): SealKey {
+        val fresh = freshKey(3072, kid).sealKey
+        return SealKey(kid, alg, fresh.spki)
+    }
+
+    @Test
+    fun aKeyThatChangedRereadsTheFormAndNamesTheFieldsToTypeAgain() = runBlocking {
+        lateinit var hub: Rotating
+        val made = make(Scenario.Personal, "notes") { fake -> Rotating(fake, rotatedKey("rotated-key")).also { hub = it } }
+        val form = made.form
+        form.fill("login" to "alice@example.com")
+        form.submit()
+        form.fill("code" to "123456", "password" to "notebook password")
+        val reads = hub.reads
+        // The module does not know the key the form sealed to: it says so, and the form is read again at once.
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+        assertEquals(SetupModel.Notice.KeyExpired, form.notice)
+        assertEquals(reads + 1, hub.reads)
+        assertEquals(form.hub.text(R.string.setup_error_key_expired, "“Password (if you set one)”"), form.problem)
+        // What was sent is forgotten, the sealed value with it: the person types the fields named again.
+        assertTrue(form.values.isEmpty())
+    }
+
+    @Test
+    fun aKeyTheAppMustNotSealToSendsNothingAndRereadsTheForm() = runBlocking {
+        lateinit var hub: Rotating
+        val made = make(Scenario.Personal, "notes") { fake -> Rotating(fake, rotatedKey("wrong-alg", alg = "RSA-OAEP-512")).also { hub = it } }
+        val form = made.form
+        form.fill("login" to "alice@example.com")
+        form.submit()
+        form.fill("code" to "123456", "password" to "notebook password")
+        val reads = hub.reads
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+        assertEquals(SetupModel.Notice.BadKey, form.notice)
+        assertEquals(form.hub.text(R.string.setup_sealed_bad_key), form.problem)
+        assertEquals(reads + 1, hub.reads)
+        // Nothing went out: the module still waits on the code.
+        assertFalse(made.app.fake.setup("notes").configured)
+        assertEquals(1, made.answers.size)
+    }
+
+    @Test
+    fun aFieldOfANewerContractIsNotDrawnAndNothingIsSent() = runBlocking {
+        class Newer(private val hub: FakeHub) : HubApi by hub {
+            override suspend fun setup(moduleId: String): SetupState {
+                val state = hub.setup(moduleId)
+                return state.copy(fields = state.fields.map { if (it.key == "password") it.copy(type = SetupFieldType.fromWire("fingerprint")) else it })
+            }
+        }
+        val made = make(Scenario.Trouble, "school") { Newer(it) }
+        val form = made.form
+        assertFalse(form.isDrawable)
+        form.fill("login" to "carlos", "password" to "secret-1")
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+        assertFalse(made.app.fake.setup("school").configured)
+        assertTrue(made.answers.isEmpty())
+    }
+
+    @Test
+    fun twoFieldsWithOneKeyAreNotDrawnAndNothingIsSent() = runBlocking {
+        // A hub that lies: the password field comes with the login's key, so a value could be sent under the other's.
+        class Twin(private val hub: FakeHub) : HubApi by hub {
+            override suspend fun setup(moduleId: String): SetupState {
+                val state = hub.setup(moduleId)
+                return state.copy(fields = state.fields.map { if (it.key == "password") it.copy(key = "login") else it })
+            }
+        }
+        val made = make(Scenario.Trouble, "school") { Twin(it) }
+        assertFalse(made.form.isDrawable)
+        made.form.fill("login" to "carlos")
+        assertEquals(SetupModel.Outcome.Stays, made.form.submit())
+        assertTrue(made.answers.isEmpty())
+    }
+
+    @Test
+    fun aKeyOutsideTheKeyFormIsNotDrawnEvenOnAnotherStep() = runBlocking {
+        // The notebook's second step carries a key of the wrong form: the first step is not drawn either.
+        class Odd(private val hub: FakeHub) : HubApi by hub {
+            override suspend fun setup(moduleId: String): SetupState {
+                val state = hub.setup(moduleId)
+                return state.copy(fields = state.fields.map { if (it.key == "code") it.copy(key = "Code") else it })
+            }
+        }
+        val made = make(Scenario.Personal, "notes") { Odd(it) }
+        assertEquals(listOf("login"), made.form.fields.map { it.key })
+        assertFalse(made.form.isDrawable)
+    }
+
+    @Test
+    fun anAddressWithoutASchemeIsSentWithHttps() = runBlocking {
+        class Spy(private val hub: FakeHub) : HubApi by hub {
+            val sent = mutableListOf<Map<String, String>>()
+
+            override suspend fun setup(moduleId: String): SetupState {
+                val state = hub.setup(moduleId)
+                return state.copy(fields = state.fields.map { if (it.key == "login") it.copy(autocomplete = "url") else it })
+            }
+
+            override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState {
+                sent += values
+                return hub.putSetup(moduleId, values)
+            }
+        }
+        lateinit var spy: Spy
+        val form = make(Scenario.Trouble, "school") { Spy(it).also { s -> spy = s } }.form
+        form.fill("login" to " ipko.pl ", "password" to "secret-1")
+        assertEquals(SetupModel.Outcome.Saved, form.submit())
+        assertEquals(listOf(mapOf("login" to "https://ipko.pl", "password" to "secret-1")), spy.sent)
+    }
+}
