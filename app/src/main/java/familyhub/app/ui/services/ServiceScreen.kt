@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,10 +51,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
+import familyhub.app.model.AssistantConnector
+import familyhub.app.model.AssistantFlash
+import familyhub.app.model.AssistantKind
 import familyhub.app.model.ConnectSummary
 import familyhub.app.model.ServiceCard
 import familyhub.app.model.ServicesModel
@@ -74,7 +81,8 @@ import java.util.Locale
  * revoke buttons, the setup row, the owner's switch and «Who can use it» (a sheet), and the sign-out of a personal service
  * the person can only leave (`fh:ios/FamilyHub/UI/Services/ServiceView.swift`, family-hub v1.11.0).
  *
- * The ChatGPT and Claude buttons (C4, T3.7) and the setup page behind the Setup row (C3, T3.4) are not built yet: the
+ * The ChatGPT and Claude buttons (C4) open the assistant's page after the browser-key step, where the hub needs it
+ * (`AssistantConnect.swift`, `BrowserKeyStep.swift`). The setup page behind the Setup row (C3, T3.4) is not built yet: the
  * Setup row shows its state only.
  *
  * @param openScreen opens the service's own screen (what its tab shows).
@@ -93,6 +101,8 @@ fun ServiceScreen(
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val connector = remember(hub, id) { hub.kept("assistants:$id") { AssistantConnector(hub) } }
+    AssistantEffects(hub, model, connector, snackbar)
     // The page reads on its own: the list under it is not composed while the page shows, so its read stops with it.
     LaunchedEffect(model, hub.refreshEpoch) { model.load() }
     // A service the person does not see (a member, and the owner switched it off) is not found, as on iOS.
@@ -129,13 +139,49 @@ fun ServiceScreen(
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
             when {
-                card != null -> ServicePage(hub, model, card, openScreen, back, snackbar)
+                card != null -> ServicePage(hub, model, connector, card, openScreen, back, snackbar)
                 model.account != null -> NotFound(home)
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { PlaceholderRows() }
             }
         }
     }
     model.error?.let { ErrorDialog(it, dismiss = { model.error = null }) }
+    connector.error?.let { ErrorDialog(it, dismiss = { connector.error = null }) }
+    if (connector.pending != null) BrowserKeySheet(hub, connector)
+}
+
+/**
+ * What the page gives its connector while it is shown: the clipboard, the Custom Tab and the link opener over this
+ * activity, and the page's own read. `ON_RESUME` is how the app learns the person is back from Claude; the snackbar says
+ * what was copied for ChatGPT.
+ */
+@Composable
+private fun AssistantEffects(hub: ActiveHub, model: ServicesModel, connector: AssistantConnector, snackbar: SnackbarHostState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val label = stringResource(R.string.connect_address)
+    DisposableEffect(connector, context, model, label) {
+        connector.copy = { copyToClipboard(context, label, it) }
+        val browser = CustomTabBrowser(context)
+        connector.browser = browser
+        connector.opener = ViewUrlOpener(context)
+        connector.refresh = {
+            model.load(force = true)
+            hub.refreshBadges()
+        }
+        onDispose { connector.detach(browser) }
+    }
+    // The app's scope: the read goes on if the person leaves the page at once.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hub.launch { connector.becameActive() } }
+    val flash = connector.flash
+    val text = (flash as? AssistantFlash.Copied)?.let { stringResource(R.string.connect_copied, it.assistantName) }
+    LaunchedEffect(flash) {
+        if (flash != null && text != null) {
+            connector.consumeFlash(flash)
+            // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
+            scope.launch { snackbar.showSnackbar(text) }
+        }
+    }
 }
 
 @Composable
@@ -160,6 +206,7 @@ private fun NotFound(home: () -> Unit) {
 private fun ServicePage(
     hub: ActiveHub,
     model: ServicesModel,
+    connector: AssistantConnector,
     card: ServiceCard,
     openScreen: (String) -> Unit,
     back: () -> Unit,
@@ -168,11 +215,15 @@ private fun ServicePage(
     var accessOpen by rememberSaveable(card.id) { mutableStateOf(false) }
     // The connect section starts closed.
     var connectOpen by rememberSaveable(card.id) { mutableStateOf(false) }
+    // It opens by itself when a connection is pending or the person comes back from an assistant.
+    val returnsBefore = remember { connector.returns }
+    LaunchedEffect(connector.pending != null) { if (connector.pending != null) connectOpen = true }
+    LaunchedEffect(connector.returns) { if (connector.returns > returnsBefore) connectOpen = true }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         ServiceHeader(hub, card, model)
         if (card.enabled) {
             if (model.hasScreen(card)) ScreenSection(hub, model, card, openScreen)
-            ConnectSection(hub, model, card, connectOpen, toggle = { connectOpen = !connectOpen }, snackbar)
+            ConnectSection(hub, model, connector, card, connectOpen, toggle = { connectOpen = !connectOpen }, snackbar)
             if (card.isPersonal || hub.isOwner) SetupSection(model, card)
         }
         if (hub.isOwner && !card.isBare) {
@@ -255,6 +306,7 @@ private fun ScreenSection(hub: ActiveHub, model: ServicesModel, card: ServiceCar
 private fun ConnectSection(
     hub: ActiveHub,
     model: ServicesModel,
+    connector: AssistantConnector,
     card: ServiceCard,
     open: Boolean,
     toggle: () -> Unit,
@@ -288,6 +340,12 @@ private fun ConnectSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 CopyField(card.mcpUrl, snackbar)
+                ConnectButtons(hub, card, connector)
+                Text(
+                    stringResource(model.hint(card)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 ConnectionsRows(hub, model, card)
             }
         }
@@ -318,6 +376,31 @@ fun CopyField(value: String, snackbar: SnackbarHostState) {
         ) {
             Icon(painterResource(R.drawable.ic_copy), contentDescription = stringResource(R.string.common_copy))
         }
+    }
+}
+
+/** A service page's two Connect buttons. */
+@Composable
+private fun ConnectButtons(hub: ActiveHub, card: ServiceCard, connector: AssistantConnector) {
+    for (assistant in AssistantKind.entries) {
+        val title = stringResource(if (assistant == AssistantKind.ChatGPT) R.string.connect_chatgpt else R.string.connect_claude)
+        ListItem(
+            headlineContent = { Text(title, fontWeight = FontWeight.SemiBold) },
+            leadingContent = { AssistantTile(assistant.id) },
+            trailingContent = {
+                Icon(
+                    painterResource(R.drawable.ic_open_in_new),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            modifier = Modifier.clickable(enabled = !connector.checking, role = Role.Button) {
+                // The app's scope: the page may be left while the Custom Tab shows, and the flow still has to finish.
+                hub.launch { connector.connect(assistant, card) }
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
     }
 }
 
