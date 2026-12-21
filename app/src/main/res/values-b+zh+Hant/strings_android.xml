@@ -28,4 +28,10 @@
     <string name="android_hub_remove_failed_text">中樞未確認登出，因此此裝置在那裡的工作階段可能會保持開啟直到過期。中樞仍已從此裝置移除。若要立即結束該工作階段，請在另一台裝置上開啟「登入位置」。</string>
     <string name="android_notify_later">Android 上的通知與來電將於稍後推出。目前請開啟應用程式查看確認請求。</string>
     <string name="android_notify_switch_description">%1$s：%2$s</string>
+    <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
+         app of the same name there. This device can only deny it. -->
+    <string name="android_confirm_on_iphone">請在 iPhone 的 Family Hub App 中批准。</string>
+    <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
+         approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
+    <string name="android_stepup_action_confirm">批准來自 %s 的請求</string>
 </resources>

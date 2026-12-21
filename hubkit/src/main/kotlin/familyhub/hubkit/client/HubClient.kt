@@ -1,5 +1,6 @@
 package familyhub.hubkit.client
 
+import familyhub.hubkit.confirm.ConfirmDecision
 import familyhub.hubkit.confirm.ConfirmJson
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.Discovery
@@ -503,6 +504,13 @@ class HubClient(
         // as `unreachable` with the status) says there are none, not that the hub is down.
         if (e.status == 404) emptyList() else throw e
     }
+
+    override suspend fun approveConfirm(id: String) = decideConfirm(id, ConfirmDecision.APPROVED)
+
+    override suspend fun denyConfirm(id: String) = decideConfirm(id, ConfirmDecision.DENIED)
+
+    private suspend fun decideConfirm(id: String, decision: ConfirmDecision) =
+        perform("POST", "/api/me/confirms/${seg(id)}", body = obj("decision" to decision.wire))
 
     override suspend fun moduleIcons(): Map<String, String> = call(IconHashesJson, "GET", "/api/account/icons")
 

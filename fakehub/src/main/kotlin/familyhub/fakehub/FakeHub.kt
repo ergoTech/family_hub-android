@@ -1607,7 +1607,7 @@ class FakeHub(
             if (!conditions.confirm) return@synchronized emptyList()
             val at = now()
             db.push.confirms
-                .filter { it.person == v.id && it.expiresAt.plus(CONFIRM_GRACE) > at }
+                .filter { it.person == v.id && it.state == null && it.expiresAt.plus(CONFIRM_GRACE) > at }
                 .reversed()
                 .map { c ->
                     PendingConfirm(
@@ -1619,6 +1619,40 @@ class FakeHub(
                 }
         }
     }
+
+    override suspend fun approveConfirm(id: String) = decideConfirm(id, "approved")
+
+    override suspend fun denyConfirm(id: String) = decideConfirm(id, "denied")
+
+    /**
+     * `POST /api/me/confirms/{id}`, with the hub's checks in the hub's order (`fh:internal/notify/confirms.go`,
+     * `decideOnWeb`): whose it is, its result or its end, who may approve it, the step-up of an approval, its time.
+     */
+    private suspend fun decideConfirm(id: String, decision: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer()
+            val c = db.push.confirms.firstOrNull { it.id == id && it.person == v.id }.takeIf { conditions.confirm }
+                ?: throw fail(404, "not_found", "no such confirmation")
+            val at = now()
+            c.state?.let {
+                throw if (it == "expired") fail(410, "expired", "the confirmation has expired") else decided(it)
+            }
+            if (c.expiresAt.plus(CONFIRM_GRACE) <= at) throw fail(410, "expired", "the confirmation has expired")
+            if (decision == "approved") {
+                if (!c.web) throw fail(403, "device_required", "only the person's iPhone can approve this confirmation")
+                viewer(stepUp = true)
+            }
+            if (c.expiresAt <= at) throw fail(410, "expired", "the confirmation has expired")
+            settleConfirm(id, decision)
+        }
+    }
+
+    /** The 409 of a confirmation that has a result, with that result. */
+    private fun decided(state: String) = HubError(
+        HubErrorCode.Decided, 409, "the confirmation is decided already",
+        details = JsonObject(mapOf("state" to JsonPrimitive(state))),
+    )
 
     override suspend fun moduleIcons(): Map<String, String> {
         gate()
@@ -2251,6 +2285,18 @@ class FakeHub(
         )
         db = db.copy(push = db.push.copy(confirms = db.push.confirms + confirm))
     }
+
+    /**
+     * Ends an open confirmation as another device, the web app or the hub itself would: [state] is `approved`, `denied`,
+     * `expired`, `no_devices`, … Not a [HubApi] call.
+     */
+    fun settleConfirm(id: String, state: String) = synchronized(lock) {
+        require(db.push.confirms.any { it.id == id }) { "no confirmation $id" }
+        db = db.copy(push = db.push.copy(confirms = db.push.confirms.map { if (it.id == id) it.copy(state = state) else it }))
+    }
+
+    /** What a confirmation came to; null while it is open. */
+    fun confirmState(id: String): String? = synchronized(lock) { db.push.confirms.first { it.id == id }.state }
 
     /** Every push sent so far, oldest first. */
     fun sentPushes(): List<FakePush> = synchronized(lock) { db.push.pushes }

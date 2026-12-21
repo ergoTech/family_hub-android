@@ -67,6 +67,10 @@ object AppFormat {
             .formatMeasures(*parts.toTypedArray())
     }
 
+    /** «1:42»: minutes and seconds left. */
+    fun countdown(seconds: Long, locale: Locale): String =
+        String.format(locale, "%d:%02d", seconds / MINUTE, seconds % MINUTE)
+
     /** A joined subtitle: the parts that exist, with the web's middle dot. */
     fun join(vararg parts: String?): String = parts.filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")
 

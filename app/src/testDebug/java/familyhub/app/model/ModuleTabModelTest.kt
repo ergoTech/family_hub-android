@@ -11,6 +11,8 @@ import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabDocument
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.junit.After
@@ -69,7 +71,7 @@ class ModuleTabModelTest {
     private fun ready(language: String = "ru", now: () -> Long = System::currentTimeMillis): Rig = runBlocking {
         lateinit var api: TabApi
         val made = FamilyApp.make(stepUpFresh = true, client = { fake -> TabApi(fake).also { api = it } }).also { app = it }
-        Rig(ModuleTabModel("school", "Diary", made.hub, language, now), api, made)
+        Rig(ModuleTabModel("school", "Diary", made.hub, language, now, afterConfirmation = listOf(1L, 1L)), api, made)
     }
 
     private fun ModuleTabModel.row(section: String, id: String): TabScreen.Row = screen!!.row(section, id)!!
@@ -379,5 +381,60 @@ class ModuleTabModelTest {
         assertTrue(code == HubErrorCode.NotFound || code == HubErrorCode.ModuleOff)
         assertFalse(rig.app.hub.moduleTabs!!.any { it.id == "school" })
         assertNull(rig.model.document)
+    }
+
+    // A confirmation's sheet closed
+
+    @Test
+    fun aClosedConfirmationReadsTheTabAtOnceAndTwiceMore() = runBlocking {
+        val rig = ready()
+        rig.model.load()
+        rig.model.readAfterConfirmation()
+        assertEquals("no sheet was closed", 1, rig.api.reads)
+
+        rig.closeAConfirmation()
+        rig.model.readAfterConfirmation()
+        assertEquals("a read under ten seconds old does not hold it back", 4, rig.api.reads)
+
+        rig.model.readAfterConfirmation()
+        assertEquals("once for each closed sheet", 4, rig.api.reads)
+    }
+
+    /** A tab opened for the first time reads anyway; one that was off the screen catches up when it is shown next. */
+    @Test
+    fun aTabMadeAfterTheSheetClosedHasNothingToCatchUpWith() = runBlocking {
+        val rig = ready()
+        rig.closeAConfirmation()
+        val later = ModuleTabModel("school", "Diary", rig.app.hub, "ru")
+        later.readAfterConfirmation()
+        assertEquals("its first read is the usual one", 0, rig.api.reads)
+        rig.model.readAfterConfirmation()
+        assertEquals(3, rig.api.reads)
+    }
+
+    /** A rotation in the middle of the reads: the screen that comes back does them again. */
+    @Test
+    fun readsCutShortAreDoneAgain() = runBlocking {
+        lateinit var api: TabApi
+        val made = FamilyApp.make(stepUpFresh = true, client = { fake -> TabApi(fake).also { api = it } }).also { app = it }
+        val model = ModuleTabModel("school", "Diary", made.hub, "ru", afterConfirmation = listOf(60_000L))
+        Rig(model, api, made).closeAConfirmation()
+
+        repeat(2) { turn ->
+            val reads = launch { model.readAfterConfirmation() }
+            while (api.reads == turn) yield()
+            reads.cancelAndJoin()
+        }
+
+        assertEquals(2, api.reads)
+    }
+
+    private suspend fun Rig.closeAConfirmation() {
+        app.fake.update { it.copy(confirm = true) }
+        app.fake.addConfirm("cf_1", "Log in?")
+        val confirms = app.hub.confirms
+        confirms.open(app.fake.pendingConfirms().single())
+        confirms.closeSheet()
+        assertEquals(1, confirms.closedCount)
     }
 }
