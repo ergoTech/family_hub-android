@@ -1,6 +1,8 @@
 package familyhub.hubkit.client
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * An error code: the hub's `error` field, or one of HubKit's own for when no JSON answer came
@@ -37,6 +39,15 @@ sealed interface HubErrorCode {
     /** 409: already exists, the last passkey, too many pending links. */
     data object Conflict : HubErrorCode { override val wire = "conflict" }
 
+    /** 409 from a confirmation: it has an answer or ended already; `details` carry its `state` ([HubError.decidedState]). */
+    data object Decided : HubErrorCode { override val wire = "decided" }
+
+    /** 410 from a confirmation: past its `expires_at`. */
+    data object Expired : HubErrorCode { override val wire = "expired" }
+
+    /** 403 from an approval: only a device with keys may approve this confirmation. */
+    data object DeviceRequired : HubErrorCode { override val wire = "device_required" }
+
     /** 400: a field is wrong, or a ceremony expired. */
     data object Invalid : HubErrorCode { override val wire = "invalid" }
 
@@ -63,8 +74,8 @@ sealed interface HubErrorCode {
 
     companion object {
         private val known: Map<String, HubErrorCode> = listOf(
-            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, NotFound, Conflict, Invalid, RateLimited,
-            Upstream, Internal, Unreachable, Offline, BadAnswer,
+            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, NotFound, Conflict, Decided, Expired,
+            DeviceRequired, Invalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
         ).associateBy { it.wire }
 
         /** Reads the hub's `error` field. */
@@ -107,6 +118,13 @@ class HubError(
      * for any other error.
      */
     val refusal: String? get() = if (code == HubErrorCode.ActionRefused && !message.isNullOrEmpty()) message else null
+
+    /**
+     * What a confirmation came to before this answer (`decided`): `approved`, `denied`, or another end of it
+     * (`no_devices`, `refused`, `failed`). Null for any other error, or when the hub did not say.
+     */
+    val decidedState: String?
+        get() = if (code == HubErrorCode.Decided) (details["state"] as? JsonPrimitive)?.contentOrNull else null
 
     override fun toString(): String = buildString {
         append("HubError(").append(code.wire)

@@ -68,6 +68,8 @@ class ModuleIconsTest {
         }
 
         override suspend fun pendingConfirms(): List<PendingConfirm> = error("not used")
+        override suspend fun approveConfirm(id: String) = error("not used")
+        override suspend fun denyConfirm(id: String) = error("not used")
         override suspend fun discovery(): DiscoveryFetch = error("not used")
         override suspend fun tokenInfo(token: String): TokenInfo = error("not used")
         override suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions =

@@ -48,6 +48,7 @@ import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
 import familyhub.app.model.ServicesModel
 import familyhub.app.ui.ConfirmBannerHost
+import familyhub.app.ui.ConfirmSheet
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
 import familyhub.app.ui.admin.AdminDestination
@@ -290,8 +291,9 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         model.tab = model.leftmostTab
     }
     Scaffold(
-        // A confirmation waits for the person. Its sheet is a later card's: until then the banner only tells.
-        topBar = { ConfirmBannerHost(hub.confirms.items, open = null) },
+        // A confirmation waits for the person: a tap opens its sheet. Not while the device has no network, as nothing else
+        // here takes a touch then.
+        topBar = { ConfirmBannerHost(hub.confirms.items, open = if (deviceOffline) null else hub.confirms::open) },
         bottomBar = {
             Column {
                 problem?.let { ConnectionBanner(it, connection.isRetrying, retry = connection::retryNow) }
@@ -392,6 +394,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
             )
         }
     }
+    hub.confirms.sheet?.let { ConfirmSheet(it, launch = { block -> hub.launch(block) }, close = hub.confirms::closeSheet) }
 }
 
 /** A second tap during the transition must not stack the same screen twice. */

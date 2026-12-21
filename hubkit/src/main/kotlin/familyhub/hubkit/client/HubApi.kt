@@ -338,4 +338,15 @@ interface HubApi {
      * that is no confirmations, an empty list, not an error.
      */
     suspend fun pendingConfirms(): List<PendingConfirm>
+
+    /**
+     * `POST /api/me/confirms/{id}` with `{"decision": "approved"}` (step-up): only a confirmation the list marks
+     * [PendingConfirm.web]; any other answers `403 device_required`, before the step-up is asked for. `409 decided` when it
+     * has an answer already ([HubError.decidedState]), `410 expired` past its `expires_at`, `404` when it is not the
+     * viewer's.
+     */
+    suspend fun approveConfirm(id: String)
+
+    /** `POST /api/me/confirms/{id}` with `{"decision": "denied"}`: any confirmation, with no step-up; refused as [approveConfirm]. */
+    suspend fun denyConfirm(id: String)
 }

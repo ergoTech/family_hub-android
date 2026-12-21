@@ -2,6 +2,7 @@ package familyhub.app.model
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.hubkit.confirm.PendingConfirm
@@ -9,7 +10,8 @@ import kotlinx.coroutines.CancellationException
 import java.time.Instant
 
 /**
- * The active hub's open confirmations for the signed-in person, newest first: what the banner over the tabs shows
+ * The active hub's open confirmations for the signed-in person, newest first: what the banner over the tabs shows, and
+ * the sheet of the one being decided
  * (`fh:ios/FamilyHub/Confirm/ConfirmCenter.swift`, `pending` and `refreshPending`, family-hub v1.11.0; `fh:docs/PUSH.md`,
  * "Session routes"). One per [ActiveHub], so a list always belongs to the hub that read it. Read and changed on the main
  * thread; Compose observes [items].
@@ -22,6 +24,20 @@ class PendingConfirms internal constructor(private val hub: ActiveHub, private v
     /** The open ones, newest first; empty until read, and on a hub without confirmations. */
     var items: List<PendingConfirm> by mutableStateOf(emptyList())
         private set
+
+    /** The confirmation on screen, over the tabs; null when none is. Kept here, it outlives a rotation. */
+    var sheet: ConfirmSheetModel? by mutableStateOf(null)
+        private set
+
+    /**
+     * How many sheets were closed, decided or not: the module screens read their documents again when it grows, as the
+     * module may have learned the decision by then (`ConfirmCenter.closedCount`).
+     */
+    var closedCount: Int by mutableIntStateOf(0)
+        private set
+
+    /** The ones that ended here: a read that left before the answer may still list them. */
+    private val settled = HashSet<String>()
 
     /** A read is on its way: another trigger meanwhile has nothing to add, so it does not start a second one. */
     private var reading = false
@@ -43,7 +59,7 @@ class PendingConfirms internal constructor(private val hub: ActiveHub, private v
         try {
             val list = hub.call { it.pendingConfirms() }
             val at = now()
-            val open = list.filter { it.expires?.isAfter(at) != false }
+            val open = list.filter { it.expires?.isAfter(at) != false && it.id !in settled }
             if (open != items) items = open
         } catch (_: ActionDroppedException) {
             // The session or the hub is gone, or the person cancelled a prompt: nothing to show, and the next read decides.
@@ -54,5 +70,21 @@ class PendingConfirms internal constructor(private val hub: ActiveHub, private v
         } finally {
             reading = false
         }
+    }
+
+    /** Opens [request]'s sheet (a tap on the banner). One at a time: it does not replace the one on screen. */
+    fun open(request: PendingConfirm) {
+        if (sheet != null) return
+        sheet = ConfirmSheetModel(request, hub, now) { id ->
+            settled += id
+            items = items.filter { it.id != id }
+        }
+    }
+
+    /** Closes the sheet. A request nobody decided stays open, and the banner keeps it. */
+    fun closeSheet() {
+        if (sheet == null) return
+        sheet = null
+        closedCount += 1
     }
 }

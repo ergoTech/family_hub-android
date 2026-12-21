@@ -83,11 +83,17 @@ data class PendingConfirm(
     val expiresAt: String,
     /** The web app may approve it (`requires: any` and no bundle). */
     val web: Boolean = false,
-    /** Only with a bundle for a receiver. */
+    /** With a bundle for a receiver, or the receiver a trust confirmation pairs. */
     val receiver: Receiver? = null,
 ) {
     /** The receiver a bundle is for: its name and the fingerprint of its identity key, in groups. */
     data class Receiver(val name: String, val fingerprint: String)
+
+    /**
+     * This app may approve it through its session, with a step-up. False for one that only a device with keys approves
+     * (`requires: device`, a bundle, a pairing): here it can only be denied.
+     */
+    val approvable: Boolean get() = web && requires == "any"
 
     /** When it expires; null when `expires_at` is not RFC 3339. */
     val expires: Instant? get() = HubJson.parseTime(expiresAt)

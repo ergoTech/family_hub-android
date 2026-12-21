@@ -10,6 +10,7 @@ import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 /**
  * One module tab's data: the document the module wrote for this person, its reads and its actions, with the rules of the
@@ -33,6 +34,7 @@ class ModuleTabModel(
     val hub: ActiveHub,
     private val language: String = hub.language(),
     private val now: () -> Long = System::currentTimeMillis,
+    private val afterConfirmation: List<Long> = AFTER_CONFIRMATION_MS,
 ) {
     var label: String by mutableStateOf(label)
 
@@ -73,6 +75,9 @@ class ModuleTabModel(
     /** Moves each time an action's answer (or a refusal) changes what is shown: a read that began before it is stale. */
     private var version = 0
     private var acting = false
+
+    /** [PendingConfirms.closedCount] as this tab last read for it. */
+    private var readForClosed = hub.confirms.closedCount
 
     /** An action that has a `confirm` question. */
     data class PendingAction(val row: TabScreen.Row, val action: TabScreen.Action)
@@ -142,6 +147,23 @@ class ModuleTabModel(
             readAgain = false
             load(force = true, byHand = byHand)
         }
+    }
+
+    /**
+     * A confirmation's sheet closed since this tab last read for one: the module may have learned the decision, now or a
+     * moment later, so the tab reads at once and twice more (`ModuleTabModel.readAfterEvent` on iOS, family-hub
+     * v1.16.0). Runs while the tab is on screen; one that was not, or that a rotation cut short, reads when it is shown
+     * next.
+     */
+    suspend fun readAfterConfirmation() {
+        val closed = hub.confirms.closedCount
+        if (closed == readForClosed) return
+        load(force = true)
+        for (wait in afterConfirmation) {
+            delay(wait)
+            load(force = true)
+        }
+        readForClosed = closed
     }
 
     /** Shows a document the module wrote (only when it changed). */
@@ -273,5 +295,8 @@ class ModuleTabModel(
     private companion object {
         /** A read this young is not repeated (IA §1.3). */
         const val FRESH_MS = 10_000L
+
+        /** The waits before the reads that follow the first one after a confirmation: 1.5 s and 4 s after it. */
+        val AFTER_CONFIRMATION_MS = listOf(1_500L, 2_500L)
     }
 }

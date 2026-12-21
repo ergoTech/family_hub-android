@@ -111,6 +111,7 @@ fun ModuleTabScreen(
             }
         }
     }
+    LaunchedEffect(model, hub.confirms.closedCount) { model.readAfterConfirmation() }
     // The module's toast, in Material's snackbar where iOS shows a capsule.
     val flash = model.flash
     LaunchedEffect(flash) {

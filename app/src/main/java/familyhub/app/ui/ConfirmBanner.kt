@@ -88,7 +88,7 @@ private const val BANNER_MS = 300
  * how many more there are (`fh:ios/FamilyHub/Confirm/ConfirmViews.swift`, `ConfirmBanner`, family-hub v1.11.0).
  * [pending] is newest first and not empty.
  *
- * @param open a tap opens the confirmation; null while nothing can answer it yet, and the banner only tells.
+ * @param open a tap opens the confirmation; null while nothing can answer it, and the banner only tells.
  */
 @Composable
 fun ConfirmBanner(

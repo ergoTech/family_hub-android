@@ -28,4 +28,10 @@
     <string name="android_hub_remove_failed_text">Hub nie potwierdził wylogowania, więc sesja tego urządzenia może pozostać tam otwarta, dopóki nie wygaśnie. Hub i tak został usunięty z tego urządzenia. Aby zakończyć sesję teraz, otwórz „Zalogowane urządzenia” na innym urządzeniu.</string>
     <string name="android_notify_later">Powiadomienia i połączenia na Androidzie pojawią się później. Na razie otwórz aplikację, aby zobaczyć potwierdzenia.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
+    <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
+         app of the same name there. This device can only deny it. -->
+    <string name="android_confirm_on_iphone">Zatwierdź na iPhonie w aplikacji Family Hub.</string>
+    <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
+         approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
+    <string name="android_stepup_action_confirm">zatwierdzić prośbę od %s</string>
 </resources>
