@@ -40,8 +40,9 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.onboarding.errorText
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.icons.PeopleColor
+import familyhub.hubkit.icons.PeoplePalette
 import familyhub.hubkit.icons.TileColor
-import familyhub.hubkit.icons.TilePalette
 
 // The small parts of the Family tab's screens: tiles, avatars, sections and rows
 // (`fh:ios/FamilyHub/UI/Family/FamilyParts.swift`, family-hub v1.11.0).
@@ -60,11 +61,18 @@ fun IconTile(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier
     }
 }
 
-/** A person's initials on a tile colour picked from their id, as the web's `Avatar` does. */
+/** The fill of a person's circle, under a white initial: `light`, or in the dark theme the muted `dark_solid`. */
+fun PeopleColor.circle(darkTheme: Boolean): Color = Color(0xFF000000 or (if (darkTheme) darkSolidRgb else lightRgb).toLong())
+
+/**
+ * A person's initials on their colour (`AvatarView`, family-hub v1.16.0): [colorIndex] is the hub's `people_colors`
+ * entry; without one the colour follows the id (`fh:docs/CONTRACT.md`, "People on a row").
+ */
 @Composable
-fun AvatarTile(id: String, name: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
+fun AvatarTile(id: String, name: String, colorIndex: Int?, modifier: Modifier = Modifier, size: Dp = 32.dp) {
+    val fill = PeoplePalette.color(id, colorIndex).circle(FamilyHubTheme.colors.isDark)
     Box(
-        modifier.size(size).clip(CircleShape).background(TilePalette.color(id).color()),
+        modifier.size(size).clip(CircleShape).background(fill),
         contentAlignment = Alignment.Center,
     ) {
         Text(initials(name), color = Color.White, fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.SemiBold)

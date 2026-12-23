@@ -80,3 +80,9 @@ Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.11.
 the icon names a module's tab may use, each with its SF Symbol and its lucide icon. Pinned by its SHA-256 in `SOURCES.md`.
 `TabIconsVectorTest` checks `TabIcons` of `:hubkit` against it; `TabIconsTest` of `:app` reads the same file and checks
 that every name has a drawable (`tools/lucide2android.py` makes them from the lucide column).
+
+## People palette (`people-palette.json`)
+
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.16.0` (`dccaee4`),
+`docs/snippets/people-palette.json`: the colours of the family's people, the family order and id → index cases. Pinned by
+its SHA-256 in `SOURCES.md`. `PeoplePaletteVectorTest` checks `PeoplePalette` of `:hubkit` against it.

@@ -1,7 +1,7 @@
 package familyhub.hubkit.icons
 
 /**
- * A tile colour: the iOS Settings palette the web uses for modules without an icon, people and families (the
+ * A tile colour: the iOS Settings palette the web uses for modules without an icon and for families (the
  * gatekeeper UI's `ui/src/lib/tiles.ts` and `ui/src/styles/tokens.css`;
  * `fh:ios/HubKit/Sources/HubKit/Icons/TilePalette.swift`, family-hub v1.11.0).
  */
@@ -22,7 +22,7 @@ enum class TileColor(
     Gray("gray", 0x8E8E93, 0x8E8E93),
 }
 
-/** The web's stable pick of a tile colour for any id. */
+/** The web's stable pick of a tile colour for any id. People take their colour from [PeoplePalette] instead. */
 object TilePalette {
     /** The palette in the web's order: the hash picks by index. */
     val order: List<TileColor> = listOf(
@@ -50,6 +50,6 @@ object TilePalette {
     /** The index into [order] for [id]. */
     fun index(id: String): Int = (fnv1a(id) % order.size).toInt()
 
-    /** The tile colour for [id] (a module without an icon, a person, a family). */
+    /** The tile colour for [id] (a module without an icon, a family). */
     fun color(id: String): TileColor = order[index(id)]
 }
