@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -46,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import familyhub.app.R
 import familyhub.app.model.ModuleFormModel
 import familyhub.app.theme.FamilyHubTheme
@@ -77,6 +82,7 @@ fun ModuleFormDialog(form: ModuleFormModel, close: () -> Unit, submit: () -> Uni
         onDismissRequest = attemptClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
     ) {
+        SystemBarIcons()
         ModuleFormPage(form, attemptClose, submit)
         if (asksDiscard) {
             AlertDialog(
@@ -96,6 +102,20 @@ fun ModuleFormDialog(form: ModuleFormModel, close: () -> Unit, submit: () -> Uni
             )
         }
         form.error?.let { ErrorDialog(it, dismiss = { form.error = null }) }
+    }
+}
+
+/** A dialog has a window of its own: its system bar icons are dark on a light theme, as the activity's are. */
+@Composable
+private fun SystemBarIcons() {
+    val view = LocalView.current
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
     }
 }
 

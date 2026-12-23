@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.longClick
@@ -41,6 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * A module's tab on screen, through the whole app on a `FakeHub` (the school diary, the leftmost tab, so the one that
@@ -117,6 +119,17 @@ class ModuleTabScreenTest {
         compose.onNodeWithText("Bring the slip").assertExists()
         compose.onNodeWithText("New note").assertDoesNotExist()
         assertEquals("Bring the slip", fake.receivedForms().single().request.values["text"])
+    }
+
+    /** The form's dialog is a window of its own: on the light theme its status bar icons are dark. */
+    @Test
+    fun theFormsWindowDrawsDarkSystemBarIconsOnTheLightTheme() {
+        openNoteForm()
+
+        val window = ShadowDialog.getLatestDialog().window!!
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        assertTrue(bars.isAppearanceLightStatusBars)
+        assertTrue(bars.isAppearanceLightNavigationBars)
     }
 
     @Test
