@@ -169,7 +169,7 @@ class SnapshotHardeningTest {
             "schema", "snapshot", "origin", "person_id",
             "document", "name", "version", "api_level", "gatekeeper", "native_level", "public_url", "rp_id", "csrf_header",
             "session_scheme", "native_sessions", "device_links", "recovery", "app_connect", "app_attest", "app", "scheme", "app_store_url",
-            "push", "watch_alerts", "tab_pins", "confirm",
+            "push", "watch_alerts", "tab_pins", "confirm", "tab_pages", "form_fields",
             "me", "person", "id", "role", "superadmin", "account", "step_up_until", "pending_recovery", "created_by",
             "expires_at",
             "members", "joined_at", "you", "access_until", "created_at", "invites", "modules", "description", "enabled",
