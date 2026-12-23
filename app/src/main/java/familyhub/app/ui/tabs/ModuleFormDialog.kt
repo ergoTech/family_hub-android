@@ -41,11 +41,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -54,10 +54,15 @@ import androidx.core.view.WindowCompat
 import familyhub.app.R
 import familyhub.app.model.ModuleFormModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.CappedText
+import familyhub.app.ui.HapticOnce
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
+import familyhub.app.ui.failure
+import familyhub.app.ui.ownDirection
 import familyhub.app.ui.services.UpdateAppView
 import familyhub.hubkit.models.SetupFieldType
 import kotlinx.coroutines.launch
@@ -124,25 +129,34 @@ private fun SystemBarIcons() {
 @Composable
 fun ModuleFormPage(form: ModuleFormModel, close: () -> Unit, submit: () -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(form) { if (form.form == null) form.load() }
+    // A refusal, or a problem above the fields (`sensoryFeedback(.error, trigger: problemCount)` of iOS).
+    if (form.problemCount > 0) HapticOnce(form.problemCount) { failure() }
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(form.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { BarTitle(form.title) },
                 navigationIcon = {
                     IconButton(onClick = close, modifier = Modifier.semantics { testTag = "form.close" }) {
                         Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.common_cancel))
                     }
                 },
                 actions = {
+                    val word = form.submitTitle ?: stringResource(R.string.common_save)
                     if (form.saving) {
-                        CircularProgressIndicator(Modifier.padding(end = 16.dp).size(24.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(
+                            Modifier.padding(end = 16.dp).size(24.dp).semantics { contentDescription = word },
+                            strokeWidth = 2.dp,
+                        )
                     } else if (form.form != null && form.isDrawable && !form.needsIPhone) {
-                        TextButton(
-                            onClick = submit,
-                            enabled = form.canSubmit,
-                            modifier = Modifier.semantics { testTag = "form.submit" },
-                        ) { Text(form.submitTitle ?: stringResource(R.string.common_save), maxLines = 1) }
+                        // The bar's words grow less than the content's, so the title keeps its room.
+                        CappedText {
+                            TextButton(
+                                onClick = submit,
+                                enabled = form.canSubmit,
+                                modifier = Modifier.semantics { testTag = "form.submit" },
+                            ) { Text(word, maxLines = 1) }
+                        }
                     }
                 },
             )
@@ -218,7 +232,7 @@ private fun FormFields(form: ModuleFormModel) {
             Text(
                 it,
                 modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.ownDirection(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -248,7 +262,7 @@ private fun NoticeCard(icon: Int, text: String, tag: String) {
     val problem = tag == "form.problem"
     Section {
         Row(
-            Modifier.fillMaxWidth().padding(16.dp).semantics {
+            Modifier.fillMaxWidth().padding(16.dp).semantics(mergeDescendants = true) {
                 testTag = tag
                 if (problem) liveRegion = LiveRegionMode.Polite
             },
@@ -259,7 +273,7 @@ private fun NoticeCard(icon: Int, text: String, tag: String) {
                 contentDescription = null,
                 tint = if (problem) FamilyHubTheme.colors.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(text, style = MaterialTheme.typography.bodyMedium)
+            Text(text, style = MaterialTheme.typography.bodyMedium.ownDirection())
         }
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -34,10 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error as errorSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
@@ -47,9 +52,13 @@ import androidx.compose.ui.unit.dp
 import familyhub.app.R
 import familyhub.app.model.ModuleFormModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.CappedText
 import familyhub.app.ui.family.AvatarTile
+import familyhub.app.ui.isLargeText
+import familyhub.app.ui.ownDirection
 import familyhub.app.ui.services.FieldRow
 import familyhub.app.ui.services.FieldSpec
+import familyhub.app.ui.services.spoken
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.tabs.FormEmoji
 import familyhub.hubkit.tabs.FormField
@@ -58,6 +67,9 @@ import familyhub.hubkit.tabs.FormOption
 // One field of a module's form: a text, a password, a sealed value, a date-time and a textarea are the setup form's
 // [FieldRow]; an emoji, a choice and people are drawn here (`RichField` and `EmojiTile` of `ModuleFormSheet.swift`,
 // family-hub v1.16.0).
+
+/** The most the emoji and its tile grow. */
+private const val EMOJI_SCALE = 1.5f
 
 /** The error of [field]: the module's sentence about it, else that its value is too long. */
 @Composable
@@ -74,9 +86,13 @@ private fun errorOf(form: ModuleFormModel, field: FormField): String? {
 internal fun FormFieldView(form: ModuleFormModel, field: FormField, focus: FocusRequester?, last: Boolean) {
     val error = errorOf(form, field)
     when (field.type) {
-        SetupFieldType.Emoji -> Titled(form, field, error) { EmojiInput(form, field) }
-        SetupFieldType.Choice -> Titled(form, field, error) { ChoiceInput(form, field) }
-        SetupFieldType.People -> Titled(form, field, error) { PeopleInput(form, field) }
+        SetupFieldType.Emoji -> Titled(form, field, error, labelSpeaks = false) { EmojiInput(form, field, error) }
+        SetupFieldType.Choice -> {
+            // A menu is one element and says all of it; the segments are several, so their label does.
+            val menu = isMenu(form.options(field))
+            Titled(form, field, error, labelSpeaks = !menu) { ChoiceInput(form, field, error) }
+        }
+        SetupFieldType.People -> Titled(form, field, error, labelSpeaks = true) { PeopleInput(form, field) }
         else -> FieldRow(
             field = FieldSpec(
                 key = field.key,
@@ -97,7 +113,10 @@ internal fun FormFieldView(form: ModuleFormModel, field: FormField, focus: Focus
     }
 }
 
-/** The emoji tile and the title field side by side, at the top of a form that starts with the two. */
+/**
+ * The emoji tile and the title field side by side, at the top of a form that starts with the two; one under another at
+ * the large sizes, where the title needs the row's width (the `AdaptiveHStack` of `EmojiTitleHeader`).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun EmojiTitleRow(
@@ -107,17 +126,33 @@ internal fun EmojiTitleRow(
     focus: Map<String, FocusRequester>,
     views: Map<String, BringIntoViewRequester>,
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(Modifier.padding(start = 16.dp, top = 8.dp).bringIntoViewRequester(views.getValue(emoji.key))) {
-                EmojiInput(form, emoji)
-            }
-            Column(Modifier.weight(1f).bringIntoViewRequester(views.getValue(title.key))) {
-                FormFieldView(form, title, focus[title.key], last = false)
-            }
+    val emojiError = errorOf(form, emoji)
+    val tile: @Composable () -> Unit = {
+        Column(Modifier.padding(start = 16.dp, top = 8.dp).bringIntoViewRequester(views.getValue(emoji.key))) {
+            EmojiInput(form, emoji, emojiError)
         }
-        // Under the whole row: beside the tile a long sentence would leave the title no width.
-        errorOf(form, emoji)?.let { FieldError(it, Modifier.padding(horizontal = 16.dp)) }
+    }
+    val name: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier.bringIntoViewRequester(views.getValue(title.key))) {
+            FormFieldView(form, title, focus[title.key], last = false)
+        }
+    }
+    val problem: @Composable (Modifier) -> Unit = { modifier ->
+        emojiError?.let { FieldError(it, modifier.padding(horizontal = 16.dp)) }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        if (isLargeText()) {
+            tile()
+            problem(Modifier.padding(top = 6.dp))
+            name(Modifier.fillMaxWidth())
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                tile()
+                name(Modifier.weight(1f))
+            }
+            // Under the whole row: beside the tile a long sentence would leave the title no width.
+            problem(Modifier)
+        }
     }
 }
 
@@ -127,56 +162,82 @@ private fun FieldError(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodySmall.ownDirection(),
         color = FamilyHubTheme.colors.dangerText,
     )
 }
 
-/** The label, the input, then the problem and the help line. */
+/**
+ * The label, the input, then the problem and the help line. With [labelSpeaks] a screen reader gets the problem and the
+ * help with the label; without it the input says all three.
+ */
 @Composable
-private fun Titled(form: ModuleFormModel, field: FormField, error: String?, input: @Composable () -> Unit) {
+private fun Titled(form: ModuleFormModel, field: FormField, error: String?, labelSpeaks: Boolean, input: @Composable () -> Unit) {
+    val label = form.label(field)
+    val help = form.help(field)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(form.label(field), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            modifier = Modifier.semantics {
+                if (labelSpeaks) contentDescription = spoken(label, error, help) else hideFromAccessibility()
+            },
+            style = MaterialTheme.typography.labelLarge.ownDirection(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         input()
         if (error != null) FieldError(error)
-        form.help(field)?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        help?.let {
+            Text(
+                it,
+                modifier = Modifier.semantics { hideFromAccessibility() },
+                style = MaterialTheme.typography.bodySmall.ownDirection(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 /** One emoji, typed with the keyboard's emoji page: what is not an emoji is not taken. */
 @Composable
-private fun EmojiInput(form: ModuleFormModel, field: FormField) {
+private fun EmojiInput(form: ModuleFormModel, field: FormField, error: String?) {
     val value = form.values[field.key].orEmpty()
-    val label = form.label(field)
-    TextField(
-        value = value,
-        onValueChange = { form.type(field.key, FormEmoji.pick(value, it)) },
-        modifier = Modifier.width(72.dp).semantics {
-            testTag = "field.${field.key}"
-            contentDescription = label
-        },
-        textStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = FamilyHubTheme.colors.surface3,
-            unfocusedContainerColor = FamilyHubTheme.colors.surface3,
-        ),
-    )
+    val about = spoken(form.label(field), form.help(field))
+    // The tile grows with the text up to where the title still has its room beside it.
+    val scale = LocalDensity.current.fontScale.coerceIn(1f, EMOJI_SCALE)
+    CappedText(EMOJI_SCALE) {
+        TextField(
+            value = value,
+            onValueChange = { form.type(field.key, FormEmoji.pick(value, it)) },
+            modifier = Modifier.width(72.dp * scale).semantics {
+                testTag = "field.${field.key}"
+                hintText = about
+                if (error != null) errorSemantics(error)
+            },
+            textStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = FamilyHubTheme.colors.surface3,
+                unfocusedContainerColor = FamilyHubTheme.colors.surface3,
+            ),
+        )
+    }
 }
 
 private fun FormOption.title(): String = emoji?.let { "$it $label" } ?: label
 
-/** Up to 3 options a segmented control, more a menu; an optional choice can be taken back. */
+/** More than 3 options do not fit segments; neither do the words of any at the large sizes. */
+@Composable
+private fun isMenu(options: List<FormOption>): Boolean = options.size > 3 || isLargeText()
+
+/** Up to 3 options a segmented control, more (and any at the large sizes) a menu; an optional choice can be taken back. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChoiceInput(form: ModuleFormModel, field: FormField) {
+private fun ChoiceInput(form: ModuleFormModel, field: FormField, error: String?) {
     val options = form.options(field)
     val value = form.values[field.key].orEmpty()
     val label = form.label(field)
-    if (options.size <= 3) {
+    if (!isMenu(options)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().semantics { testTag = "field.${field.key}" }) {
             options.forEachIndexed { index, option ->
                 val chosen = option.id == value
@@ -184,20 +245,23 @@ private fun ChoiceInput(form: ModuleFormModel, field: FormField) {
                     selected = chosen,
                     onClick = { form.type(field.key, if (chosen && !field.required) "" else option.id) },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                ) { Text(option.title()) }
+                ) { Text(option.title(), style = LocalTextStyle.current.ownDirection()) }
             }
         }
         return
     }
     var open by remember { mutableStateOf(false) }
+    val chosenTitle = options.firstOrNull { it.id == value }?.title().orEmpty()
+    val about = spoken(label, chosenTitle, error, form.help(field))
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
         TextField(
-            value = options.firstOrNull { it.id == value }?.title().orEmpty(),
+            value = chosenTitle,
             onValueChange = {},
             readOnly = true,
+            textStyle = LocalTextStyle.current.ownDirection(),
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).semantics {
                 testTag = "field.${field.key}"
-                contentDescription = label
+                contentDescription = about
             },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
             colors = ExposedDropdownMenuDefaults.textFieldColors(
@@ -209,7 +273,7 @@ private fun ChoiceInput(form: ModuleFormModel, field: FormField) {
             val choices = if (field.required) options else listOf(FormOption("", "–")) + options
             choices.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option.title()) },
+                    text = { Text(option.title(), style = LocalTextStyle.current.ownDirection()) },
                     onClick = {
                         form.type(field.key, option.id)
                         open = false
@@ -224,13 +288,17 @@ private fun ChoiceInput(form: ModuleFormModel, field: FormField) {
 @Composable
 private fun PeopleInput(form: ModuleFormModel, field: FormField) {
     val chosen = form.chosen(field)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // At the large sizes a chip is taller than its touch target, which otherwise keeps the rows apart.
+        verticalArrangement = if (isLargeText()) Arrangement.spacedBy(8.dp) else Arrangement.Top,
+    ) {
         form.options(field).forEach { option ->
             val on = option.id in chosen
             FilterChip(
                 selected = on,
                 onClick = { form.toggle(option.id, field) },
-                label = { Text(option.label) },
+                label = { Text(option.label, style = LocalTextStyle.current.ownDirection()) },
                 modifier = Modifier.semantics { testTag = "people.${field.key}.${option.id}" },
                 leadingIcon = { AvatarTile(option.id, option.initial ?: option.label, colorIndex = null, size = 24.dp) },
                 trailingIcon = if (on) {

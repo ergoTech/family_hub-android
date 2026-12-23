@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -103,14 +104,23 @@ class FieldRowTest {
         val held = draw(spec(type = SetupFieldType.Secret))
         compose.onNodeWithTag("field.f").performTextInput("hunter2")
         assertEquals("hunter2", held())
-        compose.onNodeWithContentDescription(text(R.string.common_show)).performClick()
-        compose.onNodeWithContentDescription(text(R.string.common_hide)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.common_show), substring = true).performClick()
+        compose.onNodeWithContentDescription(text(R.string.common_hide), substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aSavedValueIsSaidToBeKeptWhileTheFieldIsEmpty() {
+        draw(spec(type = SetupFieldType.Secret, isSet = true))
+        fun hint() = compose.onNodeWithTag("field.f").fetchSemanticsNode().config[SemanticsProperties.HintText]
+        assertEquals("Label\n${text(R.string.setup_placeholder_set)}", hint())
+        compose.onNodeWithTag("field.f").performTextInput("new")
+        assertEquals("Label", hint())
     }
 
     @Test
     fun aSealedLoginWithAUsernameHintIsPlainText() {
         draw(spec(type = SetupFieldType.Sealed, autocomplete = "username"))
-        compose.onNodeWithContentDescription(text(R.string.common_show)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.common_show), substring = true).assertDoesNotExist()
     }
 
     // datetime
@@ -133,7 +143,7 @@ class FieldRowTest {
     @Test
     fun theValueOfAnOptionalDatetimeCanBeClearedAndARequiredOneCannot() {
         val held = draw(spec(type = SetupFieldType.Datetime, required = false), initial = "2026-12-12T09:00:00+01:00")
-        compose.onNodeWithContentDescription(text(R.string.ios_tabs_form_datetime_clear)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.ios_tabs_form_datetime_clear), substring = true).performClick()
         assertEquals("", held())
         compose.onNodeWithText(text(R.string.ios_tabs_form_datetime_choose)).assertIsDisplayed()
     }
@@ -141,7 +151,7 @@ class FieldRowTest {
     @Test
     fun aRequiredDatetimeHasNoClearButton() {
         draw(spec(type = SetupFieldType.Datetime, required = true), initial = "2026-12-12T09:00:00+01:00")
-        compose.onNodeWithContentDescription(text(R.string.ios_tabs_form_datetime_clear)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(text(R.string.ios_tabs_form_datetime_clear), substring = true).assertDoesNotExist()
     }
 
     @Test

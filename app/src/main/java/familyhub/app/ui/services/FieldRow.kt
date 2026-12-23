@@ -3,19 +3,24 @@ package familyhub.app.ui.services
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +30,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,11 +41,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.error as errorSemantics
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
@@ -53,6 +63,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.CappedText
+import familyhub.app.ui.ownDirection
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.tabs.Autocomplete
 import familyhub.hubkit.tabs.FormDatetime
@@ -126,6 +138,17 @@ internal object AutofillHint {
     }
 }
 
+/** What a screen reader says of a field, one part a line. */
+internal fun spoken(vararg parts: String?): String = parts.filterNot { it.isNullOrEmpty() }.joinToString("\n")
+
+/**
+ * The secondary words inside a field's box: the label colour moved a step towards the text colour, as on that fill the
+ * accessibility check finds it short of the contrast of small text.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun onFieldBox(): Color = lerp(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.onSurface, 0.15f)
+
 /** The start of the next hour in [zone]: the picker's first value. */
 internal fun nextHour(now: Instant = Instant.now(), zone: ZoneId): Instant =
     now.atZone(zone).truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant()
@@ -133,7 +156,7 @@ internal fun nextHour(now: Instant = Instant.now(), zone: ZoneId): Instant =
 /**
  * One field: its label and the "optional" badge, the input by type in a visible box with a prompt (text; a password in
  * dots with a show button; a date and time in the person's time zone), its autofill hint, and its problem. The whole row
- * takes a tap into the input.
+ * takes a tap into the input. A screen reader gets the label, the badge, the problem and the help with the input.
  *
  * @param error the field's problem; null shows none. The module's help line stays under it.
  * @param focus asks for the input's focus; null for a field that is never focused from outside.
@@ -165,53 +188,80 @@ fun FieldRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(field.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (field.type == SetupFieldType.Sealed && field.sealedToDevice) {
+        val device = field.type == SetupFieldType.Sealed && field.sealedToDevice
+        val optional = if (field.required) null else stringResource(R.string.common_optional)
+        val deviceLabel = if (device) stringResource(R.string.ios_tabs_form_sealed_device_label) else null
+        // Where a sealed value without a help line of its own goes.
+        val sealedHint = if (field.help == null && error == null && field.type == SetupFieldType.Sealed && !device) {
+            stringResource(R.string.setup_sealed_hint)
+        } else {
+            null
+        }
+        // That an empty field keeps its saved value is otherwise only in the placeholder.
+        val kept = if (field.isSet && value.isEmpty()) stringResource(R.string.setup_placeholder_set) else null
+        val about = spoken(field.label, optional, deviceLabel, kept, field.help ?: sealedHint)
+        // The badge takes the next line when the label leaves it no room.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(
+                field.label,
+                // The input says it.
+                modifier = Modifier.semantics { hideFromAccessibility() },
+                style = MaterialTheme.typography.labelLarge.ownDirection(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (device) {
                 Icon(
                     painterResource(R.drawable.ic_lock),
-                    contentDescription = stringResource(R.string.ios_tabs_form_sealed_device_label),
-                    modifier = Modifier.size(16.dp).semantics { testTag = "field.${field.key}.device" },
+                    contentDescription = deviceLabel,
+                    modifier = Modifier.size(16.dp).semantics {
+                        testTag = "field.${field.key}.device"
+                        hideFromAccessibility()
+                    },
                     tint = FamilyHubTheme.colors.successText,
                 )
             }
-            if (!field.required) {
+            if (optional != null) {
                 Text(
-                    stringResource(R.string.common_optional),
+                    optional,
                     modifier = Modifier
                         .background(FamilyHubTheme.colors.surface3, RoundedCornerShape(50))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .semantics { hideFromAccessibility() },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = onFieldBox(),
                 )
             }
         }
         if (field.type == SetupFieldType.Datetime) {
-            DatetimeInput(field, value, onValueChange, zone)
+            DatetimeInput(field, value, onValueChange, zone, about, error)
         } else {
-            TextInput(field, value, onValueChange, error != null, focus, last)
+            TextInput(field, value, onValueChange, about, error, focus, last)
         }
         if (error != null) {
             Text(
                 error,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.ownDirection(),
                 color = FamilyHubTheme.colors.dangerText,
             )
         }
         if (field.help != null) {
             Text(
                 field.help,
-                // A typed input says the line itself, so it is not read twice; a date-time's button does not.
+                // The input says the line itself, so it is not read twice.
                 modifier = Modifier.semantics {
                     testTag = "field.${field.key}.help"
-                    if (field.type != SetupFieldType.Datetime) hideFromAccessibility()
+                    hideFromAccessibility()
                 },
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.ownDirection(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else if (error == null && field.type == SetupFieldType.Sealed && !field.sealedToDevice) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        } else if (sealedHint != null) {
+            Row(
+                Modifier.semantics(mergeDescendants = true) { hideFromAccessibility() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Icon(
                     painterResource(R.drawable.ic_lock),
                     contentDescription = null,
@@ -219,7 +269,7 @@ fun FieldRow(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    stringResource(R.string.setup_sealed_hint),
+                    sealedHint,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -233,7 +283,8 @@ private fun TextInput(
     field: FieldSpec,
     value: String,
     onValueChange: (String) -> Unit,
-    isError: Boolean,
+    about: String,
+    error: String?,
     focus: FocusRequester?,
     last: Boolean,
 ) {
@@ -258,16 +309,18 @@ private fun TextInput(
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .semantics {
                 testTag = "field.${field.key}"
-                // The label above the box and the help under it are separate texts: a screen reader says both with the
-                // input (Compose has no hint of its own for one).
-                contentDescription = listOfNotNull(field.label, field.help).joinToString("\n")
+                // The label above the box and the help under it are separate texts: a screen reader says them as the
+                // input's hint, after what is typed (a content description would be said instead of it).
+                hintText = about
+                if (error != null) errorSemantics(error)
                 if (contentType != null) this.contentType = contentType
             },
-        placeholder = prompt?.let { { Text(it) } },
+        textStyle = LocalTextStyle.current.ownDirection(),
+        placeholder = prompt?.let { { Text(it, style = LocalTextStyle.current.ownDirection()) } },
         singleLine = !multiline,
         minLines = if (multiline) 3 else 1,
         maxLines = if (multiline) 8 else 1,
-        isError = isError,
+        isError = error != null,
         visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
             capitalization = when {
@@ -283,9 +336,11 @@ private fun TextInput(
         trailingIcon = if (secure) {
             {
                 IconButton(onClick = { shows = !shows }) {
+                    val action = stringResource(if (shows) R.string.common_hide else R.string.common_show)
                     Icon(
                         painterResource(if (shows) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-                        contentDescription = stringResource(if (shows) R.string.common_hide else R.string.common_show),
+                        // With the field's name: a form may have several secrets.
+                        contentDescription = "$action, ${field.label}",
                     )
                 }
             }
@@ -297,6 +352,9 @@ private fun TextInput(
             focusedContainerColor = FamilyHubTheme.colors.surface3,
             unfocusedContainerColor = FamilyHubTheme.colors.surface3,
             errorContainerColor = FamilyHubTheme.colors.surface3,
+            focusedPlaceholderColor = onFieldBox(),
+            unfocusedPlaceholderColor = onFieldBox(),
+            errorPlaceholderColor = onFieldBox(),
         ),
     )
 }
@@ -308,28 +366,45 @@ private fun TextInput(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DatetimeInput(field: FieldSpec, value: String, onValueChange: (String) -> Unit, zone: ZoneId) {
+private fun DatetimeInput(
+    field: FieldSpec,
+    value: String,
+    onValueChange: (String) -> Unit,
+    zone: ZoneId,
+    about: String,
+    error: String?,
+) {
     val moment = FormDatetime.parse(value)
     var picking by remember(field.key) { mutableStateOf<Picking?>(null) }
-    val tag = Modifier.semantics { testTag = "field.${field.key}" }
+
+    // The button says the field and its value together.
+    fun tag(shown: String) = Modifier.semantics {
+        testTag = "field.${field.key}"
+        contentDescription = spoken(shown, about, error)
+    }
     if (moment == null) {
+        val choose = stringResource(R.string.ios_tabs_form_datetime_choose)
         TextButton(
             onClick = { onValueChange(FormDatetime.format(nextHour(zone = zone), zone)) },
-            modifier = tag,
+            modifier = tag(choose),
         ) {
             Icon(painterResource(R.drawable.ic_clock), contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.ios_tabs_form_datetime_choose), modifier = Modifier.padding(start = 8.dp))
+            // The button's description says it already.
+            Text(choose, modifier = Modifier.padding(start = 8.dp).semantics { hideFromAccessibility() })
         }
         return
     }
     val local = moment.atZone(zone).toLocalDateTime()
+    val shown = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(local)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { picking = Picking.Date }, modifier = tag) {
-            Text(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(local))
+        // The value wraps and leaves the clear button its place.
+        TextButton(onClick = { picking = Picking.Date }, modifier = tag(shown).weight(1f, fill = false)) {
+            Text(shown, modifier = Modifier.semantics { hideFromAccessibility() })
         }
         if (!field.required) {
             IconButton(onClick = { onValueChange("") }) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.ios_tabs_form_datetime_clear))
+                val clear = stringResource(R.string.ios_tabs_form_datetime_clear)
+                Icon(painterResource(R.drawable.ic_close), contentDescription = "$clear, ${field.label}")
             }
         }
     }
@@ -351,7 +426,8 @@ private fun DatetimeInput(field: FieldSpec, value: String, onValueChange: (Strin
             val state = rememberTimePickerState(initialHour = local.hour, initialMinute = local.minute, is24Hour = true)
             AlertDialog(
                 onDismissRequest = { picking = null },
-                text = { TimePicker(state) },
+                // The dial has one size, so its numbers run into each other when they grow far; a short screen scrolls.
+                text = { Box(Modifier.verticalScroll(rememberScrollState())) { CappedText { TimePicker(state) } } },
                 confirmButton = {
                     TextButton(
                         onClick = {
