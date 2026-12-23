@@ -160,7 +160,11 @@ fun CompactError(error: Throwable, retry: () -> Unit, modifier: Modifier = Modif
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.warningText)
-            Text(errorText((error as? HubError)?.code ?: HubErrorCode.Internal), style = MaterialTheme.typography.bodyMedium)
+            // A module's refusal to open its form is its own sentence for the person (`ErrorWords.text` on iOS).
+            Text(
+                (error as? HubError)?.refusal ?: errorText((error as? HubError)?.code ?: HubErrorCode.Internal),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         Button(onClick = retry) { Text(stringResource(R.string.offline_retry)) }
     }
