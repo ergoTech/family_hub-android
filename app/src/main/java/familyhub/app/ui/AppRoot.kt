@@ -60,7 +60,17 @@ import familyhub.app.ui.shell.Shell
  */
 @Composable
 fun AppRoot(model: AppModel, camera: QrCamera = CameraXQrCamera) {
-    CompositionLocalProvider(LocalNetworkMonitor provides model.env.network) { AppRootContent(model, camera) }
+    val demo = model.demo
+    if (demo == null) {
+        CompositionLocalProvider(LocalNetworkMonitor provides model.env.network) { AppRootContent(model, camera) }
+    } else {
+        // The demo's model in place of the app's screens: nothing of the app's own is under them.
+        key(demo) {
+            CompositionLocalProvider(LocalNetworkMonitor provides demo.env.network, LocalDemo provides demo) {
+                DemoFrame(demo) { AppRootContent(demo, camera) }
+            }
+        }
+    }
 }
 
 @Composable

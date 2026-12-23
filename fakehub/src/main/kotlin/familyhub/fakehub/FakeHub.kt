@@ -107,7 +107,7 @@ import familyhub.hubkit.models.SessionToken as WireSessionToken
  * A whole hub in memory, for debug builds, previews and tests (`fh:ios/HubKit/Sources/HubKit/Fakes/FakeHub.swift`):
  * [HubApi] with the hub's rules where the app can see them (a session, the owner and superadmin marks), seeded from
  * the hub web's mocks, made-up people included (`FakeHubSeed.kt`). The global states the app must show are switches
- * ([Conditions]). Never part of a release build.
+ * ([Conditions]). The demo ([Scenario.Demo]) is the same hub with other data.
  *
  * Not real: the ceremonies' signatures (a registration keeps the credential's id, and a sign-in is any credential whose
  * id this hub registered: nothing is verified), and time: nothing moves on its own. The modules follow the hub's rules
@@ -123,6 +123,7 @@ import familyhub.hubkit.models.SessionToken as WireSessionToken
  * @param origin the hub's address.
  * @param latency a delay before every answer, for previews that show loading states.
  * @param now the clock.
+ * @param demo the demo's words in the app's language ([Scenario.Demo] only).
  */
 class FakeHub(
     scenario: Scenario = Scenario.Default,
@@ -131,6 +132,7 @@ class FakeHub(
     private val latency: Duration = Duration.ZERO,
     private val now: () -> Instant = Instant::now,
     stepUpFresh: Boolean = false,
+    demo: DemoWords = DemoWords(),
     /** What tokens and ids are made from; a screenshot test seeds it, so the QR code of a link is the same on every run. */
     private val random: java.util.Random = SecureRandom(),
 ) : HubApi, PushPublicApi {
@@ -206,13 +208,18 @@ class FakeHub(
     /** The RP ID the discovery document names: the origin's host. */
     val rpId: String = origin.substringAfter("://").substringBefore('/').substringBefore(':')
 
+    private val demoData = if (scenario == Scenario.Demo) DemoData(demo) else null
+
+    /** What the hub knows about modules in its scenario. */
+    private val catalog = demoData?.catalog() ?: FakeCatalog.MOCK
+
     private val lock = Any()
     private var conditions = conditions
     private var db: State
 
     init {
         val t = now()
-        val seed = FakeData.seed(scenario, t)
+        val seed = demoData?.seed(t) ?: FakeData.seed(scenario, t)
         db = if (stepUpFresh) seed.copy(stepUpUntil = t.plus(STEP_UP_WINDOW)) else seed
     }
 
@@ -300,7 +307,8 @@ class FakeHub(
         val person = id?.let { v -> db.people.firstOrNull { it.id == v } } ?: throw fail(401, "no_session", "no session")
         if (superadmin && (!person.superadmin || conditions.noAccess)) throw fail(403, "forbidden", "superadmin only")
         if (owner && (person.role != Role.Owner || conditions.noAccess)) throw fail(403, "forbidden", "owner only")
-        if (stepUp && db.stepUpUntil < now()) throw fail(403, "step_up_required", "this needs a fresh passkey")
+        // The demo never asks again (iOS's fake ceremony answers at once): it has no key on the device to step up with.
+        if (stepUp && demoData == null && db.stepUpUntil < now()) throw fail(403, "step_up_required", "this needs a fresh passkey")
         val session = db.sessionId
         db = db.copy(sessions = db.sessions.map { if (it.id == session) it.copy(lastSeenAt = now()) else it })
         return person
@@ -1222,7 +1230,7 @@ class FakeHub(
         setupSteps = m.manifest.setupSteps,
         setupErrors = m.manifest.setupErrors,
         // A tab is for the people who see the module among the family's services: on only.
-        tab = if (s.enabled) FakeData.tabs[m.id] else null,
+        tab = if (s.enabled) catalog.tabs[m.id] else null,
     )
 
     private fun allows(access: ModuleAccess, person: MPerson): Boolean =
@@ -1253,7 +1261,8 @@ class FakeHub(
 
     /** Whether the person pinned the module's tab; a pin never set follows [Conditions.tabPins]. */
     private fun isPinned(v: MPerson, module: String): Boolean =
-        db.pins["${v.id} $module"] ?: (conditions.tabPins == TabPinMode.StartsOn)
+        db.pins["${v.id} $module"]
+            ?: (conditions.tabPins == TabPinMode.StartsOn && catalog.pinnedByDefault?.contains(module) != false)
 
     /**
      * `PUT /api/me/tabs/{id}`: only for a module the person can see, that is on, that has a tab and that the person
@@ -1265,7 +1274,7 @@ class FakeHub(
             val v = viewer()
             if (conditions.tabPins == TabPinMode.Unsupported) throw fail(404, "not_found", "no such route")
             val m = db.modules.firstOrNull { it.id == moduleId && reachable(v, it) }
-            if (m == null || !switchOf(v.account, moduleId).enabled || FakeData.tabs[moduleId] == null) {
+            if (m == null || !switchOf(v.account, moduleId).enabled || catalog.tabs[moduleId] == null) {
                 throw fail(404, "not_found", "no such module")
             }
             db = db.copy(pins = db.pins + ("${v.id} $moduleId" to pinned))
@@ -1274,7 +1283,7 @@ class FakeHub(
 
     /** The modules the viewer sees among the family's services that declare a tab, switched on and not left out. */
     private fun pinnable(v: MPerson): List<MModule> = db.modules.filter {
-        FakeData.tabs[it.id] != null && reachable(v, it) && switchOf(v.account, it.id).enabled
+        catalog.tabs[it.id] != null && reachable(v, it) && switchOf(v.account, it.id).enabled
     }
 
     override suspend fun tabPins(): List<TabPin> {
@@ -1289,7 +1298,7 @@ class FakeHub(
     /** The module whose tab the viewer may open; otherwise the hub's answer: 404, 403 `module_off`, 502 `upstream`. */
     private fun tabModule(v: MPerson, id: String): MModule {
         val m = db.modules.firstOrNull { it.id == id && reachable(v, it) }
-        if (m == null || FakeData.tabs[id] == null) throw fail(404, "not_found", "no such tab")
+        if (m == null || catalog.tabs[id] == null) throw fail(404, "not_found", "no such tab")
         val s = switchOf(v.account, id)
         if (!s.enabled) throw fail(403, "module_off", "the module is off for the family")
         if (m.state != ModuleState.Running || !s.healthy) {
@@ -1299,15 +1308,15 @@ class FakeHub(
     }
 
     private fun tabSections(v: MPerson, id: String): List<TabSection> =
-        db.push.tabs["${v.id} $id"] ?: FakeData.tabSections(id).also {
+        db.push.tabs["${v.id} $id"] ?: catalog.tabSections(id, now()).also {
             db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $id" to it)))
         }
 
-    private fun docActions(module: String): List<TabAction> = db.push.docActions[module] ?: FakeData.docActions[module].orEmpty()
+    private fun docActions(module: String): List<TabAction> = db.push.docActions[module] ?: catalog.docActions[module].orEmpty()
 
     private fun tabDocument(v: MPerson, id: String) = TabDocument(
         sections = tabSections(v, id),
-        empty = FakeData.tabEmpty,
+        empty = catalog.tabEmpty,
         refreshAfter = 300,
         actions = docActions(id),
     )
@@ -1333,20 +1342,26 @@ class FakeHub(
             val si = sections.indexOfFirst { it.id == request.section }
             val ri = if (si < 0) -1 else sections[si].rows.indexOfFirst { it.id == request.row }
             if (ri < 0 || sections[si].rows[ri].actions.none { it.id == request.action }) {
-                throw refuse("Этого уже нет: обновите вкладку.")
+                throw refuse(catalog.words.gone)
             }
             val rows = sections[si].rows.toMutableList()
             val toast: String
             when (request.action) {
                 "read" -> {
                     rows[ri] = rows[ri].copy(badge = null, actions = rows[ri].actions.filter { it.id != "read" })
-                    toast = "Отмечено прочитанным"
+                    toast = catalog.words.marked
                 }
                 "delete" -> {
                     rows.removeAt(ri)
-                    toast = "Удалено"
+                    toast = catalog.words.deleted
                 }
-                else -> throw refuse("Это действие в демо недоступно.")
+                // The demo's reminders, shopping list and vault; the web mocks' modules declare neither.
+                "done" -> {
+                    rows.removeAt(ri)
+                    toast = catalog.words.done
+                }
+                "reset" -> toast = catalog.words.done
+                else -> throw refuse(catalog.words.unavailable)
             }
             sections[si] = sections[si].copy(rows = rows)
             db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $moduleId" to sections)))
@@ -1357,7 +1372,7 @@ class FakeHub(
     /** A document action that is posted (one with a form is opened, never posted: an old app's post is refused). */
     private fun documentAction(v: MPerson, moduleId: String, action: String): TabActionResult {
         fun refuse(message: String) = HubError(HubErrorCode.ActionRefused, 422, message)
-        val found = docActions(moduleId).firstOrNull { it.id == action } ?: throw refuse("This is no longer there: reload the tab.")
+        val found = docActions(moduleId).firstOrNull { it.id == action } ?: throw refuse(catalog.words.documentGone)
         if (found.form != null) throw refuse("This opens a form: update the app.")
         return when (action) {
             "read_all" -> {
@@ -1839,7 +1854,7 @@ class FakeHub(
         gate()
         return synchronized(lock) {
             val v = viewer()
-            iconModules(v).mapNotNull { m -> FakeData.icons[m.id]?.let { m.id to it.hash } }.toMap()
+            iconModules(v).mapNotNull { m -> catalog.icons[m.id]?.let { m.id to it.hash } }.toMap()
         }
     }
 
@@ -1847,7 +1862,7 @@ class FakeHub(
         gate()
         return synchronized(lock) {
             val v = viewer()
-            val icon = iconModules(v).firstOrNull { it.id == id }?.let { FakeData.icons[it.id] }
+            val icon = iconModules(v).firstOrNull { it.id == id }?.let { catalog.icons[it.id] }
                 ?: throw fail(404, "not_found", "no such icon")
             icon.png.copyOf()
         }
@@ -1948,7 +1963,7 @@ class FakeHub(
             viewer(superadmin = true)
             applyFinishedJobs()
             val m = db.modules.firstOrNull { it.id == moduleId } ?: throw fail(404, "not_found", "no such module")
-            val tags = FakeData.releases[m.repo].orEmpty()
+            val tags = catalog.releases[m.repo].orEmpty()
             val installed = ReleaseRef(m.commit, tag = m.tag ?: tags.firstOrNull { it.second == m.commit }?.first, version = m.manifest.version)
             if (db.scenario == Scenario.Trouble) {
                 return@synchronized ModuleRelease(
@@ -1995,8 +2010,8 @@ class FakeHub(
                     problems = listOf(PlanProblem("allowlist", "$repo is not in the allowlist", fatal = true)),
                 )
             }
-            val known = FakeData.known[repo]
-            val manifest = known ?: FakeData.genericManifest(repo)
+            val known = catalog.known[repo]
+            val manifest = known ?: catalog.generic(repo)
             val problems = mutableListOf<PlanProblem>()
             if (known == null) {
                 problems += PlanProblem("egress.host", "egress api.example.com: the module reaches the internet", fatal = false)
@@ -2007,7 +2022,7 @@ class FakeHub(
             }
             if (ref == "broken") problems += PlanProblem("manifest.tools", "tools: at least one tool is required", fatal = true)
             if (FakeAdminRules.isReleaseTag(ref)) {
-                val release = FakeData.releases[repo].orEmpty().firstOrNull { it.first == ref }
+                val release = catalog.releases[repo].orEmpty().firstOrNull { it.first == ref }
                     ?: return@synchronized PlanResponse(
                         allowed = true, commit = "", manifest = manifest.wire(),
                         problems = listOf(PlanProblem("source.ref", "ref not found: $repo has no tag $ref", fatal = true)),
@@ -2115,7 +2130,7 @@ class FakeHub(
                     throw fail(409, "conflict", "conflict: already installed: ${current.id} runs commit ${request.commit.take(SHORT_COMMIT)}")
                 }
             }
-            var manifest = FakeData.known[request.repo] ?: FakeData.genericManifest(request.repo)
+            var manifest = catalog.known[request.repo] ?: catalog.generic(request.repo)
             request.tag?.let { manifest = manifest.copy(version = it.drop(1)) }
             startJob(
                 moduleId, "deploy", MEffect.Deploy(request.repo, "", request.commit, request.tag, manifest),
@@ -2390,7 +2405,7 @@ class FakeHub(
      */
     private fun notifyModules(v: MPerson): List<NotifyModule> =
         visible(v.account).filter { switchOf(v.account, it.id).enabled && reachable(v, it) }.sortedBy { it.id }.mapNotNull { m ->
-            val kinds = FakeData.notify[m.id] ?: return@mapNotNull null
+            val kinds = catalog.notify[m.id] ?: return@mapNotNull null
             val s = db.push.switches.firstOrNull { it.person == v.id && it.module == m.id }
             NotifyModule(
                 id = m.id, name = m.manifest.name, kinds = kinds,
@@ -2517,7 +2532,7 @@ class FakeHub(
         val p = db.people.firstOrNull { it.id == pid }
         val m = db.modules.firstOrNull { it.id == moduleId }
         if (kind == NotifyKind.CONFIRM || conditions.pushOff || p == null || m == null ||
-            !switchOf(p.account, m.id).enabled || !reachable(p, m) || FakeData.notify[m.id]?.contains(kind) != true
+            !switchOf(p.account, m.id).enabled || !reachable(p, m) || catalog.notify[m.id]?.contains(kind) != true
         ) {
             return@synchronized NotifyOutcome.Refused
         }
@@ -2700,6 +2715,9 @@ class FakeHub(
 
     companion object {
         const val DEFAULT_ORIGIN = "https://hub.example.org"
+
+        /** The address of the demo's hub. */
+        const val DEMO_ORIGIN = "https://hub.example.com"
 
         private const val PATH_MUST_BE_EMPTY =
             "invalid: path must be empty: a module's hub-module.yaml and Dockerfile are at its repo's root"

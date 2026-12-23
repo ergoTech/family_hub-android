@@ -252,4 +252,16 @@ class AdminLogicTest {
         assertTrue(!SecretName.isValid("HUB_KEK") && !SecretName.isValid("HUB_DB_URL"))
         assertFalse(SecretName.isValid("A".repeat(65)))
     }
+
+    @Test
+    fun aSecretNameHasAtMostSixtyFourCharactersAndNothingAroundThem() {
+        assertTrue(SecretName.isValid("A"))
+        assertTrue(SecretName.isValid("A".repeat(64)))
+        assertTrue(SecretName.isValid("A_"))
+        // Only the hub's own two names are reserved, not what starts like them.
+        assertTrue(SecretName.isValid("HUB_KEK_2") && SecretName.isValid("HUB_DB_URL_OLD") && SecretName.isValid("HUB_"))
+        listOf("", "_A", "9", " API", "API ", "API\n", "API TOKEN", "API.TOKEN", "ÄPI", "АРІ", "Api").forEach {
+            assertFalse("«$it»", SecretName.isValid(it))
+        }
+    }
 }

@@ -236,9 +236,11 @@ untracked-файлів — дописав код після ревью, апру
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
-- `$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer dex packages
-  app/build/outputs/apk/release/app-release-unsigned.apk | grep fakehub` — мусить не вивести нічого:
-  `:fakehub` є лише в debug-збірці.
+- `:fakehub` входить і в release: на ньому працює демо з екрана привітання (`familyhub.app.model.demoEnvironment`).
+  Демо не ходить у мережу й не чіпає Keystore, справжні хаби, сесії та знімки.
+- `tools/xcstrings2android.py <клон на v1.16.0> --demo` — перегенерувати `values*/demo.xml` і
+  `raw*/demo_content.json` (тексти демо; тег окремий від решти рядків). Клон роби тимчасовий:
+  `git clone --depth 1 --branch v1.16.0 file:///Users/ergo/Development/family-hub "$T/fh"`.
 - Встановити й запустити debug-збірку (клас повністю, бо пакет коду не збігається з `applicationId`):
   `adb install -r app/build/outputs/apk/debug/app-debug.apk`, далі
   `adb shell am start -W -n <fh.applicationId>.debug/familyhub.app.MainActivity`.

@@ -48,7 +48,7 @@ class FakeHubTest {
         assertEquals(
             listOf(
                 "default", "member", "signed-out", "fresh", "trouble", "plan-problems", "delete-fails", "delete-kept",
-                "personal", "personal-member", "personal-off", "personal-off-owner", "personal-hidden",
+                "personal", "personal-member", "personal-off", "personal-off-owner", "personal-hidden", "demo",
             ),
             Scenario.entries.map { it.wire },
         )

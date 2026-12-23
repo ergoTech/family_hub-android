@@ -89,12 +89,14 @@ import familyhub.app.ui.admin.CreateFamilyScreen
 import familyhub.app.ui.admin.DeployScreen
 import familyhub.app.ui.admin.FamilySheetScreen
 import familyhub.app.ui.admin.KeptSheetScreen
+import familyhub.app.ui.admin.ModulePage
 import familyhub.app.ui.admin.OwnerRecoveryScreen
 import familyhub.app.ui.admin.TELEGRAM_PAGE_KEY
 import familyhub.app.ui.admin.TelegramScreen
 import familyhub.app.ui.admin.deployPageKey
 import familyhub.app.ui.admin.familySheetKey
 import familyhub.app.ui.admin.keptSheetKey
+import familyhub.app.ui.admin.modulePageKey
 import familyhub.app.ui.admin.ownerRecoveryKey
 import familyhub.app.ui.blockTouches
 import familyhub.app.ui.family.AppearanceScreen
@@ -222,8 +224,8 @@ private sealed interface TabRoute {
     /** A13 «Hub log», in the Admin tab. */
     data object AdminAudit : TabRoute
 
-    /** A page of the Admin tab that a later task builds (T4.4): a placeholder under its title. */
-    data class AdminSoon(val destination: AdminDestination) : TabRoute
+    /** A6, in the Admin tab: an installed module's page. */
+    data class AdminModule(val id: String) : TabRoute
 }
 
 /** Each tab's stack, its root first. */
@@ -255,6 +257,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "audit" -> this[tab] += TabRoute.Audit
                             "delete" -> this[tab] += TabRoute.Delete
                             "deploy" -> this[tab] += TabRoute.Deploy(parts.drop(1).joinToString("/").ifEmpty { null })
+                            "module" -> if (parts.size >= 2) this[tab] += TabRoute.AdminModule(parts.drop(1).joinToString("/"))
                             "admin-alerts" -> this[tab] += TabRoute.AdminAlerts
                             "admin-telegram" -> this[tab] += TabRoute.AdminTelegram
                             "admin-allowlist" -> this[tab] += TabRoute.AdminAllowlist
@@ -286,6 +289,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Audit -> "audit"
             TabRoute.Delete -> "delete"
             is TabRoute.Deploy -> module?.let { "deploy/$it" } ?: "deploy"
+            is TabRoute.AdminModule -> "module/$id"
             TabRoute.AdminAlerts -> "admin-alerts"
             TabRoute.AdminTelegram -> "admin-telegram"
             TabRoute.AdminAllowlist -> "admin-allowlist"
@@ -544,7 +548,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                     // «Open the module» takes the page's place: Back then leads to A1.
                                     openModule = {
                                         popIfTop(hub, stack, route)
-                                        push(stack, TabRoute.AdminSoon(AdminDestination.Module(it)))
+                                        push(stack, TabRoute.AdminModule(it))
                                     },
                                     close = { stack.drop(hub, 1) },
                                     back = { popIfTop(hub, stack, route) },
@@ -582,7 +586,12 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 )
                                 TabRoute.AdminAllowlist -> AllowlistScreen(hub, admin, back = { popIfTop(hub, stack, route) })
                                 TabRoute.AdminAudit -> AuditScreen(hub, AuditScope.Hub, back = { popIfTop(hub, stack, route) })
-                                is TabRoute.AdminSoon -> AdminSoonScreen(route.destination, admin, back = { pop(hub, stack) })
+                                is TabRoute.AdminModule -> ModulePage(
+                                    hub, admin, route.id,
+                                    update = { push(stack, TabRoute.Deploy(route.id)) },
+                                    home = { stack.drop(hub, 1) },
+                                    back = { popIfTop(hub, stack, route) },
+                                )
                             }
                         }
                     },
@@ -632,6 +641,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
             TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
             is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
+            is TabRoute.AdminModule -> hub.forget(modulePageKey(route.id))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
             is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
             TabRoute.CreateFamily -> hub.forget(CREATE_FAMILY_PAGE_KEY)
@@ -668,7 +678,7 @@ private fun AdminDestination.toRoute(): TabRoute = when (this) {
     AdminDestination.Alerts -> TabRoute.AdminAlerts
     AdminDestination.Allowlist -> TabRoute.AdminAllowlist
     AdminDestination.Audit -> TabRoute.AdminAudit
-    is AdminDestination.Module -> TabRoute.AdminSoon(this)
+    is AdminDestination.Module -> TabRoute.AdminModule(id)
 }
 
 /** The live recovery link of a person the viewer may recover. */
@@ -708,34 +718,6 @@ private fun SoonScreen(page: FamilyPage, back: () -> Unit) {
     val title = when (page) {
         FamilyPage.Notify -> stringResource(R.string.push_title)
         FamilyPage.Passkeys -> stringResource(R.string.passkeys_title)
-    }
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { BarTitle(title) },
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Placeholder(text = stringResource(R.string.ios_placeholder_text), modifier = Modifier.padding(padding))
-    }
-}
-
-/** A page or a sheet of the Admin tab that a later task builds, under its own title. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AdminSoonScreen(destination: AdminDestination, store: AdminStore, back: () -> Unit) {
-    val title = when (destination) {
-        is AdminDestination.Module -> store.name(destination.id)
-        AdminDestination.Install -> stringResource(R.string.deploy_title)
-        AdminDestination.Alerts -> stringResource(R.string.alerts_title)
-        AdminDestination.Allowlist -> stringResource(R.string.allowlist_title)
-        AdminDestination.Audit -> stringResource(R.string.audit_admin_title)
-        is AdminDestination.Family, AdminDestination.CreateFamily, is AdminDestination.Kept -> ""
     }
     Scaffold(
         topBar = {

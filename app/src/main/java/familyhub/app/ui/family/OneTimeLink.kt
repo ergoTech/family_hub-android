@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
+import familyhub.app.ui.LocalDemo
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
 import familyhub.app.ui.copied
@@ -73,6 +74,7 @@ fun OneTimeLinkView(
     modifier: Modifier = Modifier,
     showsCountdown: Boolean = true,
 ) {
+    val demo = LocalDemo.current
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val expired = !expiresAt.isAfter(now)
@@ -108,7 +110,7 @@ fun OneTimeLinkView(
                 copied = true
                 everCopied = true
             }
-            OutlinedButton(onClick = { LinkClipboard.share(context, shareText, url) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            OutlinedButton(onClick = { if (demo != null) demo.explainDemo(R.string.demo_cant_link) else LinkClipboard.share(context, shareText, url) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.invite_share), modifier = Modifier.padding(start = 8.dp))
             }

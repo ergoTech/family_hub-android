@@ -123,8 +123,7 @@ class DeployScreenTest {
         compose.mainClock.autoAdvance = true
         compose.onNodeWithTag(DEPLOY_PRIMARY_TAG).performClick()
         compose.waitForIdle()
-        // The module's page is T4.4's: until then a page under the module's name.
-        compose.onNodeWithText(text(R.string.ios_placeholder_text)).assertExists()
+        compose.onNodeWithText(text(R.string.module_source)).assertExists()
     }
 
     @Test

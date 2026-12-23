@@ -57,6 +57,7 @@ import familyhub.app.model.LinkFlow
 import familyhub.app.model.Onboarding
 import familyhub.app.model.OnboardingStep
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.demoWords
 import familyhub.app.ui.isLargeText
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.links.HubLink
@@ -158,6 +159,13 @@ private fun Welcome(model: AppModel, onboarding: Onboarding) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     paste(Modifier.weight(1f))
                     signIn(Modifier.weight(1f))
+                }
+            }
+            // The real ways in come first; the demo is for anyone who has no hub (and Google Play's review).
+            if (!onboarding.isOverTabs) {
+                val context = LocalContext.current
+                TextButton(onClick = { model.enterDemo(demoWords(context)) }) {
+                    Text(stringResource(R.string.demo_start), textAlign = TextAlign.Center)
                 }
             }
             Text(

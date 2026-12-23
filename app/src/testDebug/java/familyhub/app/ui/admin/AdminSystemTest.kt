@@ -204,9 +204,7 @@ class AdminSystemTest {
         compose.onNode(hasText("Школьный дневник") and hasClickAction() and !isToggleable()).performScrollTo().performClick()
         compose.waitForIdle()
 
-        // The module's page is T4.4's: until then a page under the module's name.
-        compose.onNodeWithText(text(R.string.ios_placeholder_text)).assertExists()
-        compose.onNodeWithText("Школьный дневник").assertExists()
+        compose.onNodeWithText(text(R.string.module_source)).assertExists()
     }
 
     @Test
