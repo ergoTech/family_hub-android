@@ -55,7 +55,9 @@ import familyhub.app.ui.Placeholder
 import familyhub.app.ui.admin.AdminDestination
 import familyhub.app.ui.admin.AdminRoot
 import familyhub.app.ui.admin.DeployScreen
+import familyhub.app.ui.admin.ModulePage
 import familyhub.app.ui.admin.deployPageKey
+import familyhub.app.ui.admin.modulePageKey
 import familyhub.app.ui.blockTouches
 import familyhub.app.ui.family.AppearanceScreen
 import familyhub.app.ui.family.AuditScreen
@@ -154,7 +156,10 @@ private sealed interface TabRoute {
     /** A5, in the Admin tab: install a new module, or update [module]. */
     data class Deploy(val module: String? = null) : TabRoute
 
-    /** A page or a sheet of the Admin tab that a later task builds (T4.2, T4.4, T4.5): a placeholder under its title. */
+    /** A6, in the Admin tab: an installed module's page. */
+    data class AdminModule(val id: String) : TabRoute
+
+    /** A page or a sheet of the Admin tab that a later task builds (T4.2, T4.5): a placeholder under its title. */
     data class AdminSoon(val destination: AdminDestination) : TabRoute
 }
 
@@ -187,6 +192,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "audit" -> this[tab] += TabRoute.Audit
                             "delete" -> this[tab] += TabRoute.Delete
                             "deploy" -> this[tab] += TabRoute.Deploy(parts.drop(1).joinToString("/").ifEmpty { null })
+                            "module" -> if (parts.size >= 2) this[tab] += TabRoute.AdminModule(parts.drop(1).joinToString("/"))
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                             "service" -> if (parts.size >= 2) this[tab] += TabRoute.Service(parts.drop(1).joinToString("/"))
@@ -210,6 +216,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Audit -> "audit"
             TabRoute.Delete -> "delete"
             is TabRoute.Deploy -> module?.let { "deploy/$it" } ?: "deploy"
+            is TabRoute.AdminModule -> "module/$id"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
@@ -349,9 +356,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                             is TabRoute.Root -> TabRoot(
                                 route.tab, hub, family, admin, services,
                                 open = { push(stack, it.toRoute()) },
-                                openAdmin = {
-                                    push(stack, if (it == AdminDestination.Install) TabRoute.Deploy() else TabRoute.AdminSoon(it))
-                                },
+                                openAdmin = { push(stack, it.toRoute()) },
                                 goHome = { model.tab = AppTab.Services },
                                 openService = { push(stack, TabRoute.Service(it)) },
                                 install = {
@@ -406,9 +411,15 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 // «Open the module» takes the page's place: Back then leads to A1.
                                 openModule = {
                                     popIfTop(hub, stack, route)
-                                    push(stack, TabRoute.AdminSoon(AdminDestination.Module(it)))
+                                    push(stack, TabRoute.AdminModule(it))
                                 },
                                 close = { stack.drop(hub, 1) },
+                                back = { popIfTop(hub, stack, route) },
+                            )
+                            is TabRoute.AdminModule -> ModulePage(
+                                hub, admin, route.id,
+                                update = { push(stack, TabRoute.Deploy(route.id)) },
+                                home = { stack.drop(hub, 1) },
                                 back = { popIfTop(hub, stack, route) },
                             )
                             is TabRoute.AdminSoon -> AdminSoonScreen(route.destination, admin, back = { pop(hub, stack) })
@@ -450,6 +461,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
             TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
             is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
+            is TabRoute.AdminModule -> hub.forget(modulePageKey(route.id))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
             is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
             else -> Unit
@@ -470,6 +482,12 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
         FamilyPage.Notify -> TabRoute.Notify
         FamilyPage.Passkeys -> TabRoute.Passkeys
     }
+}
+
+private fun AdminDestination.toRoute(): TabRoute = when (this) {
+    AdminDestination.Install -> TabRoute.Deploy()
+    is AdminDestination.Module -> TabRoute.AdminModule(id)
+    else -> TabRoute.AdminSoon(this)
 }
 
 /** The live recovery link of a person the viewer may recover. */
