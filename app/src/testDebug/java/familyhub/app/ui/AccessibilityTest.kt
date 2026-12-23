@@ -1,0 +1,102 @@
+package familyhub.app.ui
+
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
+import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker
+import com.github.takahirom.roborazzi.checkRoboAccessibility
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
+import familyhub.app.R
+import familyhub.app.model.AppModel
+import familyhub.app.model.FakeAppEnvironment
+import familyhub.app.theme.FamilyHubTheme
+import familyhub.fakehub.FakeHub
+import familyhub.fakehub.Scenario
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Google's Accessibility Test Framework over O1, F1 and C1, the whole app on a `FakeHub`: no finding, warnings included. */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w360dp-h1400dp-xhdpi")
+class AccessibilityTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val scope = MainScope()
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    @Test
+    fun welcomeLight() = welcome(darkTheme = false)
+
+    @Test
+    fun welcomeDark() = welcome(darkTheme = true)
+
+    @Test
+    fun familyLight() = family(darkTheme = false)
+
+    @Test
+    fun familyDark() = family(darkTheme = true)
+
+    @Test
+    fun servicesLight() = services(darkTheme = false)
+
+    @Test
+    fun servicesDark() = services(darkTheme = true)
+
+    private fun welcome(darkTheme: Boolean) {
+        show(FakeAppEnvironment(listOf(FakeHub(Scenario.SignedOut)), language = { "en" }), darkTheme)
+        check(shown = context.getString(R.string.ios_scan_title))
+    }
+
+    private fun family(darkTheme: Boolean) =
+        tab(R.string.tab_account, shown = context.getString(R.string.account_logout), darkTheme)
+
+    private fun services(darkTheme: Boolean) = tab(R.string.tab_connect, shown = "Фотоальбом", darkTheme)
+
+    private fun tab(@StringRes label: Int, shown: String, darkTheme: Boolean) {
+        show(FakeAppEnvironment(listOf(FakeHub()), language = { "en" }), darkTheme)
+        compose.onNodeWithText(context.getString(label)).performClick()
+        compose.waitForIdle()
+        check(shown)
+    }
+
+    private fun show(env: FakeAppEnvironment, darkTheme: Boolean) {
+        val model = AppModel(env, scope)
+        // As MainActivity draws it: the Surface gives the screen its background and text colour.
+        compose.setContent { FamilyHubTheme(darkTheme = darkTheme) { Surface(Modifier.fillMaxSize()) { AppRoot(model) } } }
+        compose.runOnUiThread { model.start() }
+        compose.waitForIdle()
+    }
+
+    /** [shown] is a text of the loaded screen: a screen still on its placeholders would pass the check unread. */
+    private fun check(shown: String) {
+        compose.onNodeWithText(shown).assertExists()
+        compose.onRoot().checkRoboAccessibility(
+            roborazziATFAccessibilityCheckOptions = RoborazziATFAccessibilityCheckOptions(
+                checker = RoborazziATFAccessibilityChecker(preset = AccessibilityCheckPreset.LATEST),
+                failureLevel = RoborazziATFAccessibilityChecker.CheckLevel.Warning,
+            ),
+        )
+    }
+}

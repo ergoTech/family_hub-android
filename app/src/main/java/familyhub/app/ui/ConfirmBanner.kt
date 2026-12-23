@@ -38,9 +38,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
@@ -70,13 +72,15 @@ fun ConfirmBannerHost(
         exit = slideOutVertically(tween(BANNER_MS)) { -it } + fadeOut(tween(BANNER_MS)),
     ) {
         if (shown.isNotEmpty()) {
-            ConfirmBanner(
-                shown,
-                open,
-                Modifier
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-            )
+            CappedText {
+                ConfirmBanner(
+                    shown,
+                    open,
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
@@ -108,7 +112,7 @@ fun ConfirmBanner(
         Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (open != null) Modifier.clickable { open(first) } else Modifier)
+                .then(if (open != null) Modifier.clickable(role = Role.Button) { open(first) } else Modifier)
                 .heightIn(min = 56.dp)
                 .padding(horizontal = 16.dp, vertical = 10.dp)
                 // TalkBack reads a request that appears while the person is on the screen.
@@ -130,7 +134,7 @@ fun ConfirmBanner(
                 )
                 Text(
                     "${first.moduleLabel}: ${first.title}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.ownDirection(),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -141,7 +145,8 @@ fun ConfirmBanner(
                     Text(
                         "+" + NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(more),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelMedium,
+                        // «+2» stays «+2» right to left.
+                        style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Ltr),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }

@@ -11,8 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -29,7 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,10 +42,16 @@ import familyhub.app.model.ServiceCard
 import familyhub.app.model.ServicesEmpty
 import familyhub.app.model.ServicesModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AdaptiveListItem
+import familyhub.app.ui.BarTitle
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
+import familyhub.app.ui.ownDirection
+import familyhub.app.ui.readableLines
+import familyhub.app.ui.success
+import familyhub.app.ui.warning
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -84,7 +89,7 @@ fun ServicesScreen(
     FlashSnackbar(model, snackbar)
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.connect_title)) }) },
+        topBar = { TopAppBar(title = { BarTitle(stringResource(R.string.connect_title)) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         PullToRefreshBox(
@@ -175,7 +180,7 @@ fun ServicesEmptyView(empty: ServicesEmpty, install: () -> Unit, modifier: Modif
 fun ServiceRow(hub: ActiveHub, card: ServiceCard, model: ServicesModel, onClick: () -> Unit) {
     val look = model.look(card)
     val detail = model.detail(card)
-    ListItem(
+    AdaptiveListItem(
         headlineContent = { Text(card.name, style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
             Column {
@@ -183,7 +188,12 @@ fun ServiceRow(hub: ActiveHub, card: ServiceCard, model: ServicesModel, onClick:
                 if (card.isBare && leaving != null) {
                     Text(stringResource(if (leaving.hidden) R.string.connect_leaving_hidden else R.string.connect_leaving_off))
                 } else if (card.description.isNotEmpty()) {
-                    Text(card.description, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        card.description,
+                        style = LocalTextStyle.current.ownDirection(),
+                        maxLines = readableLines(1),
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 if (detail != null) Text(detail, color = FamilyHubTheme.colors.warningText, style = MaterialTheme.typography.bodySmall)
             }
@@ -191,7 +201,6 @@ fun ServiceRow(hub: ActiveHub, card: ServiceCard, model: ServicesModel, onClick:
         leadingContent = { ModuleTile(hub, card.id, dimmed = !card.enabled) },
         trailingContent = look?.let { { StatusCapsule(it) } },
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
@@ -202,6 +211,7 @@ fun ServiceRow(hub: ActiveHub, card: ServiceCard, model: ServicesModel, onClick:
 @Composable
 fun FlashSnackbar(model: ServicesModel, snackbar: SnackbarHostState, leavesPage: (ServicesModel.Flash) -> Boolean = { false }) {
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val flash = model.flash?.takeUnless(leavesPage)
     val text = when (flash) {
         is ServicesModel.Flash.Revoked -> stringResource(R.string.connect_revoked, flash.name)
@@ -214,6 +224,11 @@ fun FlashSnackbar(model: ServicesModel, snackbar: SnackbarHostState, leavesPage:
     LaunchedEffect(flash) {
         if (flash != null && text != null) {
             model.consumeFlash(flash)
+            when (flash) {
+                is ServicesModel.Flash.Revoked, is ServicesModel.Flash.SiteRevoked, is ServicesModel.Flash.SignedOut ->
+                    haptic.warning()
+                ServicesModel.Flash.SetupSaved, is ServicesModel.Flash.SetupReset -> haptic.success()
+            }
             // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
             scope.launch { snackbar.showSnackbar(text) }
         }

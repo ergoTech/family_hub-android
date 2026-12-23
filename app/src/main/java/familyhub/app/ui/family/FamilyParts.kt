@@ -26,22 +26,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import familyhub.app.R
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AdaptiveListItem
+import familyhub.app.ui.isLargeText
 import familyhub.app.ui.onboarding.errorText
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.icons.PeopleColor
+import familyhub.hubkit.icons.PeoplePalette
 import familyhub.hubkit.icons.TileColor
-import familyhub.hubkit.icons.TilePalette
 
 // The small parts of the Family tab's screens: tiles, avatars, sections and rows
 // (`fh:ios/FamilyHub/UI/Family/FamilyParts.swift`, family-hub v1.11.0).
@@ -60,14 +65,22 @@ fun IconTile(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier
     }
 }
 
-/** A person's initials on a tile colour picked from their id, as the web's `Avatar` does. */
+/** The fill of a person's circle, under a white initial: `light`, or in the dark theme the muted `dark_solid`. */
+fun PeopleColor.circle(darkTheme: Boolean): Color = Color(0xFF000000 or (if (darkTheme) darkSolidRgb else lightRgb).toLong())
+
+/**
+ * A person's initials on their colour (`AvatarView`, family-hub v1.16.0): [colorIndex] is the hub's `people_colors`
+ * entry; without one the colour follows the id (`fh:docs/CONTRACT.md`, "People on a row").
+ */
 @Composable
-fun AvatarTile(id: String, name: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
+fun AvatarTile(id: String, name: String, colorIndex: Int?, modifier: Modifier = Modifier, size: Dp = 32.dp) {
+    val fill = PeoplePalette.color(id, colorIndex).circle(FamilyHubTheme.colors.isDark)
     Box(
-        modifier.size(size).clip(CircleShape).background(TilePalette.color(id).color()),
+        modifier.size(size).clip(CircleShape).background(fill).clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        Text(initials(name), color = Color.White, fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.SemiBold)
+        val fontSize = with(LocalDensity.current) { (size * 0.4f).toSp() }
+        Text(initials(name), color = Color.White, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -118,14 +131,13 @@ fun TileRow(
     chevron: Boolean = true,
     onClick: () -> Unit,
 ) {
-    ListItem(
+    AdaptiveListItem(
         headlineContent = { Text(title, color = titleColor) },
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
         leadingContent = { IconTile(icon, color) },
-        trailingContent = if (value == null && !chevron) null else {
+        trailingContent = if (value == null && (!chevron || isLargeText())) null else {
             { Trailing(value, chevron) }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
@@ -140,8 +152,10 @@ fun Trailing(value: String?, chevron: Boolean) {
     }
 }
 
+/** The «›» of a row that opens a page; the stacked rows of the large sizes leave it out (the row stays a button). */
 @Composable
 fun Chevron() {
+    if (isLargeText()) return
     Icon(
         painterResource(R.drawable.ic_chevron_right),
         contentDescription = null,
@@ -160,7 +174,11 @@ fun CompactError(error: Throwable, retry: () -> Unit, modifier: Modifier = Modif
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.warningText)
-            Text(errorText((error as? HubError)?.code ?: HubErrorCode.Internal), style = MaterialTheme.typography.bodyMedium)
+            // A module's refusal to open its form is its own sentence for the person (`ErrorWords.text` on iOS).
+            Text(
+                (error as? HubError)?.refusal ?: errorText((error as? HubError)?.code ?: HubErrorCode.Internal),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         Button(onClick = retry) { Text(stringResource(R.string.offline_retry)) }
     }
@@ -169,7 +187,8 @@ fun CompactError(error: Throwable, retry: () -> Unit, modifier: Modifier = Modif
 /** What the people list draws while nothing is read yet: three quiet rows. */
 @Composable
 fun PlaceholderRows(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    val loading = stringResource(R.string.ios_loading)
+    Column(modifier.fillMaxWidth().padding(vertical = 4.dp).clearAndSetSemantics { contentDescription = loading }) {
         repeat(3) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(32.dp).clip(CircleShape).background(FamilyHubTheme.colors.surface3))
@@ -192,7 +211,7 @@ fun TwoLineRow(
     chevron: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    ListItem(
+    AdaptiveListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(subtitle) },
         modifier = if (onClick != null) modifier.clickable(role = Role.Button, onClick = onClick) else modifier,
@@ -202,6 +221,5 @@ fun TwoLineRow(
         } else {
             null
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

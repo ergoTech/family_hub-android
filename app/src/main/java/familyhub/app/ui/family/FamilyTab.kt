@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,9 +51,15 @@ import familyhub.app.model.ActionDroppedException
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.FamilyModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AdaptiveListItem
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.DialogText
+import familyhub.app.ui.HapticOnce
+import familyhub.app.ui.failure
 import familyhub.app.ui.onboarding.HubRow
 import familyhub.app.ui.onboarding.errorText
+import familyhub.app.ui.warning
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.icons.TileColor
@@ -133,6 +140,7 @@ fun FamilyScreen(
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
     // The invite the question is about, by its id: it stays across a rotation.
     var revoking: String? by rememberSaveable { mutableStateOf(null) }
     var error: Throwable? by remember { mutableStateOf(null) }
@@ -148,6 +156,7 @@ fun FamilyScreen(
     LaunchedEffect(flash) {
         if (flash != null && flashText != null) {
             family.consumeFlash(flash)
+            haptic.warning()
             // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
             scope.launch { snackbar.showSnackbar(flashText) }
         }
@@ -155,7 +164,7 @@ fun FamilyScreen(
     val invite = family.account?.invites?.firstOrNull { it.id == revoking }
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(family.title) }) },
+        topBar = { TopAppBar(title = { BarTitle(family.title) }) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         PullToRefreshBox(
@@ -183,6 +192,7 @@ fun FamilyScreen(
                 scope.launch {
                     try {
                         family.revokeInvite(invite)
+                        haptic.warning()
                         snackbar.showSnackbar(revoked)
                     } catch (_: ActionDroppedException) {
                         // Cancelled or no longer wanted: nothing to say.
@@ -223,7 +233,10 @@ private fun FamilyList(
             Section { PendingRecoveryBanner(pending, locale) }
         }
         Section {
-            hub.me?.let { PersonRow(it.person.id, it.person.name, personRole(it.person.role, it.person.superadmin)) }
+            hub.me?.let {
+                val color = family.account?.peopleColors?.get(it.person.id)
+                PersonRow(it.person.id, it.person.name, personRole(it.person.role, it.person.superadmin), color)
+            }
             HubRow(
                 name = hub.document?.name ?: hub.saved.name,
                 origin = hub.saved.origin,
@@ -317,7 +330,7 @@ private fun PeopleSection(
                     TwoLineRow(
                         title = if (member.you) stringResource(R.string.account_member_you, member.name) else member.name,
                         subtitle = memberSubtitle(member, hub.isOwner, now, locale),
-                        leading = { AvatarTile(member.id, member.name) },
+                        leading = { AvatarTile(member.id, member.name, account.peopleColors?.get(member.id)) },
                         chevron = manage,
                         onClick = if (manage) { { open(FamilyDestination.Person(member.id, member.name)) } } else null,
                     )
@@ -366,12 +379,11 @@ private fun personRole(role: PersonRole, superadmin: Boolean): String {
 
 /** The signed-in person: initials, name, role. */
 @Composable
-private fun PersonRow(id: String, name: String, role: String) {
-    ListItem(
+private fun PersonRow(id: String, name: String, role: String, colorIndex: Int?) {
+    AdaptiveListItem(
         headlineContent = { Text(name, style = MaterialTheme.typography.titleMedium) },
         supportingContent = { Text(role) },
-        leadingContent = { AvatarTile(id, name, size = 44.dp) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = { AvatarTile(id, name, colorIndex, size = 44.dp) },
     )
 }
 
@@ -420,7 +432,7 @@ private fun RevokeInviteDialog(invite: InviteRow, revoke: () -> Unit, cancel: ()
     AlertDialog(
         onDismissRequest = cancel,
         title = { Text(stringResource(R.string.account_invite_revoke_confirm, invite.name)) },
-        text = { Text(stringResource(R.string.account_invite_revoke_text)) },
+        text = { DialogText(stringResource(R.string.account_invite_revoke_text)) },
         confirmButton = {
             TextButton(onClick = revoke, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text(stringResource(R.string.account_invite_revoke))
@@ -433,11 +445,12 @@ private fun RevokeInviteDialog(invite: InviteRow, revoke: () -> Unit, cancel: ()
 /** A write that failed: what the hub said. */
 @Composable
 fun ErrorDialog(error: Throwable, dismiss: () -> Unit) {
+    HapticOnce(error) { failure() }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(R.string.error_title)) },
         // A module's refusal of an action is its own sentence for the person (`ErrorWords.text` on iOS).
-        text = { Text((error as? HubError)?.refusal ?: errorText((error as? HubError)?.code ?: HubErrorCode.Internal)) },
+        text = { DialogText((error as? HubError)?.refusal ?: errorText((error as? HubError)?.code ?: HubErrorCode.Internal)) },
         confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.common_ok)) } },
     )
 }

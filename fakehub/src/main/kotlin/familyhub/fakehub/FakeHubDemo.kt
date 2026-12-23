@@ -37,9 +37,9 @@ data class DemoWords(val translate: (String) -> String = { it }, val locale: Loc
  * The demo scenario ([Scenario.Demo], `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubDemo.swift`, family-hub v1.16.0): a
  * made-up family and its modules, everything invented (`example.com` addresses), times relative to the hub's clock.
  *
- * Left out, because the Android app has nothing that would show them: the forms (the document actions that open one, a
- * login's "Edit" and "Show", pairing a computer), the pages of rows, monograms and status symbols of rows, section
- * previews, the people of a reminder, and leaving a family.
+ * Not ported: the module forms (the document actions that open one, a login's "Edit" and "Show", pairing a computer),
+ * the pages of rows, monograms and status symbols of rows, section previews, the people of a reminder, and leaving a
+ * family.
  */
 internal class DemoData(private val words: DemoWords, private val zone: ZoneId = ZoneId.systemDefault()) {
     private fun tr(english: String): String = words.translate(english)

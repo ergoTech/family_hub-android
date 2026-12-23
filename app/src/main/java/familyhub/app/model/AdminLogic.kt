@@ -247,9 +247,13 @@ object SecretName {
 
 /** A name in the language's own quotes, as the web's `quote(name, lang)` does. */
 fun quoted(name: String, locale: Locale): String = when (locale.language) {
-    "uk", "es", "it", "pt", "tr" -> "«$name»"
-    "fr" -> "« $name »"
+    "uk", "es", "it", "ar" -> "«$name»"
+    // Brazil writes “…”, Portugal «…».
+    "pt" -> if (locale.country == "BR") "“$name”" else "«$name»"
+    "fr" -> "«\u202F$name\u202F»"
     "de" -> "„$name“"
     "pl", "nl" -> "„$name”"
+    // Traditional Chinese writes 「…」.
+    "zh" -> if (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO")) "「$name」" else "“$name”"
     else -> "“$name”"
 }

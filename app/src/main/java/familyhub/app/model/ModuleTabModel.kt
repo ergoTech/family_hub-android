@@ -2,6 +2,7 @@ package familyhub.app.model
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.hubkit.client.HubError
@@ -16,8 +17,8 @@ import kotlinx.coroutines.delay
  * One module tab's data: the document the module wrote for this person, its reads and its actions, with the rules of the
  * web (`fh:docs/CONTRACT.md`, "Tabs"): read on open, on pull, when the app returns and every `refresh_after` seconds
  * while visible; an action asks its `confirm` first, then the module answers with the document as it is now and perhaps
- * a toast, or refuses it with a sentence the person reads. An action with a form opens that form (a later task draws
- * it); the document's own actions are the header's buttons, sent with no section and no row
+ * a toast, or refuses it with a sentence the person reads. An action with a form opens that form ([ModuleFormModel]);
+ * the document's own actions are the header's buttons, sent with no section and no row
  * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabModel.swift`, family-hub v1.11.0). Read and changed on the main thread;
  * Compose observes its fields.
  *
@@ -58,9 +59,16 @@ class ModuleTabModel(
     /** A row's link waiting for the person's yes: its host is shown first. */
     var linking: PendingLink? by mutableStateOf(null)
 
-    /** The form an action opened; a later task draws it ([closeForm] ends it). */
-    var openForm: FormOpen? by mutableStateOf(null)
+    /** The form an action opened, shown over the tab. */
+    var openForm: ModuleFormModel? by mutableStateOf(null)
         private set
+
+    /** Moves each time a form closes, sent or not. */
+    var closedForms: Int by mutableIntStateOf(0)
+        private set
+
+    /** [closedForms] as this tab last read for it. */
+    private var readForForms = 0
 
     /** What the last action's answer said (a toast of the module's own words); [consumeFlash] takes it. */
     var flash: String? by mutableStateOf(null)
@@ -84,9 +92,6 @@ class ModuleTabModel(
 
     /** A row's link. */
     data class PendingLink(val host: String, val url: String)
-
-    /** The form an action names, and the action that opened it. */
-    data class FormOpen(val formId: String, val title: String, val opener: TabActionRequest)
 
     /** What the screen draws; null while there is no document. */
     val screen: TabScreen? get() = document?.let { TabScreen.of(it, label) }
@@ -158,12 +163,27 @@ class ModuleTabModel(
     suspend fun readAfterConfirmation() {
         val closed = hub.confirms.closedCount
         if (closed == readForClosed) return
+        readAfterEvent()
+        readForClosed = closed
+    }
+
+    /**
+     * A form closed, sent or not: the module may change the document a moment later, so the tab reads at once and twice
+     * more, as after a confirmation (the form sheet's `onDismiss` of `ModuleTabView.swift`, family-hub v1.16.0).
+     */
+    suspend fun readAfterForm() {
+        val closed = closedForms
+        if (closed == readForForms) return
+        readAfterEvent()
+        readForForms = closed
+    }
+
+    private suspend fun readAfterEvent() {
         load(force = true)
         for (wait in afterConfirmation) {
             delay(wait)
             load(force = true)
         }
-        readForClosed = closed
     }
 
     /** Shows a document the module wrote (only when it changed). */
@@ -275,12 +295,34 @@ class ModuleTabModel(
     // Forms
 
     private fun open(form: String, title: String, opener: TabActionRequest) {
-        openForm = FormOpen(form, title, opener)
+        openForm = ModuleFormModel(moduleId, form, opener, title, hub, language)
     }
 
-    /** The form's sheet closed without an answer. */
+    /** The form closed without an answer. */
     fun closeForm() {
+        if (openForm == null) return
         openForm = null
+        closedForms++
+    }
+
+    /**
+     * A submit of [form] ended with [outcome]: the module's answer is shown as an action's; a module, tab or form gone
+     * meanwhile shows the hub's words and reads the tab again.
+     */
+    suspend fun finish(form: ModuleFormModel, outcome: ModuleFormModel.Outcome) {
+        when (outcome) {
+            is ModuleFormModel.Outcome.Done -> {
+                if (openForm === form) closeForm()
+                apply(outcome.result)
+            }
+            is ModuleFormModel.Outcome.Gone -> {
+                if (openForm === form) closeForm()
+                error = outcome.error
+                version++
+                load(force = true)
+            }
+            ModuleFormModel.Outcome.Stays -> Unit
+        }
     }
 
     // Links

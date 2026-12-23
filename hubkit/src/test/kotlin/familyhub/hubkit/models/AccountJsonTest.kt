@@ -53,6 +53,21 @@ class AccountJsonTest {
     }
 
     @Test
+    fun theFamilysColoursAreReadAndAnIndexOutsideThePaletteIsDropped() {
+        val a = account("""{"id":"a","name":"F","people_colors":{"p1":1,"p2":4,"p3":8,"p4":-1,"p5":0}}""")
+        assertEquals(mapOf("p1" to 1, "p2" to 4, "p5" to 0), a.peopleColors)
+    }
+
+    @Test
+    fun coloursThatAreAbsentOrUnreadableAreNoneAndTheAccountStillReads() {
+        assertNull(account("""{"id":"a","name":"F"}""").peopleColors)
+        val bad = listOf("null", "[1]", "7", """{"p1":"1"}""", """{"p1":1.5}""", """{"p1":1,"p2":null}""")
+        for (value in bad) {
+            assertNull(value, account("""{"id":"a","name":"F","people_colors":$value}""").peopleColors)
+        }
+    }
+
+    @Test
     fun aRowsRecoveryKeyIsAbsentNullOrALink() {
         assertEquals(RecoveryState.NotAllowed, member("$head}").recovery)
         assertEquals(RecoveryState.Allowed(null), member("""$head,"recovery":null}""").recovery)

@@ -68,6 +68,7 @@ import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
 import familyhub.app.ui.onboarding.PrimaryButton
+import familyhub.app.ui.turned
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.JobState
 
@@ -260,7 +261,7 @@ private fun BuildLog(log: String, openByDefault: Boolean) {
         Icon(
             painterResource(R.drawable.ic_chevron_right),
             contentDescription = null,
-            modifier = Modifier.rotate(if (open) 270f else 90f),
+            modifier = Modifier.rotate(turned(if (open) 270f else 90f)),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

@@ -115,7 +115,12 @@ fun StatusCapsule(look: ServiceLook, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
-        Text(stringResource(look.words), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Text(
+            stringResource(look.words),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+        )
     }
 }
 

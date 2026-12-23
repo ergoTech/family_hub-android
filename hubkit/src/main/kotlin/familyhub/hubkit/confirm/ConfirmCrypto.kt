@@ -5,9 +5,11 @@ import familyhub.hubkit.confirm.ConfirmFormat.utf8
 import java.time.Instant
 
 // The statements and hashes of confirmations, as Go's pkg/contract/confirm makes them (the Go name of each is in its
-// comment). Nothing here holds a private key. Sealing and opening bundles and envelopes joins with HPKE (T8.2).
+// comment). No private key is made or kept here: signing and key agreement are the caller's keys. Sealing a form's
+// bundle joins with the forms that need it (T8.5).
 //
-// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift (family-hub v1.11.0).
+// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift (family-hub v1.11.0; the request tuple and opening
+// and sealing as of v1.16.0).
 
 /**
  * What the phone and the hub sign, hash and check. `hub` is always the hub's public URL, `module` the module's id.
@@ -54,9 +56,59 @@ object ConfirmCrypto {
         return ReceiverKeys(identity, key)
     }
 
-    /** `RequestTuple`: the hub, the module and every field of the item exactly as written. */
+    private val receiverId = Regex("[A-Za-z0-9._:-]{1,64}")
+
+    /** `ConfirmMaxReceiverName`, in code points. */
+    private const val MAX_RECEIVER_NAME = 40
+
+    /**
+     * `checkTrust`: an item with [ConfirmItem.trust] has `requires: device` and no bundle, and the trust's id and name
+     * follow a receiver's rules ([ConfirmError.FORMAT] otherwise); its identity is a P-256 key ([ConfirmError.KEY]
+     * otherwise). An item without trust passes.
+     */
+    fun checkTrust(item: ConfirmItem) {
+        val trust = item.trust ?: return
+        checkTrustFits(item)
+        if (!receiverId.matches(trust.id) || !isCleanName(trust.name)) throw ConfirmException(ConfirmError.FORMAT)
+        ConfirmFormat.decodeKey(trust.identity)
+    }
+
+    private fun checkTrustFits(item: ConfirmItem) {
+        if (item.trust != null && (item.requires != "device" || item.bundle != null)) {
+            throw ConfirmException(ConfirmError.FORMAT)
+        }
+    }
+
+    /**
+     * Go's `cleanText` for a receiver's name: 1 to [MAX_RECEIVER_NAME] characters, not blank, without control
+     * characters, line or paragraph separators and format characters (bidi controls, zero-width spaces) other than the
+     * zero-width joiner and non-joiner.
+     */
+    private fun isCleanName(name: String): Boolean {
+        val points = name.codePoints().toArray()
+        return points.size <= MAX_RECEIVER_NAME && name.isNotBlank() && points.none {
+            when (Character.getType(it).toByte()) {
+                Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SURROGATE -> true
+                Character.FORMAT -> it != ZERO_WIDTH_NON_JOINER && it != ZERO_WIDTH_JOINER
+                else -> false
+            }
+        }
+    }
+
+    private const val ZERO_WIDTH_NON_JOINER = 0x200C
+    private const val ZERO_WIDTH_JOINER = 0x200D
+
+    /**
+     * `RequestTuple`: the hub, the module and every field of the item exactly as written. An item with trust adds,
+     * after the bundle's "0", "trust" and the trust's id, name and identity; an item without one adds nothing.
+     *
+     * Trust next to a bundle (where the tuple would not cover it) or without `requires: device` is
+     * [ConfirmError.FORMAT]. The hub refuses such an item; Go's tuple and the iPhone app's do not check it again. The
+     * rest of [checkTrust] is not asked here: the phone also signs its refusal of a bad identity key.
+     */
     fun requestTuple(hub: String, module: String, item: ConfirmItem): ByteArray = ConfirmFormat.tuple(
         buildList {
+            checkTrustFits(item)
             add(Label.REQUEST)
             add(hub)
             add(module)
@@ -73,6 +125,12 @@ object ConfirmCrypto {
             val bundle = item.bundle
             if (bundle == null) {
                 add("0")
+                item.trust?.let { trust ->
+                    add("trust")
+                    add(trust.id)
+                    add(trust.name)
+                    add(trust.identity)
+                }
                 return@buildList
             }
             add("1")
@@ -164,6 +222,23 @@ class DeviceBundle private constructor(
     fun verify(bundleKey: ByteArray, binding: BundleBinding) =
         ConfirmFormat.verify(bundleKey, statement(binding, kid, ciphertext), signature)
 
+    /**
+     * `OpenBundle`: opens the bundle with the phone's key agreement key [agree] for [binding], after checking that it
+     * is sealed to that key ([ConfirmError.UNKNOWN_KEY]) and that the phone's own bundle key [bundleKey] signed it
+     * ([ConfirmError.SIGNATURE], before any use of [agree]). What then does not open, or is no bundle, is
+     * [ConfirmError.OPEN]. For a confirmation's bundle and for one a form offers to prefill alike.
+     */
+    fun open(agree: AgreementKey, bundleKey: ByteArray, binding: BundleBinding): OpenedBundle {
+        if (kid != ConfirmFormat.kid(agree.publicKey)) throw ConfirmException(ConfirmError.UNKNOWN_KEY)
+        verify(bundleKey, binding)
+        val padded = Hpke.open(agree, info(binding, kid), ciphertext)
+        return try {
+            ConfirmPlain.bundle(padded)
+        } finally {
+            padded.fill(0)
+        }
+    }
+
     companion object {
         const val PREFIX = "dsealed.v2."
 
@@ -202,9 +277,17 @@ class DeviceBundle private constructor(
     }
 }
 
+/** The plaintext of an opened bundle. The values are secrets: show or send them, never log or keep them. */
+class OpenedBundle(
+    /** Form field key to value, of the fields sealed to the device; at least one. */
+    val values: Map<String, String>,
+    /** The submission's text fields, key to value (empty ones left out). */
+    val bound: Map<String, String>,
+)
+
 /**
- * What the phone hands a receiver after an approval (Go's `envelope.go`), before it is signed and sealed: the bundle's
- * values with the module's context.
+ * What the phone hands a receiver after an approval (Go's `envelope.go`): the bundle's values with the module's
+ * context. The phone makes one without [devicePub] and [sig] and calls [seal]; [open] gives one with both.
  */
 class ConfirmEnvelope(
     /** The module's item id of the confirmation. */
@@ -216,6 +299,10 @@ class ConfirmEnvelope(
     val bound: Map<String, String>,
     /** Unix milliseconds of the phone's clock. */
     val approvedAt: Long,
+    /** The phone's device signing key, base64url of its 65 bytes. */
+    val devicePub: String = "",
+    /** That key's signature over [statement], base64url of `r || s`. */
+    val sig: String = "",
 ) {
     /** `Envelope.Statement`: what the device signing key signs, for the receiver's short-lived key [keyKid]. */
     fun statement(hub: String, module: String, receiver: String, keyKid: String): ByteArray = ConfirmFormat.tuple(
@@ -234,6 +321,41 @@ class ConfirmEnvelope(
         },
     )
 
+    /**
+     * `SealEnvelope`: signs the envelope with the device signing key, whose public key is [signPub] (65 bytes) and
+     * whose [sign] gives `r || s`, and seals it to the receiver's short-lived key [receiverKey] (65 bytes, checked by
+     * [ConfirmCrypto.checkReceiverKey] before) for [receiver] of [module] on [hub]. [devicePub] and [sig] are set
+     * here. A plaintext above the limit is [ConfirmError.TOO_LARGE]; what [sign] throws passes through.
+     */
+    fun seal(
+        receiverKey: ByteArray,
+        hub: String,
+        module: String,
+        receiver: String,
+        signPub: ByteArray,
+        sign: (ByteArray) -> ByteArray,
+    ): String {
+        val kid = ConfirmFormat.kid(receiverKey)
+        val signature = sign(statement(hub, module, receiver, kid))
+        val signed = ConfirmEnvelope(
+            confirm, request, context, values, bound, approvedAt,
+            devicePub = ConfirmFormat.encode(signPub), sig = ConfirmFormat.encode(signature),
+        )
+        val plain = ConfirmPlain.json(signed)
+        try {
+            if (plain.size > MAX_PLAIN) throw ConfirmException(ConfirmError.TOO_LARGE)
+            val padded = ConfirmPlain.pad(plain, PADDING)
+            val ciphertext = try {
+                Hpke.seal(receiverKey, info(hub, module, receiver, kid, confirm), padded)
+            } finally {
+                padded.fill(0)
+            }
+            return PREFIX + kid + "." + ConfirmFormat.encode(ciphertext)
+        } finally {
+            plain.fill(0)
+        }
+    }
+
     companion object {
         const val PREFIX = "fhenv.v1."
 
@@ -249,10 +371,48 @@ class ConfirmEnvelope(
             ConfirmFormat.tuple(listOf(Label.ENVELOPE, hub, module, receiver, keyKid, confirm))
 
         /** `ParseEnvelope` for its key id: checks the form and the sizes only; else [ConfirmError.FORMAT]. */
-        fun kid(value: String): String {
+        fun kid(value: String): String = parse(value).kid
+
+        private fun parse(value: String): ConfirmFormat.Cut {
             val cut = ConfirmFormat.cut(value, PREFIX, MAX_LENGTH)
             ConfirmFormat.checkCiphertext(cut.payload, PADDING, MAX_PLAIN)
-            return cut.kid
+            return cut
+        }
+
+        /**
+         * `OpenEnvelope`, what a receiver does (the phone never opens one; this is for tests and a fake receiver):
+         * opens [value] with the short-lived key [key] as [receiver] of [module] on [hub], for the confirmation
+         * [confirm], and checks that it names that confirmation and that its signature verifies with its own
+         * [devicePub]. Another key is [ConfirmError.UNKNOWN_KEY], a bad signature [ConfirmError.SIGNATURE], anything
+         * else [ConfirmError.OPEN]. A real receiver still checks [devicePub] against the keys it pinned.
+         */
+        fun open(
+            value: String,
+            key: AgreementKey,
+            hub: String,
+            module: String,
+            receiver: String,
+            confirm: String,
+        ): ConfirmEnvelope {
+            val cut = parse(value)
+            if (cut.kid != ConfirmFormat.kid(key.publicKey)) throw ConfirmException(ConfirmError.UNKNOWN_KEY)
+            val padded = Hpke.open(key, info(hub, module, receiver, cut.kid, confirm), cut.payload)
+            val envelope = try {
+                ConfirmPlain.envelope(padded)
+            } finally {
+                padded.fill(0)
+            }
+            if (envelope.confirm != confirm) throw ConfirmException(ConfirmError.OPEN)
+            val devicePub = ConfirmFormat.decode(envelope.devicePub)
+            val signature = ConfirmFormat.decode(envelope.sig)
+            if (devicePub == null || signature == null) throw ConfirmException(ConfirmError.SIGNATURE)
+            try {
+                ConfirmFormat.verify(devicePub, envelope.statement(hub, module, receiver, cut.kid), signature)
+            } catch (e: ConfirmException) {
+                // A key that is none is a signature that does not hold, as in Go.
+                throw ConfirmException(ConfirmError.SIGNATURE, e)
+            }
+            return envelope
         }
     }
 }

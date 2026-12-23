@@ -51,6 +51,7 @@ import familyhub.app.model.NoticeConnection
 import familyhub.app.model.RecoveryNoticeDialog
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.DialogText
 import familyhub.hubkit.icons.TileColor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -123,7 +124,7 @@ fun RecoveryNoticeContent(
         AlertDialog(
             onDismissRequest = { confirms = false },
             title = { Text(stringResource(R.string.recovery_notice_disconnect_all_confirm)) },
-            text = { Text(stringResource(R.string.recovery_notice_disconnect_all_text)) },
+            text = { DialogText(stringResource(R.string.recovery_notice_disconnect_all_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirms = false

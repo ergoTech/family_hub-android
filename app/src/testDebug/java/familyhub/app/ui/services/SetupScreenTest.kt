@@ -5,6 +5,9 @@ import android.view.View
 import androidx.annotation.StringRes
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
@@ -33,6 +36,7 @@ import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupState
 import kotlinx.coroutines.MainScope
@@ -205,6 +209,30 @@ class SetupScreenTest {
         compose.onNodeWithText(text(R.string.setup_sealed_hint)).assertExists()
         compose.onNodeWithText(text(R.string.common_save)).assertExists()
         compose.onNodeWithText(text(R.string.setup_start_over)).assertExists()
+    }
+
+    @Test
+    fun aFieldsHelpLineIsUnderItsInputAndReadWithIt() {
+        val line = "The login of the diary's site"
+        class Helped(private val hub: FakeHub) : HubApi by hub {
+            override suspend fun setup(moduleId: String): SetupState {
+                val state = hub.setup(moduleId)
+                return state.copy(fields = state.fields.map { if (it.key == "login") it.copy(help = LocalizedText(mapOf("en" to line))) else it })
+            }
+        }
+        open(Scenario.Trouble, client = { Helped(it) })
+        tap("Школьный дневник")
+        tap(text(R.string.connect_setup))
+        settleUntilTag("field.login")
+
+        tag("field.login.help").assertIsDisplayed()
+        assertTrue("the line is under its input", bounds("field.login.help").top >= bounds("field.login").bottom)
+        assertTrue("the line is above the next input", bounds("field.login.help").bottom <= bounds("field.password").top)
+        val spoken = tag("field.login").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
+        assertTrue("$spoken", spoken.single().endsWith("\n$line"))
+        tag("field.login.help").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
+        // A field without a line draws none.
+        compose.onAllNodes(hasTestTag("field.password.help")).assertCountEquals(0)
     }
 
     @Test

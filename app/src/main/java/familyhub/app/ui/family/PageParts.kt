@@ -1,5 +1,6 @@
 package familyhub.app.ui.family
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,8 +33,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.activity.compose.BackHandler
 import familyhub.app.R
+import familyhub.app.ui.BarTitle
 
 /** The widest a page's column grows on a big screen. */
 private val PageMaxWidth = 480.dp
@@ -51,6 +52,8 @@ fun PageScaffold(
     buttons: (@Composable ColumnScope.() -> Unit)? = null,
     snackbar: SnackbarHostState? = null,
     sidePadding: Dp = 24.dp,
+    /** False: a page that only its own button leaves. */
+    arrow: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
@@ -58,10 +61,12 @@ fun PageScaffold(
         snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { BarTitle(title) },
                 navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                    if (arrow) {
+                        IconButton(onClick = back) {
+                            Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                        }
                     }
                 },
             )

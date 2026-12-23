@@ -251,10 +251,10 @@ class ModuleTabModelTest {
         val rig = ready()
         rig.model.load()
         rig.model.chooseDocument(rig.model.screen!!.actions.first { it.id == "add_note" })
-        assertEquals(
-            ModuleTabModel.FormOpen("note", "Add a note", TabActionRequest.document("add_note")),
-            rig.model.openForm,
-        )
+        val form = rig.model.openForm!!
+        assertEquals("note", form.formId)
+        assertEquals("Add a note", form.title)
+        assertEquals(TabActionRequest.document("add_note"), form.opener)
         assertEquals(0, rig.api.actions)
         rig.model.closeForm()
         assertNull(rig.model.openForm)

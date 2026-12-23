@@ -59,6 +59,30 @@ class ServicesScreenshotTest {
         ServiceScreen(hub, model, id = "school", openScreen = {}, home = {}, back = {})
     }
 
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun listArabic() = capture("services_list_arabic", darkTheme = false) { hub, model ->
+        ServicesScreen(hub, model, open = {}, install = {})
+    }
+
+    @Test
+    @Config(qualifiers = "+h1400dp", fontScale = 2f)
+    fun listLargeType() = capture("services_list_large_type", darkTheme = false) { hub, model ->
+        ServicesScreen(hub, model, open = {}, install = {})
+    }
+
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun pageArabic() = capture("services_page_arabic", darkTheme = false) { hub, model ->
+        ServiceScreen(hub, model, id = "school", openScreen = {}, home = {}, back = {})
+    }
+
+    @Test
+    @Config(qualifiers = "+h2000dp", fontScale = 2f)
+    fun pageLargeType() = capture("services_page_large_type", darkTheme = false) { hub, model ->
+        ServiceScreen(hub, model, id = "school", openScreen = {}, home = {}, back = {})
+    }
+
     private fun capture(
         name: String,
         darkTheme: Boolean,

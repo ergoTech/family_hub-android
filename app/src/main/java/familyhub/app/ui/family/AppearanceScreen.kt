@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import familyhub.app.R
 import familyhub.app.appearance.AppearanceSetting
 import familyhub.app.appearance.AppearanceStore
+import familyhub.app.ui.BarTitle
 import kotlinx.coroutines.launch
 
 /** The saved appearance as state, for the rows that name it; «Match system» until it is read. */
@@ -59,7 +60,7 @@ fun AppearanceScreen(back: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.appearance_title)) },
+                title = { BarTitle(stringResource(R.string.appearance_title)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))

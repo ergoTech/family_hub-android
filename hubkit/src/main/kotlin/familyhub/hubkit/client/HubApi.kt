@@ -35,6 +35,8 @@ import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.push.NotifyKind
+import familyhub.hubkit.tabs.FormRequest
+import familyhub.hubkit.tabs.ModuleForm
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
@@ -48,7 +50,7 @@ import familyhub.hubkit.tabs.TabPin
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
  * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
  * deletion, the family's modules, their icons, the tab pins and the module tabs, the list of open confirmations, the person's notification switches and the superadmin's routes
- * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes, forms)
+ * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes)
  * joins with the tasks that need it.
  */
 interface HubApi {
@@ -242,6 +244,19 @@ interface HubApi {
      * `action_refused` (422): [HubError.refusal] is the module's sentence.
      */
     suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult
+
+    /**
+     * `GET /api/account/modules/{id}/forms/{form}?lang=&section=&row=&action=`: the form [opener] opens, with the
+     * module's key, prefill and notice. A module's refusal to open it is `form_refused` (422): [HubError.refusal].
+     */
+    suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest): ModuleForm
+
+    /**
+     * `POST /api/account/modules/{id}/forms/{form}?lang=`: the form's values (sealed ones only sealed) and the action
+     * that opened it; the module answers like a tab action. A refusal is `form_refused` (422): [HubError.refusal],
+     * [HubError.refusalField] and [HubError.refusalCode].
+     */
+    suspend fun submitForm(moduleId: String, formId: String, language: String, request: FormRequest): TabActionResult
 
     /** `GET /api/account/modules/{id}/setup`. */
     suspend fun setup(moduleId: String): SetupState

@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -49,16 +50,20 @@ import familyhub.app.model.ActionDroppedException
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.SessionsModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AdaptiveListItem
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.DialogText
+import familyhub.app.ui.warning
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.icons.TileColor
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SessionKind
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.Instant
 
 /**
  * F8 «Where you're signed in»: this device first, then the others by recent use, each with «Sign out»
@@ -80,6 +85,7 @@ fun SessionsScreen(hub: ActiveHub, onChange: () -> Unit, back: () -> Unit, modif
 fun SessionsContent(model: SessionsModel, onChange: () -> Unit, back: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
     val now by produceState(Instant.now()) {
         while (true) {
             delay(CLOCK_TICK_MS)
@@ -102,7 +108,7 @@ fun SessionsContent(model: SessionsModel, onChange: () -> Unit, back: () -> Unit
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.sessions_list_title)) },
+                title = { BarTitle(stringResource(R.string.sessions_list_title)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -150,7 +156,7 @@ fun SessionsContent(model: SessionsModel, onChange: () -> Unit, back: () -> Unit
         AlertDialog(
             onDismissRequest = { endingId = null },
             title = { Text(stringResource(R.string.sessions_signout_confirm, endingTitle.orEmpty())) },
-            text = { Text(stringResource(R.string.sessions_signout_text)) },
+            text = { DialogText(stringResource(R.string.sessions_signout_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     endingId = null
@@ -159,6 +165,7 @@ fun SessionsContent(model: SessionsModel, onChange: () -> Unit, back: () -> Unit
                             model.signOut(ending)
                             // Before the snackbar, which suspends until it goes: leaving the page must not lose this.
                             onChange()
+                            haptic.warning()
                             signedOutOne?.let { snackbar.showSnackbar(it) }
                         } catch (_: ActionDroppedException) {
                             // Cancelled or no longer wanted: nothing to say.
@@ -180,7 +187,7 @@ fun SessionsContent(model: SessionsModel, onChange: () -> Unit, back: () -> Unit
         AlertDialog(
             onDismissRequest = { confirmsOthers = false },
             title = { Text(stringResource(R.string.sessions_confirm)) },
-            text = { Text(stringResource(R.string.sessions_confirm_text)) },
+            text = { DialogText(stringResource(R.string.sessions_confirm_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmsOthers = false
@@ -189,6 +196,7 @@ fun SessionsContent(model: SessionsModel, onChange: () -> Unit, back: () -> Unit
                         try {
                             model.signOutOthers()
                             onChange()
+                            haptic.warning()
                             snackbar.showSnackbar(signedOutOthers)
                         } catch (_: ActionDroppedException) {
                             // Cancelled or no longer wanted: nothing to say.
@@ -233,7 +241,7 @@ fun sessionIcon(session: SessionInfo): Int = when (session.platform) {
 private fun SessionRow(session: SessionInfo, now: Instant, locale: java.util.Locale, onSignOut: () -> Unit) {
     val title = sessionTitle(session)
     val since = stringResource(R.string.sessions_since, AppFormat.day(session.createdAt, locale))
-    ListItem(
+    AdaptiveListItem(
         headlineContent = { Text(title) },
         supportingContent = {
             if (session.current) {
@@ -266,7 +274,6 @@ private fun SessionRow(session: SessionInfo, now: Instant, locale: java.util.Loc
                 }
             }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 

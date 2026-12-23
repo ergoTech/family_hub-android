@@ -22,6 +22,7 @@ import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabBadge
 import familyhub.hubkit.tabs.TabEmpty
+import familyhub.hubkit.tabs.FormField
 import familyhub.hubkit.tabs.TabRow
 import familyhub.hubkit.tabs.TabSection
 import familyhub.hubkit.tabs.TabTone
@@ -404,6 +405,12 @@ internal data class PushState(
     val docActions: Map<String, List<TabAction>> = emptyMap(),
     /** Every tab action that reached the hub, oldest first, the refused ones too. */
     val tabActions: List<TabActionRequest> = emptyList(),
+    /** Every form that reached the hub, oldest first, the refused ones too. */
+    val formPosts: List<FakeHub.FormPost> = emptyList(),
+    /** The kid the forms' sealing key is published under now. */
+    val formKid: String = FakeData.sealKey.kid,
+    /** "<module> <form>" → fields a test added or replaced, as a newer module would declare them. */
+    val extraFormFields: Map<String, List<FormField>> = emptyMap(),
 ) {
     companion object {
         /**

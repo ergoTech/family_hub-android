@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +48,10 @@ import familyhub.app.model.ActiveHub
 import familyhub.app.model.ServicesModel
 import familyhub.app.model.SetupModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.DialogText
+import familyhub.app.ui.HapticOnce
+import familyhub.app.ui.failure
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.PlaceholderRows
@@ -74,7 +79,7 @@ fun SetupScreen(hub: ActiveHub, services: ServicesModel, id: String, back: () ->
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(card?.let { stringResource(R.string.setup_title, it.name) }.orEmpty(), maxLines = 1) },
+                title = { BarTitle(card?.let { stringResource(R.string.setup_title, it.name) }.orEmpty()) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -160,6 +165,7 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
             }
         }
         model.problem?.let { problem ->
+            HapticOnce(problem) { failure() }
             Section {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                     Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.warningText)
@@ -177,6 +183,7 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
                         required = field.required,
                         autocomplete = field.autocomplete,
                         isSet = field.set,
+                        help = SetupModel.help(field, language),
                     ),
                     value = model.values[field.key].orEmpty(),
                     onValueChange = { model.type(field.key, it) },
@@ -246,7 +253,7 @@ private fun ClearSection(hub: ActiveHub, services: ServicesModel, model: SetupMo
             AlertDialog(
                 onDismissRequest = { asks = null },
                 title = { Text(stringResource(if (personal) R.string.setup_signout_confirm else R.string.setup_reset_confirm, name)) },
-                text = { Text(stringResource(if (personal) R.string.setup_signout_text else R.string.setup_reset_text)) },
+                text = { DialogText(stringResource(if (personal) R.string.setup_signout_text else R.string.setup_reset_text)) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -281,7 +288,7 @@ private fun quoted(model: SetupModel, hub: ActiveHub): String = ServicesFormat.q
 @Composable
 private fun ClearRow(title: String, color: androidx.compose.ui.graphics.Color, busy: Boolean, tag: String, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = onClick).padding(16.dp).semantics { testTag = tag },
+        Modifier.fillMaxWidth().clickable(enabled = !busy, role = Role.Button, onClick = onClick).padding(16.dp).semantics { testTag = tag },
         contentAlignment = Alignment.Center,
     ) {
         if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(title, color = color)
