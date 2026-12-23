@@ -151,6 +151,25 @@ class ModuleModelsTest {
     }
 
     @Test
+    fun aSetupFieldsHelpLineIsOptionalAndFallsBackByLanguage() {
+        fun help(extra: String) = read(
+            SetupStateJson,
+            """{"fields":[{"key":"a","label":"A","type":"text","required":true,"set":false$extra}],"configured":false}""",
+        ).fields.single().help
+
+        val both = help(""","help":{"en":"Your login","ru":"help-ru"}""")
+        assertEquals("help-ru", both?.text("ru"))
+        // No text in the person's language: English, as Swift's `LocalizedText.text` picks it.
+        assertEquals("Your login", both?.text("de"))
+        assertEquals("Plain", help(""","help":"Plain"""")?.text("de"))
+        assertNull(help(""))
+        assertNull(help(""","help":null"""))
+        // A line that does not decode leaves the field without one, and the state readable.
+        assertNull(help(""","help":5"""))
+        assertNull(help(""","help":{"en":5}"""))
+    }
+
+    @Test
     fun theSetupBodyCarriesTheValues() {
         assertEquals(
             """{"values":{"login":"a","password":""}}""",

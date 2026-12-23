@@ -8,8 +8,8 @@ import java.time.Instant
 // comment). No private key is made or kept here: signing and key agreement are the caller's keys. Sealing a form's
 // bundle joins with the forms that need it (T8.5).
 //
-// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift (family-hub v1.11.0; opening and sealing as of
-// v1.16.0).
+// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift (family-hub v1.11.0; the request tuple and opening
+// and sealing as of v1.16.0).
 
 /**
  * What the phone and the hub sign, hash and check. `hub` is always the hub's public URL, `module` the module's id.
@@ -56,9 +56,59 @@ object ConfirmCrypto {
         return ReceiverKeys(identity, key)
     }
 
-    /** `RequestTuple`: the hub, the module and every field of the item exactly as written. */
+    private val receiverId = Regex("[A-Za-z0-9._:-]{1,64}")
+
+    /** `ConfirmMaxReceiverName`, in code points. */
+    private const val MAX_RECEIVER_NAME = 40
+
+    /**
+     * `checkTrust`: an item with [ConfirmItem.trust] has `requires: device` and no bundle, and the trust's id and name
+     * follow a receiver's rules ([ConfirmError.FORMAT] otherwise); its identity is a P-256 key ([ConfirmError.KEY]
+     * otherwise). An item without trust passes.
+     */
+    fun checkTrust(item: ConfirmItem) {
+        val trust = item.trust ?: return
+        checkTrustFits(item)
+        if (!receiverId.matches(trust.id) || !isCleanName(trust.name)) throw ConfirmException(ConfirmError.FORMAT)
+        ConfirmFormat.decodeKey(trust.identity)
+    }
+
+    private fun checkTrustFits(item: ConfirmItem) {
+        if (item.trust != null && (item.requires != "device" || item.bundle != null)) {
+            throw ConfirmException(ConfirmError.FORMAT)
+        }
+    }
+
+    /**
+     * Go's `cleanText` for a receiver's name: 1 to [MAX_RECEIVER_NAME] characters, not blank, without control
+     * characters, line or paragraph separators and format characters (bidi controls, zero-width spaces) other than the
+     * zero-width joiner and non-joiner.
+     */
+    private fun isCleanName(name: String): Boolean {
+        val points = name.codePoints().toArray()
+        return points.size <= MAX_RECEIVER_NAME && name.isNotBlank() && points.none {
+            when (Character.getType(it).toByte()) {
+                Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SURROGATE -> true
+                Character.FORMAT -> it != ZERO_WIDTH_NON_JOINER && it != ZERO_WIDTH_JOINER
+                else -> false
+            }
+        }
+    }
+
+    private const val ZERO_WIDTH_NON_JOINER = 0x200C
+    private const val ZERO_WIDTH_JOINER = 0x200D
+
+    /**
+     * `RequestTuple`: the hub, the module and every field of the item exactly as written. An item with trust adds,
+     * after the bundle's "0", "trust" and the trust's id, name and identity; an item without one adds nothing.
+     *
+     * Trust next to a bundle (where the tuple would not cover it) or without `requires: device` is
+     * [ConfirmError.FORMAT]. The hub refuses such an item; Go's tuple and the iPhone app's do not check it again. The
+     * rest of [checkTrust] is not asked here: the phone also signs its refusal of a bad identity key.
+     */
     fun requestTuple(hub: String, module: String, item: ConfirmItem): ByteArray = ConfirmFormat.tuple(
         buildList {
+            checkTrustFits(item)
             add(Label.REQUEST)
             add(hub)
             add(module)
@@ -75,6 +125,12 @@ object ConfirmCrypto {
             val bundle = item.bundle
             if (bundle == null) {
                 add("0")
+                item.trust?.let { trust ->
+                    add("trust")
+                    add(trust.id)
+                    add(trust.name)
+                    add(trust.identity)
+                }
                 return@buildList
             }
             add("1")

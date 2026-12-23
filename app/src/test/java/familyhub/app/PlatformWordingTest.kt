@@ -31,6 +31,8 @@ class PlatformWordingTest {
     /** Keys the app does show that name the person's other device, a real iPhone, on purpose. */
     private val otherDevice = mapOf(
         "android_confirm_on_iphone" to "only an iPhone holds the key that approves a `requires: device` confirmation (blocker B2)",
+        "android_form_iphone_title" to "a form with a field sealed to the device is filled on an iPhone (blocker B2)",
+        "android_form_iphone_text" to "a form with a field sealed to the device is filled on an iPhone (blocker B2)",
     )
 
     /** iOS words in every language: the names stay Latin in all of them, and `iPhon` also matches Polish "iPhonie". */

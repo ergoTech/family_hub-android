@@ -64,6 +64,10 @@ import familyhub.hubkit.models.TelegramSettingsJson
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
+import familyhub.hubkit.tabs.FormJson
+import familyhub.hubkit.tabs.FormRequest
+import familyhub.hubkit.tabs.ModuleForm
+import familyhub.hubkit.tabs.ModuleFormJson
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabActionResultJson
@@ -493,6 +497,23 @@ class HubClient(
             "POST",
             "/api/account/modules/${seg(moduleId)}/tab/action",
             body = TabJson.requestBody(request),
+            query = listOf("lang" to language),
+        )
+
+    override suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest): ModuleForm =
+        call(
+            ModuleFormJson,
+            "GET",
+            "/api/account/modules/${seg(moduleId)}/forms/${seg(formId)}",
+            query = listOf("lang" to language, "section" to opener.section, "row" to opener.row, "action" to opener.action),
+        )
+
+    override suspend fun submitForm(moduleId: String, formId: String, language: String, request: FormRequest): TabActionResult =
+        call(
+            TabActionResultJson,
+            "POST",
+            "/api/account/modules/${seg(moduleId)}/forms/${seg(formId)}",
+            body = FormJson.requestBody(request),
             query = listOf("lang" to language),
         )
 

@@ -25,14 +25,19 @@ object FieldRule {
     /** `seal: device`: a form's sealed field sealed to the person's own device (never a setup field's). */
     const val DEVICE_SEAL = "device"
 
-    fun isDrawable(type: SetupFieldType, seal: String?): Boolean {
-        if (type is SetupFieldType.Other) return false
-        return seal == null || seal in knownSeals
-    }
+    private val formOnly: Set<SetupFieldType> =
+        setOf(SetupFieldType.Textarea, SetupFieldType.Emoji, SetupFieldType.Choice, SetupFieldType.People)
 
-    /** A field of a module's form: as a setup field, and also a `sealed` one with `seal: device` (forms only). */
+    /** A field of a setup step: the form-only types are not drawn there. */
+    fun isDrawable(type: SetupFieldType, seal: String?): Boolean =
+        type !in formOnly && isKnown(type, seal)
+
+    /** A field of a module's form: every known type, and also a `sealed` one with `seal: device` (forms only). */
     fun isDrawableInForm(type: SetupFieldType, seal: String?): Boolean =
-        (type == SetupFieldType.Sealed && seal == DEVICE_SEAL) || isDrawable(type, seal)
+        (type == SetupFieldType.Sealed && seal == DEVICE_SEAL) || isKnown(type, seal)
+
+    private fun isKnown(type: SetupFieldType, seal: String?): Boolean =
+        type !is SetupFieldType.Other && (seal == null || seal in knownSeals)
 
     /** Every field of a setup step is one this app draws, and their keys are unique and of the key form. */
     fun isDrawable(fields: List<SetupField>): Boolean = validKeys(fields.map { it.key }) && fields.all { isDrawable(it.type, it.seal) }

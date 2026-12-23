@@ -50,6 +50,16 @@ envelope and other signatures. To make it again, from the repository's root:
     -PkotlinVectorOut=vectors/confirm/kotlin-vector.json
 ```
 
+### Pairings (`trust`)
+
+`trust-vector.json` and `swift_trust_vector.json` are copies from `pkg/contract/confirm/testdata/` of
+[devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.16.0` (`dccaee4`), pinned by their SHA-256 in
+`SOURCES.md`: a confirmation that pairs a receiver, its request tuple and hash and a signed approval, written by Go, and
+another one with the hash the iPhone app computed. Their keys are those of `confirm-vector.json`.
+`ConfirmTrustVectorTest` checks both and writes a pairing hashed by `:hubkit` to
+`build/vectors-out/confirm-trust-vector.json`; the CI job `reference` hands it to Go's `TestSwiftTrustVector` of v1.16.0
+in the place of the iPhone app's file.
+
 ## App authenticator (`app-authenticator.json`)
 
 Source: [devXpro/mcp-gatekeeper](https://github.com/devXpro/mcp-gatekeeper), tag `v0.9.0` (`7bf8229`),
@@ -73,3 +83,9 @@ Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.11.
 the icon names a module's tab may use, each with its SF Symbol and its lucide icon. Pinned by its SHA-256 in `SOURCES.md`.
 `TabIconsVectorTest` checks `TabIcons` of `:hubkit` against it; `TabIconsTest` of `:app` reads the same file and checks
 that every name has a drawable (`tools/lucide2android.py` makes them from the lucide column).
+
+## People palette (`people-palette.json`)
+
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.16.0` (`dccaee4`),
+`docs/snippets/people-palette.json`: the colours of the family's people, the family order and id → index cases. Pinned by
+its SHA-256 in `SOURCES.md`. `PeoplePaletteVectorTest` checks `PeoplePalette` of `:hubkit` against it.

@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -60,6 +61,22 @@ class SnapshotHardeningTest {
         val bob = me.copy(id = "per_bob", you = false, accessUntil = now.minusSeconds(60))
         s = s.withAccount(Account("acc", "Rivera", listOf(me.copy(accessUntil = null), bob), emptyList(), emptyList(), emptyList()))
         assertFalse(s.hasExpired(now))
+    }
+
+    // The family's colours
+
+    @Test
+    fun theSnapshotKeepsThePeoplesColoursAndOneWithoutThemOpens() {
+        val version = SnapshotStore.SCHEMA_VERSION
+        val written = SnapshotJson.encode(SnapshotFixtures.fullSnapshot(), version)
+        val kept = SnapshotJson.decode(written, version) as SnapshotJson.Decoded.Snapshot
+        assertEquals(mapOf("per_alice" to 1, "per_bob" to 4, "per_cara" to 2), kept.snapshot.account?.peopleColors)
+        // As the app without the field wrote it, under the same schema version.
+        val old = """{"schema":1,"snapshot":{"origin":"https://hub.example.org","person_id":"per_alice",
+            "account":{"id":"acc","name":"Rivera","members":[],"invites":[],"modules":[],"leaving":[]}}}"""
+        val opened = SnapshotJson.decode(old.encodeToByteArray(), version) as SnapshotJson.Decoded.Snapshot
+        assertEquals("Rivera", opened.snapshot.account?.name)
+        assertNull(opened.snapshot.account?.peopleColors)
     }
 
     // H4
@@ -154,7 +171,7 @@ class SnapshotHardeningTest {
         assertEquals("a new key must be reviewed and added", ALLOWED, keys)
     }
 
-    /** Every key of [e], without the keys of maps (languages, error codes): their values' keys are not looked into. */
+    /** Every key of [e], without the keys of maps (languages, error codes, people): their values' keys are not looked into. */
     private fun keys(e: JsonElement): Set<String> = when (e) {
         is JsonObject -> e.flatMap { (key, value) -> setOf(key) + if (key in MAPS) emptySet() else keys(value) }.toSet()
         is JsonArray -> e.flatMap(::keys).toSet()
@@ -162,8 +179,8 @@ class SnapshotHardeningTest {
     }
 
     private companion object {
-        /** Keys whose value is a map keyed by data: a language tag, an error code. */
-        val MAPS = setOf("title", "note", "setup_errors")
+        /** Keys whose value is a map keyed by data: a language tag, an error code, a person's id. */
+        val MAPS = setOf("title", "note", "setup_errors", "people_colors")
 
         val ALLOWED = setOf(
             "schema", "snapshot", "origin", "person_id",
@@ -174,7 +191,7 @@ class SnapshotHardeningTest {
             "expires_at",
             "members", "joined_at", "you", "access_until", "created_at", "invites", "modules", "description", "enabled",
             "configured", "healthy", "mcp_url", "setup_scope", "setup_steps", "note", "setup_errors", "tab", "title", "icon",
-            "pinned", "access", "mode", "people", "leaving", "hidden",
+            "pinned", "access", "mode", "people", "leaving", "hidden", "people_colors",
             "admin", "repo", "path", "commit", "tag", "state", "deployed_at", "visibility", "all", "accounts", "enabled_in",
             "secrets", "kept", "kept_in", "alerts", "module", "since", "allowlist", "patterns", "owners",
         )

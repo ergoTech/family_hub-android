@@ -12,6 +12,7 @@ import familyhub.hubkit.confirm.ConfirmException
 import familyhub.hubkit.confirm.ConfirmFormat
 import familyhub.hubkit.confirm.ConfirmItem
 import familyhub.hubkit.confirm.ConfirmReceiver
+import familyhub.hubkit.confirm.ConfirmTrust
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -69,6 +70,9 @@ fun JsonObject.item() = ConfirmItem(
             receiver = (b["receiver"] as JsonObject?)?.receiver(), context = b.textOrNull("context") ?: "",
             show = (b["show"] as JsonPrimitive?)?.int ?: 0,
         )
+    },
+    trust = (get("trust") as JsonObject?)?.let { t ->
+        ConfirmTrust(id = t.text("id"), name = t.text("name"), identity = t.text("identity"))
     },
 )
 
