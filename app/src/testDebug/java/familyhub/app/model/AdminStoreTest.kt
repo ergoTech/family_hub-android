@@ -25,8 +25,8 @@ import java.time.Instant
 
 /**
  * The Admin store on a fake hub: reads, and every write with its step-up. The cases of `AdminStoreTests` of
- * `fh:ios/FamilyHubTests/Admin/AdminStoreTests.swift` (family-hub v1.11.0). A job's own page (`JobModel`) is T4.3's: the
- * jobs here are read through the hub's `job` route after the clock moved.
+ * `fh:ios/FamilyHubTests/Admin/AdminStoreTests.swift` (family-hub v1.11.0). The jobs here are read through the hub's
+ * `job` route after the clock moved (`JobModel` is covered by `AdminFamiliesTest`).
  */
 class AdminStoreTest {
     /** A clock a test moves by hand, so the fake hub's jobs finish when the test says. */
