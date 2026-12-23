@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,12 +23,9 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
-import java.util.concurrent.atomic.AtomicReference
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -182,17 +180,18 @@ class FamilyTabTest {
         tap(text(R.string.appearance_title))
         // The page is a short list: nothing to scroll.
         compose.onNodeWithText(text(R.string.appearance_dark)).performClick()
-        // The write goes to disk on the store's own thread and takes a step on this one, so the value is watched from
-        // another: blocking this thread on a read can deadlock with the write.
-        val saved = AtomicReference<AppearanceSetting>()
-        val watcher = CoroutineScope(Dispatchers.IO).launch { AppearanceStore(context).appearance.collect(saved::set) }
-        compose.waitUntil(timeoutMillis = 30_000) { saved.get() == AppearanceSetting.DARK }
-        watcher.cancel()
+        // The write goes to disk on the store's own thread.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { AppearanceStore(context).appearance.first() } == AppearanceSetting.DARK
+        }
         compose.waitForIdle()
 
         // Back on the root, the row names the choice.
         compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
-        compose.waitForIdle()
+        // The row reads the saved choice off this thread, so it is waited for.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText(text(R.string.appearance_dark)).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText(text(R.string.appearance_dark)).assertIsDisplayed()
     }
 

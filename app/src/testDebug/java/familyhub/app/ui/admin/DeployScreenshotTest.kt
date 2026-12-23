@@ -12,6 +12,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.DeployModel
 import familyhub.app.model.DeployStart
 import familyhub.app.model.FakeAppEnvironment
+import familyhub.app.model.ModuleIconStore
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.fakehub.FakeHub
 import kotlinx.coroutines.MainScope
@@ -87,6 +88,11 @@ class DeployScreenshotTest {
         val model = DeployModel(start, hub, store)
         runBlocking {
             store.refreshModules()
+            // The installed module's icon is loaded first: left to the tile, its decode races the capture.
+            ModuleIconStore.of(hub).apply {
+                loadList()
+                loadIcon("school")
+            }
             model.begin()
             then(hub, model)
         }
