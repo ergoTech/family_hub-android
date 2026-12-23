@@ -7,7 +7,7 @@ import java.time.Instant
 // exactly as it came: the phone hashes it as written. Reading [ConfirmItem] and its parts from the hub's JSON is not
 // here yet; [PendingConfirm], the banner's list entry, is read by [ConfirmJson].
 //
-// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmModels.swift (family-hub v1.11.0).
+// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmModels.swift (family-hub v1.11.0; ConfirmTrust v1.16.0).
 
 /** What the phone answers; [wire] is the decision as the contract writes it. */
 enum class ConfirmDecision(val wire: String) {
@@ -47,6 +47,17 @@ data class ConfirmBundleRef(
     val show: Int = 0,
 )
 
+/**
+ * A receiver's identity key to pin, with no values (`trust`): the module pairs one of its receivers (docs/CONTRACT.md
+ * "Pairing a receiver"). The answer to it carries no envelope. [ConfirmCrypto.checkTrust] checks it.
+ */
+data class ConfirmTrust(
+    val id: String,
+    val name: String,
+    /** The long-term ECDSA P-256 key, base64url of 65 bytes. */
+    val identity: String,
+)
+
 /** A module's confirmation exactly as the hub took it (`item`): what the phone shows and hashes. */
 data class ConfirmItem(
     /** The module's id of it (`vault:lr_7`); the hub's notification id is only the route's. */
@@ -62,6 +73,8 @@ data class ConfirmItem(
     val createdAt: String,
     val expiresAt: String,
     val bundle: ConfirmBundleRef? = null,
+    /** A receiver to pin: only with `requires: device`, never with a bundle. */
+    val trust: ConfirmTrust? = null,
 )
 
 /**
@@ -86,7 +99,7 @@ data class PendingConfirm(
     /** With a bundle for a receiver, or the receiver a trust confirmation pairs. */
     val receiver: Receiver? = null,
 ) {
-    /** The receiver a bundle is for: its name and the fingerprint of its identity key, in groups. */
+    /** The receiver a bundle is for, or the one a pairing pins: its name and its identity key's fingerprint. */
     data class Receiver(val name: String, val fingerprint: String)
 
     /**

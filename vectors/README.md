@@ -47,6 +47,16 @@ decisions. It is not pinned: every regeneration gives other signatures. To make 
     -PkotlinVectorOut=vectors/confirm/kotlin-vector.json
 ```
 
+### Pairings (`trust`)
+
+`trust-vector.json` and `swift_trust_vector.json` are copies from `pkg/contract/confirm/testdata/` of
+[devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.16.0` (`dccaee4`), pinned by their SHA-256 in
+`SOURCES.md`: a confirmation that pairs a receiver, its request tuple and hash and a signed approval, written by Go, and
+another one with the hash the iPhone app computed. Their keys are those of `confirm-vector.json`.
+`ConfirmTrustVectorTest` checks both and writes a pairing hashed by `:hubkit` to
+`build/vectors-out/confirm-trust-vector.json`; the CI job `reference` hands it to Go's `TestSwiftTrustVector` of v1.16.0
+in the place of the iPhone app's file.
+
 ## App authenticator (`app-authenticator.json`)
 
 Source: [devXpro/mcp-gatekeeper](https://github.com/devXpro/mcp-gatekeeper), tag `v0.9.0` (`7bf8229`),
