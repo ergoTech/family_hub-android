@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -44,16 +45,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
@@ -62,6 +67,7 @@ import familyhub.app.model.AlertsModel
 import familyhub.app.model.TelegramForm
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.BarTitle
 import familyhub.app.ui.family.Chevron
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.ErrorDialog
@@ -71,10 +77,13 @@ import familyhub.app.ui.family.PageScaffold
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
 import familyhub.app.ui.family.color
+import familyhub.app.ui.leftToRight
 import familyhub.app.ui.onboarding.PrimaryButton
 import familyhub.app.ui.onboarding.errorText
+import familyhub.app.ui.ownDirection
 import familyhub.app.ui.services.ModuleTile
 import familyhub.app.ui.services.TileSize
+import familyhub.app.ui.success
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.icons.TileColor
@@ -127,12 +136,15 @@ fun AlertsContent(
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
     var pulling by remember { mutableStateOf(false) }
     val flash = model.flash
     val flashText = flash?.let { stringResource(it) }
     LaunchedEffect(flash) {
         if (flashText != null) {
             model.consumeFlash()
+            // The settings saved or the test message sent.
+            haptic.success()
             // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
             scope.launch { snackbar.showSnackbar(flashText) }
         }
@@ -142,7 +154,7 @@ fun AlertsContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.alerts_title)) },
+                title = { BarTitle(stringResource(R.string.alerts_title)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -186,7 +198,7 @@ private fun TelegramSection(store: AdminStore, model: AlertsModel, open: () -> U
             // Under the title, not beside it: a chat id is long enough to squeeze the title apart.
             supportingContent = when {
                 ready -> {
-                    { Text(telegram.chatId, fontFamily = FontFamily.Monospace) }
+                    { Text(telegram.chatId, style = LocalTextStyle.current.leftToRight(), fontFamily = FontFamily.Monospace) }
                 }
                 telegram != null -> {
                     { Text(stringResource(R.string.alerts_telegram_off)) }
@@ -264,7 +276,7 @@ private fun WatchRow(
     watched: Boolean,
 ) {
     ListItem(
-        headlineContent = { Text(name) },
+        headlineContent = { Text(name, style = LocalTextStyle.current.ownDirection()) },
         supportingContent = if (missing) {
             { Text(stringResource(R.string.alerts_watched_missing)) }
         } else {
@@ -297,7 +309,7 @@ private fun ActiveSection(hub: ActiveHub, store: AdminStore, openModule: (String
 @Composable
 private fun EverythingWorks() {
     Column(
-        Modifier.fillMaxWidth().padding(24.dp),
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -323,7 +335,7 @@ private fun AlertRow(hub: ActiveHub, name: String, alert: ModuleAlert, open: () 
     val locale = LocalConfiguration.current.locales[0]
     val since = stringResource(R.string.alerts_since, AppFormat.dateTime(alert.since, locale))
     ListItem(
-        headlineContent = { Text(name) },
+        headlineContent = { Text(name, style = LocalTextStyle.current.ownDirection()) },
         supportingContent = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -363,6 +375,9 @@ fun TelegramScreen(
     LaunchedEffect(store, hub.refreshEpoch) { if (store.telegram == null) store.refreshTelegram() }
     LaunchedEffect(form.saved) { if (form.saved) saved() }
     PageBack(back)
+    // A chat id and a token read left to right and still line up with the form's labels.
+    val start = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
+    val machineText = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace, textAlign = start).leftToRight()
     PageScaffold(
         title = stringResource(R.string.telegram_title),
         back = back,
@@ -386,9 +401,9 @@ fun TelegramScreen(
             onValueChange = form::typeChat,
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.telegram_chat)) },
-            placeholder = { Text("-1001234567890") },
+            placeholder = { Text("-1001234567890", style = LocalTextStyle.current.leftToRight()) },
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            textStyle = machineText,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
@@ -401,9 +416,15 @@ fun TelegramScreen(
             onValueChange = { form.token = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.telegram_token)) },
-            placeholder = { Text(if (tokenSet) stringResource(R.string.secrets_keep) else "123456:AA…") },
+            placeholder = {
+                if (tokenSet) {
+                    Text(stringResource(R.string.secrets_keep))
+                } else {
+                    Text("123456:AA…", style = LocalTextStyle.current.leftToRight())
+                }
+            },
             singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            textStyle = machineText,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,

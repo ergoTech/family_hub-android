@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -61,6 +62,7 @@ import familyhub.app.ui.family.Section
 import familyhub.app.ui.family.TileRow
 import familyhub.app.ui.family.Trailing
 import familyhub.app.ui.family.color
+import familyhub.app.ui.warning
 import familyhub.hubkit.icons.TileColor
 import familyhub.hubkit.icons.TilePalette
 import familyhub.hubkit.models.AdminAccount
@@ -119,6 +121,7 @@ fun AdminScreen(store: AdminStore, goHome: () -> Unit, open: (AdminDestination) 
     val scope = rememberCoroutineScope()
     var pulling by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
     // What a page over the root did: a family deleted, kept data erased.
     val flash = store.flash
     val context = LocalContext.current
@@ -133,6 +136,8 @@ fun AdminScreen(store: AdminStore, goHome: () -> Unit, open: (AdminDestination) 
     LaunchedEffect(flash) {
         if (flash != null && flashText != null) {
             store.consumeFlash(flash)
+            // Each of them took something away: a family, a module's kept data, a recovery link.
+            haptic.warning()
             // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
             scope.launch { snackbar.showSnackbar(flashText) }
         }

@@ -133,3 +133,9 @@ fun DialogText(text: String) {
  * reads left to right.
  */
 fun TextStyle.ownDirection(): TextStyle = copy(textDirection = TextDirection.Content)
+
+/**
+ * For what a machine reads, such as a chat id, a token or a repository pattern: right to left would move a leading «-»
+ * or a trailing «*» to the other end.
+ */
+fun TextStyle.leftToRight(): TextStyle = copy(textDirection = TextDirection.Ltr)
