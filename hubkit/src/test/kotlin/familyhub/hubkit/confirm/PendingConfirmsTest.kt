@@ -79,6 +79,19 @@ class PendingConfirmsTest {
         assertEquals(PendingConfirm.Receiver("Mac (Paseo)", "YWKM KTLR HZN7 PWC2"), c.receiver)
     }
 
+    /** A pairing (`trust`, family-hub v1.16.0) comes with the receiver it pairs; only a device approves it. */
+    @Test
+    fun aPairingNamesItsReceiverAndIsNotApprovableHere() {
+        val c = read(
+            """{"confirms":[{"id":"cf_3","module":"vault","title":"Pair macbook-pro?","code":"YWKM","requires":"device",
+            |"receiver":{"name":"macbook-pro","fingerprint":"YWKM KTLR HZN7 PWC2"}}]}""".trimMargin(),
+        ).single()
+
+        assertEquals(PendingConfirm.Receiver("macbook-pro", "YWKM KTLR HZN7 PWC2"), c.receiver)
+        assertEquals(false, c.approvable)
+        assertEquals("whatever the hub says of the web app", false, c.copy(web = true).approvable)
+    }
+
     @Test
     fun aKeyThatIsMissingOrNullReadsAsEmpty() {
         val c = read("""{"confirms":[{"id":"cf_2","module":"vault","title":null,"lines":null,"web":null}]}""").single()

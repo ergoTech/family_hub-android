@@ -86,6 +86,27 @@ class AdminStore(private val hub: ActiveHub) {
     /** The release check of [id] is being read now. */
     fun isReleaseLoading(id: String): Boolean = id in loadingReleases
 
+    /** What a page over the root did, for the root's snackbar (the iOS app's toast); [consumeFlash] takes it. */
+    sealed interface Flash {
+        data class FamilyDeleted(val name: String) : Flash
+
+        data class KeptWiped(val module: String) : Flash
+
+        /** An owner's recovery link was revoked: A3's to say, or the root's when A3 was left meanwhile. */
+        data object RecoveryRevoked : Flash
+    }
+
+    var flash: Flash? by mutableStateOf(null)
+        private set
+
+    fun say(message: Flash) {
+        flash = message
+    }
+
+    fun consumeFlash(shown: Flash) {
+        if (flash == shown) flash = null
+    }
+
     init {
         bind()
     }

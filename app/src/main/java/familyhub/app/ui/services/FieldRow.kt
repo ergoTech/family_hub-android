@@ -40,7 +40,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -84,8 +86,10 @@ data class FieldSpec(
      * weakened field is never drawn at all).
      */
     val sealedToDevice: Boolean = false,
-    /** The module's help line in the app's language: under the input, and read by a screen reader with it. */
+    /** The module's help line in the app's language (a form's or a setup's `help`): under the input, and read with it. */
     val help: String? = null,
+    /** A receiver's code (`pins: receiver`): typed in capitals, with no autofill. */
+    val pins: Boolean = false,
 ) {
     /** Dots and a show button ([Autocomplete.isSecureEntry]). */
     val isSecure: Boolean get() = Autocomplete.isSecureEntry(type, autocomplete)
@@ -188,8 +192,25 @@ fun FieldRow(
             TextInput(field, value, onValueChange, error != null, focus, last)
         }
         if (error != null) {
-            Text(error, style = MaterialTheme.typography.bodySmall, color = FamilyHubTheme.colors.dangerText)
-        } else if (field.help == null && field.type == SetupFieldType.Sealed && !field.sealedToDevice) {
+            Text(
+                error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = FamilyHubTheme.colors.dangerText,
+            )
+        }
+        if (field.help != null) {
+            Text(
+                field.help,
+                // A typed input says the line itself, so it is not read twice; a date-time's button does not.
+                modifier = Modifier.semantics {
+                    testTag = "field.${field.key}.help"
+                    if (field.type != SetupFieldType.Datetime) hideFromAccessibility()
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (error == null && field.type == SetupFieldType.Sealed && !field.sealedToDevice) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(
                     painterResource(R.drawable.ic_lock),
@@ -203,18 +224,6 @@ fun FieldRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-        if (field.help != null) {
-            Text(
-                field.help,
-                // A typed input says the line itself, so it is not read twice; a date-time's button does not.
-                modifier = Modifier.semantics {
-                    testTag = "field.${field.key}.help"
-                    if (field.type != SetupFieldType.Datetime) hideFromAccessibility()
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -239,7 +248,8 @@ private fun TextInput(
             null -> null
         }
     }
-    val contentType = AutofillHint.contentType(field.autocomplete)
+    val contentType = if (field.pins) null else AutofillHint.contentType(field.autocomplete)
+    val multiline = field.type == SetupFieldType.Textarea
     TextField(
         value = value,
         onValueChange = onValueChange,
@@ -254,14 +264,21 @@ private fun TextInput(
                 if (contentType != null) this.contentType = contentType
             },
         placeholder = prompt?.let { { Text(it) } },
-        singleLine = true,
+        singleLine = !multiline,
+        minLines = if (multiline) 3 else 1,
+        maxLines = if (multiline) 8 else 1,
         isError = isError,
         visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.None,
-            autoCorrectEnabled = false,
-            keyboardType = AutofillHint.keyboard(field.autocomplete, secure),
-            imeAction = if (last) ImeAction.Done else ImeAction.Next,
+            capitalization = when {
+                field.pins -> KeyboardCapitalization.Characters
+                multiline -> KeyboardCapitalization.Sentences
+                else -> KeyboardCapitalization.None
+            },
+            autoCorrectEnabled = multiline,
+            keyboardType = if (field.pins) KeyboardType.Ascii else AutofillHint.keyboard(field.autocomplete, secure),
+            // A multi-line field keeps the keyboard's new-line key.
+            imeAction = if (multiline) ImeAction.Default else if (last) ImeAction.Done else ImeAction.Next,
         ),
         trailingIcon = if (secure) {
             {

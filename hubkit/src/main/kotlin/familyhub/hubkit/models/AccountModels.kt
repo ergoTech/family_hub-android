@@ -115,4 +115,9 @@ data class Account(
     /** The family's modules: every one visible to it for the owner, the enabled ones for a member. */
     val modules: List<AccountModule>,
     val leaving: List<LeavingModule>,
+    /**
+     * `people_colors` (family-hub v1.16.0): person id → the index in `PeoplePalette` the hub gives each of the family's
+     * people; null from an older hub.
+     */
+    val peopleColors: Map<String, Int>? = null,
 )

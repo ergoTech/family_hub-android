@@ -34,4 +34,9 @@
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
          approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
     <string name="android_stepup_action_confirm">eine Anfrage von %s zu bestätigen</string>
+    <string name="android_form_iphone_title">Auf deinem iPhone ausfüllen</string>
+    <string name="android_form_iphone_text">Dieses Formular enthält einen Wert, den nur dein iPhone schützen kann. Öffne es dort in der Family Hub App.</string>
+    <string name="android_form_discard_title">Änderungen verwerfen?</string>
+    <string name="android_form_discard">Verwerfen</string>
+    <string name="android_form_keep_editing">Weiter bearbeiten</string>
 </resources>

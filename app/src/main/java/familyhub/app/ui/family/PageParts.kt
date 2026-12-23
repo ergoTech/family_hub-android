@@ -51,6 +51,8 @@ fun PageScaffold(
     buttons: (@Composable ColumnScope.() -> Unit)? = null,
     snackbar: SnackbarHostState? = null,
     sidePadding: Dp = 24.dp,
+    /** False: a page that only its own button leaves. */
+    arrow: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Scaffold(
@@ -60,8 +62,10 @@ fun PageScaffold(
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                    if (arrow) {
+                        IconButton(onClick = back) {
+                            Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
+                        }
                     }
                 },
             )

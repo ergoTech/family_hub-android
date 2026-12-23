@@ -1,6 +1,7 @@
 package familyhub.hubkit.models
 
 import familyhub.hubkit.client.HubJson
+import familyhub.hubkit.icons.PeoplePalette
 import familyhub.hubkit.tabs.ModuleTab
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
@@ -17,7 +18,8 @@ import java.time.Instant
  * kotlinx.serialization's:
  * - a list Go may send as `null` or leave out reads as empty (`decodeList`);
  * - a row's `recovery` is three states: absent, `null`, or a link (`RecoveryState.decode`);
- * - a module's `tab` or `access` this app cannot read is none, and the account still reads (`try?`).
+ * - a module's `tab` or `access` this app cannot read is none, and the account still reads (`try?`);
+ * - so is `people_colors` (v1.16.0), and an index outside the people palette is dropped.
  *
  * A required key that is missing, `null` or of another type, or an optional one of another type, makes the whole
  * answer unreadable ([SerializationException]).
@@ -32,6 +34,8 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
             invites = o.list("invites", ::invite),
             modules = o.list("modules", ::module),
             leaving = o.list("leaving", ::leaving),
+            peopleColors = orNull { o.optional("people_colors")?.obj()?.mapValues { it.value.int() } }
+                ?.filterValues { it in PeoplePalette.entries.indices },
         )
     }
 
@@ -123,13 +127,16 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
      * The account as the hub writes it, for the snapshot (`HubSnapshot`): [read] gives the same account back. Only
      * what the model holds is written.
      */
-    fun write(account: Account): JsonObject = obj(
-        "id" to text(account.id),
-        "name" to text(account.name),
-        "members" to JsonArray(account.members.map(::writeMember)),
-        "invites" to JsonArray(account.invites.map(::writeInvite)),
-        "modules" to JsonArray(account.modules.map(::writeModule)),
-        "leaving" to JsonArray(account.leaving.map(::writeLeaving)),
+    fun write(account: Account): JsonObject = JsonObject(
+        buildMap {
+            put("id", text(account.id))
+            put("name", text(account.name))
+            put("members", JsonArray(account.members.map(::writeMember)))
+            put("invites", JsonArray(account.invites.map(::writeInvite)))
+            put("modules", JsonArray(account.modules.map(::writeModule)))
+            put("leaving", JsonArray(account.leaving.map(::writeLeaving)))
+            account.peopleColors?.let { colors -> put("people_colors", JsonObject(colors.mapValues { JsonPrimitive(it.value) })) }
+        },
     )
 
     private fun writeMember(m: Member): JsonObject = JsonObject(

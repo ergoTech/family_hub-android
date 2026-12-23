@@ -214,6 +214,11 @@ untracked-файлів — дописав код після ревью, апру
   поки скопійовані з `confirm-vector.json` (HPKE — T8.2). Звірка з Go — та сама команда, що вище, з
   `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json` і
   `go test ./pkg/contract/confirm`; CI job `reference` теж її ганяє.
+- Звірка нашого вектора пари (`trust`) з Go v1.16.0 (те саме робить CI job `reference`), після `./gradlew :vectors:test`,
+  лише на тимчасовій копії:
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.16.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  cp vectors/build/vectors-out/confirm-trust-vector.json "$T/fh/pkg/contract/confirm/testdata/swift_trust_vector.json" &&
+  (cd "$T/fh" && go test ./pkg/contract/confirm -run '^TestSwiftTrustVector$' -count=1 -v); rm -rf "$T"`.
 - `./gradlew :vectors:test` — тести-вектори: SHA-256 копій у `vectors/` проти `vectors/SOURCES.md` і вектор
   автентифікатора проти копії gatekeeper. Пише наш вектор у `vectors/build/vectors-out/app-authenticator.json`.
   Входить у `test` і `check`.
