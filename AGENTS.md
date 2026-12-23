@@ -193,9 +193,10 @@ untracked-файлів — дописав код після ревью, апру
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
 - `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
   тести `:hubkit-android` на емуляторі: `IdnOnDeviceTest` (IDN хостів на ICU пристрою),
-  `PushSealOnDeviceTest` (ChaCha20-Poly1305 пристрою проти `vectors/push/push-vector.json`) і
+  `PushSealOnDeviceTest` (ChaCha20-Poly1305 пристрою проти `vectors/push/push-vector.json`), `HpkeOnDeviceTest`
+  (відкриття бандла й конверта з `vectors/confirm/confirm-vector.json` і запечатування конверта Tink) і
   `KeystoreAppKeyStoreTest` (ключ входу в Keystore, справжній BiometricPrompt, commit, discard, втрата ключа).
-  Перевірено на AVD `api30_floor` і `medium_phone` (`PushSealOnDeviceTest` — лише на `api30_floor`). Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
+  Перевірено на AVD `api30_floor` і `medium_phone` (`PushSealOnDeviceTest` і `HpkeOnDeviceTest` — лише на `api30_floor`). Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
   ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
   `KeystoreAppKeyStoreTest` сам ставить PIN `1357` (`cmd lock_settings`), вводить його в промпт через
   `input text` і знімає наприкінці: емулятор мусить бути без власного блокування екрана, не телефон.
@@ -210,8 +211,8 @@ untracked-файлів — дописав код після ревью, апру
   Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.11.0) і за `GOTOOLCHAIN=auto` сам його
   завантажує. Той самий тест ганяє CI job `reference`.
 - `./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector'
-  -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Бандл і конверт у ньому
-  поки скопійовані з `confirm-vector.json` (HPKE — T8.2). Звірка з Go — та сама команда, що вище, з
+  -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Конверт у ньому
+  запечатує наш Kotlin, бандл поки скопійований з `confirm-vector.json` (запечатування бандла — T8.5). Звірка з Go — та сама команда, що вище, з
   `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json` і
   `go test ./pkg/contract/confirm`; CI job `reference` теж її ганяє.
 - `./gradlew :vectors:test` — тести-вектори: SHA-256 копій у `vectors/` проти `vectors/SOURCES.md` і вектор

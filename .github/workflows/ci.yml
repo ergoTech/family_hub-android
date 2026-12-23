@@ -131,8 +131,9 @@ jobs:
         with:
           name: confirm-kotlin-vector
           path: ${{ runner.temp }}/confirm-kotlin-vector
-      # As above, for fh:pkg/contract/confirm/swift_test.go:41: the proof of the device keys, the request hashes and the
-      # signed decisions are this app's; the bundle and the envelope in the file are Go's own until the app has HPKE.
+      # As above, for fh:pkg/contract/confirm/swift_test.go:41: the proof of the device keys, the request hashes, the
+      # signed decisions and the envelope, which Go opens, are this app's; the bundle in the file is Go's own until the
+      # app seals one (T8.5).
       - name: Go verifies the Kotlin confirmation vectors (TestSwiftVector)
         working-directory: ${{ runner.temp }}/family-hub
         run: |
