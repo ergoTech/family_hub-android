@@ -86,6 +86,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
 
 /**
  * The client of one hub: JSON over HTTPS to the hub's `public_url`, authenticated with `Authorization: Session
@@ -121,6 +122,12 @@ class HubClient(
 ) : HubApi {
     /** The OkHttp client in use: cookies, caching and redirects off. */
     val http: OkHttpClient = HubTransport.hardened(http)
+
+    /**
+     * The client of `plan`: the deployer clones the repo while the call waits, and the hub gives that 6 minutes
+     * (`fh:internal/deployclient/deployclient.go`, `PlanTimeout`), so the usual read timeout would cut a slow one.
+     */
+    private val planHttp: OkHttpClient by lazy { this.http.newBuilder().readTimeout(PLAN_TIMEOUT_MINUTES, TimeUnit.MINUTES).build() }
 
     private val lock = Any()
     private var stored: StoredSession? = personId?.let {
@@ -241,6 +248,7 @@ class HubClient(
         authenticated: Boolean = true,
         query: List<Pair<String, String>> = emptyList(),
         maxBody: Int? = null,
+        client: OkHttpClient = http,
     ): HubAnswer {
         val payload = when {
             body != null -> HubJson.json.encodeToString(JsonElement.serializer(), sorted(body)).encodeToByteArray()
@@ -249,7 +257,7 @@ class HubClient(
         }
         val request = request(method, path, payload, authenticated, query)
         val used = if (authenticated) request.header("Authorization")?.removePrefix("Session ") else null
-        val answer = HubTransport.send(http, request, isOnline, maxBody)
+        val answer = HubTransport.send(client, request, isOnline, maxBody)
         if (answer.status !in 200..299) {
             val error = HubTransport.error(answer)
             if (error.code == HubErrorCode.NoSession && used != null) forgetSession(used)
@@ -547,8 +555,10 @@ class HubClient(
         ),
     )
 
-    override suspend fun plan(request: PlanRequest): PlanResponse =
-        call(PlanResponseJson, "POST", "/api/admin/modules/plan", body = AdminJson.planBody(request))
+    override suspend fun plan(request: PlanRequest): PlanResponse = decode(
+        PlanResponseJson,
+        send("POST", "/api/admin/modules/plan", body = AdminJson.planBody(request), client = planHttp),
+    )
 
     override suspend fun deploy(moduleId: String, request: DeployRequest): DeployerJob =
         call(DeployerJobJson, "POST", "/api/admin/modules/${seg(moduleId)}/deploy", body = AdminJson.deployBody(request))
@@ -595,6 +605,7 @@ class HubClient(
 
     companion object {
         private const val HTTPS_PORT = 443
+        private const val PLAN_TIMEOUT_MINUTES = 7L
         private val JSON = "application/json".toMediaType()
         private val EMPTY_OBJECT = "{}".encodeToByteArray()
 

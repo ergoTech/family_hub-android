@@ -375,9 +375,9 @@ class ActiveHub internal constructor(
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> kept(key: String, make: () -> T): T = kept.getOrPut(key, make) as T
 
-    /** The page of [key] was left for good. */
+    /** The page of [key] was left for good: what its model was still waiting for is stopped. */
     fun forget(key: String) {
-        kept.remove(key)
+        (kept.remove(key) as? AutoCloseable)?.close()
     }
 
     /** The app's language as a locale: the names in the words of a write ([quoted]) are quoted by it. */
@@ -469,6 +469,8 @@ class ActiveHub internal constructor(
     /** The hub is the active one no longer (switched away from, removed, replaced): no more retries, nothing kept. */
     internal fun retire() {
         retired = true
+        // No page of this hub is coming back: what their models still wait for is stopped.
+        kept.keys.toList().forEach(::forget)
         snapshot = null
         needsRevalidation = false
         connection.stop()

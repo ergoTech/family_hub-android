@@ -48,6 +48,26 @@ class HubClientAdminTest {
     private val job = """{"id":"job_1","module":"school","kind":"stop","state":"running",
         "steps":[{"name":"stop","state":"running"}],"started_at":"2026-12-18T10:00:00Z"}"""
 
+    @Test
+    fun aPlanWaitsLongerThanAnyOtherCallForItsAnswer() = runBlocking {
+        val timeouts = mutableMapOf<String, Int>()
+        val base = hub.http.newBuilder().addInterceptor { chain ->
+            timeouts[chain.request().url.encodedPath] = chain.readTimeoutMillis()
+            chain.proceed(chain.request())
+        }.build()
+        val store = InMemorySessionStore()
+        store.save(StoredSession(hub.origin, "per_a", "ses_a", tokenA, Instant.now().plusSeconds(3600)))
+        val client = HubClient(hub.origin, "X-Family-Hub", testIdentity, store, personId = "per_a", http = base)
+        hub.enqueue(json(200, """{"allowed":false,"manifest":{},"problems":null}"""))
+        client.plan(PlanRequest(repo = "github.com/example/hello", ref = "main"))
+        hub.enqueue(json(200, "[]"))
+        client.adminModules()
+
+        // The deployer clones the repo while `plan` waits; the hub itself gives that 6 minutes.
+        assertEquals(7 * 60_000, timeouts["/api/admin/modules/plan"])
+        assertEquals(60_000, timeouts["/api/admin/modules"])
+    }
+
     // Reads
 
     @Test
