@@ -74,6 +74,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.ScanResult
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.theme.accentFilledButtonColors
+import familyhub.app.ui.BarTitle
 import java.util.concurrent.Executors
 
 /**
@@ -244,7 +245,7 @@ fun ScannerScreen(model: AppModel, camera: QrCamera, onCancel: () -> Unit) {
         topBar = {
             // A pushed screen: Up at the start, as Android's top app bars have it (iOS's sheet has «Cancel» at the end).
             TopAppBar(
-                title = { Text(stringResource(R.string.ios_scan_title)) },
+                title = { BarTitle(stringResource(R.string.ios_scan_title)) },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))

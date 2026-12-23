@@ -67,6 +67,14 @@ class FamilyScreenshotTest {
         runBlocking { family.load() }
     }
 
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun arabic() = capture("family_arabic", darkTheme = false) { _, family -> runBlocking { family.load() } }
+
+    @Test
+    @Config(qualifiers = "+h2400dp", fontScale = 2f)
+    fun largeType() = capture("family_large_type", darkTheme = false) { _, family -> runBlocking { family.load() } }
+
     /** The person's page takes the hub's colour: Bob joined second, so teal, not the colour of their id. */
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

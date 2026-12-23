@@ -47,9 +47,14 @@ import familyhub.app.R
 import familyhub.app.model.InputProblem
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.theme.accentFilledButtonColors
+import familyhub.app.ui.CappedText
+import familyhub.app.ui.readableLines
 
 /** The widest an onboarding column grows on a big screen (`OnboardingPage`). */
 private val ColumnMaxWidth = 420.dp
+
+/** The most the words of the buttons pinned under an onboarding screen grow (`pinnedBottomBar`). */
+private const val PINNED_TEXT_SCALE = 1.5f
 
 /**
  * An onboarding screen's column: the content centred and scrolling, the buttons in a bar above the safe area
@@ -78,12 +83,14 @@ fun OnboardingPage(
                 content = content,
             )
         }
-        Column(
-            modifier = Modifier.widthIn(max = ColumnMaxWidth).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = buttons,
-        )
+        CappedText(max = PINNED_TEXT_SCALE) {
+            Column(
+                modifier = Modifier.widthIn(max = ColumnMaxWidth).fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = buttons,
+            )
+        }
     }
 }
 
@@ -218,7 +225,7 @@ fun HubRow(name: String, origin: String, modifier: Modifier = Modifier, note: St
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = readableLines(1),
             )
             note?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

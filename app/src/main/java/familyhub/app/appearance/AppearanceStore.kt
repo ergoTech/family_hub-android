@@ -9,9 +9,11 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 private val Context.appearanceDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -28,6 +30,10 @@ class AppearanceStore(private val dataStore: DataStore<Preferences>) {
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { AppearanceSetting.fromStored(it[KEY]) }
         .distinctUntilChanged()
+        // DataStore runs its first read in the reader's coroutine context. A reader whose dispatcher stops before
+        // the read comes back (a composition of a Compose test that has ended) would leave every later read of
+        // this process-wide instance waiting, so the read never depends on the reader's dispatcher.
+        .flowOn(Dispatchers.IO)
 
     suspend fun setAppearance(setting: AppearanceSetting) {
         dataStore.edit { it[KEY] = setting.storedValue }

@@ -45,10 +45,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -66,14 +69,21 @@ import familyhub.app.model.ServiceCard
 import familyhub.app.model.ServicesModel
 import familyhub.app.model.isSite
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AdaptiveListItem
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.DialogText
+import familyhub.app.ui.copied
 import familyhub.app.ui.family.Chevron
 import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
+import familyhub.app.ui.isLargeText
+import familyhub.app.ui.ownDirection
+import familyhub.app.ui.turned
 import familyhub.hubkit.models.AccountConnection
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * C2: one service's page (one card of the web's /connect): its status, «Open» (the service's own screen) and the «Show in
@@ -115,7 +125,7 @@ fun ServiceScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(card?.name.orEmpty(), maxLines = 1) },
+                title = { BarTitle(card?.name.orEmpty()) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -161,6 +171,7 @@ fun ServiceScreen(
 private fun AssistantEffects(hub: ActiveHub, model: ServicesModel, connector: AssistantConnector, snackbar: SnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val label = stringResource(R.string.connect_address)
     DisposableEffect(connector, context, model, label) {
         connector.copy = { copyToClipboard(context, label, it) }
@@ -180,6 +191,7 @@ private fun AssistantEffects(hub: ActiveHub, model: ServicesModel, connector: As
     LaunchedEffect(flash) {
         if (flash != null && text != null) {
             connector.consumeFlash(flash)
+            haptic.copied()
             // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
             scope.launch { snackbar.showSnackbar(text) }
         }
@@ -262,7 +274,7 @@ private fun ServiceHeader(hub: ActiveHub, card: ServiceCard, model: ServicesMode
         } else if (card.description.isNotEmpty()) {
             Text(
                 card.description,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.ownDirection(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
@@ -328,11 +340,13 @@ private fun ConnectSection(
                 Icon(
                     painterResource(R.drawable.ic_chevron_right),
                     contentDescription = null,
-                    modifier = Modifier.rotate(if (open) OPEN_ROTATION else 0f),
+                    modifier = Modifier.rotate(if (open) turned(OPEN_ROTATION) else 0f),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
-            modifier = Modifier.clickable(role = Role.Button, onClick = toggle),
+            modifier = Modifier.clickable(role = Role.Button, onClick = toggle).semantics {
+                if (open) collapse { toggle(); true } else expand { toggle(); true }
+            },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
         if (open) {
@@ -363,6 +377,7 @@ fun CopyField(value: String, snackbar: SnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val copied = stringResource(R.string.common_copied)
+    val haptic = LocalHapticFeedback.current
     val label = stringResource(R.string.connect_address)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -374,6 +389,7 @@ fun CopyField(value: String, snackbar: SnackbarHostState) {
         IconButton(
             onClick = {
                 context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
+                haptic.copied()
                 scope.launch { snackbar.showSnackbar(copied) }
             },
         ) {
@@ -456,14 +472,7 @@ private fun ConnectionRow(hub: ActiveHub, model: ServicesModel, connection: Acco
     } else {
         stringResource(R.string.connect_revoke_label, name, connection.person.name)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        AssistantTile(connection.assistant)
-        Column(Modifier.weight(1f)) {
-            Text(name)
-            if (subtitle.isNotEmpty()) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+    val revoke: @Composable () -> Unit = {
         if (model.canRevoke(connection)) {
             if (busy) {
                 CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -475,6 +484,18 @@ private fun ConnectionRow(hub: ActiveHub, model: ServicesModel, connection: Acco
                 ) { Text(action) }
             }
         }
+    }
+    val large = isLargeText()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AssistantTile(connection.assistant)
+        Column(Modifier.weight(1f)) {
+            Text(name)
+            if (subtitle.isNotEmpty()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (large) revoke()
+        }
+        if (!large) revoke()
     }
     if (asks) {
         AlertDialog(
@@ -489,7 +510,7 @@ private fun ConnectionRow(hub: ActiveHub, model: ServicesModel, connection: Acco
                 )
             },
             text = {
-                Text(
+                DialogText(
                     when {
                         site -> stringResource(R.string.connect_site_revoke_text)
                         model.isOthers(connection) -> stringResource(R.string.connect_revoke_other, connection.person.name)
@@ -523,7 +544,7 @@ private fun ConnectionRow(hub: ActiveHub, model: ServicesModel, connection: Acco
 private fun SetupSection(model: ServicesModel, card: ServiceCard, open: () -> Unit) {
     val setup = model.setupState(card)
     Section {
-        ListItem(
+        AdaptiveListItem(
             headlineContent = {
                 Text(if (card.isPersonal) stringResource(R.string.connect_setup_mine, card.name) else stringResource(R.string.connect_setup))
             },
@@ -539,7 +560,6 @@ private fun SetupSection(model: ServicesModel, card: ServiceCard, open: () -> Un
                 }
             },
             modifier = Modifier.clickable(role = Role.Button, onClick = open),
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
 }
@@ -568,7 +588,7 @@ private fun SwitchSection(model: ServicesModel, card: ServiceCard) {
 private fun AccessSection(model: ServicesModel, access: familyhub.hubkit.models.ModuleAccess, open: () -> Unit) {
     val resources = LocalContext.current.resources
     Section {
-        ListItem(
+        AdaptiveListItem(
             headlineContent = { Text(stringResource(R.string.access_title)) },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -577,7 +597,6 @@ private fun AccessSection(model: ServicesModel, access: familyhub.hubkit.models.
                 }
             },
             modifier = Modifier.clickable(role = Role.Button, onClick = open),
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
     }
 }
@@ -607,7 +626,7 @@ private fun LeaveSection(model: ServicesModel, card: ServiceCard, back: () -> Un
         AlertDialog(
             onDismissRequest = { asks = false },
             title = { Text(stringResource(R.string.setup_signout_confirm, ServicesFormat.quote(card.name, language))) },
-            text = { Text(stringResource(R.string.setup_signout_text_off)) },
+            text = { DialogText(stringResource(R.string.setup_signout_text_off)) },
             confirmButton = {
                 TextButton(
                     onClick = {

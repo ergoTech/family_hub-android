@@ -91,12 +91,15 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
 @Composable
 private fun ModelDialog(model: AppModel, dialog: AppDialog) {
     when (dialog) {
-        is AppDialog.Alert -> AlertDialog(
-            onDismissRequest = { model.dismiss(dialog) },
-            title = { Text(stringResource(dialog.title)) },
-            text = { Text(stringResource(dialog.message)) },
-            confirmButton = { TextButton(onClick = { model.dismiss(dialog) }) { Text(stringResource(R.string.common_ok)) } },
-        )
+        is AppDialog.Alert -> {
+            HapticOnce(dialog) { failure() }
+            AlertDialog(
+                onDismissRequest = { model.dismiss(dialog) },
+                title = { Text(stringResource(dialog.title)) },
+                text = { DialogText(stringResource(dialog.message)) },
+                confirmButton = { TextButton(onClick = { model.dismiss(dialog) }) { Text(stringResource(R.string.common_ok)) } },
+            )
+        }
         is AppDialog.Choice -> AlertDialog(
             onDismissRequest = { model.dismiss(dialog) },
             title = { Text(stringResource(dialog.title)) },

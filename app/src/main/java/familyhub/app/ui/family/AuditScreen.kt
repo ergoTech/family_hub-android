@@ -56,12 +56,14 @@ import familyhub.app.model.AuditModel
 import familyhub.app.model.AuditScope
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.BarTitle
 import familyhub.app.ui.onboarding.errorText
+import familyhub.app.ui.readableLines
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.AuditEntry
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
  * F11 «Family log» / «My activity» (and A13 «Hub log»): the log, newest first, grouped by day, 50 entries at a time
@@ -90,7 +92,7 @@ fun AuditContent(model: AuditModel, back: () -> Unit, modifier: Modifier = Modif
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(model.title)) },
+                title = { BarTitle(stringResource(model.title)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -228,7 +230,7 @@ private fun EntryRow(model: AuditModel, entry: AuditEntry, locale: Locale, open:
         supportingContent = {
             Text(
                 AppFormat.join(who, AppFormat.time(entry.at, locale), entry.target),
-                maxLines = 1,
+                maxLines = readableLines(1),
                 overflow = TextOverflow.Ellipsis,
             )
         },
