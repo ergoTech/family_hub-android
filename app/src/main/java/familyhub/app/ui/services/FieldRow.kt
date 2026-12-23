@@ -40,6 +40,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -64,8 +65,8 @@ import java.time.temporal.ChronoUnit
 
 // One field of a module's own form, drawn the same way in a service's setup page and in a module form's page
 // (`fh:docs/CONTRACT.md`, "Field types"; `FieldRow.swift` of `fh:ios/FamilyHub/UI/Services/`, family-hub v1.11.0): its
-// label and the "optional" badge, the input by type, its autofill hint, and its problem or hint under it; a field
-// sealed to the device has a small lock beside its label.
+// label and the "optional" badge, the input by type, its autofill hint, and under it its problem and the module's help
+// line (or, sealed without one, the app's hint); a field sealed to the device has a small lock beside its label.
 
 /** What a field row needs to know of a setup field or a form field. */
 data class FieldSpec(
@@ -83,6 +84,8 @@ data class FieldSpec(
      * weakened field is never drawn at all).
      */
     val sealedToDevice: Boolean = false,
+    /** The module's help line in the app's language: under the input, and read by a screen reader with it. */
+    val help: String? = null,
 ) {
     /** Dots and a show button ([Autocomplete.isSecureEntry]). */
     val isSecure: Boolean get() = Autocomplete.isSecureEntry(type, autocomplete)
@@ -128,7 +131,7 @@ internal fun nextHour(now: Instant = Instant.now(), zone: ZoneId): Instant =
  * dots with a show button; a date and time in the person's time zone), its autofill hint, and its problem. The whole row
  * takes a tap into the input.
  *
- * @param error the field's problem; null shows its hint, if any.
+ * @param error the field's problem; null shows none. The module's help line stays under it.
  * @param focus asks for the input's focus; null for a field that is never focused from outside.
  * @param last the last field of its form: its keyboard says «Done», the others' «Next».
  * @param zone the person's time zone, where a date and time is shown and picked.
@@ -186,7 +189,7 @@ fun FieldRow(
         }
         if (error != null) {
             Text(error, style = MaterialTheme.typography.bodySmall, color = FamilyHubTheme.colors.dangerText)
-        } else if (field.type == SetupFieldType.Sealed && !field.sealedToDevice) {
+        } else if (field.help == null && field.type == SetupFieldType.Sealed && !field.sealedToDevice) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(
                     painterResource(R.drawable.ic_lock),
@@ -200,6 +203,18 @@ fun FieldRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        if (field.help != null) {
+            Text(
+                field.help,
+                // A typed input says the line itself, so it is not read twice; a date-time's button does not.
+                modifier = Modifier.semantics {
+                    testTag = "field.${field.key}.help"
+                    if (field.type != SetupFieldType.Datetime) hideFromAccessibility()
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -233,8 +248,9 @@ private fun TextInput(
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .semantics {
                 testTag = "field.${field.key}"
-                // The label above the box is a separate text: a screen reader says it with the input.
-                contentDescription = field.label
+                // The label above the box and the help under it are separate texts: a screen reader says both with the
+                // input (Compose has no hint of its own for one).
+                contentDescription = listOfNotNull(field.label, field.help).joinToString("\n")
                 if (contentType != null) this.contentType = contentType
             },
         placeholder = prompt?.let { { Text(it) } },

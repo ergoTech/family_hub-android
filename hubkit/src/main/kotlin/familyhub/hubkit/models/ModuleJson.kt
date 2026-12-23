@@ -48,6 +48,8 @@ internal object ModuleJson {
             step = o.optional("step")?.str(),
             autocomplete = o.optional("autocomplete")?.str(),
             seal = o.optional("seal")?.str(),
+            // As in Swift: a help line that does not decode is no help line, the field stays.
+            help = o.optional("help")?.let { runCatching { localizedText(it) }.getOrNull() },
         )
     }
 
