@@ -190,7 +190,7 @@ private fun OwnerRow(owner: AdminOwner, locale: Locale, open: () -> Unit, revoke
             onClickLabel = stringResource(R.string.recovery_open_label, owner.name),
             onClick = open,
         ),
-        leadingContent = { AvatarTile(owner.id, owner.name, size = 40.dp) },
+        leadingContent = { AvatarTile(owner.id, owner.name, colorIndex = null, size = 40.dp) },
         trailingContent = live?.let {
             {
                 val label = stringResource(R.string.recovery_revoke_label, owner.name)

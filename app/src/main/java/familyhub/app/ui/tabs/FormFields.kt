@@ -232,7 +232,7 @@ private fun PeopleInput(form: ModuleFormModel, field: FormField) {
                 onClick = { form.toggle(option.id, field) },
                 label = { Text(option.label) },
                 modifier = Modifier.semantics { testTag = "people.${field.key}.${option.id}" },
-                leadingIcon = { AvatarTile(option.id, option.initial ?: option.label, size = 24.dp) },
+                leadingIcon = { AvatarTile(option.id, option.initial ?: option.label, colorIndex = null, size = 24.dp) },
                 trailingIcon = if (on) {
                     { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
                 } else {

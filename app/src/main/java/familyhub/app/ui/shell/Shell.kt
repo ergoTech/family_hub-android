@@ -41,6 +41,7 @@ import androidx.navigation3.ui.NavDisplay
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AdminStore
+import familyhub.app.model.AlertsModel
 import familyhub.app.model.DeployStart
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
@@ -53,14 +54,19 @@ import familyhub.app.ui.ConfirmBannerHost
 import familyhub.app.ui.ConfirmSheet
 import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
+import familyhub.app.ui.admin.ALERTS_PAGE_KEY
 import familyhub.app.ui.admin.AdminDestination
 import familyhub.app.ui.admin.AdminRoot
+import familyhub.app.ui.admin.AlertsScreen
+import familyhub.app.ui.admin.AllowlistScreen
 import familyhub.app.ui.admin.CREATE_FAMILY_PAGE_KEY
 import familyhub.app.ui.admin.CreateFamilyScreen
 import familyhub.app.ui.admin.DeployScreen
 import familyhub.app.ui.admin.FamilySheetScreen
 import familyhub.app.ui.admin.KeptSheetScreen
 import familyhub.app.ui.admin.OwnerRecoveryScreen
+import familyhub.app.ui.admin.TELEGRAM_PAGE_KEY
+import familyhub.app.ui.admin.TelegramScreen
 import familyhub.app.ui.admin.deployPageKey
 import familyhub.app.ui.admin.familySheetKey
 import familyhub.app.ui.admin.keptSheetKey
@@ -175,7 +181,19 @@ private sealed interface TabRoute {
     /** A4, the kept data of a module that is not installed. */
     data class Kept(val id: String) : TabRoute
 
-    /** A page of the Admin tab that a later task builds (T4.4, T4.5): a placeholder under its title. */
+    /** A11 «Alerts», in the Admin tab. */
+    data object AdminAlerts : TabRoute
+
+    /** The Telegram settings over A11. A rotation keeps what was typed ([ActiveHub.kept]). */
+    data object AdminTelegram : TabRoute
+
+    /** A12 «Allowed repositories», in the Admin tab. */
+    data object AdminAllowlist : TabRoute
+
+    /** A13 «Hub log», in the Admin tab. */
+    data object AdminAudit : TabRoute
+
+    /** A page of the Admin tab that a later task builds (T4.4): a placeholder under its title. */
     data class AdminSoon(val destination: AdminDestination) : TabRoute
 }
 
@@ -208,6 +226,10 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "audit" -> this[tab] += TabRoute.Audit
                             "delete" -> this[tab] += TabRoute.Delete
                             "deploy" -> this[tab] += TabRoute.Deploy(parts.drop(1).joinToString("/").ifEmpty { null })
+                            "admin-alerts" -> this[tab] += TabRoute.AdminAlerts
+                            "admin-telegram" -> this[tab] += TabRoute.AdminTelegram
+                            "admin-allowlist" -> this[tab] += TabRoute.AdminAllowlist
+                            "admin-audit" -> this[tab] += TabRoute.AdminAudit
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                             "service" -> if (parts.size >= 2) this[tab] += TabRoute.Service(parts.drop(1).joinToString("/"))
@@ -235,6 +257,10 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Audit -> "audit"
             TabRoute.Delete -> "delete"
             is TabRoute.Deploy -> module?.let { "deploy/$it" } ?: "deploy"
+            TabRoute.AdminAlerts -> "admin-alerts"
+            TabRoute.AdminTelegram -> "admin-telegram"
+            TabRoute.AdminAllowlist -> "admin-allowlist"
+            TabRoute.AdminAudit -> "admin-audit"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
@@ -455,6 +481,22 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 },
                                 close = { popIfTop(hub, stack, route) },
                             )
+                            TabRoute.AdminAlerts -> AlertsScreen(
+                                hub, admin,
+                                openTelegram = { push(stack, TabRoute.AdminTelegram) },
+                                openModule = { push(stack, AdminDestination.Module(it).toRoute()) },
+                                back = { popIfTop(hub, stack, route) },
+                            )
+                            TabRoute.AdminTelegram -> TelegramScreen(
+                                hub, admin,
+                                saved = {
+                                    hub.kept(ALERTS_PAGE_KEY) { AlertsModel(hub) }.telegramSaved()
+                                    popIfTop(hub, stack, route)
+                                },
+                                back = { popIfTop(hub, stack, route) },
+                            )
+                            TabRoute.AdminAllowlist -> AllowlistScreen(hub, admin, back = { popIfTop(hub, stack, route) })
+                            TabRoute.AdminAudit -> AuditScreen(hub, AuditScope.Hub, back = { popIfTop(hub, stack, route) })
                             is TabRoute.AdminSoon -> AdminSoonScreen(route.destination, admin, back = { pop(hub, stack) })
                         }
                     }
@@ -510,6 +552,8 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.AdminFamily -> hub.forget(familySheetKey(route.id))
             is TabRoute.OwnerRecovery -> hub.forget(ownerRecoveryKey(route.id))
             is TabRoute.Kept -> hub.forget(keptSheetKey(route.id))
+            TabRoute.AdminAlerts -> hub.forget(ALERTS_PAGE_KEY)
+            TabRoute.AdminTelegram -> hub.forget(TELEGRAM_PAGE_KEY)
             else -> Unit
         }
     }
@@ -535,8 +579,10 @@ private fun AdminDestination.toRoute(): TabRoute = when (this) {
     is AdminDestination.Family -> TabRoute.AdminFamily(id)
     is AdminDestination.Kept -> TabRoute.Kept(id)
     AdminDestination.Install -> TabRoute.Deploy()
-    is AdminDestination.Module, AdminDestination.Alerts, AdminDestination.Allowlist, AdminDestination.Audit ->
-        TabRoute.AdminSoon(this)
+    AdminDestination.Alerts -> TabRoute.AdminAlerts
+    AdminDestination.Allowlist -> TabRoute.AdminAllowlist
+    AdminDestination.Audit -> TabRoute.AdminAudit
+    is AdminDestination.Module -> TabRoute.AdminSoon(this)
 }
 
 /** The live recovery link of a person the viewer may recover. */

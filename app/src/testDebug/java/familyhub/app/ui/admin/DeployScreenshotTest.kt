@@ -12,6 +12,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.DeployModel
 import familyhub.app.model.DeployStart
 import familyhub.app.model.FakeAppEnvironment
+import familyhub.app.model.ModuleIconStore
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.fakehub.FakeHub
 import kotlinx.coroutines.MainScope
@@ -85,10 +86,14 @@ class DeployScreenshotTest {
         val hub: ActiveHub = app.active!!
         val store = AdminStore(hub)
         val model = DeployModel(start, hub, store)
+        // The icons come off the UI thread: read them all first, or a tile is a plain one on some runs.
         runBlocking {
             store.refreshModules()
             model.begin()
             then(hub, model)
+            val icons = ModuleIconStore.of(hub)
+            icons.loadList()
+            icons.hashes.orEmpty().keys.forEach { icons.loadIcon(it) }
         }
         captureRoboImage("src/testDebug/screenshots/$name.png") {
             FamilyHubTheme(darkTheme = darkTheme) {
