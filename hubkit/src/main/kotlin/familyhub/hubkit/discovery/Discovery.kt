@@ -9,7 +9,8 @@ import okhttp3.Request
 
 /**
  * `GET /.well-known/family-hub`: the hub's public description for its app (`gk:docs/NATIVE.md`, "Discovery";
- * `fh:ios/HubKit/Sources/HubKit/Discovery/Discovery.swift`, family-hub v1.11.0). Wire names are in each field's
+ * `fh:ios/HubKit/Sources/HubKit/Discovery/Discovery.swift`, family-hub v1.11.0; `tab_pages` and
+ * `form_fields` from v1.16.0). Wire names are in each field's
  * comment; [Discovery.parse] reads the JSON.
  */
 data class DiscoveryDocument(
@@ -30,6 +31,13 @@ data class DiscoveryDocument(
     val tabPins: Boolean = false,
     /** The hub takes device keys and sends confirmations (`docs/PUSH.md`). A missing key is false. */
     val confirm: Boolean = false,
+    /** `tab_pages`: the hub serves a row's own page (`docs/CONTRACT.md`, "Tabs"). A missing key is false. */
+    val tabPages: Boolean = false,
+    /**
+     * `form_fields`: the form field types this hub validates beyond the setup form's own (`docs/CONTRACT.md`,
+     * "Forms"), with any name this app does not know kept as is. Empty from an older hub.
+     */
+    val formFields: List<String> = emptyList(),
 ) {
     /** The gatekeeper's part. */
     data class Gatekeeper(
@@ -224,8 +232,8 @@ object Discovery {
      * Reads a discovery document from JSON, or null when the text is not JSON or not of the document's shape:
      * a required key (`name`, `version`, `api_level`, `gatekeeper` and its `native_level`, `public_url`, `rp_id`,
      * `csrf_header`, `session_scheme`) is missing or has another type. An optional key that is missing or `null`
-     * takes its default (false for the flags); one of another type makes the whole text unreadable. Unknown keys are
-     * ignored.
+     * takes its default (false for the flags); one of another type makes the whole text unreadable, except
+     * `form_fields`, which is then empty (as in `Discovery.swift`). Unknown keys are ignored.
      */
     fun parse(json: String): DiscoveryDocument? = DiscoveryJson.parse(json)
 

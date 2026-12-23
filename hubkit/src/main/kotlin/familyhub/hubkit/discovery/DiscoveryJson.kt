@@ -1,6 +1,7 @@
 package familyhub.hubkit.discovery
 
 import familyhub.hubkit.client.HubJson
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -12,7 +13,8 @@ import kotlinx.serialization.json.intOrNull
  * Reads the discovery document's JSON key by key, with explicit wire names, by the same required, optional, `null` and
  * type rules as the iOS `Codable` (`Discovery.swift`); the JSON syntax and the UTF-8 rules are [HubJson]'s. A required
  * key must be there with its type; an optional one that is missing or `null` takes its default; a key of the wrong
- * type, or text that is not JSON, makes the whole document unreadable (null).
+ * type, or text that is not JSON, makes the whole document unreadable (null). `form_fields` is the exception: anything
+ * but an array of strings reads as empty.
  */
 internal object DiscoveryJson {
     private class Unreadable : Exception()
@@ -67,6 +69,8 @@ internal object DiscoveryJson {
             put("watch_alerts", JsonPrimitive(d.watchAlerts))
             put("tab_pins", JsonPrimitive(d.tabPins))
             put("confirm", JsonPrimitive(d.confirm))
+            put("tab_pages", JsonPrimitive(d.tabPages))
+            put("form_fields", JsonArray(d.formFields.map(::JsonPrimitive)))
         },
     )
 
@@ -97,6 +101,8 @@ internal object DiscoveryJson {
             watchAlerts = o.flag("watch_alerts"),
             tabPins = o.flag("tab_pins"),
             confirm = o.flag("confirm"),
+            tabPages = o.flag("tab_pages"),
+            formFields = o.stringsOrEmpty("form_fields"),
         )
     }
 
@@ -148,4 +154,9 @@ internal object DiscoveryJson {
     private fun JsonObject.int(key: String): Int = required(key).asInt()
 
     private fun JsonObject.flag(key: String): Boolean = optional(key)?.asBoolean() ?: false
+
+    private fun JsonObject.stringsOrEmpty(key: String): List<String> {
+        val array = this[key] as? JsonArray ?: return emptyList()
+        return array.map { item -> (item as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return emptyList() }
+    }
 }

@@ -40,6 +40,19 @@ class SnapshotStoreTest {
         assertEquals(SnapshotStore.Read.None, store.read(origin, "per_other"))
     }
 
+    /** A snapshot written before `tab_pages` and `form_fields` were kept. */
+    @Test
+    fun aSnapshotWithoutTabPagesAndFormFieldsOpens() {
+        val old = fullSnapshot().withDocument(SnapshotFixtures.document.copy(tabPages = false, formFields = emptyList()))
+        val written = SnapshotJson.encode(old, SnapshotStore.SCHEMA_VERSION).decodeToString()
+        val added = ",\"tab_pages\":false,\"form_fields\":[]"
+        assertTrue(added in written)
+
+        val read = SnapshotJson.decode(written.replace(added, "").encodeToByteArray(), SnapshotStore.SCHEMA_VERSION)
+
+        assertEquals(SnapshotJson.Decoded.Snapshot(old), read)
+    }
+
     @Test
     fun theAdminListsAreKeptForTheSuperadminOnly() {
         val store = tempStore()

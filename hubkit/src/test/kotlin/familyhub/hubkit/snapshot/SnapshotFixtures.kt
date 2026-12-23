@@ -42,7 +42,8 @@ internal object SnapshotFixtures {
          "gatekeeper":{"native_level":1,"public_url":"https://hub.example.org","rp_id":"hub.example.org",
            "csrf_header":"X-Family-Hub","session_scheme":"Session","native_sessions":true,"device_links":true,
            "recovery":true,"app_connect":true,"app_attest":false},
-         "app":{"scheme":"familyhub","app_store_url":"https://apps.example.com/app/1"},"push":true,"watch_alerts":false,"tab_pins":true,"confirm":true}
+         "app":{"scheme":"familyhub","app_store_url":"https://apps.example.com/app/1"},"push":true,"watch_alerts":false,"tab_pins":true,"confirm":true,
+         "tab_pages":true,"form_fields":["textarea","hologram"]}
         """,
     )!!
 

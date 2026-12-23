@@ -61,6 +61,44 @@ class DiscoveryTest {
         assertTrue(v180.push && !v180.watchAlerts)
     }
 
+    /** `tab_pages` and `form_fields` (hub v1.13.0 and later). A missing key is false and no types. */
+    @Test
+    fun tabPagesAndFormFieldsAreReadWhenSaid() {
+        val on = doc(withTop("\"tab_pages\": true, \"form_fields\": [\"textarea\", \"emoji\", \"choice\", \"people\"]"))
+        assertTrue(on.tabPages)
+        assertEquals(listOf("textarea", "emoji", "choice", "people"), on.formFields)
+
+        for (old in listOf(doc(), doc(withTop("\"tab_pages\": null, \"form_fields\": null")))) {
+            assertFalse(old.tabPages)
+            assertEquals(emptyList<String>(), old.formFields)
+        }
+    }
+
+    @Test
+    fun aTabPagesOfAnotherTypeIsNotADocument() {
+        for (value in listOf("\"true\"", "1", "[]", "{}")) {
+            assertNull(value, Discovery.parse(withTop("\"tab_pages\": $value")))
+        }
+    }
+
+    @Test
+    fun aFormFieldsOfAnotherTypeIsNoTypes() {
+        for (value in listOf("\"textarea\"", "1", "true", "{}", "[1]", "[\"textarea\", null]", "[\"textarea\", []]")) {
+            assertEquals(value, emptyList<String>(), doc(withTop("\"form_fields\": $value")).formFields)
+        }
+    }
+
+    @Test
+    fun unknownFormFieldNamesAreKept() {
+        val d = doc(withTop("\"form_fields\": [\"textarea\", \"hologram\", \"\"]"))
+
+        assertEquals(listOf("textarea", "hologram", ""), d.formFields)
+        assertEquals(DiscoveryVerdict.Ok(d), verdict(d))
+    }
+
+    private fun withTop(members: String): String =
+        NATIVE.replace("\"name\": \"Family Hub\",", "\"name\": \"Family Hub\", $members,")
+
     @Test
     fun appLinksMayBeNullOrHalfSet() {
         val none = doc(
