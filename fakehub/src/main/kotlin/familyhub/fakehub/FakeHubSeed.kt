@@ -85,6 +85,9 @@ enum class Scenario(val wire: String) {
 
     /** The notebook hidden from the family by the superadmin, while Alice and Bob are signed in to it. */
     PersonalHidden("personal-hidden"),
+
+    /** The app's "Try the demo": a made-up family, in the app's language ([DemoData]). */
+    Demo("demo"),
     ;
 
     companion object {
@@ -794,6 +797,8 @@ internal object FakeData {
         )
 
         return when (scenario) {
+            // The demo has its own seed, with its words: [DemoData.seed].
+            Scenario.Demo -> error("the demo is seeded by DemoData")
             Scenario.Default -> base.copy(push = PushState.seed(now))
             Scenario.PlanProblems -> base.copy(
                 push = PushState.seed(now),
