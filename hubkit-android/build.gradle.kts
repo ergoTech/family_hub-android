@@ -22,8 +22,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // PushSealOnDeviceTest opens the hub's push vector with the device's own cipher.
-    sourceSets.named("androidTest") { assets.directories.add("../vectors/push") }
+    // PushSealOnDeviceTest opens the hub's push vector, and HpkeOnDeviceTest the confirmation vector, with the
+    // device's own providers.
+    sourceSets.named("androidTest") { assets.directories.addAll(listOf("../vectors/push", "../vectors/confirm")) }
 }
 
 kotlin {

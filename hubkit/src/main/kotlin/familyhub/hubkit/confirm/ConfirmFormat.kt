@@ -16,7 +16,7 @@ import java.security.spec.ECPublicKeySpec
 
 // The formats of confirmations (docs/CONTRACT.md "Formats", Go's pkg/contract/confirm), byte for byte: keys are P-256
 // points in X9.63 (65 bytes), signatures ECDSA P-256 over SHA-256 as r || s (64 bytes), both base64url without padding;
-// every signed message is a Tuple. HPKE, which seals bundles and envelopes, is not here yet (T8.2).
+// every signed message is a Tuple. HPKE, which seals bundles and envelopes, is ConfirmHpke.kt.
 //
 // Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmFormat.swift (family-hub v1.11.0). Java signs and verifies
 // ECDSA in DER, where CryptoKit gives r || s, so the conversion between the two is this port's own.
@@ -31,6 +31,15 @@ enum class ConfirmError {
 
     /** Not of the expected form (a prefix, a key id, base64url, a size, a text that is not valid Unicode). */
     FORMAT,
+
+    /** Sealed to a key other than the one it is opened with. */
+    UNKNOWN_KEY,
+
+    /** A sealed text that does not open: another binding, a changed ciphertext, a plaintext that is not of its form. */
+    OPEN,
+
+    /** An envelope whose plaintext is above its limit (the phone answers `failed`/`too_large`). */
+    TOO_LARGE,
 }
 
 /** Thrown by the formats of confirmations; [error] says why. */
