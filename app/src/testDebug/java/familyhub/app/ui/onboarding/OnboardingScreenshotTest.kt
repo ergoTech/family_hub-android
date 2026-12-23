@@ -62,6 +62,16 @@ class OnboardingScreenshotTest {
         model.openAppLink("familyhub://open?hub=https://hub.example.org&kind=device")
     }
 
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun welcomeArabic() =
+        capture("onboarding_welcome_arabic", darkTheme = false, known = listOf("https://home.example.org"))
+
+    @Test
+    @Config(fontScale = 2f)
+    fun welcomeLargeType() =
+        capture("onboarding_welcome_large_type", darkTheme = false, known = listOf("https://home.example.org"))
+
     private fun capture(
         name: String,
         darkTheme: Boolean,

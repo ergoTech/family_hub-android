@@ -60,6 +60,14 @@ class FamilyScreenshotTest {
         runBlocking { family.load() }
     }
 
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun arabic() = capture("family_arabic", darkTheme = false) { _, family -> runBlocking { family.load() } }
+
+    @Test
+    @Config(qualifiers = "+h2400dp", fontScale = 2f)
+    fun largeType() = capture("family_large_type", darkTheme = false) { _, family -> runBlocking { family.load() } }
+
     private fun capture(
         name: String,
         darkTheme: Boolean,

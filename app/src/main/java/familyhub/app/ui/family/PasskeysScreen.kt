@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,13 +43,20 @@ import familyhub.app.model.ActiveHub
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.PasskeysModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AdaptiveListItem
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.failure
+import familyhub.app.ui.HapticOnce
+import familyhub.app.ui.DialogText
+import familyhub.app.ui.success
+import familyhub.app.ui.warning
 import familyhub.hubkit.icons.TileColor
 import familyhub.hubkit.models.DeviceLink
 import familyhub.hubkit.models.Passkey
+import java.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.Instant
 
 /** The key under which F5's model, shared with F6, survives a rotation ([ActiveHub.kept]). */
 const val PASSKEYS_PAGE_KEY = "passkeys"
@@ -113,6 +121,7 @@ fun PasskeysContent(
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
     var pulling by remember { mutableStateOf(false) }
     val now by produceState(Instant.now()) {
         while (true) {
@@ -126,6 +135,11 @@ fun PasskeysContent(
     LaunchedEffect(flash) {
         if (flash != null && flashText != null) {
             model.consumeFlash(flash)
+            // A key or a link taken away is a warning, the rest a success.
+            when (flash) {
+                PasskeysModel.Flash.Added, PasskeysModel.Flash.Saved -> haptic.success()
+                PasskeysModel.Flash.Removed, PasskeysModel.Flash.LinkRevoked -> haptic.warning()
+            }
             // The count on F1 follows a key that came or went.
             if (flash == PasskeysModel.Flash.Added || flash == PasskeysModel.Flash.Removed) family.invalidate()
             // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
@@ -136,7 +150,7 @@ fun PasskeysContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.passkeys_title)) },
+                title = { BarTitle(stringResource(R.string.passkeys_title)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -178,10 +192,11 @@ fun PasskeysContent(
     }
     model.error?.let { ErrorDialog(it, dismiss = model::clearError) }
     model.message?.let { message ->
+        HapticOnce(message) { failure() }
         AlertDialog(
             onDismissRequest = model::clearMessage,
             title = { Text(stringResource(R.string.error_title)) },
-            text = { Text(stringResource(message)) },
+            text = { DialogText(stringResource(message)) },
             confirmButton = { TextButton(onClick = model::clearMessage) { Text(stringResource(R.string.common_ok)) } },
         )
     }
@@ -269,7 +284,7 @@ private fun passkeySubtitle(passkey: Passkey, now: Instant, locale: java.util.Lo
 private fun DeviceLinkRow(link: DeviceLink, now: Instant, locale: java.util.Locale, revoke: () -> Unit) {
     val ends = AppFormat.relative(link.expiresAt, now, locale)
     val label = stringResource(R.string.device_link_revoke_label, ends)
-    ListItem(
+    AdaptiveListItem(
         headlineContent = { Text(stringResource(R.string.device_link_row)) },
         supportingContent = { Text(stringResource(R.string.device_link_until, ends)) },
         leadingContent = { IconTile(R.drawable.ic_link, TileColor.Gray.color()) },
@@ -278,7 +293,6 @@ private fun DeviceLinkRow(link: DeviceLink, now: Instant, locale: java.util.Loca
                 Text(stringResource(R.string.account_invite_revoke), color = FamilyHubTheme.colors.dangerText)
             }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 

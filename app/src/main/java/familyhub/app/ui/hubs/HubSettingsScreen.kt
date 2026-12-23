@@ -46,6 +46,9 @@ import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AppModel
 import familyhub.app.model.SavedHub
+import familyhub.app.ui.AdaptiveListItem
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.DialogText
 import familyhub.app.ui.onboarding.HubRow
 import familyhub.app.ui.onboarding.openInBrowser
 
@@ -64,7 +67,7 @@ fun HubSettingsScreen(model: AppModel, hub: ActiveHub, back: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.ios_hub_title)) },
+                title = { BarTitle(stringResource(R.string.ios_hub_title)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -166,7 +169,7 @@ private fun SavedHubs(model: AppModel, hub: ActiveHub, remove: (SavedHub) -> Uni
 /** A label over its value, «—» until it is known. */
 @Composable
 private fun Info(label: String, value: String?, monospace: Boolean = false, action: (@Composable () -> Unit)? = null) {
-    ListItem(
+    AdaptiveListItem(
         headlineContent = { Text(label) },
         supportingContent = { Text(value ?: "—", fontFamily = if (monospace) FontFamily.Monospace else null) },
         trailingContent = action,
@@ -188,7 +191,7 @@ fun RemoveHubDialog(origin: String, remove: () -> Unit, cancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = cancel,
         title = { Text(stringResource(R.string.ios_hub_remove_confirm, origin)) },
-        text = { Text(stringResource(R.string.ios_hub_remove_text)) },
+        text = { DialogText(stringResource(R.string.ios_hub_remove_text)) },
         confirmButton = {
             TextButton(onClick = remove, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
                 Text(stringResource(R.string.ios_hub_remove))

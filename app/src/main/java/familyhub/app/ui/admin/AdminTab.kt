@@ -48,6 +48,7 @@ import familyhub.app.model.ModuleAlerts
 import familyhub.app.model.words
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.BarTitle
 import familyhub.app.ui.NoAccessView
 import familyhub.app.ui.family.AppLanguage
 import familyhub.app.ui.family.CompactError
@@ -116,7 +117,7 @@ fun AdminScreen(store: AdminStore, goHome: () -> Unit, open: (AdminDestination) 
     var pulling by remember { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_admin)) }) },
+        topBar = { TopAppBar(title = { BarTitle(stringResource(R.string.tab_admin)) }) },
     ) { padding ->
         // G6: the hub says this person is not its administrator (a role lost while the tab was open).
         if (store.noAccess) {

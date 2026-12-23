@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -33,16 +34,19 @@ import familyhub.app.model.ActionDroppedException
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.FamilyModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AdaptiveListItem
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.DialogText
+import familyhub.app.ui.warning
 import familyhub.hubkit.icons.TileColor
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.RecoveryLinkInfo
 import familyhub.hubkit.models.RecoveryState
 import familyhub.hubkit.models.Role
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.Instant
 
 /**
  * F3: a person of the family, for an owner: who they are, «Restore access» (only where the hub restores access) with the
@@ -63,6 +67,7 @@ fun PersonScreen(
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
     val now by produceState(Instant.now()) {
         while (true) {
             delay(CLOCK_TICK_MS)
@@ -93,8 +98,10 @@ fun PersonScreen(
                         stringResource(if (member.role == Role.Owner) R.string.role_owner else R.string.role_member),
                         stringResource(R.string.account_member_since, AppFormat.day(member.joinedAt, locale)),
                     ),
+                    modifier = Modifier.padding(horizontal = 24.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -108,6 +115,7 @@ fun PersonScreen(
                             try {
                                 family.revokeRecovery(member)
                                 busy = false
+                                haptic.warning()
                                 snackbar.showSnackbar(revoked)
                             } catch (_: ActionDroppedException) {
                                 // No longer wanted: nothing to say.
@@ -147,7 +155,7 @@ fun PersonScreen(
         AlertDialog(
             onDismissRequest = { confirmsRemoval = false },
             title = { Text(stringResource(R.string.account_member_remove_confirm, name)) },
-            text = { Text(stringResource(R.string.account_member_remove_text, name)) },
+            text = { DialogText(stringResource(R.string.account_member_remove_text, name)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmsRemoval = false
@@ -181,7 +189,7 @@ fun PersonScreen(
 @Composable
 private fun LiveLinkRow(link: RecoveryLinkInfo, name: String, now: Instant, locale: java.util.Locale, enabled: Boolean, revoke: () -> Unit) {
     val label = stringResource(R.string.recovery_revoke_label, name)
-    ListItem(
+    AdaptiveListItem(
         headlineContent = { Text(stringResource(R.string.recovery_link)) },
         supportingContent = {
             Text(stringResource(R.string.recovery_live_row, AppFormat.relative(link.expiresAt, now, locale), link.createdBy.name))
@@ -195,7 +203,6 @@ private fun LiveLinkRow(link: RecoveryLinkInfo, name: String, now: Instant, loca
                 Text(stringResource(R.string.account_invite_revoke), color = FamilyHubTheme.colors.dangerText)
             }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +24,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -38,17 +38,18 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -66,10 +67,17 @@ import familyhub.app.model.ActiveHub
 import familyhub.app.model.ModuleTabModel
 import familyhub.app.model.TabScreen
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AdaptiveListItem
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.DialogText
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
+import familyhub.app.ui.isLargeText
+import familyhub.app.ui.ownDirection
+import familyhub.app.ui.readableLines
+import familyhub.app.ui.success
 import familyhub.hubkit.tabs.TabTone
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,6 +103,7 @@ fun ModuleTabScreen(
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
     var pulling by remember { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val seconds = model.refreshAfter
@@ -118,15 +127,17 @@ fun ModuleTabScreen(
         if (flash != null) {
             model.consumeFlash(flash)
             // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
+            haptic.success()
             scope.launch { snackbar.showSnackbar(flash) }
         }
     }
     val screen = model.screen
+    val large = isLargeText()
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(screen?.title ?: model.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { BarTitle(screen?.title ?: model.label) },
                 navigationIcon = {
                     if (back != null) {
                         IconButton(onClick = back) {
@@ -134,26 +145,32 @@ fun ModuleTabScreen(
                         }
                     }
                 },
-                actions = { screen?.actions?.forEach { DocumentActionButton(it, model) } },
+                actions = { if (!large) screen?.actions?.forEach { DocumentActionButton(it, model) } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = pulling,
-            onRefresh = {
-                pulling = true
-                scope.launch {
-                    try {
-                        model.load(force = true, byHand = true)
-                    } finally {
-                        pulling = false
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            val actions = screen?.actions.orEmpty()
+            if (large && actions.isNotEmpty()) {
+                FlowRow(Modifier.padding(horizontal = 8.dp)) { actions.forEach { DocumentActionButton(it, model) } }
+            }
+            PullToRefreshBox(
+                isRefreshing = pulling,
+                onRefresh = {
+                    pulling = true
+                    scope.launch {
+                        try {
+                            model.load(force = true, byHand = true)
+                        } finally {
+                            pulling = false
+                        }
                     }
-                }
-            },
-            modifier = Modifier.padding(padding).fillMaxSize(),
-        ) {
-            TabContent(screen, model, icon, retry = { scope.launch { model.load(force = true, byHand = true) } })
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            ) {
+                TabContent(screen, model, icon, retry = { scope.launch { model.load(force = true, byHand = true) } })
+            }
         }
     }
     model.error?.let { ErrorDialog(it, dismiss = { model.error = null }) }
@@ -177,7 +194,7 @@ fun ModuleTabScreen(
         AlertDialog(
             onDismissRequest = model::closeForm,
             title = { Text(it.title) },
-            text = { Text(stringResource(R.string.ios_placeholder_text)) },
+            text = { DialogText(stringResource(R.string.ios_placeholder_text)) },
             confirmButton = { TextButton(onClick = model::closeForm) { Text(stringResource(R.string.common_ok)) } },
         )
     }
@@ -236,7 +253,7 @@ private fun DocumentActionButton(action: TabScreen.Action, model: ModuleTabModel
     TextButton(onClick = { model.launch { model.chooseDocument(action) } }) {
         Text(
             action.title,
-            maxLines = 1,
+            maxLines = readableLines(1),
             overflow = TextOverflow.Ellipsis,
             color = if (action.isDestructive) MaterialTheme.colorScheme.error else Color.Unspecified,
         )
@@ -248,7 +265,7 @@ private fun DocumentActionButton(action: TabScreen.Action, model: ModuleTabModel
 private fun ConfirmDialog(action: TabScreen.Action, dismiss: () -> Unit, confirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
-        text = { Text(action.confirm.orEmpty()) },
+        text = { DialogText(action.confirm.orEmpty()) },
         confirmButton = {
             TextButton(onClick = confirm) {
                 Text(action.title, color = if (action.isDestructive) MaterialTheme.colorScheme.error else Color.Unspecified)
@@ -265,7 +282,7 @@ private fun LinkDialog(link: ModuleTabModel.PendingLink, dismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(R.string.ios_tabs_link_title)) },
-        text = { Text(stringResource(R.string.ios_tabs_link_message, link.host)) },
+        text = { DialogText(stringResource(R.string.ios_tabs_link_message, link.host)) },
         confirmButton = {
             TextButton(
                 onClick = {
@@ -398,19 +415,19 @@ private fun SwipeBackground(side: List<TabScreen.Action>, destructive: Boolean) 
 /** The row's look; TalkBack reads it as one element: title, subtitle, detail, badge. */
 @Composable
 private fun RowContent(row: TabScreen.Row, modifier: Modifier = Modifier) {
-    ListItem(
+    AdaptiveListItem(
         headlineContent = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(row.title, modifier = Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge)
+            // The badge takes the next line when the title leaves it no room.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(row.title, style = MaterialTheme.typography.bodyLarge.ownDirection())
                 row.badge?.let { TabBadgeView(it) }
             }
         },
-        supportingContent = row.subtitle?.let { { Text(it) } },
+        supportingContent = row.subtitle?.let { { Text(it, style = LocalTextStyle.current.ownDirection()) } },
         leadingContent = row.emoji?.let { { Text(it, style = MaterialTheme.typography.titleLarge) } },
         trailingContent = row.detail?.let {
             { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End) }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     )
 }
@@ -433,7 +450,7 @@ fun TabBadgeView(badge: TabScreen.Badge, modifier: Modifier = Modifier) {
         color = text,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
+        maxLines = readableLines(1),
     )
 }
 
@@ -467,7 +484,7 @@ fun ModuleScreenPage(hub: ActiveHub, id: String, back: () -> Unit, modifier: Mod
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(id) },
+                title = { BarTitle(id) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
