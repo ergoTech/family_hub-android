@@ -107,9 +107,8 @@ class AdminTabTest {
 
         compose.onNodeWithText("Школьный дневник").performScrollTo().performClick()
         compose.waitForIdle()
-        // The module's page is T4.4's: until then a page under the module's name.
-        assertShown("Школьный дневник")
-        assertShown(text(R.string.ios_placeholder_text))
+        // Under its name, in the bar and over the tile.
+        compose.onNodeWithText(text(R.string.module_source)).assertExists()
         compose.onNodeWithText(text(R.string.admin_families)).assertDoesNotExist()
     }
 
