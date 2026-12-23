@@ -552,7 +552,7 @@ Play Integrity standard для цього не підходить: токен р
 :hubkit           чистий Kotlin/JVM: клієнт, моделі, discovery, посилання, origin, помилки,
                   wire WebAuthn, sealed, confirm-формат, push-формат, snapshot-модель
 :hubkit-android   Keystore, BiometricPrompt, сховища, мережа (ConnectivityManager)
-:fakehub          FakeHub : HubApi (+ сид-сценарії) — для debug-збірки, превʼю і тестів
+:fakehub          FakeHub : HubApi (+ сид-сценарії) — для демо (release теж), debug-збірки, превʼю і тестів
 :vectors          лише тести: читає копії векторів, порівнює з Kotlin-виходом
 ```
 
@@ -638,7 +638,7 @@ Play Integrity standard для цього не підходить: токен р
 - Debug-збірка вмикає його через extras запуску, аналоги `-fakeHub`, `-fakeLink`, `-fakeState`, `-screen`
   (`ios/FamilyHub/App/DebugLaunch.swift:6-227`), наприклад:
   `adb shell am start -n <id>/.MainActivity --es fakeHub default`.
-- Release-збірка extras ігнорує, а `:fakehub` до неї не входить.
+- Release-збірка extras ігнорує; `:fakehub` входить до неї лише заради демо з екрана привітання.
 - Мережевий рівень тестуємо OkHttp `MockWebServer`, як `ios/HubKit/Tests/HubKitTests/Client/StubURLProtocol.swift`.
 
 ### 6.8 Тест-вектори

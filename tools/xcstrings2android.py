@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Generate Android string resources from the iPhone app's String Catalogs.
 
-Usage: tools/xcstrings2android.py <family-hub checkout> [--out app/src/main/res]
+Usage: tools/xcstrings2android.py <family-hub checkout> [--demo] [--out app/src/main/res]
+
+`--demo` writes only the demo's two tables, which follow their own tag (the demo is newer than the rest of the
+strings): `Demo` to `values*/demo.xml`, and `DemoContent` (the sample family's words, looked up by their English text)
+to `raw*/demo_content.json`. The demo's Android wording is in `tools/android-wording-demo.json`; a key
+`DemoContent:<English text>` there replaces a content word, in every language including `en`. A plain run leaves
+both tables out.
 
 The checkout must sit on a release tag with clean catalogues; the tag goes into
 the header of every generated file. All `ios/FamilyHub/Resources/*.xcstrings`
-tables except `Watch` and `InfoPlist` merge into one `values*/strings.xml` per
+tables except `Watch`, `InfoPlist` and the demo's two merge into one `values*/strings.xml` per
 language of `FOLDERS`; a catalogue language that is not in `FOLDERS` is skipped
 without a check. Anything that cannot be carried over exactly (an unknown variation or
 format specifier, a key that means different things in two tables, a missing
@@ -34,7 +40,9 @@ import sys
 from pathlib import Path
 
 RESOURCES = "ios/FamilyHub/Resources"
-SKIPPED_TABLES = {"Watch", "InfoPlist"}
+DEMO_TABLE = "Demo"
+DEMO_CONTENT = "DemoContent"
+SKIPPED_TABLES = {"Watch", "InfoPlist", DEMO_TABLE, DEMO_CONTENT}
 SOURCE = "en"
 # Catalogue language -> Android resource folder.
 FOLDERS = {
@@ -53,9 +61,11 @@ FOLDERS = {
     "zh-Hant": "values-b+zh+Hant",
 }
 QUANTITIES = ["zero", "one", "two", "few", "many", "other"]
+CONTENT_PREFIX = "DemoContent:"
 CONVERSIONS = {"@": "s", "lld": "d"}
 SPECIFIER = re.compile(r"%(\d+\$)?(@|lld)")
 WORDING = Path(__file__).resolve().parent / "android-wording.json"
+DEMO_WORDING = Path(__file__).resolve().parent / "android-wording-demo.json"
 
 
 class Unsupported(Exception):
@@ -132,9 +142,10 @@ def localization(entry, key, language):
     raise Unsupported(f"{where}: unsupported localization {sorted(node)}")
 
 
-def load(resources):
-    """Returns {resource name: (comments, {language: string or plural dict})}."""
-    tables = sorted(p for p in resources.glob("*.xcstrings") if p.stem not in SKIPPED_TABLES)
+def load(resources, only=None):
+    """Returns {resource name: (comments, {language: string or plural dict})}; of the table [only], when given."""
+    wanted = (lambda stem: stem == only) if only else (lambda stem: stem not in SKIPPED_TABLES)
+    tables = sorted(p for p in resources.glob("*.xcstrings") if wanted(p.stem))
     if not tables:
         raise Unsupported(f"no catalogues in {resources}")
     entries = {}
@@ -207,10 +218,52 @@ def xml_comment(text):
     return re.sub(r"-(?=-)", "- ", " ".join(text.split()))
 
 
-def render(entries, language, tag):
+def load_content(resources):
+    """The demo's words: {language: {English text: shown text}}; English lists only those that differ from the key."""
+    path = resources / f"{DEMO_CONTENT}.xcstrings"
+    if not path.is_file():
+        raise Unsupported(f"no {path.name} in {resources}")
+    content = {language: {} for language in FOLDERS}
+    for key, entry in json.loads(path.read_text(encoding="utf-8"))["strings"].items():
+        if entry.get("extractionState") == "stale":
+            raise Unsupported(f"{path.name}: {key}: stale entry")
+        for language in FOLDERS:
+            if entry.get("shouldTranslate") is False:
+                continue
+            if language == SOURCE and language not in entry.get("localizations", {}):
+                continue
+            text = localization(entry, key, language)
+            if not isinstance(text, str):
+                raise Unsupported(f"{path.name}: {key} [{language}]: plurals are not supported")
+            if sorted(SPECIFIER.findall(text)) != sorted(SPECIFIER.findall(key)):
+                raise Unsupported(f"{path.name}: {key} [{language}]: placeholders differ: {text!r}")
+            if language != SOURCE or text != key:
+                content[language][key] = text
+    return content
+
+
+def apply_content_wording(content, wording):
+    """Android wording for the demo's content words, checked as [apply_wording] checks the strings."""
+    entries = {
+        key: ([], {language: content[language].get(key, key) for language in FOLDERS})
+        for key in (name.removeprefix(CONTENT_PREFIX) for name in wording)
+        if any(key in words for words in content.values())
+    }
+    apply_wording(entries, {name.removeprefix(CONTENT_PREFIX): value for name, value in wording.items()})
+    for key, (_, values) in entries.items():
+        for language in FOLDERS:
+            content[language][key] = values[language]
+    return content
+
+
+def raw_folder(folder):
+    return "raw" + folder.removeprefix("values")
+
+
+def render(entries, language, tag, wording_file="tools/android-wording.json"):
     lines = [
         '<?xml version="1.0" encoding="utf-8"?>',
-        f"<!-- Generated by tools/xcstrings2android.py from devXpro/family-hub {tag} and tools/android-wording.json."
+        f"<!-- Generated by tools/xcstrings2android.py from devXpro/family-hub {tag} and {wording_file}."
         " Do not edit. -->",
         "<!-- The notes are the iPhone app's, except for the keys with Android wording. In the others «this iPhone» is"
         " this device, «Face ID» the system's prompt (fingerprint, face or screen lock; for confirmation keys fingerprint"
@@ -252,25 +305,41 @@ def main():
     parser.add_argument("checkout", type=Path, help="family-hub checkout on a release tag")
     default_out = Path(__file__).resolve().parent.parent / "app/src/main/res"
     parser.add_argument("--out", type=Path, default=default_out, help="Android res folder")
+    parser.add_argument("--demo", action="store_true", help="only the demo's tables")
     args = parser.parse_args()
 
     try:
         tag = reference_tag(args.checkout)
-        wording = json.loads(WORDING.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
-        entries = apply_wording(load(args.checkout / RESOURCES), wording)
+        resources = args.checkout / RESOURCES
+        wording_path = DEMO_WORDING if args.demo else WORDING
+        wording = json.loads(wording_path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+        content_wording = {name: wording.pop(name) for name in list(wording) if name.startswith(CONTENT_PREFIX)}
+        if content_wording and not args.demo:
+            raise Unsupported("android wording: content words belong to the demo's file")
+        entries = apply_wording(load(resources, DEMO_TABLE if args.demo else None), wording)
         # Render everything first: a failure leaves the output untouched.
-        files = {folder: render(entries, language, tag) for language, folder in FOLDERS.items()}
+        name = "demo.xml" if args.demo else "strings.xml"
+        files = {
+            f"{folder}/{name}": render(entries, language, tag, f"tools/{wording_path.name}")
+            for language, folder in FOLDERS.items()
+        }
+        if args.demo:
+            content = apply_content_wording(load_content(resources), content_wording)
+            for language, folder in FOLDERS.items():
+                files[f"{raw_folder(folder)}/demo_content.json"] = (
+                    json.dumps(content[language], ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+                )
     except Unsupported as error:
         sys.exit(f"error: {error}")
     except subprocess.CalledProcessError as error:
         sys.exit(f"error: {error.stderr.strip()}")
 
-    for folder, text in files.items():
-        path = args.out / folder / "strings.xml"
+    for relative, text in files.items():
+        path = args.out / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
     plurals = sum(isinstance(values[SOURCE], dict) for _, values in entries.values())
-    print(f"{tag}: {len(entries)} keys ({plurals} plurals) in {len(files)} languages, {len(wording)} with Android wording")
+    print(f"{tag}: {len(entries)} keys ({plurals} plurals) in {len(FOLDERS)} languages, {len(wording)} with Android wording")
 
 
 if __name__ == "__main__":

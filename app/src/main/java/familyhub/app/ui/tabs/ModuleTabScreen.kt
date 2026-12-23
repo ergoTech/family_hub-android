@@ -62,6 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import familyhub.app.R
+import familyhub.app.ui.LocalDemo
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.ModuleTabModel
 import familyhub.app.model.TabScreen
@@ -262,6 +263,7 @@ private fun ConfirmDialog(action: TabScreen.Action, dismiss: () -> Unit, confirm
 @Composable
 private fun LinkDialog(link: ModuleTabModel.PendingLink, dismiss: () -> Unit) {
     val context = LocalContext.current
+    val demo = LocalDemo.current
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(stringResource(R.string.ios_tabs_link_title)) },
@@ -270,6 +272,7 @@ private fun LinkDialog(link: ModuleTabModel.PendingLink, dismiss: () -> Unit) {
             TextButton(
                 onClick = {
                     dismiss()
+                    if (demo != null) return@TextButton demo.explainDemo(R.string.demo_cant_link)
                     try {
                         val view = Intent(Intent.ACTION_VIEW, Uri.parse(link.url))
                             .addCategory(Intent.CATEGORY_BROWSABLE)

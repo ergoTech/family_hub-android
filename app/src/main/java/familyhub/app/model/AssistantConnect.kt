@@ -162,6 +162,13 @@ class AssistantConnector(private val hub: ActiveHub) {
      */
     suspend fun connect(assistant: AssistantKind, card: ServiceCard) {
         if (checking) return
+        // The demo's services are not real, and nothing of the demo leaves the device: the person is told instead.
+        if (hub.model.isDemo) {
+            hub.model.explainDemo(
+                if (assistant == AssistantKind.Claude) R.string.demo_cant_claude else R.string.demo_cant_link,
+            )
+            return
+        }
         val url = url(assistant, card) ?: return
         copy(card.mcpUrl)
         if (assistant == AssistantKind.ChatGPT) flash = AssistantFlash.Copied(assistant.displayName)

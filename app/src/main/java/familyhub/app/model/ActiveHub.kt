@@ -71,7 +71,7 @@ class ActionDroppedException : CancellationException("the action was dropped")
 @Stable
 class ActiveHub internal constructor(
     val saved: SavedHub,
-    private val model: AppModel,
+    internal val model: AppModel,
 ) {
     var state: HubState by mutableStateOf(HubState.Starting)
         private set
@@ -411,7 +411,10 @@ class ActiveHub internal constructor(
      * forgotten here, then the hub's sign-in (O7). Runs in the app's scope: the tabs, whose button this is, go away
      * meanwhile.
      */
-    fun signOut(): Job = model.launch { model.signOut(saved) }
+    fun signOut(): Job = model.launch {
+        // The demo has no session of its own to end: signing out leaves it.
+        if (model.isDemo) model.exitDemo() else model.signOut(saved)
+    }
 
     // The foreground
 

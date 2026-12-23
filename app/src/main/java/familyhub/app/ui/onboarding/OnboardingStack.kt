@@ -56,6 +56,7 @@ import familyhub.app.model.LinkFlow
 import familyhub.app.model.Onboarding
 import familyhub.app.model.OnboardingStep
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.demoWords
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.links.HubLink
 
@@ -145,6 +146,13 @@ private fun Welcome(model: AppModel, onboarding: Onboarding) {
                 )
                 TextButton(onClick = { onboarding.enterAddress() }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.ios_welcome_signin), textAlign = TextAlign.Center)
+                }
+            }
+            // The real ways in come first; the demo is for anyone who has no hub (and Google Play's review).
+            if (!onboarding.isOverTabs) {
+                val context = LocalContext.current
+                TextButton(onClick = { model.enterDemo(demoWords(context)) }) {
+                    Text(stringResource(R.string.demo_start), textAlign = TextAlign.Center)
                 }
             }
             Text(
