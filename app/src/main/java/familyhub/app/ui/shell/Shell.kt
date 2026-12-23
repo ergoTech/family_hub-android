@@ -41,6 +41,7 @@ import androidx.navigation3.ui.NavDisplay
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AdminStore
+import familyhub.app.model.DeployStart
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.AuditScope
@@ -53,6 +54,8 @@ import familyhub.app.ui.ConnectionBanner
 import familyhub.app.ui.Placeholder
 import familyhub.app.ui.admin.AdminDestination
 import familyhub.app.ui.admin.AdminRoot
+import familyhub.app.ui.admin.DeployScreen
+import familyhub.app.ui.admin.deployPageKey
 import familyhub.app.ui.blockTouches
 import familyhub.app.ui.family.AppearanceScreen
 import familyhub.app.ui.family.AuditScreen
@@ -89,6 +92,9 @@ import java.text.NumberFormat
 
 /** How dim the content is while the device has no network (`ShellView`'s `.opacity(0.55)`). */
 private const val OFFLINE_ALPHA = 0.55f
+
+/** The key under which the Admin tab's store survives a rotation ([ActiveHub.kept]). */
+private const val ADMIN_STORE_KEY = "admin-store"
 
 /** A screen in a tab's stack. */
 private sealed interface TabRoute {
@@ -145,7 +151,10 @@ private sealed interface TabRoute {
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
     data class Soon(val page: FamilyPage) : TabRoute
 
-    /** A page or a sheet of the Admin tab that a later task builds (T4.2 to T4.5): a placeholder under its title. */
+    /** A5, in the Admin tab: install a new module, or update [module]. */
+    data class Deploy(val module: String? = null) : TabRoute
+
+    /** A page or a sheet of the Admin tab that a later task builds (T4.2, T4.4, T4.5): a placeholder under its title. */
     data class AdminSoon(val destination: AdminDestination) : TabRoute
 }
 
@@ -177,6 +186,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "sessions" -> this[tab] += TabRoute.Sessions
                             "audit" -> this[tab] += TabRoute.Audit
                             "delete" -> this[tab] += TabRoute.Delete
+                            "deploy" -> this[tab] += TabRoute.Deploy(parts.drop(1).joinToString("/").ifEmpty { null })
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                             "service" -> if (parts.size >= 2) this[tab] += TabRoute.Service(parts.drop(1).joinToString("/"))
@@ -199,6 +209,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Sessions -> "sessions"
             TabRoute.Audit -> "audit"
             TabRoute.Delete -> "delete"
+            is TabRoute.Deploy -> module?.let { "deploy/$it" } ?: "deploy"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
@@ -258,8 +269,9 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     val stacks = rememberSaveable(hub, saver = TabStacks.Saver) { TabStacks() }
     // F1's model outlives its screens (the pages over it, the other tabs), as a `@State` of the tab's stack does on iOS.
     val family = remember(hub) { FamilyModel(hub) }
-    // The same for A1: its lists outlive the pages over it. Only the superadmin has the tab.
-    val admin = remember(hub) { AdminStore(hub) }
+    // The same for A1: its lists outlive the pages over it. Only the superadmin has the tab. Kept by the hub, so that a
+    // page's model that survives a rotation (A5) and the screens made again read and write one store.
+    val admin = remember(hub) { hub.kept(ADMIN_STORE_KEY) { AdminStore(hub) } }
     // The modules and the alerts are read again every minute while the Admin tab is on the front (A1, IA §1.3).
     val adminOnFront = hub.isSuperadmin && model.tab == AppTab.Admin
     LaunchedEffect(admin, adminOnFront, lifecycle) {
@@ -337,14 +349,16 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                             is TabRoute.Root -> TabRoot(
                                 route.tab, hub, family, admin, services,
                                 open = { push(stack, it.toRoute()) },
-                                openAdmin = { push(stack, TabRoute.AdminSoon(it)) },
+                                openAdmin = {
+                                    push(stack, if (it == AdminDestination.Install) TabRoute.Deploy() else TabRoute.AdminSoon(it))
+                                },
                                 goHome = { model.tab = AppTab.Services },
                                 openService = { push(stack, TabRoute.Service(it)) },
                                 install = {
                                     // The Admin tab lands on its install screen (`opensInstall` of the iOS `AppModel`).
                                     val admins = stacks[AppTab.Admin]
                                     admins.drop(hub, 1)
-                                    push(admins, TabRoute.AdminSoon(AdminDestination.Install))
+                                    push(admins, TabRoute.Deploy())
                                     model.tab = AppTab.Admin
                                 },
                             )
@@ -387,6 +401,16 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                             // F12 ends in F13: the app forgets this hub and shows the farewell over everything.
                             TabRoute.Delete -> DeleteScreen(hub, family, onDeleted = model::accountDeleted, back = { pop(hub, stack) })
                             is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
+                            is TabRoute.Deploy -> DeployScreen(
+                                hub, admin, DeployStart(module = route.module),
+                                // «Open the module» takes the page's place: Back then leads to A1.
+                                openModule = {
+                                    popIfTop(hub, stack, route)
+                                    push(stack, TabRoute.AdminSoon(AdminDestination.Module(it)))
+                                },
+                                close = { stack.drop(hub, 1) },
+                                back = { popIfTop(hub, stack, route) },
+                            )
                             is TabRoute.AdminSoon -> AdminSoonScreen(route.destination, admin, back = { pop(hub, stack) })
                         }
                     }
@@ -425,6 +449,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
             TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
             TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
+            is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
             is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
             else -> Unit

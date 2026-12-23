@@ -343,6 +343,8 @@ class AdminStore(private val hub: ActiveHub) {
 
     /** After a job ended: what it changed is read again, and the tab's badge with it. */
     suspend fun jobEnded() {
+        // A release check says which version is installed: after a job it may name the old one.
+        releaseChecks.clear()
         refreshModules()
         refreshKept()
         refreshAlerts()
