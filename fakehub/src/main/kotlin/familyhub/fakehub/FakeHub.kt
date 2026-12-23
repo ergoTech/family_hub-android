@@ -9,6 +9,7 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.icons.PeoplePalette
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
@@ -75,11 +76,17 @@ import familyhub.hubkit.push.PushKind
 import familyhub.hubkit.push.PushPayload
 import familyhub.hubkit.push.PushPublicApi
 import familyhub.hubkit.push.PushSeal
+import familyhub.hubkit.tabs.FormDatetime
+import familyhub.hubkit.tabs.FormField
+import familyhub.hubkit.tabs.FormRequest
+import familyhub.hubkit.tabs.ModuleForm
 import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
 import familyhub.hubkit.tabs.TabPin
+import familyhub.hubkit.tabs.TabRow
+import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabSection
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
@@ -938,7 +945,11 @@ class FakeHub(
                         },
                     )
                 }
-            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving = leaving(v))
+            // The family's colours as the hub gives them: by joining, the creator first, ties broken by id.
+            val peopleColors = members.sortedWith(compareBy({ it.joinedAt }, { it.id }))
+                .mapIndexed { i, m -> m.id to PeoplePalette.familyOrder[i % PeoplePalette.familyOrder.size] }
+                .toMap()
+            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving(v), peopleColors)
         }
     }
 
@@ -1362,6 +1373,176 @@ class FakeHub(
             }
             else -> throw refuse("This action is not in the demo.")
         }
+    }
+
+    // Forms (`FakeHubForms.swift`); the forms themselves are [FakeForms].
+
+    /** A form that reached the hub. */
+    data class FormPost(val form: String, val request: FormRequest)
+
+    override suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest): ModuleForm {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            var form = declaredForm(v, moduleId, formId, opener)
+            // The module's state: the key while the form has a field sealed to it, the prefill of the row being edited.
+            if (form.fields.any { it.type == SetupFieldType.Sealed && !it.sealsToDevice }) {
+                form = form.copy(key = FakeData.sealKey.copy(kid = db.push.formKid))
+            }
+            if (formId == FakeForms.NOTE && opener.row.isNotEmpty()) {
+                val row = tabSections(v, moduleId).firstOrNull { it.id == opener.section }?.rows?.firstOrNull { it.id == opener.row }
+                    ?: throw formRefused("This note is gone.")
+                form = form.copy(
+                    fields = form.fields.map {
+                        when (it.key) {
+                            "text" -> it.copy(value = row.title)
+                            "when" -> it.copy(value = row.subtitle)
+                            else -> it
+                        }
+                    },
+                )
+            }
+            if (formId == FakeForms.LOGIN) {
+                form = form.copy(
+                    notice = "Only the diary service can read the password.",
+                    fields = form.fields.map { if (it.key == "site") it.copy(value = "https://school.example.org") else it },
+                )
+            }
+            form
+        }
+    }
+
+    override suspend fun submitForm(moduleId: String, formId: String, language: String, request: FormRequest): TabActionResult {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            db = db.copy(push = db.push.copy(formPosts = db.push.formPosts + FormPost(formId, request)))
+            val form = declaredForm(v, moduleId, formId, request.opener)
+            // The hub's checks, before the module hears of it.
+            for ((key, value) in request.values) {
+                val field = form.fields.firstOrNull { it.key == key } ?: throw fail(400, "invalid", "$key is not a field of this form")
+                val limit = if (field.type == SetupFieldType.Textarea) MAX_TEXTAREA_BYTES else MAX_VALUE_BYTES
+                if (value.toByteArray(Charsets.UTF_8).size > limit) throw fail(400, "invalid", "$key is too long")
+                if (field.sealsToDevice) throw fail(400, "invalid", "the value of $key is sealed to the device: send it in the bundle only")
+                if (field.type == SetupFieldType.Sealed && !isSealedForm(value)) {
+                    throw fail(400, "invalid", "the value of $key must be sealed on the device")
+                }
+                if (field.type == SetupFieldType.Datetime && value.isNotEmpty() && FormDatetime.parse(value) == null) {
+                    throw fail(400, "invalid", "$key is not a date-time with its offset")
+                }
+            }
+            val values = request.values
+            when (formId) {
+                FakeForms.NOTE -> saveNote(v, moduleId, values, request.opener)
+                FakeForms.LOGIN -> {
+                    if (values["site"]?.startsWith("https://") != true) throw formRefused("That is not a web address.", "site")
+                    if (values["login"].isNullOrEmpty()) throw formRefused("Enter the login.", "login")
+                    val password = values["password"]
+                    if (password.isNullOrEmpty()) throw formRefused("Enter the password.", "password")
+                    if (password.split('.')[2] != db.push.formKid) {
+                        throw formRefused("The form expired. Send it again.", "password", "key_expired")
+                    }
+                    TabActionResult(tabDocument(v, moduleId), "Login saved")
+                }
+                else -> throw formRefused("This form is not in the demo.")
+            }
+        }
+    }
+
+    /**
+     * The form as the hub answers it (texts per language, no state yet), when the module declares it, its tab is open to
+     * the viewer, and [opener] is an action of the document the viewer sees that opens this form.
+     */
+    private fun declaredForm(v: MPerson, moduleId: String, formId: String, opener: TabActionRequest): ModuleForm {
+        tabModule(v, moduleId)
+        var form = FakeForms.forms[moduleId]?.get(formId) ?: throw fail(404, "not_found", "no such form")
+        for (extra in db.push.extraFormFields["$moduleId $formId"].orEmpty()) {
+            val fields = if (form.fields.any { it.key == extra.key }) {
+                form.fields.map { if (it.key == extra.key) extra else it }
+            } else {
+                form.fields + extra
+            }
+            form = form.copy(fields = fields)
+        }
+        if (opener.action.isEmpty() || opener.section.isEmpty() != opener.row.isEmpty()) throw fail(400, "invalid", "bad ids")
+        val actions = if (opener.section.isEmpty()) {
+            docActions(moduleId)
+        } else {
+            tabSections(v, moduleId).firstOrNull { it.id == opener.section }?.rows?.firstOrNull { it.id == opener.row }?.actions.orEmpty()
+        }
+        if (actions.none { it.id == opener.action && it.form == formId }) throw formRefused("This is no longer there: reload the tab.")
+        return form
+    }
+
+    private fun formRefused(message: String, field: String? = null, code: String? = null) = HubError(
+        HubErrorCode.FormRefused,
+        422,
+        message,
+        details = JsonObject(
+            buildMap {
+                if (field != null) put("field", JsonPrimitive(field))
+                if (code != null) put("code", JsonPrimitive(code))
+            },
+        ),
+    )
+
+    /** "Add a note" and a note's "Edit": a note needs words, and a reminder time in the future when it has one. */
+    private fun saveNote(v: MPerson, moduleId: String, values: Map<String, String>, opener: TabActionRequest): TabActionResult {
+        val text = values["text"].orEmpty().trim()
+        if (text.isEmpty()) throw formRefused("Write the note.", "text")
+        val time = values["when"].orEmpty()
+        val moment = FormDatetime.parse(time)
+        if (moment != null && moment.isBefore(now())) throw formRefused("Pick a time in the future.", "when")
+        val subtitle = time.ifEmpty { null }
+        var sections = tabSections(v, moduleId)
+        val toast: String
+        if (opener.row.isEmpty()) {
+            if (sections.none { it.id == "notes" }) sections = sections + TabSection(id = "notes", title = "Notes", rows = emptyList())
+            val actions = listOf(
+                TabAction(id = "edit", title = "Edit", form = FakeForms.NOTE),
+                TabAction(id = "delete", title = "Delete", style = TabActionStyle.Destructive, confirm = "Delete the note?"),
+            )
+            sections = sections.map { section ->
+                if (section.id != "notes") {
+                    section
+                } else {
+                    section.copy(rows = section.rows + TabRow(id = "n${section.rows.size + 1}", title = text, subtitle = subtitle, emoji = "📝", actions = actions))
+                }
+            }
+            toast = "Note added"
+        } else {
+            sections = sections.map { section ->
+                if (section.id != opener.section) {
+                    section
+                } else {
+                    section.copy(rows = section.rows.map { if (it.id == opener.row) it.copy(title = text, subtitle = subtitle) else it })
+                }
+            }
+            toast = "Note saved"
+        }
+        db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $moduleId" to sections)))
+        return TabActionResult(tabDocument(v, moduleId), toast)
+    }
+
+    /** Every form that reached the hub so far, oldest first, the refused ones too. */
+    fun receivedForms(): List<FormPost> = synchronized(lock) { db.push.formPosts }
+
+    /**
+     * The module's forms publish a new key from now on (the same key material under another kid): a value sealed to the
+     * old one is refused with `key_expired`, as a module that replaced its key refuses it.
+     */
+    fun rotateFormKey() = synchronized(lock) {
+        val n = db.push.formKid.substringAfterLast('-').toIntOrNull() ?: 1
+        db = db.copy(push = db.push.copy(formKid = "test-only-key-${n + 1}"))
+    }
+
+    /**
+     * Adds a field to a module's form, as a newer module would (a type or a `seal` this app may not know), or replaces
+     * the field of its key.
+     */
+    fun addFormField(module: String, form: String, field: FormField) = synchronized(lock) {
+        val at = "$module $form"
+        db = db.copy(push = db.push.copy(extraFormFields = db.push.extraFormFields + (at to (db.push.extraFormFields[at].orEmpty() + field))))
     }
 
     /** Every tab action that reached the hub so far, oldest first, the refused ones too. */
@@ -2567,6 +2748,8 @@ class FakeHub(
         private const val MAX_ACCESS_PEOPLE = 100
 
         /** A sealed value's longest text and its ciphertext's size (RSA 3072). */
+        private const val MAX_VALUE_BYTES = 4096
+        private const val MAX_TEXTAREA_BYTES = 16_000
         private const val MAX_SEALED_LENGTH = 4096
         private const val SEALED_BYTES = 384
 

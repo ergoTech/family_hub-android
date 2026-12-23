@@ -121,6 +121,7 @@ fun ModuleTabScreen(
         }
     }
     LaunchedEffect(model, hub.confirms.closedCount) { model.readAfterConfirmation() }
+    LaunchedEffect(model, model.closedForms) { model.readAfterForm() }
     // The module's toast, in Material's snackbar where iOS shows a capsule.
     val flash = model.flash
     LaunchedEffect(flash) {
@@ -189,14 +190,9 @@ fun ModuleTabScreen(
             confirm = { model.launch { model.confirmDocument(action) } },
         )
     }
-    // The form's sheet is a later task's: until then the action says so.
-    model.openForm?.let {
-        AlertDialog(
-            onDismissRequest = model::closeForm,
-            title = { Text(it.title) },
-            text = { DialogText(stringResource(R.string.ios_placeholder_text)) },
-            confirmButton = { TextButton(onClick = model::closeForm) { Text(stringResource(R.string.common_ok)) } },
-        )
+    model.openForm?.let { form ->
+        // In the hub's scope: an answer in flight is taken even if the screen goes meanwhile.
+        ModuleFormDialog(form, close = model::closeForm, submit = { model.launch { model.finish(form, form.submit()) } })
     }
 }
 

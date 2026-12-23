@@ -12,15 +12,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
-// Go's vector of confirmations (fh:docs/snippets/confirm-vector.json), but for what only HPKE opens: the plaintexts of
-// the bundle and the envelope are read from the vector, and the refusals of another binding are checked by the
-// signature, not by the HPKE info. Opening and sealing join with T8.2.
+// Go's vector of confirmations (fh:docs/snippets/confirm-vector.json): what HubKit computes, verifies, opens and
+// refuses of it. A refusal of another binding is checked twice, as Go does: by the signature, and by the HPKE info.
 // Ported from ios/HubKit/Tests/HubKitTests/Confirm/ConfirmVectorTests.swift (family-hub v1.11.0).
 class ConfirmVectorTest {
     private val v = ConfirmVector()
@@ -96,6 +94,17 @@ class ConfirmVectorTest {
                 form = r.textOrNull("form") ?: v.binding.form,
             )
             assertRefused(ConfirmError.SIGNATURE, r.text("name")) { bundle.verify(bundleKey, other) }
+            assertRefused(ConfirmError.SIGNATURE, r.text("name")) {
+                bundle.open(v.agreement("device_agree"), bundleKey, other)
+            }
+            // Signed for the other binding by the phone itself, it still does not open: the HPKE info binds it too.
+            val signature = v.sign("device_bundle", DeviceBundle.statement(other, bundle.kid, bundle.ciphertext))
+            val resigned = DeviceBundle.parse(
+                v.bundle.text("value").substringBeforeLast('.') + "." + ConfirmFormat.encode(signature),
+            )
+            assertRefused(ConfirmError.OPEN, r.text("name")) {
+                resigned.open(v.agreement("device_agree"), bundleKey, other)
+            }
         }
 
         val bound = v.bundle.obj("plain").obj("bound").texts()
@@ -103,6 +112,21 @@ class ConfirmVectorTest {
         val expectRefusals = v.json.objects("expect_refusals")
         assertEquals(3, expectRefusals.size)
         for (expect in expectRefusals) assertFalse("$expect", ConfirmCrypto.expectHolds(expect.texts(), bound))
+    }
+
+    @Test
+    fun theBundleOpensWithTheAgreeKey() {
+        val bundle = DeviceBundle.parse(v.bundle.text("value"))
+        val bundleKey = v.public("device_bundle")
+        val opened = bundle.open(v.agreement("device_agree"), bundleKey, v.binding)
+        assertEquals(v.bundle.obj("plain").obj("values").texts(), opened.values)
+        assertEquals(v.bundle.obj("plain").obj("bound").texts(), opened.bound)
+        assertRefused(ConfirmError.UNKNOWN_KEY, "sealed to another key") {
+            bundle.open(v.agreement("receiver_key"), bundleKey, v.binding)
+        }
+        assertRefused(ConfirmError.SIGNATURE, "not the bundle key") {
+            bundle.open(v.agreement("device_agree"), v.public("device_sign"), v.binding)
+        }
     }
 
     @Test
@@ -118,6 +142,9 @@ class ConfirmVectorTest {
                     val bundle = DeviceBundle.parse(f.text("value"))
                     assertRefused(ConfirmError.SIGNATURE, name) {
                         bundle.verify(v.public("device_bundle"), v.binding)
+                    }
+                    assertRefused(ConfirmError.SIGNATURE, name) {
+                        bundle.open(v.agreement("device_agree"), v.public("device_bundle"), v.binding)
                     }
                 }
                 else -> error("$name: unknown error ${f.text("error")}")
@@ -183,15 +210,42 @@ class ConfirmVectorTest {
         ConfirmFormat.verify(
             ConfirmFormat.decodeKey(plain.text("device_pub")), statement, ConfirmFormat.decode(plain.text("sig"))!!,
         )
-        // That another info does not open the envelope is HPKE's; here, that it is another info.
-        assertEquals(4, v.json.objects("envelope_refusals").size)
-        for (r in v.json.objects("envelope_refusals")) {
-            val other = ConfirmEnvelope.info(
-                r.textOrNull("hub") ?: v.hub, r.textOrNull("module") ?: v.module,
-                r.textOrNull("receiver") ?: "rcv_mac_1", kid, r.textOrNull("confirm") ?: item.id,
-            )
-            assertNotEquals(r.text("name"), e.text("info"), ConfirmFormat.encode(other))
+    }
+
+    @Test
+    fun theEnvelopeOpensForItsReceiverAndConfirmationOnly() {
+        val e = v.json.obj("envelope")
+        val plain = e.obj("plain")
+        val id = v.login.obj("item").item().id
+        fun open(
+            key: String = "receiver_key",
+            hub: String = v.hub,
+            module: String = v.module,
+            receiver: String = "rcv_mac_1",
+            confirm: String = id,
+        ) = ConfirmEnvelope.open(e.text("value"), v.agreement(key), hub, module, receiver, confirm)
+
+        val envelope = open()
+        assertEquals(plain.text("confirm"), envelope.confirm)
+        assertEquals(plain.text("request"), envelope.request)
+        assertEquals(plain.text("context"), envelope.context)
+        assertEquals(plain.obj("values").texts(), envelope.values)
+        assertEquals(plain.obj("bound").texts(), envelope.bound)
+        assertEquals(plain.number("approved_at"), envelope.approvedAt)
+        assertEquals(plain.text("device_pub"), envelope.devicePub)
+        assertEquals(plain.text("sig"), envelope.sig)
+
+        val refusals = v.json.objects("envelope_refusals")
+        assertEquals(4, refusals.size)
+        for (r in refusals) {
+            assertRefused(ConfirmError.OPEN, r.text("name")) {
+                open(
+                    hub = r.textOrNull("hub") ?: v.hub, module = r.textOrNull("module") ?: v.module,
+                    receiver = r.textOrNull("receiver") ?: "rcv_mac_1", confirm = r.textOrNull("confirm") ?: id,
+                )
+            }
         }
+        assertRefused(ConfirmError.UNKNOWN_KEY, "another key") { open(key = "receiver_identity") }
     }
 
     @Test

@@ -44,6 +44,18 @@ sealed interface SetupFieldType {
     /** A date and time, sent as RFC 3339 with the UTC offset; form fields only. */
     data object Datetime : SetupFieldType { override val wire = "datetime" }
 
+    /** A multi-line text; form fields only, as the three below. */
+    data object Textarea : SetupFieldType { override val wire = "textarea" }
+
+    /** One emoji. */
+    data object Emoji : SetupFieldType { override val wire = "emoji" }
+
+    /** One option id. */
+    data object Choice : SetupFieldType { override val wire = "choice" }
+
+    /** Option ids joined by ",". */
+    data object People : SetupFieldType { override val wire = "people" }
+
     /** A type this app does not know, as the hub wrote it. */
     data class Other(override val wire: String) : SetupFieldType
 
@@ -53,6 +65,10 @@ sealed interface SetupFieldType {
             "secret" -> Secret
             "sealed" -> Sealed
             "datetime" -> Datetime
+            "textarea" -> Textarea
+            "emoji" -> Emoji
+            "choice" -> Choice
+            "people" -> People
             else -> Other(wire)
         }
     }
@@ -72,6 +88,8 @@ data class SetupField(
     val autocomplete: String? = null,
     /** Where a sealed value is sealed to: null or "module" (the module's key); any other value is a newer contract's. */
     val seal: String? = null,
+    /** One line of plain text under the input, per language (`help`, family-hub v1.16.0); null: none. */
+    val help: LocalizedText? = null,
 )
 
 /**

@@ -86,15 +86,14 @@ class DeployScreenshotTest {
         val hub: ActiveHub = app.active!!
         val store = AdminStore(hub)
         val model = DeployModel(start, hub, store)
+        // The icons come off the UI thread: read them all first, or a tile is a plain one on some runs.
         runBlocking {
             store.refreshModules()
-            // The installed module's icon is loaded first: left to the tile, its decode races the capture.
-            ModuleIconStore.of(hub).apply {
-                loadList()
-                loadIcon("school")
-            }
             model.begin()
             then(hub, model)
+            val icons = ModuleIconStore.of(hub)
+            icons.loadList()
+            icons.hashes.orEmpty().keys.forEach { icons.loadIcon(it) }
         }
         captureRoboImage("src/testDebug/screenshots/$name.png") {
             FamilyHubTheme(darkTheme = darkTheme) {

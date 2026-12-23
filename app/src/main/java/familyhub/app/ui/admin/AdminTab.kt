@@ -18,6 +18,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -45,6 +47,7 @@ import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AdminStore
 import familyhub.app.model.ModuleAlerts
+import familyhub.app.model.quoted
 import familyhub.app.model.words
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
@@ -115,8 +118,28 @@ fun AdminRoot(
 fun AdminScreen(store: AdminStore, goHome: () -> Unit, open: (AdminDestination) -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var pulling by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    // What a page over the root did: a family deleted, kept data erased.
+    val flash = store.flash
+    val context = LocalContext.current
+    val tags = remember { AppLanguage.tags(context) }
+    val locale = AppLanguage.resolve(tags, LocalConfiguration.current.locales)
+    val flashText = when (flash) {
+        is AdminStore.Flash.FamilyDeleted -> stringResource(R.string.admin_family_deleted, quoted(flash.name, locale))
+        is AdminStore.Flash.KeptWiped -> stringResource(R.string.admin_kept_wiped, quoted(flash.module, locale))
+        AdminStore.Flash.RecoveryRevoked -> stringResource(R.string.recovery_revoked)
+        null -> null
+    }
+    LaunchedEffect(flash) {
+        if (flash != null && flashText != null) {
+            store.consumeFlash(flash)
+            // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
+            scope.launch { snackbar.showSnackbar(flashText) }
+        }
+    }
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = { TopAppBar(title = { BarTitle(stringResource(R.string.tab_admin)) }) },
     ) { padding ->
         // G6: the hub says this person is not its administrator (a role lost while the tab was open).

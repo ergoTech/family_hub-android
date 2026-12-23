@@ -29,6 +29,9 @@ dependencies {
     api(libs.okhttp)
     // Suspends on OkHttp's calls and cancels them with the coroutine.
     implementation(libs.kotlinx.coroutines.core)
+    // HPKE, for sealing envelopes only (`ConfirmHpke.kt`). The Android artifact is a plain jar that runs on the JVM
+    // too, and unlike `tink` it carries its own shaded protobuf.
+    implementation(libs.tink.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.core)

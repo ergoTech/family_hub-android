@@ -131,8 +131,9 @@ jobs:
         with:
           name: confirm-kotlin-vector
           path: ${{ runner.temp }}/confirm-kotlin-vector
-      # As above, for fh:pkg/contract/confirm/swift_test.go:41: the proof of the device keys, the request hashes and the
-      # signed decisions are this app's; the bundle and the envelope in the file are Go's own until the app has HPKE.
+      # As above, for fh:pkg/contract/confirm/swift_test.go:41: the proof of the device keys, the request hashes, the
+      # signed decisions and the envelope, which Go opens, are this app's; the bundle in the file is Go's own until the
+      # app seals one (T8.5).
       - name: Go verifies the Kotlin confirmation vectors (TestSwiftVector)
         working-directory: ${{ runner.temp }}/family-hub
         run: |
@@ -145,6 +146,20 @@ jobs:
         with:
           name: app-vectors
           path: ${{ runner.temp }}/app-vectors
+      # Pairings (`trust`) came with v1.16.0, so their check needs its own clone while the one above stays at v1.11.0.
+      # Go computes the request hash of our pairing itself and compares it with ours, in the place of the iPhone app's
+      # file (fh:pkg/contract/confirm/trust_test.go). The `git diff` makes sure the file it reads is ours, the grep that
+      # the test ran: without the file, or by a pattern that matches nothing, it would be green too.
+      - name: Go verifies the Kotlin pairing vector (TestSwiftTrustVector)
+        run: |
+          set -o pipefail
+          git clone --depth 1 --branch v1.16.0 https://github.com/devXpro/family-hub "$RUNNER_TEMP/family-hub-trust"
+          cd "$RUNNER_TEMP/family-hub-trust"
+          vector=pkg/contract/confirm/testdata/swift_trust_vector.json
+          cp "$RUNNER_TEMP/app-vectors/confirm-trust-vector.json" "$vector"
+          if git diff --quiet -- "$vector"; then echo "the vector is the iPhone app's own"; exit 1; fi
+          go test ./pkg/contract/confirm -run '^TestSwiftTrustVector$' -count=1 -v | tee "$RUNNER_TEMP/trust.log"
+          grep -q -- '--- PASS: TestSwiftTrustVector' "$RUNNER_TEMP/trust.log"
       # The gatekeeper checks our app-authenticator vector byte for byte and runs it through its real register/finish
       # and login/finish (gk:docs/NATIVE.md, "The test vector"). The grep makes sure the subtest for our file ran:
       # without GK_APP_AUTH_VECTOR the test passes on the gatekeeper's own file alone.

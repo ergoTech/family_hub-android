@@ -8,11 +8,22 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import familyhub.hubkit.models.LocalizedText
+import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.tabs.FormField
+import familyhub.hubkit.tabs.FormOption
 import familyhub.app.R
 import familyhub.app.model.AppModel
 import familyhub.app.model.FakeAppEnvironment
@@ -31,6 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /**
  * A module's tab on screen, through the whole app on a `FakeHub` (the school diary, the leftmost tab, so the one that
@@ -81,20 +93,123 @@ class ModuleTabScreenTest {
         compose.onNodeWithText("Новые оценки").assertExists()
         compose.onNodeWithText("Замена").assertExists()
         compose.onNodeWithText("Оценки за последнюю неделю.").assertExists()
-        // At most two header actions, both open a form (a later task draws them).
+        // At most two header actions, both open a form.
         compose.onNodeWithText("Add a note").assertExists()
         compose.onNodeWithText("Portal login").assertExists()
     }
 
-    @Test
-    fun aFormActionSaysItsFormComesLater() {
+    private fun openNoteForm() {
         open()
         settleUntil("Add a note")
-
         compose.onNodeWithText("Add a note").performClick()
-        compose.waitForIdle()
+        settleUntil("New note")
+    }
 
-        compose.onNodeWithText(text(R.string.ios_placeholder_text)).assertExists()
+    @Test
+    fun aFormActionOpensItsFormAndTheSubmitAddsTheRow() {
+        openNoteForm()
+        compose.onNodeWithText("A note for the family, with a reminder if you like.").assertExists()
+        compose.onNodeWithText("Leave it empty for a note without a reminder.").assertExists()
+        compose.onNodeWithTag("form.submit").assertIsNotEnabled()
+
+        compose.onNodeWithTag("field.text").performTextInput("Bring the slip")
+        compose.onNodeWithTag("form.submit").assertIsEnabled().performClick()
+
+        settleUntil("Note added")
+        compose.onNodeWithText("Bring the slip").assertExists()
+        compose.onNodeWithText("New note").assertDoesNotExist()
+        assertEquals("Bring the slip", fake.receivedForms().single().request.values["text"])
+    }
+
+    /** The form's dialog is a window of its own: on the light theme its status bar icons are dark. */
+    @Test
+    fun theFormsWindowDrawsDarkSystemBarIconsOnTheLightTheme() {
+        openNoteForm()
+
+        val window = ShadowDialog.getLatestDialog().window!!
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        assertTrue(bars.isAppearanceLightStatusBars)
+        assertTrue(bars.isAppearanceLightNavigationBars)
+    }
+
+    @Test
+    fun closingAFormWithTypedTextAsksFirst() {
+        openNoteForm()
+        compose.onNodeWithTag("field.text").performTextInput("x")
+
+        compose.onNodeWithTag("form.close").performClick()
+        compose.onNodeWithText(text(R.string.android_form_discard_title)).assertExists()
+        compose.onNodeWithText(text(R.string.android_form_keep_editing)).performClick()
+        compose.onNodeWithText("New note").assertExists()
+
+        compose.onNodeWithTag("form.close").performClick()
+        compose.onNodeWithText(text(R.string.android_form_discard)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("New note").assertDoesNotExist()
+        assertTrue(fake.receivedForms().isEmpty())
+    }
+
+    @Test
+    fun aRefusalIsShownAtItsField() {
+        open()
+        settleUntil("Portal login")
+        compose.onNodeWithText("Portal login").performClick()
+        settleUntil("Only the diary service can read the password.")
+
+        compose.onNodeWithTag("field.site").performTextReplacement("http://school.example.org")
+        compose.onNodeWithTag("field.login").performTextInput("bella")
+        compose.onNodeWithTag("field.password").performTextInput("secret")
+        compose.onNodeWithTag("form.submit").performClick()
+
+        settleUntil("That is not a web address.")
+    }
+
+    @Test
+    fun aFormOfTheNewTypesDrawsThemAndSendsWhatWasPicked() {
+        open()
+        fun add(field: FormField) = fake.addFormField("school", "note", field)
+        fun label(value: String) = LocalizedText(mapOf("en" to value))
+        add(FormField("body", label("Details"), SetupFieldType.Textarea))
+        add(FormField("kind", label("Kind"), SetupFieldType.Choice, options = listOf(FormOption("a", "Task"), FormOption("b", "Event"))))
+        add(
+            FormField(
+                "room", label("Room"), SetupFieldType.Choice,
+                options = listOf("r1", "r2", "r3", "r4").map { FormOption(it, "Room $it") },
+            ),
+        )
+        add(FormField("who", label("For whom"), SetupFieldType.People, options = listOf(FormOption("p1", "Alice"), FormOption("p2", "Bob"))))
+        settleUntil("Add a note")
+        compose.onNodeWithText("Add a note").performClick()
+        settleUntil("New note")
+
+        compose.onNodeWithTag("field.text").performTextInput("x")
+        compose.onNodeWithText("Event").performClick()
+        compose.onNodeWithTag("field.room").performScrollTo().performClick()
+        compose.onNodeWithText("Room r3").performClick()
+        compose.onNodeWithTag("people.who.p2").performScrollTo().performClick()
+        compose.onNodeWithTag("form.submit").performClick()
+
+        settleUntil("Note added")
+        val sent = fake.receivedForms().single().request.values
+        assertEquals("b", sent["kind"])
+        assertEquals("r3", sent["room"])
+        assertEquals("p2", sent["who"])
+        assertEquals("", sent["body"])
+    }
+
+    @Test
+    fun aFormSealedToTheDeviceSendsToTheIPhone() {
+        open()
+        fake.addFormField(
+            "school", "portal_login",
+            FormField("password", LocalizedText(mapOf("en" to "Password")), SetupFieldType.Sealed, seal = "device"),
+        )
+        settleUntil("Portal login")
+        compose.onNodeWithText("Portal login").performClick()
+        settleUntil(text(R.string.android_form_iphone_title))
+
+        compose.onNodeWithTag("form.submit").assertDoesNotExist()
+        compose.onNodeWithTag("field.password").assertDoesNotExist()
     }
 
     @Test

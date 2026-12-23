@@ -27,6 +27,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -180,9 +181,10 @@ class FamilyTabTest {
         tap(text(R.string.appearance_title))
         // The page is a short list: nothing to scroll.
         compose.onNodeWithText(text(R.string.appearance_dark)).performClick()
-        // The write goes to disk on the store's own thread.
+        // The write goes to disk on the store's own thread. This read has been seen to hang the whole run while the write
+        // was under way (the cause is not established): give up and try again.
         compose.waitUntil(timeoutMillis = 5_000) {
-            runBlocking { AppearanceStore(context).appearance.first() } == AppearanceSetting.DARK
+            runBlocking { withTimeoutOrNull(200) { AppearanceStore(context).appearance.first() } } == AppearanceSetting.DARK
         }
         compose.waitForIdle()
 

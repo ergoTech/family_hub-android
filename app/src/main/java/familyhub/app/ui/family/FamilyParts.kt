@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,8 +44,9 @@ import familyhub.app.ui.isLargeText
 import familyhub.app.ui.onboarding.errorText
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.icons.PeopleColor
+import familyhub.hubkit.icons.PeoplePalette
 import familyhub.hubkit.icons.TileColor
-import familyhub.hubkit.icons.TilePalette
 
 // The small parts of the Family tab's screens: tiles, avatars, sections and rows
 // (`fh:ios/FamilyHub/UI/Family/FamilyParts.swift`, family-hub v1.11.0).
@@ -65,10 +65,16 @@ fun IconTile(@DrawableRes icon: Int, color: Color, modifier: Modifier = Modifier
     }
 }
 
-/** A person's initials on a tile colour picked from their id, as the web's `Avatar` does. */
+/** The fill of a person's circle, under a white initial: `light`, or in the dark theme the muted `dark_solid`. */
+fun PeopleColor.circle(darkTheme: Boolean): Color = Color(0xFF000000 or (if (darkTheme) darkSolidRgb else lightRgb).toLong())
+
+/**
+ * A person's initials on their colour (`AvatarView`, family-hub v1.16.0): [colorIndex] is the hub's `people_colors`
+ * entry; without one the colour follows the id (`fh:docs/CONTRACT.md`, "People on a row").
+ */
 @Composable
-fun AvatarTile(id: String, name: String, modifier: Modifier = Modifier, size: Dp = 32.dp) {
-    val fill = TilePalette.color(id).color().readableUnderWhite()
+fun AvatarTile(id: String, name: String, colorIndex: Int?, modifier: Modifier = Modifier, size: Dp = 32.dp) {
+    val fill = PeoplePalette.color(id, colorIndex).circle(FamilyHubTheme.colors.isDark)
     Box(
         modifier.size(size).clip(CircleShape).background(fill).clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
@@ -77,17 +83,6 @@ fun AvatarTile(id: String, name: String, modifier: Modifier = Modifier, size: Dp
         Text(initials(name), color = Color.White, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.SemiBold)
     }
 }
-
-/** The colour darkened as far as white words on it need (4.5:1, WCAG AA); the web's brighter tiles are for glyphs. */
-internal fun Color.readableUnderWhite(): Color {
-    var shade = this
-    while (1.05f / (shade.luminance() + 0.05f) < 4.5f) {
-        shade = Color(shade.red * DARKEN, shade.green * DARKEN, shade.blue * DARKEN)
-    }
-    return shade
-}
-
-private const val DARKEN = 0.95f
 
 /** The first letters of the first two words, in capitals; «?» for no name. */
 fun initials(name: String): String =
@@ -179,7 +174,11 @@ fun CompactError(error: Throwable, retry: () -> Unit, modifier: Modifier = Modif
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.warningText)
-            Text(errorText((error as? HubError)?.code ?: HubErrorCode.Internal), style = MaterialTheme.typography.bodyMedium)
+            // A module's refusal to open its form is its own sentence for the person (`ErrorWords.text` on iOS).
+            Text(
+                (error as? HubError)?.refusal ?: errorText((error as? HubError)?.code ?: HubErrorCode.Internal),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         Button(onClick = retry) { Text(stringResource(R.string.offline_retry)) }
     }

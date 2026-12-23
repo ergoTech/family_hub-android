@@ -183,6 +183,7 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
                         required = field.required,
                         autocomplete = field.autocomplete,
                         isSet = field.set,
+                        help = SetupModel.help(field, language),
                     ),
                     value = model.values[field.key].orEmpty(),
                     onValueChange = { model.type(field.key, it) },

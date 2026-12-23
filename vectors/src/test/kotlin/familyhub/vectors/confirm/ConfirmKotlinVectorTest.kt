@@ -3,6 +3,7 @@ package familyhub.vectors.confirm
 import familyhub.hubkit.client.HubJson
 import familyhub.hubkit.confirm.ConfirmCrypto
 import familyhub.hubkit.confirm.ConfirmDecision
+import familyhub.hubkit.confirm.ConfirmEnvelope
 import familyhub.hubkit.confirm.ConfirmError
 import familyhub.hubkit.confirm.ConfirmException
 import familyhub.hubkit.confirm.ConfirmFormat
@@ -26,9 +27,10 @@ import java.time.Instant
 // The Kotlin vector of confirmations: what HubKit computes and signs with the throwaway keys of confirm-vector.json,
 // in the format of fh:pkg/contract/confirm/testdata/swift-vector.json, for Go's TestSwiftVector to check in its place.
 //
-// HubKit has no HPKE yet (T8.2), so the two sealed parts are Go's own, copied from confirm-vector.json: the bundle
-// (with its signature) and the envelope. Kotlin's own are the proof of the device keys, the signature of the forged
-// bundle, both request hashes, both decisions and their signatures. The file's comment says the same.
+// The bundle (with its signature) is Go's own, copied from confirm-vector.json: HubKit seals no bundle until the forms
+// that need it (T8.5). Kotlin's own are the proof of the device keys, the signature of the forged bundle, the envelope
+// (sealed from what HubKit opened of the bundle), both request hashes, both decisions and their signatures. The file's
+// comment says the same.
 //
 // To make it again, from the repository's root:
 //
@@ -48,9 +50,21 @@ class ConfirmKotlinVectorTest {
         val bundle = DeviceBundle.parse(v.bundle.text("value"))
         val forgedSignature = v.sign("device_sign", DeviceBundle.statement(v.binding, bundle.kid, bundle.ciphertext))
         val login = v.login.obj("item")
-        val envelope = v.json.obj("envelope")
         // The envelope names the moment of the approval, so the decision must too.
-        val at = envelope.obj("plain").number("approved_at")
+        val at = v.json.obj("envelope").obj("plain").number("approved_at")
+        val opened = bundle.open(v.agreement("device_agree"), v.public("device_bundle"), v.binding)
+        val item = login.item()
+        val receiver = item.bundle!!.receiver!!
+        val envelope = ConfirmEnvelope(
+            confirm = item.id,
+            request = b64(ConfirmCrypto.requestHash(v.hub, v.module, item)),
+            context = item.bundle!!.context,
+            values = opened.values,
+            bound = opened.bound,
+            approvedAt = at,
+        ).seal(ConfirmFormat.decodeKey(receiver.key), v.hub, v.module, receiver.id, sign) {
+            v.sign("device_sign", it)
+        }
 
         val mismatchExpect = buildJsonObject { put("site", "https://login.example.com.evil.example") }
         val mismatchBundle = JsonObject(login.obj("bundle") + ("expect" to mismatchExpect))
@@ -81,9 +95,9 @@ class ConfirmKotlinVectorTest {
                 "comment",
                 "Made by the Android app's HubKit (vectors/src/test/kotlin/familyhub/vectors/confirm/" +
                     "ConfirmKotlinVectorTest.kt) with the throwaway keys of family-hub's " +
-                    "docs/snippets/confirm-vector.json: not secrets. The bundle and the envelope are copied " +
-                    "from that file, as HubKit has no HPKE yet; the proof, the forged bundle's signature, " +
-                    "the request hashes and the decisions are HubKit's own.",
+                    "docs/snippets/confirm-vector.json: not secrets. The bundle is copied from that file, as " +
+                    "HubKit seals none yet; the proof, the forged bundle's signature, the envelope, the " +
+                    "request hashes and the decisions are HubKit's own.",
             )
             put("hub", v.hub)
             put("module", v.module)
@@ -101,7 +115,7 @@ class ConfirmKotlinVectorTest {
             put("bundle", v.bundle.text("value"))
             put("forged", DeviceBundle.PREFIX + bundle.kid + "." + b64(bundle.ciphertext) + "." + b64(forgedSignature))
             put("login", login)
-            put("approval", result(login, ConfirmDecision.APPROVED, "", envelope.text("value")))
+            put("approval", result(login, ConfirmDecision.APPROVED, "", envelope))
             put("mismatch_item", mismatchItem)
             put("mismatch", result(mismatchItem, ConfirmDecision.FAILED, "mismatch", null))
         }
@@ -109,7 +123,7 @@ class ConfirmKotlinVectorTest {
 
     private fun text(vector: JsonObject) = GoIndentedJson.encode(vector) + "\n"
 
-    /** What Go's TestSwiftVector checks, but for opening the bundle and the envelope. */
+    /** What Go's TestSwiftVector checks. */
     private fun check(k: JsonObject) {
         val (hub, module) = k.text("hub") to k.text("module")
         val sign = ConfirmFormat.decodeKey(k.obj("keys").text("sign"))
@@ -127,6 +141,9 @@ class ConfirmKotlinVectorTest {
             assertThrows(ConfirmException::class.java) { forged.verify(bundleKey, v.binding) }.error,
         )
         forged.verify(sign, v.binding)
+        val opened = DeviceBundle.parse(k.text("bundle")).open(v.agreement("device_agree"), bundleKey, v.binding)
+        assertEquals(k.obj("plain").obj("values").texts(), opened.values)
+        assertEquals(k.obj("plain").obj("bound").texts(), opened.bound)
 
         val login = k.obj("login").item()
         val mismatchItem = k.obj("mismatch_item").item()
@@ -139,7 +156,21 @@ class ConfirmKotlinVectorTest {
         val answer = approval.obj("confirm")
         val later = JsonObject(answer + ("decided_at" to JsonPrimitive(answer.number("decided_at") + 1)))
         assertFalse(answerVerifies(hub, module, login, JsonObject(approval + ("confirm" to later))))
+
+        val envelope = openEnvelope(k)
+        assertEquals(k.obj("keys").text("sign"), envelope.devicePub)
+        assertEquals(opened.values, envelope.values)
+        assertEquals(opened.bound, envelope.bound)
+        assertEquals(login.bundle!!.context, envelope.context)
+        assertEquals(b64(ConfirmCrypto.requestHash(hub, module, login)), envelope.request)
+        assertEquals(answer.number("decided_at"), envelope.approvedAt)
     }
+
+    /** The approval's envelope, opened as the receiver does. */
+    private fun openEnvelope(k: JsonObject): ConfirmEnvelope = ConfirmEnvelope.open(
+        k.obj("approval").obj("confirm").text("envelope"), v.agreement("receiver_key"), k.text("hub"),
+        k.text("module"), k.obj("login").item().bundle!!.receiver!!.id, k.obj("login").text("id"),
+    )
 
     @Test
     fun aFreshVectorChecks() = check(make())
@@ -149,12 +180,20 @@ class ConfirmKotlinVectorTest {
         val committed = ConfirmVectorFiles.json("kotlin-vector.json")
         check(committed)
         assertEquals(text(committed), ConfirmVectorFiles.file("kotlin-vector.json").readText())
-        // Only the signatures differ from a fresh one: ECDSA is randomized.
-        assertEquals(withoutSignatures(make()), withoutSignatures(committed))
+        // Only the signatures and the envelope differ from a fresh one: ECDSA and HPKE are randomized. What the
+        // envelope holds, but for its signature, is the same.
+        val fresh = make()
+        assertEquals(withoutRandom(fresh), withoutRandom(committed))
+        val (a, b) = openEnvelope(fresh) to openEnvelope(committed)
+        assertEquals(
+            a.statement(v.hub, v.module, "", "").toList(), b.statement(v.hub, v.module, "", "").toList(),
+        )
+        assertEquals(a.devicePub, b.devicePub)
     }
 
-    private fun withoutSignatures(k: JsonObject): JsonObject {
-        fun unsigned(result: JsonObject) = JsonObject(result + ("confirm" to JsonObject(result.obj("confirm") - "sig")))
+    private fun withoutRandom(k: JsonObject): JsonObject {
+        fun unsigned(result: JsonObject) =
+            JsonObject(result + ("confirm" to JsonObject(result.obj("confirm") - "sig" - "envelope")))
         return JsonObject(
             k + mapOf(
                 "keys" to JsonObject(k.obj("keys") - "proof"),

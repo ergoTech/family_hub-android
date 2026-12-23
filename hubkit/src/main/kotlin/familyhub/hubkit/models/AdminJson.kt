@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
 import java.time.Instant
 
 /**
@@ -325,14 +324,6 @@ internal object AdminJson {
         // A count the hub sends either as a number or as the list itself.
         return if (e is JsonArray) e.size else e.int()
     }
-
-    private fun JsonElement.int(): Int {
-        val p = this as? JsonPrimitive
-        if (p == null || p.isString) throw notNumber()
-        return p.intOrNull ?: throw notNumber()
-    }
-
-    private fun notNumber() = SerializationException("not a number")
 }
 
 // The answers, as the readers of the client's calls.

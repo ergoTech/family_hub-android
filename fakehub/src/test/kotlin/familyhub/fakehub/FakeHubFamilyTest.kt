@@ -2,6 +2,7 @@ package familyhub.fakehub
 
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.icons.PeoplePalette
 import familyhub.hubkit.models.RecoveryState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -29,6 +30,13 @@ class FakeHubFamilyTest {
         } catch (e: HubError) {
             e
         }
+    }
+
+    @Test
+    fun theFamilysColoursGoByTheOrderOfJoining() = runBlocking {
+        val account = owner().account()
+        val byJoining = account.members.sortedBy { it.joinedAt }.map { account.peopleColors?.get(it.id) }
+        assertEquals(PeoplePalette.familyOrder.take(account.members.size), byJoining)
     }
 
     @Test

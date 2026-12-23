@@ -84,7 +84,8 @@ internal object SnapshotFixtures {
             "tab":{"title":{"en":"Notes"},"icon":"note"},"access":{"mode":"all"}},
            {"id":"photos","name":"Photos","description":"","enabled":false,"configured":true,"healthy":false,
             "mcp_url":"https://hub.example.org/mcp/photos"}],
-         "leaving":[{"id":"old","name":"Old","hidden":true}]}
+         "leaving":[{"id":"old","name":"Old","hidden":true}],
+         "people_colors":{"per_alice":1,"per_bob":4,"per_cara":2}}
         """.encodeToByteArray(),
     )
 
