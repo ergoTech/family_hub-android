@@ -31,12 +31,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.NotifySettingsModel
+import familyhub.app.ui.BarTitle
 import familyhub.hubkit.models.NotifyModule
 import familyhub.hubkit.push.NotifyKind
 import kotlinx.coroutines.CoroutineScope
@@ -70,7 +71,7 @@ fun NotifySettingsContent(model: NotifySettingsModel, back: () -> Unit, modifier
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.push_title)) },
+                title = { BarTitle(stringResource(R.string.push_title)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))

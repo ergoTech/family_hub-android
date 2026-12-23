@@ -193,9 +193,10 @@ untracked-файлів — дописав код після ревью, апру
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
 - `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
   тести `:hubkit-android` на емуляторі: `IdnOnDeviceTest` (IDN хостів на ICU пристрою),
-  `PushSealOnDeviceTest` (ChaCha20-Poly1305 пристрою проти `vectors/push/push-vector.json`) і
+  `PushSealOnDeviceTest` (ChaCha20-Poly1305 пристрою проти `vectors/push/push-vector.json`), `HpkeOnDeviceTest`
+  (відкриття бандла й конверта з `vectors/confirm/confirm-vector.json` і запечатування конверта Tink) і
   `KeystoreAppKeyStoreTest` (ключ входу в Keystore, справжній BiometricPrompt, commit, discard, втрата ключа).
-  Перевірено на AVD `api30_floor` і `medium_phone` (`PushSealOnDeviceTest` — лише на `api30_floor`). Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
+  Перевірено на AVD `api30_floor` і `medium_phone` (`PushSealOnDeviceTest` і `HpkeOnDeviceTest` — лише на `api30_floor`). Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
   ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
   `KeystoreAppKeyStoreTest` сам ставить PIN `1357` (`cmd lock_settings`), вводить його в промпт через
   `input text` і знімає наприкінці: емулятор мусить бути без власного блокування екрана, не телефон.
@@ -210,10 +211,15 @@ untracked-файлів — дописав код після ревью, апру
   Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.11.0) і за `GOTOOLCHAIN=auto` сам його
   завантажує. Той самий тест ганяє CI job `reference`.
 - `./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector'
-  -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Бандл і конверт у ньому
-  поки скопійовані з `confirm-vector.json` (HPKE — T8.2). Звірка з Go — та сама команда, що вище, з
+  -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Конверт у ньому
+  запечатує наш Kotlin, бандл поки скопійований з `confirm-vector.json` (запечатування бандла — T8.5). Звірка з Go — та сама команда, що вище, з
   `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json` і
   `go test ./pkg/contract/confirm`; CI job `reference` теж її ганяє.
+- Звірка нашого вектора пари (`trust`) з Go v1.16.0 (те саме робить CI job `reference`), після `./gradlew :vectors:test`,
+  лише на тимчасовій копії:
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.16.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  cp vectors/build/vectors-out/confirm-trust-vector.json "$T/fh/pkg/contract/confirm/testdata/swift_trust_vector.json" &&
+  (cd "$T/fh" && go test ./pkg/contract/confirm -run '^TestSwiftTrustVector$' -count=1 -v); rm -rf "$T"`.
 - `./gradlew :vectors:test` — тести-вектори: SHA-256 копій у `vectors/` проти `vectors/SOURCES.md` і вектор
   автентифікатора проти копії gatekeeper. Пише наш вектор у `vectors/build/vectors-out/app-authenticator.json`.
   Входить у `test` і `check`.
@@ -230,9 +236,11 @@ untracked-файлів — дописав код після ревью, апру
 - `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
   `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
   залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
-- `$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer dex packages
-  app/build/outputs/apk/release/app-release-unsigned.apk | grep fakehub` — мусить не вивести нічого:
-  `:fakehub` є лише в debug-збірці.
+- `:fakehub` входить і в release: на ньому працює демо з екрана привітання (`familyhub.app.model.demoEnvironment`).
+  Демо не ходить у мережу й не чіпає Keystore, справжні хаби, сесії та знімки.
+- `tools/xcstrings2android.py <клон на v1.16.0> --demo` — перегенерувати `values*/demo.xml` і
+  `raw*/demo_content.json` (тексти демо; тег окремий від решти рядків). Клон роби тимчасовий:
+  `git clone --depth 1 --branch v1.16.0 file:///Users/ergo/Development/family-hub "$T/fh"`.
 - Встановити й запустити debug-збірку (клас повністю, бо пакет коду не збігається з `applicationId`):
   `adb install -r app/build/outputs/apk/debug/app-debug.apk`, далі
   `adb shell am start -W -n <fh.applicationId>.debug/familyhub.app.MainActivity`.

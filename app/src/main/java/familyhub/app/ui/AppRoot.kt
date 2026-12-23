@@ -60,7 +60,17 @@ import familyhub.app.ui.shell.Shell
  */
 @Composable
 fun AppRoot(model: AppModel, camera: QrCamera = CameraXQrCamera) {
-    CompositionLocalProvider(LocalNetworkMonitor provides model.env.network) { AppRootContent(model, camera) }
+    val demo = model.demo
+    if (demo == null) {
+        CompositionLocalProvider(LocalNetworkMonitor provides model.env.network) { AppRootContent(model, camera) }
+    } else {
+        // The demo's model in place of the app's screens: nothing of the app's own is under them.
+        key(demo) {
+            CompositionLocalProvider(LocalNetworkMonitor provides demo.env.network, LocalDemo provides demo) {
+                DemoFrame(demo) { AppRootContent(demo, camera) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -91,12 +101,15 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
 @Composable
 private fun ModelDialog(model: AppModel, dialog: AppDialog) {
     when (dialog) {
-        is AppDialog.Alert -> AlertDialog(
-            onDismissRequest = { model.dismiss(dialog) },
-            title = { Text(stringResource(dialog.title)) },
-            text = { Text(stringResource(dialog.message)) },
-            confirmButton = { TextButton(onClick = { model.dismiss(dialog) }) { Text(stringResource(R.string.common_ok)) } },
-        )
+        is AppDialog.Alert -> {
+            HapticOnce(dialog) { failure() }
+            AlertDialog(
+                onDismissRequest = { model.dismiss(dialog) },
+                title = { Text(stringResource(dialog.title)) },
+                text = { DialogText(stringResource(dialog.message)) },
+                confirmButton = { TextButton(onClick = { model.dismiss(dialog) }) { Text(stringResource(R.string.common_ok)) } },
+            )
+        }
         is AppDialog.Choice -> AlertDialog(
             onDismissRequest = { model.dismiss(dialog) },
             title = { Text(stringResource(dialog.title)) },

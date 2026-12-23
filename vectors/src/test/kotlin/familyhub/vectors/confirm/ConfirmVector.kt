@@ -1,6 +1,7 @@
 package familyhub.vectors.confirm
 
 import familyhub.hubkit.client.HubJson
+import familyhub.hubkit.confirm.AgreementKey
 import familyhub.hubkit.confirm.BundleBinding
 import familyhub.hubkit.confirm.ConfirmBundleRef
 import familyhub.hubkit.confirm.ConfirmCrypto
@@ -11,6 +12,7 @@ import familyhub.hubkit.confirm.ConfirmException
 import familyhub.hubkit.confirm.ConfirmFormat
 import familyhub.hubkit.confirm.ConfirmItem
 import familyhub.hubkit.confirm.ConfirmReceiver
+import familyhub.hubkit.confirm.ConfirmTrust
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,6 +22,7 @@ import java.io.File
 import java.math.BigInteger
 import java.security.AlgorithmParameters
 import java.security.KeyFactory
+import java.security.PrivateKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECParameterSpec
@@ -68,6 +71,9 @@ fun JsonObject.item() = ConfirmItem(
             show = (b["show"] as JsonPrimitive?)?.int ?: 0,
         )
     },
+    trust = (get("trust") as JsonObject?)?.let { t ->
+        ConfirmTrust(id = t.text("id"), name = t.text("name"), identity = t.text("identity"))
+    },
 )
 
 /** docs/snippets/confirm-vector.json of family-hub, which Go's `confirm.TestVector` writes. */
@@ -86,16 +92,20 @@ class ConfirmVector(val json: JsonObject = ConfirmVectorFiles.json("confirm-vect
     fun public(name: String): ByteArray = ConfirmFormat.decodeKey(keys.obj(name).text("public"))
 
     /** Signs as the phone does: the platform's `SHA256withECDSA`, then DER to `r || s`. */
-    fun sign(name: String, message: ByteArray): ByteArray {
+    fun sign(name: String, message: ByteArray): ByteArray = ConfirmFormat.signatureFromDer(
+        Signature.getInstance("SHA256withECDSA").run {
+            initSign(private(name))
+            update(message)
+            sign()
+        },
+    )
+
+    /** The throwaway key [name] as a key agreement key, in software. */
+    fun agreement(name: String): AgreementKey = AgreementKey(public(name), private(name))
+
+    private fun private(name: String): PrivateKey {
         val scalar = checkNotNull(ConfirmFormat.decode(keys.obj(name).text("private")))
-        val spec = ECPrivateKeySpec(BigInteger(1, scalar), p256)
-        return ConfirmFormat.signatureFromDer(
-            Signature.getInstance("SHA256withECDSA").run {
-                initSign(KeyFactory.getInstance("EC").generatePrivate(spec))
-                update(message)
-                sign()
-            },
-        )
+        return KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(BigInteger(1, scalar), p256))
     }
 
     private val p256: ECParameterSpec = AlgorithmParameters.getInstance("EC").run {

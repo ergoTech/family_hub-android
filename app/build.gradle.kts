@@ -76,8 +76,8 @@ tasks.withType<Test>().configureEach {
 dependencies {
     implementation(project(":hubkit"))
     implementation(project(":hubkit-android"))
-    // Debug only: the fake hub must never reach a release build.
-    debugImplementation(project(":fakehub"))
+    // In release too: the demo of the welcome screen runs the app on a fake hub in memory.
+    implementation(project(":fakehub"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -111,6 +111,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
+    // Google's Accessibility Test Framework over a Compose tree on Robolectric (AccessibilityTest).
+    testImplementation(libs.roborazzi.accessibility.check)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     // The empty activity the Compose test rule starts; debug only, as the tests that use it.
     debugImplementation(libs.androidx.compose.ui.test.manifest)

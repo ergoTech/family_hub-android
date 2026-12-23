@@ -29,6 +29,8 @@ data class FamilyHubColors(
     val accentTinted: Color,
     /** The shape colour of an error, not for words: those use [dangerText]. */
     val danger: Color,
+    /** The dark theme's tokens: for colours that come with their own two values, such as a person's. */
+    val isDark: Boolean,
 )
 
 val LightColors = FamilyHubColors(
@@ -48,6 +50,7 @@ val LightColors = FamilyHubColors(
     accentTint = Color(red = 0, green = 102, blue = 204, alpha = 31),
     accentTinted = Color(0xFF005BB5),
     danger = Color(0xFFFF3B30),
+    isDark = false,
 )
 
 val DarkColors = FamilyHubColors(
@@ -67,4 +70,5 @@ val DarkColors = FamilyHubColors(
     accentTint = Color(red = 10, green = 132, blue = 255, alpha = 46),
     accentTinted = Color(0xFF64B0FF),
     danger = Color(0xFFFF453A),
+    isDark = true,
 )

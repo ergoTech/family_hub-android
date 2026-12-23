@@ -41,6 +41,23 @@ class ShellScreenshotTest {
     @Test
     fun dark() = capture("shell_dark", darkTheme = true)
 
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun arabic() = capture("shell_arabic", darkTheme = false)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun largeType() = capture("shell_large_type", darkTheme = false)
+
+    /** A tablet or an unfolded phone: the tabs are a rail at the start. */
+    @Test
+    @Config(qualifiers = "w840dp-h600dp-xhdpi")
+    fun wide() = capture("shell_wide", darkTheme = false)
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w840dp-h600dp-xhdpi")
+    fun wideArabic() = capture("shell_wide_arabic", darkTheme = false)
+
     private fun capture(name: String, darkTheme: Boolean) {
         val hub = ScriptedHub(
             person = Person(name = "Alice", superadmin = true),

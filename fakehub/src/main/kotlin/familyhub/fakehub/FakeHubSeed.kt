@@ -22,6 +22,7 @@ import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabBadge
 import familyhub.hubkit.tabs.TabEmpty
+import familyhub.hubkit.tabs.FormField
 import familyhub.hubkit.tabs.TabRow
 import familyhub.hubkit.tabs.TabSection
 import familyhub.hubkit.tabs.TabTone
@@ -84,6 +85,9 @@ enum class Scenario(val wire: String) {
 
     /** The notebook hidden from the family by the superadmin, while Alice and Bob are signed in to it. */
     PersonalHidden("personal-hidden"),
+
+    /** The app's "Try the demo": a made-up family, in the app's language ([DemoData]). */
+    Demo("demo"),
     ;
 
     companion object {
@@ -401,6 +405,12 @@ internal data class PushState(
     val docActions: Map<String, List<TabAction>> = emptyMap(),
     /** Every tab action that reached the hub, oldest first, the refused ones too. */
     val tabActions: List<TabActionRequest> = emptyList(),
+    /** Every form that reached the hub, oldest first, the refused ones too. */
+    val formPosts: List<FakeHub.FormPost> = emptyList(),
+    /** The kid the forms' sealing key is published under now. */
+    val formKid: String = FakeData.sealKey.kid,
+    /** "<module> <form>" → fields a test added or replaced, as a newer module would declare them. */
+    val extraFormFields: Map<String, List<FormField>> = emptyMap(),
 ) {
     companion object {
         /**
@@ -787,6 +797,8 @@ internal object FakeData {
         )
 
         return when (scenario) {
+            // The demo has its own seed, with its words: [DemoData.seed].
+            Scenario.Demo -> error("the demo is seeded by DemoData")
             Scenario.Default -> base.copy(push = PushState.seed(now))
             Scenario.PlanProblems -> base.copy(
                 push = PushState.seed(now),

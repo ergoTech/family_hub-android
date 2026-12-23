@@ -216,9 +216,33 @@ class AdminLogicTest {
 
     @Test
     fun aNameIsQuotedInTheLanguagesOwnQuotes() {
-        assertEquals("“School”", quoted("School", Locale.forLanguageTag("en")))
-        assertEquals("«Школа»", quoted("Школа", Locale.forLanguageTag("uk")))
-        assertEquals("„Schule“", quoted("Schule", Locale.forLanguageTag("de")))
+        val expected = mapOf(
+            "en" to "“School”",
+            "uk" to "«School»",
+            "es" to "«School»",
+            "it" to "«School»",
+            "fr" to "«\u202FSchool\u202F»",
+            "de" to "„School“",
+            "pl" to "„School”",
+            "nl" to "„School”",
+            "ar" to "«School»",
+            "ar-AE" to "«School»",
+            "tr" to "“School”",
+            "tr-TR" to "“School”",
+            "pt" to "«School»",
+            "pt-PT" to "«School»",
+            "pt-BR" to "“School”",
+            "zh" to "“School”",
+            "zh-Hans" to "“School”",
+            "zh-CN" to "“School”",
+            "zh-Hant" to "「School」",
+            "zh-TW" to "「School」",
+            "zh-HK" to "「School」",
+            "zh-MO" to "「School」",
+        )
+        for ((tag, quotes) in expected) {
+            assertEquals(tag, quotes, quoted("School", Locale.forLanguageTag(tag)))
+        }
     }
 
     @Test

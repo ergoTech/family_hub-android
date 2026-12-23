@@ -1,0 +1,101 @@
+{
+  "demo_note": {
+    "comment": "Heading of the Demo menu; Android runs on any device, not an iPhone.",
+    "upstream": {
+      "en": "Sample data. Nothing leaves this iPhone.",
+      "uk": "Зразкові дані. Ніщо не залишає цей iPhone.",
+      "de": "Beispieldaten. Nichts verlässt dieses iPhone.",
+      "pl": "Przykładowe dane. Nic nie opuszcza tego iPhone’a.",
+      "es": "Datos de ejemplo. Nada sale de este iPhone.",
+      "fr": "Données d’exemple. Rien ne quitte cet iPhone.",
+      "it": "Dati di esempio. Nulla lascia questo iPhone.",
+      "pt-BR": "Dados de exemplo. Nada sai deste iPhone.",
+      "nl": "Voorbeeldgegevens. Er verlaat niets deze iPhone.",
+      "tr": "Örnek veriler. Hiçbir şey bu iPhone’dan çıkmaz.",
+      "ar": "بيانات نموذجية. لا شيء يغادر هذا الـ iPhone.",
+      "zh-Hans": "示例数据。任何内容都不会离开此 iPhone。",
+      "zh-Hant": "範例資料。任何內容都不會離開這部 iPhone。"
+    },
+    "android": {
+      "en": "Sample data. Nothing leaves this device.",
+      "uk": "Зразкові дані. Ніщо не залишає цей пристрій.",
+      "de": "Beispieldaten. Nichts verlässt dieses Gerät.",
+      "pl": "Przykładowe dane. Nic nie opuszcza tego urządzenia.",
+      "es": "Datos de ejemplo. Nada sale de este dispositivo.",
+      "fr": "Données d’exemple. Rien ne quitte cet appareil.",
+      "it": "Dati di esempio. Nulla lascia questo dispositivo.",
+      "pt-BR": "Dados de exemplo. Nada sai deste dispositivo.",
+      "nl": "Voorbeeldgegevens. Er verlaat niets dit apparaat.",
+      "tr": "Örnek veriler. Hiçbir şey bu cihazdan çıkmaz.",
+      "ar": "بيانات نموذجية. لا شيء يغادر هذا الجهاز.",
+      "zh-Hans": "示例数据。任何内容都不会离开此设备。",
+      "zh-Hant": "範例資料。任何內容都不會離開這部裝置。"
+    }
+  },
+  "demo_refusal_text": {
+    "comment": "Why the demo cannot store a password; a phone, not an iPhone.",
+    "upstream": {
+      "en": "Passwords are stored only on a real iPhone connected to a hub.",
+      "uk": "Паролі зберігаються лише на справжньому iPhone, підключеному до хаба.",
+      "de": "Passwörter werden nur auf einem echten iPhone gespeichert, das mit einem Hub verbunden ist.",
+      "pl": "Hasła są przechowywane tylko na prawdziwym iPhonie połączonym z hubem.",
+      "es": "Las contraseñas solo se guardan en un iPhone real conectado a un hub.",
+      "fr": "Les mots de passe sont conservés uniquement sur un vrai iPhone relié à un hub.",
+      "it": "Le password sono conservate solo su un vero iPhone collegato a un hub.",
+      "pt-BR": "As senhas ficam guardadas apenas em um iPhone real conectado a um hub.",
+      "nl": "Wachtwoorden worden alleen bewaard op een echte iPhone die met een hub is verbonden.",
+      "tr": "Parolalar yalnızca bir hub’a bağlı gerçek bir iPhone’da saklanır.",
+      "ar": "تُحفظ كلمات المرور فقط على iPhone حقيقي متصل بمركز.",
+      "zh-Hans": "密码只保存在已连接到中枢的真实 iPhone 上。",
+      "zh-Hant": "密碼只會儲存在已連接到中樞的真實 iPhone 上。"
+    },
+    "android": {
+      "en": "Passwords are stored only on a real phone connected to a hub.",
+      "uk": "Паролі зберігаються лише на справжньому телефоні, підключеному до хаба.",
+      "de": "Passwörter werden nur auf einem echten Smartphone gespeichert, das mit einem Hub verbunden ist.",
+      "pl": "Hasła są przechowywane tylko na prawdziwym telefonie połączonym z hubem.",
+      "es": "Las contraseñas solo se guardan en un teléfono real conectado a un hub.",
+      "fr": "Les mots de passe sont conservés uniquement sur un vrai téléphone relié à un hub.",
+      "it": "Le password sono conservate solo su un vero telefono collegato a un hub.",
+      "pt-BR": "As senhas ficam guardadas apenas em um celular real conectado a um hub.",
+      "nl": "Wachtwoorden worden alleen bewaard op een echte telefoon die met een hub is verbonden.",
+      "tr": "Parolalar yalnızca bir hub’a bağlı gerçek bir telefonda saklanır.",
+      "ar": "تُحفظ كلمات المرور فقط على هاتف حقيقي متصل بمركز.",
+      "zh-Hans": "密码只保存在已连接到中枢的真实手机上。",
+      "zh-Hant": "密碼只會儲存在已連接到中樞的真實手機上。"
+    }
+  },
+  "DemoContent:Show on iPhone": {
+    "comment": "A button of the demo's password page; a phone, not an iPhone.",
+    "upstream": {
+      "en": "Show on iPhone",
+      "uk": "Показати на iPhone",
+      "de": "Auf dem iPhone zeigen",
+      "pl": "Pokaż na iPhonie",
+      "es": "Mostrar en el iPhone",
+      "fr": "Afficher sur l’iPhone",
+      "it": "Mostra su iPhone",
+      "pt-BR": "Mostrar no iPhone",
+      "nl": "Tonen op iPhone",
+      "tr": "iPhone’da göster",
+      "ar": "عرض على iPhone",
+      "zh-Hans": "在 iPhone 上显示",
+      "zh-Hant": "在 iPhone 上顯示"
+    },
+    "android": {
+      "en": "Show on phone",
+      "uk": "Показати на телефоні",
+      "de": "Auf dem Smartphone zeigen",
+      "pl": "Pokaż na telefonie",
+      "es": "Mostrar en el teléfono",
+      "fr": "Afficher sur le téléphone",
+      "it": "Mostra sul telefono",
+      "pt-BR": "Mostrar no celular",
+      "nl": "Tonen op telefoon",
+      "tr": "Telefonda göster",
+      "ar": "عرض على الهاتف",
+      "zh-Hans": "在手机上显示",
+      "zh-Hant": "在手機上顯示"
+    }
+  }
+}

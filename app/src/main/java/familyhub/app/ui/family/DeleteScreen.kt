@@ -41,6 +41,7 @@ import familyhub.app.model.DeleteFailure
 import familyhub.app.model.DeleteModel
 import familyhub.app.model.FamilyModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.BarTitle
 import familyhub.hubkit.icons.TilePalette
 
 /**
@@ -74,7 +75,7 @@ fun DeleteContent(hub: ActiveHub, model: DeleteModel, back: () -> Unit, modifier
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.account_delete)) },
+                title = { BarTitle(stringResource(R.string.account_delete)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))

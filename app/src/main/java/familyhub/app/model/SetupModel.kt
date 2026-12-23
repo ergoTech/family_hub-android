@@ -300,6 +300,9 @@ class SetupModel(
         /** The label of a field in the app's language (its key when the manifest gives none). */
         fun label(field: SetupField, language: String): String = field.label.text(language).ifEmpty { field.key }
 
+        /** The module's help line of a field in the app's language; null without one. */
+        fun help(field: SetupField, language: String): String? = field.help?.text(language)?.ifEmpty { null }
+
         /**
          * The values to send for this step, sealed where the field is sealed: only the filled fields, and a sealed one
          * only in its sealed form. Throws [SealException] (nothing is sent then).

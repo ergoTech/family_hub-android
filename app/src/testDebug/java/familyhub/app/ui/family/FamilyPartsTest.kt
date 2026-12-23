@@ -1,6 +1,8 @@
 package familyhub.app.ui.family
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.test.core.app.ApplicationProvider
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.RGBLuminanceSource
@@ -8,6 +10,7 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import familyhub.app.R
 import familyhub.app.ui.AppFormat
+import familyhub.hubkit.icons.PeoplePalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -29,6 +32,24 @@ class FamilyPartsTest {
         assertEquals("MA", initials("  Mary  Ann Smith "))
         assertEquals("?", initials("   "))
         assertEquals("?", initials(""))
+    }
+
+    @Test
+    fun aPersonsCircleIsLightInTheLightThemeAndDarkSolidInTheDarkOne() {
+        val blue = PeoplePalette.entries.first()
+        assertEquals(Color(0xFF007AFF), blue.circle(darkTheme = false))
+        assertEquals(Color(0xFF2F6FC4), blue.circle(darkTheme = true))
+    }
+
+    // The initial is white on the contract's fill (`fh:docs/CONTRACT.md`), so the contrast is the contract's. WCAG asks
+    // 4.5:1 for text as small as a list's initials, which most light fills do not reach; this pins which are under even
+    // 3:1, the least for large text, so a palette change that adds one fails.
+    @Test
+    fun theWhiteInitialsContrastOnEveryPersonsColour() {
+        fun below(darkTheme: Boolean) =
+            PeoplePalette.entries.filter { 1.05f / (it.circle(darkTheme).luminance() + 0.05f) < 3f }.map { it.name }
+        assertEquals(listOf("orange", "teal", "green"), below(darkTheme = false))
+        assertEquals(emptyList<String>(), below(darkTheme = true))
     }
 
     @Test

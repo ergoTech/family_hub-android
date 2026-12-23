@@ -8,7 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
-// Ported from pkg/contract/confirm/confirm_test.go (family-hub v1.11.0): what Go's vector does not reach.
+// Ported from pkg/contract/confirm/confirm_test.go (family-hub v1.11.0) and trust_test.go (v1.16.0): what Go's vectors
+// do not reach.
 class ConfirmCryptoTest {
     private val hub = "https://hub.example.com"
     private val module = "vault"
@@ -88,6 +89,77 @@ class ConfirmCryptoTest {
         assertArrayEquals(
             text(*head, "1", "add", "v", "0", "", "30", "0"),
             ConfirmCrypto.requestTuple(hub, module, item.copy(bundle = show)),
+        )
+    }
+
+    private val paired = item.copy(
+        requires = "device", trust = ConfirmTrust("rcv_mac_1", "Mac", ConfirmFormat.encode(identity.x963())),
+    )
+
+    private fun trust(id: String = "rcv_mac_1", name: String = "Mac", identity: String = paired.trust!!.identity) =
+        paired.copy(trust = ConfirmTrust(id, name, identity))
+
+    /** Go's TestCheckTrust and more of the same rules. */
+    @Test
+    fun aTrustFollowsGosRules() {
+        val key = paired.trust!!.identity
+        fun point(code: Int) = String(Character.toChars(code))
+        for ((name, bad) in mapOf(
+            "requires any" to paired.copy(requires = "any"),
+            "no requires" to paired.copy(requires = ""),
+            "with a bundle" to paired.copy(bundle = bundle),
+            "empty id" to trust(id = ""),
+            "id with a space" to trust(id = "rcv mac"),
+            "id with a newline at its end" to trust(id = "rcv_mac\n"),
+            "id that is not ASCII" to trust(id = "rcv_" + point(0x661)),
+            "long id" to trust(id = "r".repeat(65)),
+            "empty name" to trust(name = ""),
+            "blank name" to trust(name = "   "),
+            "name of no-break spaces" to trust(name = point(0xA0) + point(0x3000)),
+            "long name" to trust(name = "n".repeat(41)),
+            "name with a newline" to trust(name = "mac\nbook"),
+            "name with a C1 control" to trust(name = "mac" + point(0x85)),
+            "name with bidi" to trust(name = "mac" + point(0x202E) + "book"),
+            "name with a zero-width space" to trust(name = "mac" + point(0x200B)),
+            "name with a line separator" to trust(name = "mac" + point(0x2028)),
+            "name with a paragraph separator" to trust(name = "mac" + point(0x2029)),
+            "name with a tag character" to trust(name = "mac" + point(0xE0041)),
+            "name with a lone surrogate" to trust(name = "mac" + Char(0xD83D)),
+        )) {
+            assertRefused(ConfirmError.FORMAT, name) { ConfirmCrypto.checkTrust(bad) }
+        }
+        for ((name, bad) in mapOf(
+            "identity not a key" to "x",
+            "identity padded" to "$key=",
+            "identity of zeros" to ConfirmFormat.encode(ByteArray(65)),
+            "no identity" to "",
+        )) {
+            assertRefused(ConfirmError.KEY, name) { ConfirmCrypto.checkTrust(trust(identity = bad)) }
+        }
+
+        ConfirmCrypto.checkTrust(paired)
+        ConfirmCrypto.checkTrust(trust(id = "r".repeat(64), name = "n".repeat(40)))
+        // 40 characters are 40 code points, also outside the BMP; the zero-width joiner and non-joiner are fine.
+        ConfirmCrypto.checkTrust(trust(name = point(0x1F4BB).repeat(40)))
+        ConfirmCrypto.checkTrust(trust(name = "a" + point(0x200C) + "b" + point(0x200D) + "c"))
+        // Without trust nothing is asked.
+        ConfirmCrypto.checkTrust(item)
+        ConfirmCrypto.checkTrust(item.copy(bundle = bundle))
+    }
+
+    /** What the contract does not define is not hashed; a bad identity is, since its refusal is signed. */
+    @Test
+    fun trustWithABundleOrWithoutRequiresDeviceHasNoTuple() {
+        for (bad in listOf(paired.copy(requires = "any"), paired.copy(bundle = bundle))) {
+            assertRefused(ConfirmError.FORMAT, "$bad") { ConfirmCrypto.requestTuple(hub, module, bad) }
+            assertRefused(ConfirmError.FORMAT, "$bad") { ConfirmCrypto.requestHash(hub, module, bad) }
+        }
+        assertArrayEquals(
+            text(
+                "fh-confirm/v1", hub, module, "acc", "per", "c1", "Title", "2", "a", "b", "1234", "device",
+                "2027-01-15T08:00:00Z", "2027-01-15T08:02:00Z", "0", "trust", "rcv_mac_1", "Mac", "x",
+            ),
+            ConfirmCrypto.requestTuple(hub, module, trust(identity = "x")),
         )
     }
 

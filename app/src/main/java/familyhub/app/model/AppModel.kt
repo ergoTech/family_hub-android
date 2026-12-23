@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import familyhub.app.R
+import familyhub.fakehub.DemoWords
 import familyhub.hubkit.auth.AppKey
 import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubOrigin
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.NonCancellable
@@ -149,6 +151,60 @@ class AppModel(
     var overlay: Onboarding? by mutableStateOf(null)
         private set
 
+    /**
+     * The demo's model while «Try the demo» runs (`AppModel.demo` on iOS): a second model on [demoEnvironment], whose
+     * screens show in place of this one's. It shares nothing with this model but the app's words.
+     */
+    var demo: AppModel? by mutableStateOf(null)
+        private set
+
+    /** What the demo's scope lives in: cancelled when the demo ends. */
+    private var demoJob: Job? = null
+
+    /** Set on the demo's own model: how it leaves the demo. */
+    private var leavesDemo: (() -> Unit)? = null
+
+    /** This is the demo's model. */
+    val isDemo: Boolean get() = leavesDemo != null
+
+    /** One sentence for what the demo cannot do, until the screen has shown it. */
+    var demoNote: Int? by mutableStateOf(null)
+        private set
+
+    /** «Try the demo» on the welcome screen: only while the app has no hub. */
+    fun enterDemo(words: DemoWords) {
+        if (demo != null || isDemo || active != null) return
+        val job = SupervisorJob(scope.coroutineContext[Job])
+        val model = AppModel(demoEnvironment(env, words), CoroutineScope(scope.coroutineContext + job), elapsed)
+        model.leavesDemo = ::leaveDemo
+        demoJob = job
+        demo = model
+        model.start()
+    }
+
+    /** «Leave the demo»: the demo's model goes with everything it held, and the welcome shows again. */
+    fun leaveDemo() {
+        val model = demo ?: return
+        demo = null
+        model.leavesDemo = null
+        model.active?.retire()
+        demoJob?.cancel()
+        demoJob = null
+    }
+
+    /** Leaves the demo from any of its screens («Demo» in the bar, a sign-out, the hub's removal). */
+    fun exitDemo() {
+        leavesDemo?.invoke()
+    }
+
+    fun explainDemo(@StringRes text: Int) {
+        demoNote = text
+    }
+
+    fun consumeDemoNote(shown: Int) {
+        if (demoNote == shown) demoNote = null
+    }
+
     /** The onboarding on screen, if any. */
     val onboarding: Onboarding?
         get() = if (active == null) rootOnboarding else overlay
@@ -231,6 +287,7 @@ class AppModel(
 
     /** The app went to the background (the last of its activities stopped). */
     fun appStopped() {
+        demo?.appStopped()
         leftAt = elapsed()
         active?.leftFront()
     }
@@ -241,6 +298,7 @@ class AppModel(
      * app's first start was not preceded by a stop, so it reads nothing here (the hub's own start does).
      */
     fun appStarted(): Job? {
+        demo?.appStarted()
         val left = leftAt ?: return null
         leftAt = null
         val away = (elapsed() - left).milliseconds
@@ -495,6 +553,8 @@ class AppModel(
      * App Links).
      */
     fun openAppLink(text: String) {
+        // As on iOS: the demo ignores the system's links.
+        if (demo != null) return
         val link = try {
             HubLink.parse(text, APP_SCHEME)
         } catch (_: HubLink.ParseException) {
@@ -538,6 +598,8 @@ class AppModel(
      * on O1.
      */
     fun receiveShared(text: String) {
+        // Android: what the person shared is not dropped. The demo ends and the text is read.
+        leaveDemo()
         if (text.length > MAX_LINK_LENGTH) return noteOnWelcome(InputProblem.NotLink)
         when (val outcome = LinkInput.read(text, APP_SCHEME, expected = null)) {
             is LinkInput.Outcome.Link -> open(outcome.link)
@@ -644,6 +706,7 @@ class AppModel(
 
     /** «Add a hub» (S1): O1 over the tabs. */
     fun addHub() {
+        if (isDemo) return explainDemo(R.string.demo_cant_add)
         overlay = Onboarding(this)
     }
 
@@ -659,6 +722,11 @@ class AppModel(
      * open there until it expires.
      */
     fun remove(saved: SavedHub): Job {
+        // The demo's only hub is the demo: removing it ends the demo.
+        if (isDemo) {
+            exitDemo()
+            return Job().apply { complete() }
+        }
         removals[saved.origin]?.let { return it }
         // Undispatched work may end inside `launch`: the entry is there before it starts.
         val job = scope.launch(start = CoroutineStart.LAZY) {
@@ -692,6 +760,8 @@ class AppModel(
      * shows its sign-in, never a session without a record).
      */
     suspend fun accountDeleted() {
+        // The demo's family went on the fake hub: nothing is left of it but the welcome.
+        if (isDemo) return exitDemo()
         val hub = active ?: return
         val origin = HubOrigin.parse(hub.saved.origin)
         withContext(NonCancellable) {

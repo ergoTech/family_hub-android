@@ -66,6 +66,14 @@ class AdminScreenshotTest {
         runBlocking { store.refreshAll() }
     }
 
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun arabic() = capture("admin_arabic", darkTheme = false) { _, store -> runBlocking { store.refreshAll() } }
+
+    @Test
+    @Config(qualifiers = "+h2600dp", fontScale = 2f)
+    fun largeType() = capture("admin_large_type", darkTheme = false) { _, store -> runBlocking { store.refreshAll() } }
+
     private fun capture(
         name: String,
         darkTheme: Boolean,

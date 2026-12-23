@@ -48,6 +48,9 @@ import familyhub.app.model.LinkProblem
 import familyhub.app.model.Onboarding
 import familyhub.app.model.OnboardingStep
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.DialogText
+import familyhub.app.ui.HapticOnce
+import familyhub.app.ui.success
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.models.InviteKind
 
@@ -76,13 +79,13 @@ fun LinkFlowView(onboarding: Onboarding, step: OnboardingStep.Link) {
         )
         Phase.Redeem -> Box(Modifier.fillMaxSize()) {
             Steps(flow)
-            if (flow.step != Step.Done) TopBar(flow)
+            if (flow.step != Step.Done) TopBar(flow) else HapticOnce(flow.step) { success() }
         }
     }
     flow.samePerson?.let { name ->
         AlertDialog(
             onDismissRequest = flow::dismissSamePerson,
-            text = { Text(stringResource(R.string.ios_link_same_person, name)) },
+            text = { DialogText(stringResource(R.string.ios_link_same_person, name)) },
             confirmButton = { TextButton(onClick = flow::dismissSamePerson) { Text(stringResource(R.string.common_ok)) } },
         )
     }

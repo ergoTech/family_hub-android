@@ -46,6 +46,14 @@ class ConfirmBannerScreenshotTest {
     @Test
     fun severalLight() = capture("confirm_banner_several_light", darkTheme = false, waiting = 3)
 
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun arabic() = capture("confirm_banner_arabic", darkTheme = false, waiting = 3)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun largeType() = capture("confirm_banner_large_type", darkTheme = false, waiting = 3)
+
     private fun capture(name: String, darkTheme: Boolean, waiting: Int) {
         val fake = FakeHub(conditions = FakeHub.Conditions(confirm = true))
         repeat(waiting) { i ->

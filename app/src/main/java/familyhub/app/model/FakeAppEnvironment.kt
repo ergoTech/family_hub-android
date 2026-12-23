@@ -19,8 +19,8 @@ import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 
 /**
- * Fake hubs in memory, for the debug launch, previews and tests (`fh:ios/FamilyHub/Model/FakeEnvironment.swift`). A
- * hub it does not hold does not answer. Debug builds only.
+ * Fake hubs in memory, for the demo ([demoEnvironment]), the debug launch, previews and tests (`fh:ios/FamilyHub/Model/FakeEnvironment.swift`). A
+ * hub it does not hold does not answer: nothing here reaches the network or the Keystore.
  *
  * Only a hub with somebody signed in when the environment is made is a saved hub, as on iOS (`seedFake`): a
  * `signed-out` hub leaves the app with no hub, on the onboarding. A redemption or a sign-in saves its hub ([saveHub]),

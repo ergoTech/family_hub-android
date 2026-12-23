@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,8 +45,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
+import familyhub.app.ui.LocalDemo
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.copied
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
@@ -71,9 +74,11 @@ fun OneTimeLinkView(
     modifier: Modifier = Modifier,
     showsCountdown: Boolean = true,
 ) {
+    val demo = LocalDemo.current
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val expired = !expiresAt.isAfter(now)
+    val haptic = LocalHapticFeedback.current
     var copied by remember { mutableStateOf(false) }
     var everCopied by remember { mutableStateOf(false) }
     // What the person copied does not outlive the link: an expired one is taken off the clipboard.
@@ -101,10 +106,11 @@ fun OneTimeLinkView(
         if (!expired) {
             CopyRow(url, copied) {
                 LinkClipboard.copy(context, url)
+                haptic.copied()
                 copied = true
                 everCopied = true
             }
-            OutlinedButton(onClick = { LinkClipboard.share(context, shareText, url) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            OutlinedButton(onClick = { if (demo != null) demo.explainDemo(R.string.demo_cant_link) else LinkClipboard.share(context, shareText, url) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.invite_share), modifier = Modifier.padding(start = 8.dp))
             }

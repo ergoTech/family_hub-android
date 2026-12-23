@@ -1,0 +1,357 @@
+package familyhub.app.model
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import familyhub.app.R
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.models.LocalizedText
+import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.SealKey
+import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.sealed.SealError
+import familyhub.hubkit.sealed.SealException
+import familyhub.hubkit.sealed.SealTarget
+import familyhub.hubkit.sealed.Sealed
+import familyhub.hubkit.tabs.Autocomplete
+import familyhub.hubkit.tabs.FormDatetime
+import familyhub.hubkit.tabs.FormField
+import familyhub.hubkit.tabs.FormOption
+import familyhub.hubkit.tabs.FormRequest
+import familyhub.hubkit.tabs.ModuleForm
+import familyhub.hubkit.tabs.TabActionRequest
+import familyhub.hubkit.tabs.TabActionResult
+import kotlinx.coroutines.CancellationException
+
+/**
+ * A module's form (`fh:docs/CONTRACT.md`, "Forms"), opened by an action of its tab: read from the hub with the action
+ * that opened it (the module's key, prefill and notice) and sent back; the module answers like a tab action
+ * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleFormModel.swift`, family-hub v1.16.0). The rules of the web's `FormSheet`:
+ * every field is sent (a datetime as RFC 3339 with the offset, a sealed one only sealed, with the form's own label), the
+ * submit waits for the required fields, a refusal shows at the field it names, and `key_expired` reads the form again
+ * for the new key and sends once more.
+ *
+ * A form with a field sealed to the person's own device is not filled here yet (blocker B2): nothing of it is sent.
+ *
+ * Read and changed on the main thread; Compose observes its fields.
+ *
+ * @param actionTitle the action's own title, shown until the form's arrives.
+ */
+@Stable
+class ModuleFormModel(
+    val moduleId: String,
+    val formId: String,
+    val opener: TabActionRequest,
+    private val actionTitle: String,
+    val hub: ActiveHub,
+    private val language: String = hub.language(),
+) {
+    /** A problem the form shows: a sentence at a field, or above the fields ([field] null). */
+    data class Problem(val field: String?, val text: String)
+
+    /** How a submit ended. */
+    sealed interface Outcome {
+        /** The module took it: its answer (the new document, a toast). The form closes. */
+        data class Done(val result: TabActionResult) : Outcome
+
+        /** The module, its tab or the form went away, or was switched off: the form closes, the tab reads again. */
+        data class Gone(val error: HubError) : Outcome
+
+        /** The form stays: a problem, an error, or nothing could be sent. */
+        data object Stays : Outcome
+    }
+
+    /** The hub's form; null while it loads. */
+    var form: ModuleForm? by mutableStateOf(null)
+        private set
+
+    var loadError: Throwable? by mutableStateOf(null)
+        private set
+
+    /** What is in the fields, by key: a datetime as RFC 3339, people as ids joined by ",". */
+    var values: Map<String, String> by mutableStateOf(emptyMap())
+        private set
+
+    /** What the fields held when the form was first read (the module's prefill): what "changed" is measured against. */
+    private var initialValues: Map<String, String> = emptyMap()
+
+    /** Fields too long to send, after a submit. */
+    var tooLong: Set<String> by mutableStateOf(emptySet())
+        private set
+
+    var problem: Problem? by mutableStateOf(null)
+        private set
+
+    /** Grows with each problem shown: the screen brings its field into view. */
+    var problemCount: Int by mutableIntStateOf(0)
+        private set
+
+    var saving: Boolean by mutableStateOf(false)
+        private set
+
+    /** An error of the hub's, for the screen's alert. */
+    var error: Throwable? by mutableStateOf(null)
+
+    val fields: List<FormField> get() = form?.fields.orEmpty()
+
+    /** The options of a `choice` or `people` field for this opening. */
+    fun options(field: FormField): List<FormOption> = field.options
+
+    /** Types [text] into the field [key]. A form being sent takes no input: the answer closes it, and it would be lost. */
+    fun type(key: String, text: String) {
+        if (saving) return
+        values = values + (key to text)
+    }
+
+    /** Chooses or un-chooses one person of a `people` field: the chosen ids joined by ",", in the options' order. */
+    fun toggle(id: String, field: FormField) {
+        val chosen = chosen(field).toMutableSet()
+        if (!chosen.remove(id)) chosen.add(id)
+        type(field.key, options(field).map { it.id }.filter { it in chosen }.joinToString(","))
+    }
+
+    /** The ids chosen in a `people` field. */
+    fun chosen(field: FormField): Set<String> = values[field.key].orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
+
+    /** The form starts with an `emoji` field followed by a `text` field: they are drawn side by side at the top. */
+    val headerFields: Pair<FormField, FormField>?
+        get() {
+            val (first, second) = fields.takeIf { it.size >= 2 } ?: return null
+            return if (first.type == SetupFieldType.Emoji && second.type == SetupFieldType.Text) first to second else null
+        }
+
+    /** Every field is one the app draws: otherwise "Update the app", and nothing is sent. */
+    val isDrawable: Boolean get() = form?.isDrawable ?: true
+
+    /** A field sealed to the person's own device: the form says to fill it on the iPhone, and nothing is sent. */
+    val needsIPhone: Boolean get() = isDrawable && form?.sealsToDevice == true
+
+    val title: String get() = localized(form?.title).ifEmpty { actionTitle }
+
+    val description: String? get() = localized(form?.description).ifEmpty { null }
+
+    /** The module's label of the submit button; null: the app's "Save". */
+    val submitTitle: String? get() = localized(form?.submit).ifEmpty { null }
+
+    val notice: String? get() = form?.notice
+
+    /** The label of a field in the app's language, else its key. */
+    fun label(field: FormField): String = localized(field.label).ifEmpty { field.key }
+
+    /** The module's help line of a field; null without one. */
+    fun help(field: FormField): String? = localized(field.help).ifEmpty { null }
+
+    /** Every required field has a value. */
+    private val isComplete: Boolean get() = fields.all { !it.required || values[it.key].orEmpty().isFilled() }
+
+    /** Something differs from what the form brought: closing asks first. */
+    val isDirty: Boolean
+        get() = form != null && (values.keys + initialValues.keys).any { values[it].orEmpty() != initialValues[it].orEmpty() }
+
+    /** An edit form: opened for a row, with the module's prefill of it. Its submit waits until something changed. */
+    val isEdit: Boolean get() = opener.row.isNotEmpty() && initialValues.values.any { it.isNotEmpty() }
+
+    val canSubmit: Boolean
+        get() = form != null && isDrawable && !needsIPhone && isComplete && !saving && (!isEdit || isDirty)
+
+    // Reading
+
+    /**
+     * Reads the form. The first answer fills the fields with the module's prefill; a later one (a new key) keeps what is
+     * in them.
+     */
+    suspend fun load() {
+        try {
+            val fresh = read()
+            if (form == null) {
+                values = prefill(fresh)
+                initialValues = values
+            }
+            form = fresh
+            loadError = null
+        } catch (_: ActionDroppedException) {
+            // The hub is blocked or the session is gone: its own screen says so.
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (form == null) loadError = e else error = e
+        }
+    }
+
+    private suspend fun read(): ModuleForm = hub.call { it.form(moduleId, formId, language, opener) }
+
+    /** What the fields hold at first. A `secret` or `sealed` field, and a `pins` one, always start empty. */
+    private fun prefill(form: ModuleForm): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (field in form.fields) {
+            val value = field.value.orEmpty()
+            val offered = field.options.map { it.id }
+            out[field.key] = when (field.type) {
+                SetupFieldType.Text -> if (field.pinsReceiver) "" else value
+                SetupFieldType.Datetime -> if (FormDatetime.parse(value) != null) value else ""
+                SetupFieldType.Textarea -> value
+                SetupFieldType.Emoji -> value
+                SetupFieldType.Choice -> if (value in offered) value else ""
+                SetupFieldType.People -> value.split(',').toSet().let { named -> offered.filter { it in named }.joinToString(",") }
+                SetupFieldType.Secret, SetupFieldType.Sealed, is SetupFieldType.Other -> continue
+            }
+        }
+        return out
+    }
+
+    // Sending
+
+    /** The submit button. */
+    suspend fun submit(): Outcome {
+        val form = form ?: return Outcome.Stays
+        if (!canSubmit) return Outcome.Stays
+        val fields = form.fields
+        tooLong = fields.filter { isTooLong(it, values[it.key].orEmpty()) }.map { it.key }.toSet()
+        if (tooLong.isNotEmpty()) return Outcome.Stays
+        problem = null
+        saving = true
+        try {
+            // An address typed without a scheme gets `https://` before anything is sealed (the field shows what is sent).
+            val typed = values.toMutableMap()
+            val shown = values.toMutableMap()
+            for (field in fields) {
+                val value = typed[field.key] ?: continue
+                typed[field.key] = Autocomplete.normalized(value, field.type, field.autocomplete)
+                if (field.type == SetupFieldType.Text) shown[field.key] = typed.getValue(field.key)
+            }
+            // A sealed value's plaintext leaves the fields here, whatever happens next. It lives on in this call only, so
+            // that a key the module replaced meanwhile is answered once with the new key without typing again.
+            for (field in fields) if (field.type == SetupFieldType.Sealed) shown.remove(field.key)
+            values = shown
+            return send(fields, typed, form.key)
+        } finally {
+            saving = false
+        }
+    }
+
+    private suspend fun send(fields: List<FormField>, typed: Map<String, String>, first: SealKey?): Outcome {
+        var key = first
+        var resent = false
+        while (true) {
+            val payload = try {
+                payload(fields, typed, key, moduleId, formId, hub.me)
+            } catch (_: SealException) {
+                // No key, or one the app must not encrypt to: nothing was sent. A fresh form may bring a good one.
+                show(Problem(null, hub.text(R.string.setup_sealed_bad_key)))
+                load()
+                return Outcome.Stays
+            }
+            try {
+                val request = FormRequest(payload, opener)
+                return Outcome.Done(hub.call { it.submitForm(moduleId, formId, language, request) })
+            } catch (_: ActionDroppedException) {
+                return Outcome.Stays
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HubError) {
+                when {
+                    e.code == HubErrorCode.FormRefused && e.refusalCode == KEY_EXPIRED && !resent -> {
+                        // The module's key changed: read the form again for the new one, and send once more.
+                        resent = true
+                        val fresh = try {
+                            read()
+                        } catch (_: ActionDroppedException) {
+                            return Outcome.Stays
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (other: Exception) {
+                            error = other
+                            return Outcome.Stays
+                        }
+                        form = fresh
+                        // A form that now needs what this app cannot do is shown as such, and nothing more is sent.
+                        if (!fresh.isDrawable || fresh.sealsToDevice) return Outcome.Stays
+                        key = fresh.key
+                    }
+                    e.code == HubErrorCode.FormRefused -> {
+                        val field = e.refusalField?.takeIf { name -> fields.any { it.key == name } }
+                        show(Problem(field, e.refusal ?: hub.text(R.string.setup_error_generic)))
+                        return Outcome.Stays
+                    }
+                    e.status == 400 || e.code == HubErrorCode.DeviceRequired -> {
+                        // The form may have changed: it is read again.
+                        show(Problem(null, hub.text(R.string.setup_error_generic)))
+                        load()
+                        return Outcome.Stays
+                    }
+                    e.status == 403 || e.status == 404 -> return Outcome.Gone(e)
+                    else -> {
+                        error = e
+                        return Outcome.Stays
+                    }
+                }
+            } catch (e: Exception) {
+                error = e
+                return Outcome.Stays
+            }
+        }
+    }
+
+    private fun show(next: Problem) {
+        problem = next
+        problemCount++
+    }
+
+    private fun isTooLong(field: FormField, value: String): Boolean = when (field.type) {
+        SetupFieldType.Sealed -> Sealed.sealedBytes(value) > Sealed.MAX_SEALED_BYTES
+        SetupFieldType.Textarea ->
+            value.codePointCount(0, value.length) > MAX_TEXTAREA_CHARS || value.toByteArray().size > MAX_TEXTAREA_BYTES
+        else -> false
+    }
+
+    /** A manifest text in the app's language (`pt-BR`, else `pt`, else English, else any). */
+    private fun localized(text: LocalizedText?): String {
+        if (text == null) return ""
+        val primary = language.substringBefore('-')
+        return text.values[language] ?: text.values[primary] ?: text.text(primary)
+    }
+
+    companion object {
+        /** `contract.FormErrorKeyExpired`. */
+        private const val KEY_EXPIRED = "key_expired"
+
+        /** `contract.FormMaxTextarea` and `FormMaxTextareaBytes`. */
+        private const val MAX_TEXTAREA_CHARS = 4000
+        private const val MAX_TEXTAREA_BYTES = 4 * MAX_TEXTAREA_CHARS
+
+        /**
+         * The values to send: every field, a datetime as it is (RFC 3339) and a sealed one sealed to [key] for this form
+         * and field (an empty one is ""). A field sealed to the device never goes here. Throws [SealException] (nothing
+         * is sent then).
+         */
+        @Throws(SealException::class)
+        fun payload(
+            fields: List<FormField>,
+            values: Map<String, String>,
+            key: SealKey?,
+            module: String,
+            form: String,
+            me: Me?,
+        ): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            val device = fields.filter { it.sealsToDevice }.map { it.key }.toSet()
+            for (field in fields) {
+                if (field.key in device) continue
+                val value = values[field.key].orEmpty()
+                out[field.key] = if (field.type == SetupFieldType.Sealed && value.isNotEmpty()) {
+                    if (me == null) throw SealException(SealError.KEY)
+                    val target = SealTarget(module, me.account.id, me.person.id, field.key, form)
+                    Sealed.seal(value, key?.toSealKey(), target)
+                } else {
+                    value
+                }
+            }
+            return out
+        }
+
+        private fun String.isFilled(): Boolean = trim { it.isWhitespace() }.isNotEmpty()
+    }
+}

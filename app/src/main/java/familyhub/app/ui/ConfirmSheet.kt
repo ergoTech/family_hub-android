@@ -121,7 +121,10 @@ fun ConfirmSheetContent(
     Column(modifier.fillMaxWidth().navigationBarsPadding().testTag(CONFIRM_SHEET_TAG)) {
         when (phase) {
             Phase.Ready, Phase.Working -> RequestView(model, working = phase == Phase.Working, launch, close)
-            is Phase.Done -> OutcomeView(phase.outcome, close)
+            is Phase.Done -> {
+                if (phase.outcome == Outcome.Approved) HapticOnce(phase.outcome) { success() }
+                OutcomeView(phase.outcome, close)
+            }
             Phase.NotSent -> EndView(R.drawable.ic_warning, FamilyHubTheme.colors.warningText, R.string.confirm_sendfailed) {
                 Button(model::tryAgain, Modifier.wideButton(), colors = accentFilledButtonColors()) {
                     Text(stringResource(R.string.confirm_retry))
@@ -321,8 +324,5 @@ private fun Buttons(content: @Composable ColumnScope.() -> Unit) {
         content = content,
     )
 }
-
-/** The module writes in its own language: an English line in an Arabic app still reads left to right. */
-private fun TextStyle.ownDirection(): TextStyle = copy(textDirection = TextDirection.Content)
 
 private fun Modifier.wideButton(): Modifier = fillMaxWidth().heightIn(min = 52.dp)

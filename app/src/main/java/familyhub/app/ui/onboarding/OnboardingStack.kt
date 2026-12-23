@@ -36,6 +36,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -56,6 +57,8 @@ import familyhub.app.model.LinkFlow
 import familyhub.app.model.Onboarding
 import familyhub.app.model.OnboardingStep
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.demoWords
+import familyhub.app.ui.isLargeText
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.links.HubLink
 
@@ -138,13 +141,31 @@ private fun Welcome(model: AppModel, onboarding: Onboarding) {
                 icon = R.drawable.ic_qr_scan,
                 onClick = { onboarding.openScanner() },
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val paste: @Composable (Modifier) -> Unit = { modifier ->
                 PasteButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = modifier,
                     onPasted = { text -> model.paste(text, expected = null).also { onboarding.problem = it } },
                 )
-                TextButton(onClick = { onboarding.enterAddress() }, modifier = Modifier.weight(1f)) {
+            }
+            val signIn: @Composable (Modifier) -> Unit = { modifier ->
+                TextButton(onClick = { onboarding.enterAddress() }, modifier = modifier) {
                     Text(stringResource(R.string.ios_welcome_signin), textAlign = TextAlign.Center)
+                }
+            }
+            if (isLargeText()) {
+                paste(Modifier.fillMaxWidth())
+                signIn(Modifier.fillMaxWidth())
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    paste(Modifier.weight(1f))
+                    signIn(Modifier.weight(1f))
+                }
+            }
+            // The real ways in come first; the demo is for anyone who has no hub (and Google Play's review).
+            if (!onboarding.isOverTabs) {
+                val context = LocalContext.current
+                TextButton(onClick = { model.enterDemo(demoWords(context)) }) {
+                    Text(stringResource(R.string.demo_start), textAlign = TextAlign.Center)
                 }
             }
             Text(
@@ -180,7 +201,7 @@ private fun KnownHubs(known: List<HubOrigin>, lost: Set<HubOrigin>, onboarding: 
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .background(FamilyHubTheme.colors.surface1)
-                    .clickable { onboarding.signIn(origin) },
+                    .clickable(role = Role.Button) { onboarding.signIn(origin) },
             )
         }
     }

@@ -552,7 +552,7 @@ Play Integrity standard для цього не підходить: токен р
 :hubkit           чистий Kotlin/JVM: клієнт, моделі, discovery, посилання, origin, помилки,
                   wire WebAuthn, sealed, confirm-формат, push-формат, snapshot-модель
 :hubkit-android   Keystore, BiometricPrompt, сховища, мережа (ConnectivityManager)
-:fakehub          FakeHub : HubApi (+ сид-сценарії) — для debug-збірки, превʼю і тестів
+:fakehub          FakeHub : HubApi (+ сид-сценарії) — для демо (release теж), debug-збірки, превʼю і тестів
 :vectors          лише тести: читає копії векторів, порівнює з Kotlin-виходом
 ```
 
@@ -638,7 +638,7 @@ Play Integrity standard для цього не підходить: токен р
 - Debug-збірка вмикає його через extras запуску, аналоги `-fakeHub`, `-fakeLink`, `-fakeState`, `-screen`
   (`ios/FamilyHub/App/DebugLaunch.swift:6-227`), наприклад:
   `adb shell am start -n <id>/.MainActivity --es fakeHub default`.
-- Release-збірка extras ігнорує, а `:fakehub` до неї не входить.
+- Release-збірка extras ігнорує; `:fakehub` входить до неї лише заради демо з екрана привітання.
 - Мережевий рівень тестуємо OkHttp `MockWebServer`, як `ios/HubKit/Tests/HubKitTests/Client/StubURLProtocol.swift`.
 
 ### 6.8 Тест-вектори
@@ -651,6 +651,7 @@ Play Integrity standard для цього не підходить: токен р
 | `gk:auth/testdata/app-authenticator.json` (копія в `ios/HubKit/Tests/Fixtures/`; я перевірив, що вона ідентична) | реєстрація й вхід автентифікатора, побайтово, крім підпису | gatekeeper v0.9.0; у v0.10.1 той самий файл |
 | `fh:docs/snippets/push-vector.json` | ChaCha20-Poly1305: 3 випадки й 4 відмови | `fh:internal/notify/seal_test.go:41-88` |
 | `fh:docs/snippets/confirm-vector.json` | ключі, Tuple, доказ, бандл, конверт, рішення, відмови | `fh:pkg/contract/confirm/vector_test.go` |
+| `fh:pkg/contract/confirm/testdata/trust-vector.json`, `swift_trust_vector.json` | хеш запиту на пару (`trust`) і підписане схвалення | `fh:pkg/contract/confirm/trust_test.go` |
 | `fh:docs/snippets/sealed-form-vector.json`, `fh:pkg/contract/sealed/testdata/test-key.json`, `webcrypto-vector.json` | sealed-поля | `fh:pkg/contract/sealed/form_test.go`, `webcrypto_test.go` |
 | `ios/HubKit/Tests/HubKitTests/Sealed/Fixtures/oaep-known-answers.json` | EME-OAEP з фіксованим seed | (Go-програма, одноразова) |
 | `fh:docs/snippets/tab-icons.json`, `autocomplete.json` | іконки, підказки автозаповнення | `fh:pkg/contract/tab_test.go`, `form_test.go` |
@@ -662,7 +663,9 @@ Play Integrity standard для цього не підходить: токен р
 - `go test ./pkg/contract/sealed -run TestSwiftVector` і `./pkg/contract/confirm -run TestSwiftVector` у family-hub
   (у CI поки v1.11.0; на v1.16.0 обидва теж проходять), підклавши наш файл замість `testdata/swift-vector.json`. Тести
   читають саме цей шлях:
-  `fh:pkg/contract/sealed/swift_test.go:17`, `fh:pkg/contract/confirm/swift_test.go:41`.
+  `fh:pkg/contract/sealed/swift_test.go:17`, `fh:pkg/contract/confirm/swift_test.go:41`;
+- `go test ./pkg/contract/confirm -run TestSwiftTrustVector` у family-hub v1.16.0 (окремий клон у CI), підклавши наш файл
+  замість `testdata/swift_trust_vector.json`.
 
 ---
 

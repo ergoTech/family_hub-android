@@ -70,6 +70,9 @@ import familyhub.app.model.shortCommit
 import familyhub.app.model.words
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
+import familyhub.app.ui.BarTitle
+import familyhub.app.ui.DialogText
+import familyhub.app.ui.ownDirection
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.IconTile
@@ -159,7 +162,7 @@ fun ModuleContent(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(module?.name.orEmpty()) },
+                title = { BarTitle(module?.name.orEmpty()) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -263,7 +266,7 @@ private fun Header(hub: ActiveHub, module: AdminModule) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ModuleTile(hub, module.id, size = TileSize.Header)
-        Text(module.name, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(module.name, style = MaterialTheme.typography.headlineSmall.ownDirection(), textAlign = TextAlign.Center)
         StateCapsule(module.state)
         Text(
             AppFormat.join(
@@ -518,7 +521,7 @@ private fun Confirm(hub: ActiveHub, model: ModulePageModel, module: AdminModule,
     AlertDialog(
         onDismissRequest = { model.confirming = null },
         title = { Text(stringResource(title, name)) },
-        text = { Text(stringResource(text)) },
+        text = { DialogText(stringResource(text)) },
         confirmButton = {
             TextButton(
                 onClick = {
