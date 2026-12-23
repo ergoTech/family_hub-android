@@ -88,6 +88,8 @@ data class SetupField(
     val autocomplete: String? = null,
     /** Where a sealed value is sealed to: null or "module" (the module's key); any other value is a newer contract's. */
     val seal: String? = null,
+    /** One line of plain text under the input, per language (`help`, family-hub v1.16.0); null: none. */
+    val help: LocalizedText? = null,
 )
 
 /**
