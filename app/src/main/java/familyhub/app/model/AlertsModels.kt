@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 // The state of A11 and its Telegram form (`AlertsView` and `TelegramSheet` of
 // `fh:ios/FamilyHub/UI/Admin/AdminSystem.swift`, family-hub v1.16.0). Both are kept by [ActiveHub.kept], so what was
 // typed and what runs outlive a rotation, and they write on the hub's scope, so leaving the page does not cancel a
-// write half-way. The store is the caller's each time: a rotation makes a new one.
+// write half-way. The models hold no [AdminStore]: every call takes the one the page reads.
 
 /** A11: the test message and the watch switches. */
 @Stable

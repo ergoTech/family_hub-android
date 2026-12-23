@@ -1,0 +1,131 @@
+package familyhub.app.ui
+
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
+import familyhub.app.model.FamilyApp
+import familyhub.app.model.ModuleFormModel
+import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.tabs.ModuleFormPage
+import familyhub.hubkit.models.LocalizedText
+import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.tabs.FormField
+import familyhub.hubkit.tabs.FormOption
+import familyhub.hubkit.tabs.TabActionRequest
+import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.tabs.FormRequest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** A module's form: the portal login with a refusal, the newer field types, and one only an iPhone fills. */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w360dp-h720dp-xhdpi")
+class ModuleFormScreenshotTest {
+    private val app = FamilyApp.make(stepUpFresh = true)
+
+    @After
+    fun tearDown() = app.close()
+
+    @Test
+    fun loginRefused() = capture("module_form_login", login())
+
+    @Test
+    fun loginRefusedDark() = capture("module_form_login_dark", login(), darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+h1000dp")
+    fun newTypes() {
+        fun add(field: FormField) = app.fake.addFormField("school", "note", field)
+        fun label(value: String) = LocalizedText(mapOf("en" to value))
+        add(FormField("text", label("Note"), SetupFieldType.Text, required = true, value = "Buy milk"))
+        add(FormField("icon", label("Icon"), SetupFieldType.Emoji, value = "🥛"))
+        add(FormField("body", label("Details"), SetupFieldType.Textarea, help = label("Seen by the whole family.")))
+        add(
+            FormField(
+                "kind", label("Kind"), SetupFieldType.Choice, value = "a",
+                options = listOf(FormOption("a", "Task"), FormOption("b", "Event")),
+            ),
+        )
+        add(
+            FormField(
+                "room", label("Room"), SetupFieldType.Choice, value = "r2",
+                options = listOf("r1", "r2", "r3", "r4").map { FormOption(it, "Room $it") },
+            ),
+        )
+        add(
+            FormField(
+                "who", label("For whom"), SetupFieldType.People, value = "p1",
+                options = listOf(FormOption("p1", "Alice"), FormOption("p2", "Bob")),
+            ),
+        )
+        capture("module_form_new_types", form("note", "add_note"))
+    }
+
+    /** A form that starts with an emoji and a text field, refused at the emoji with a long sentence. */
+    @Test
+    fun emojiHeaderRefused() {
+        val refusal = HubError(
+            HubErrorCode.FormRefused, 422, "This picture is already used by another note of the family, pick a different one.",
+            details = JsonObject(mapOf("field" to JsonPrimitive("icon"))),
+        )
+        val icon = FormField("icon", LocalizedText(mapOf("en" to "Icon")), SetupFieldType.Emoji, value = "🥛")
+        val refusing = FamilyApp.make(
+            stepUpFresh = true,
+            client = { fake ->
+                object : HubApi by fake {
+                    override suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest) =
+                        fake.form(moduleId, formId, language, opener).let { it.copy(fields = listOf(icon) + it.fields) }
+
+                    override suspend fun submitForm(moduleId: String, formId: String, language: String, request: FormRequest) =
+                        throw refusal
+                }
+            },
+        )
+        try {
+            val model = ModuleFormModel("school", "note", TabActionRequest.document("add_note"), "note", refusing.hub, "en")
+            runBlocking {
+                model.load()
+                model.type("text", "Buy milk")
+                model.submit()
+            }
+            capture("module_form_emoji_header", model)
+        } finally {
+            refusing.close()
+        }
+    }
+
+    @Test
+    fun iphoneOnly() {
+        app.fake.addFormField(
+            "school", "portal_login",
+            FormField("password", LocalizedText(mapOf("en" to "Password")), SetupFieldType.Sealed, seal = "device"),
+        )
+        capture("module_form_iphone_only", form("portal_login", "portal_login"))
+    }
+
+    private fun login(): ModuleFormModel = form("portal_login", "portal_login").also { model ->
+        model.type("site", "http://school.example.org")
+        model.type("login", "bella")
+        model.type("password", "secret")
+        runBlocking { model.submit() }
+    }
+
+    private fun form(id: String, action: String): ModuleFormModel =
+        ModuleFormModel("school", id, TabActionRequest.document(action), id, app.hub, "en").also { runBlocking { it.load() } }
+
+    private fun capture(name: String, model: ModuleFormModel, darkTheme: Boolean = false) {
+        captureRoboImage("src/testDebug/screenshots/$name.png") {
+            FamilyHubTheme(darkTheme = darkTheme) { ModuleFormPage(model, close = {}, submit = {}) }
+        }
+    }
+}

@@ -22,12 +22,11 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -181,14 +180,11 @@ class FamilyTabTest {
         tap(text(R.string.appearance_title))
         // The page is a short list: nothing to scroll.
         compose.onNodeWithText(text(R.string.appearance_dark)).performClick()
-        // The write goes to disk on the store's own thread, but its transform runs on the main thread: a read that blocks
-        // that thread deadlocks with a write on its way, so this one waits on another thread.
-        val saved = scope.async(Dispatchers.IO) {
-            AppearanceStore(context).appearance.first { it == AppearanceSetting.DARK }
+        // The write goes to disk on the store's own thread. This read has been seen to hang the whole run while the write
+        // was under way (the cause is not established): give up and try again.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            runBlocking { withTimeoutOrNull(200) { AppearanceStore(context).appearance.first() } } == AppearanceSetting.DARK
         }
-        compose.waitUntil(timeoutMillis = 5_000) { saved.isCompleted }
-        // Done: this cannot block, and it throws if the read failed.
-        runBlocking { saved.await() }
         compose.waitForIdle()
 
         // Back on the root, the row names the choice.

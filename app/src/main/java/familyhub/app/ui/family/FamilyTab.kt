@@ -223,7 +223,10 @@ private fun FamilyList(
             Section { PendingRecoveryBanner(pending, locale) }
         }
         Section {
-            hub.me?.let { PersonRow(it.person.id, it.person.name, personRole(it.person.role, it.person.superadmin)) }
+            hub.me?.let {
+                val color = family.account?.peopleColors?.get(it.person.id)
+                PersonRow(it.person.id, it.person.name, personRole(it.person.role, it.person.superadmin), color)
+            }
             HubRow(
                 name = hub.document?.name ?: hub.saved.name,
                 origin = hub.saved.origin,
@@ -317,7 +320,7 @@ private fun PeopleSection(
                     TwoLineRow(
                         title = if (member.you) stringResource(R.string.account_member_you, member.name) else member.name,
                         subtitle = memberSubtitle(member, hub.isOwner, now, locale),
-                        leading = { AvatarTile(member.id, member.name) },
+                        leading = { AvatarTile(member.id, member.name, account.peopleColors?.get(member.id)) },
                         chevron = manage,
                         onClick = if (manage) { { open(FamilyDestination.Person(member.id, member.name)) } } else null,
                     )
@@ -366,11 +369,11 @@ private fun personRole(role: PersonRole, superadmin: Boolean): String {
 
 /** The signed-in person: initials, name, role. */
 @Composable
-private fun PersonRow(id: String, name: String, role: String) {
+private fun PersonRow(id: String, name: String, role: String, colorIndex: Int?) {
     ListItem(
         headlineContent = { Text(name, style = MaterialTheme.typography.titleMedium) },
         supportingContent = { Text(role) },
-        leadingContent = { AvatarTile(id, name, size = 44.dp) },
+        leadingContent = { AvatarTile(id, name, colorIndex, size = 44.dp) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

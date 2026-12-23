@@ -40,6 +40,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -83,6 +85,10 @@ data class FieldSpec(
      * weakened field is never drawn at all).
      */
     val sealedToDevice: Boolean = false,
+    /** The module's help line, under the input (a form's or a setup's `help`). */
+    val help: String? = null,
+    /** A receiver's code (`pins: receiver`): typed in capitals, with no autofill. */
+    val pins: Boolean = false,
 ) {
     /** Dots and a show button ([Autocomplete.isSecureEntry]). */
     val isSecure: Boolean get() = Autocomplete.isSecureEntry(type, autocomplete)
@@ -185,8 +191,16 @@ fun FieldRow(
             TextInput(field, value, onValueChange, error != null, focus, last)
         }
         if (error != null) {
-            Text(error, style = MaterialTheme.typography.bodySmall, color = FamilyHubTheme.colors.dangerText)
-        } else if (field.type == SetupFieldType.Sealed && !field.sealedToDevice) {
+            Text(
+                error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodySmall,
+                color = FamilyHubTheme.colors.dangerText,
+            )
+        }
+        if (field.help != null) {
+            Text(field.help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (error == null && field.type == SetupFieldType.Sealed && !field.sealedToDevice) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(
                     painterResource(R.drawable.ic_lock),
@@ -224,7 +238,8 @@ private fun TextInput(
             null -> null
         }
     }
-    val contentType = AutofillHint.contentType(field.autocomplete)
+    val contentType = if (field.pins) null else AutofillHint.contentType(field.autocomplete)
+    val multiline = field.type == SetupFieldType.Textarea
     TextField(
         value = value,
         onValueChange = onValueChange,
@@ -238,14 +253,21 @@ private fun TextInput(
                 if (contentType != null) this.contentType = contentType
             },
         placeholder = prompt?.let { { Text(it) } },
-        singleLine = true,
+        singleLine = !multiline,
+        minLines = if (multiline) 3 else 1,
+        maxLines = if (multiline) 8 else 1,
         isError = isError,
         visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None,
         keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.None,
-            autoCorrectEnabled = false,
-            keyboardType = AutofillHint.keyboard(field.autocomplete, secure),
-            imeAction = if (last) ImeAction.Done else ImeAction.Next,
+            capitalization = when {
+                field.pins -> KeyboardCapitalization.Characters
+                multiline -> KeyboardCapitalization.Sentences
+                else -> KeyboardCapitalization.None
+            },
+            autoCorrectEnabled = multiline,
+            keyboardType = if (field.pins) KeyboardType.Ascii else AutofillHint.keyboard(field.autocomplete, secure),
+            // A multi-line field keeps the keyboard's new-line key.
+            imeAction = if (multiline) ImeAction.Default else if (last) ImeAction.Done else ImeAction.Next,
         ),
         trailingIcon = if (secure) {
             {

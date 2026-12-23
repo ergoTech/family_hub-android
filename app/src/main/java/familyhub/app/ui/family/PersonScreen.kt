@@ -85,7 +85,7 @@ fun PersonScreen(
         sidePadding = 0.dp,
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AvatarTile(id, name, size = 64.dp)
+            AvatarTile(id, name, family.account?.peopleColors?.get(id), size = 64.dp)
             Text(name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             if (member != null) {
                 Text(

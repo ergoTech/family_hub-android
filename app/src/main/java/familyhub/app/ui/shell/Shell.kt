@@ -46,6 +46,7 @@ import familyhub.app.model.DeployStart
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.AuditScope
+import familyhub.app.model.CreateFamilyModel
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
 import familyhub.app.model.ServicesModel
@@ -58,10 +59,18 @@ import familyhub.app.ui.admin.AdminDestination
 import familyhub.app.ui.admin.AdminRoot
 import familyhub.app.ui.admin.AlertsScreen
 import familyhub.app.ui.admin.AllowlistScreen
+import familyhub.app.ui.admin.CREATE_FAMILY_PAGE_KEY
+import familyhub.app.ui.admin.CreateFamilyScreen
 import familyhub.app.ui.admin.DeployScreen
+import familyhub.app.ui.admin.FamilySheetScreen
+import familyhub.app.ui.admin.KeptSheetScreen
+import familyhub.app.ui.admin.OwnerRecoveryScreen
 import familyhub.app.ui.admin.TELEGRAM_PAGE_KEY
 import familyhub.app.ui.admin.TelegramScreen
 import familyhub.app.ui.admin.deployPageKey
+import familyhub.app.ui.admin.familySheetKey
+import familyhub.app.ui.admin.keptSheetKey
+import familyhub.app.ui.admin.ownerRecoveryKey
 import familyhub.app.ui.blockTouches
 import familyhub.app.ui.family.AppearanceScreen
 import familyhub.app.ui.family.AuditScreen
@@ -160,6 +169,18 @@ private sealed interface TabRoute {
     /** A5, in the Admin tab: install a new module, or update [module]. */
     data class Deploy(val module: String? = null) : TabRoute
 
+    /** A2 «Create a family», in the Admin tab. */
+    data object CreateFamily : TabRoute
+
+    /** A3, a family's page. */
+    data class AdminFamily(val id: String) : TabRoute
+
+    /** «Restore access» for an owner, over A3. */
+    data class OwnerRecovery(val id: String, val name: String) : TabRoute
+
+    /** A4, the kept data of a module that is not installed. */
+    data class Kept(val id: String) : TabRoute
+
     /** A11 «Alerts», in the Admin tab. */
     data object AdminAlerts : TabRoute
 
@@ -172,7 +193,7 @@ private sealed interface TabRoute {
     /** A13 «Hub log», in the Admin tab. */
     data object AdminAudit : TabRoute
 
-    /** A page or a sheet of the Admin tab that a later task builds (T4.2 and T4.4): a placeholder under its title. */
+    /** A page of the Admin tab that a later task builds (T4.4): a placeholder under its title. */
     data class AdminSoon(val destination: AdminDestination) : TabRoute
 }
 
@@ -216,6 +237,10 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "passkeys" -> this[tab] += TabRoute.Passkeys
                             "device-link" -> this[tab] += TabRoute.DeviceLink
                             "passkey" -> if (parts.size >= 2) this[tab] += TabRoute.Passkey(parts[1])
+                            "create-family" -> this[tab] += TabRoute.CreateFamily
+                            "family" -> if (parts.size >= 2) this[tab] += TabRoute.AdminFamily(parts.drop(1).joinToString("/"))
+                            "owner-recovery" -> if (parts.size == 3) this[tab] += TabRoute.OwnerRecovery(parts[1], parts[2])
+                            "kept" -> if (parts.size >= 2) this[tab] += TabRoute.Kept(parts.drop(1).joinToString("/"))
                             "module-screen" -> if (parts.size >= 2) this[tab] += TabRoute.ModuleScreen(parts.drop(1).joinToString("/"))
                         }
                     }
@@ -244,6 +269,10 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Passkeys -> "passkeys"
             is TabRoute.Passkey -> "passkey/$id"
             TabRoute.DeviceLink -> "device-link"
+            TabRoute.CreateFamily -> "create-family"
+            is TabRoute.AdminFamily -> "family/$id"
+            is TabRoute.OwnerRecovery -> "owner-recovery/$id/$name"
+            is TabRoute.Kept -> "kept/$id"
             else -> null
         }
     }
@@ -343,7 +372,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                             onClick = {
                                 if (isSelected) {
                                     // Tapping the current tab pops to its root (IA §1.2).
-                                    stacks[item.tab].let { it.drop(hub, 1) }
+                                    popToRoot(hub, admin, stacks[item.tab])
                                 } else {
                                     model.tab = item.tab
                                 }
@@ -381,8 +410,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 install = {
                                     // The Admin tab lands on its install screen (`opensInstall` of the iOS `AppModel`).
                                     val admins = stacks[AppTab.Admin]
-                                    admins.drop(hub, 1)
-                                    push(admins, TabRoute.Deploy())
+                                    popToRoot(hub, admin, admins)
+                                    if (admins.size == 1) push(admins, TabRoute.Deploy())
                                     model.tab = AppTab.Admin
                                 },
                             )
@@ -435,6 +464,23 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 close = { stack.drop(hub, 1) },
                                 back = { popIfTop(hub, stack, route) },
                             )
+                            TabRoute.CreateFamily -> CreateFamilyScreen(hub, admin, close = { popIfTop(hub, stack, route) })
+                            is TabRoute.AdminFamily -> FamilySheetScreen(
+                                hub, admin, route.id,
+                                openRecovery = { push(stack, TabRoute.OwnerRecovery(it.id, it.name)) },
+                                close = { popIfTop(hub, stack, route) },
+                            )
+                            is TabRoute.OwnerRecovery -> OwnerRecoveryScreen(
+                                hub, admin, route.id, route.name, close = { popIfTop(hub, stack, route) },
+                            )
+                            is TabRoute.Kept -> KeptSheetScreen(
+                                hub, admin, route.id,
+                                install = {
+                                    popIfTop(hub, stack, route)
+                                    push(stack, TabRoute.Deploy(route.id))
+                                },
+                                close = { popIfTop(hub, stack, route) },
+                            )
                             TabRoute.AdminAlerts -> AlertsScreen(
                                 hub, admin,
                                 openTelegram = { push(stack, TabRoute.AdminTelegram) },
@@ -459,6 +505,16 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         }
     }
     hub.confirms.sheet?.let { ConfirmSheet(it, launch = { block -> hub.launch(block) }, close = hub.confirms::closeSheet) }
+}
+
+/**
+ * Back to the tab's root, unless A2 is locked on it: the new family's one-time link must not go with a tap on the tab,
+ * as the iOS sheet covers the tab bar.
+ */
+private fun popToRoot(hub: ActiveHub, admin: AdminStore, stack: SnapshotStateList<TabRoute>) {
+    val locked = stack.lastOrNull() == TabRoute.CreateFamily &&
+        hub.kept(CREATE_FAMILY_PAGE_KEY) { CreateFamilyModel(hub, admin) }.locked
+    if (!locked) stack.drop(hub, 1)
 }
 
 /** A second tap during the transition must not stack the same screen twice. */
@@ -492,20 +548,16 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
             is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
+            TabRoute.CreateFamily -> hub.forget(CREATE_FAMILY_PAGE_KEY)
+            is TabRoute.AdminFamily -> hub.forget(familySheetKey(route.id))
+            is TabRoute.OwnerRecovery -> hub.forget(ownerRecoveryKey(route.id))
+            is TabRoute.Kept -> hub.forget(keptSheetKey(route.id))
             TabRoute.AdminAlerts -> hub.forget(ALERTS_PAGE_KEY)
             TabRoute.AdminTelegram -> hub.forget(TELEGRAM_PAGE_KEY)
             else -> Unit
         }
     }
     removeRange(from, size)
-}
-
-private fun AdminDestination.toRoute(): TabRoute = when (this) {
-    AdminDestination.Install -> TabRoute.Deploy()
-    AdminDestination.Alerts -> TabRoute.AdminAlerts
-    AdminDestination.Allowlist -> TabRoute.AdminAllowlist
-    AdminDestination.Audit -> TabRoute.AdminAudit
-    else -> TabRoute.AdminSoon(this)
 }
 
 private fun FamilyDestination.toRoute(): TabRoute = when (this) {
@@ -520,6 +572,17 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
         FamilyPage.Notify -> TabRoute.Notify
         FamilyPage.Passkeys -> TabRoute.Passkeys
     }
+}
+
+private fun AdminDestination.toRoute(): TabRoute = when (this) {
+    AdminDestination.CreateFamily -> TabRoute.CreateFamily
+    is AdminDestination.Family -> TabRoute.AdminFamily(id)
+    is AdminDestination.Kept -> TabRoute.Kept(id)
+    AdminDestination.Install -> TabRoute.Deploy()
+    AdminDestination.Alerts -> TabRoute.AdminAlerts
+    AdminDestination.Allowlist -> TabRoute.AdminAllowlist
+    AdminDestination.Audit -> TabRoute.AdminAudit
+    is AdminDestination.Module -> TabRoute.AdminSoon(this)
 }
 
 /** The live recovery link of a person the viewer may recover. */
@@ -586,9 +649,7 @@ private fun AdminSoonScreen(destination: AdminDestination, store: AdminStore, ba
         AdminDestination.Alerts -> stringResource(R.string.alerts_title)
         AdminDestination.Allowlist -> stringResource(R.string.allowlist_title)
         AdminDestination.Audit -> stringResource(R.string.audit_admin_title)
-        is AdminDestination.Family -> store.accounts?.firstOrNull { it.id == destination.id }?.name.orEmpty()
-        AdminDestination.CreateFamily -> stringResource(R.string.admin_family_create)
-        is AdminDestination.Kept -> destination.id
+        is AdminDestination.Family, AdminDestination.CreateFamily, is AdminDestination.Kept -> ""
     }
     Scaffold(
         topBar = {

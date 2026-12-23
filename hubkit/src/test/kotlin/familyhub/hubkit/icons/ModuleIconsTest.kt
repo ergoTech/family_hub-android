@@ -42,6 +42,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import familyhub.hubkit.tabs.FormRequest
+import familyhub.hubkit.tabs.ModuleForm
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
@@ -67,6 +69,10 @@ class ModuleIconsTest {
             return bytes(id)
         }
 
+        override suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest): ModuleForm =
+            error("not used")
+        override suspend fun submitForm(moduleId: String, formId: String, language: String, request: FormRequest): TabActionResult =
+            error("not used")
         override suspend fun pendingConfirms(): List<PendingConfirm> = error("not used")
         override suspend fun approveConfirm(id: String) = error("not used")
         override suspend fun denyConfirm(id: String) = error("not used")

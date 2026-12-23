@@ -33,6 +33,9 @@ sealed interface HubErrorCode {
     /** 422 from a tab action: the module refused it; [HubError.refusal] is its sentence for the person. */
     data object ActionRefused : HubErrorCode { override val wire = "action_refused" }
 
+    /** 422 from a module's form: the module refused it; [HubError.refusal] is its sentence, [HubError.refusalField] the field. */
+    data object FormRefused : HubErrorCode { override val wire = "form_refused" }
+
     /** 404: gone, or out of reach. */
     data object NotFound : HubErrorCode { override val wire = "not_found" }
 
@@ -74,7 +77,7 @@ sealed interface HubErrorCode {
 
     companion object {
         private val known: Map<String, HubErrorCode> = listOf(
-            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, NotFound, Conflict, Decided, Expired,
+            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, FormRefused, NotFound, Conflict, Decided, Expired,
             DeviceRequired, Invalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
         ).associateBy { it.wire }
 
@@ -86,7 +89,7 @@ sealed interface HubErrorCode {
 /**
  * A failed hub request (`fh:ios/HubKit/Sources/HubKit/Client/HubError.swift`). [code] decides what the app does; the
  * English [message] is for logs, never for the screen. The codes of the contract the app does not meet yet
- * (`app_connect`, the device API, forms) join [HubErrorCode] with the calls that return them.
+ * (`app_connect`, the device API) join [HubErrorCode] with the calls that return them.
  *
  * @param status the HTTP status, 0 when no answer came.
  * @param module the module that failed, on `upstream`.
@@ -114,10 +117,24 @@ class HubError(
     val isConnectivity: Boolean get() = code == HubErrorCode.Offline || code == HubErrorCode.Unreachable
 
     /**
-     * The module's sentence for the person when it refused a tab action (`action_refused`): show it as plain text. Null
-     * for any other error.
+     * The module's sentence for the person when it refused a tab action (`action_refused`) or a form (`form_refused`):
+     * show it as plain text. Null for any other error.
      */
-    val refusal: String? get() = if (code == HubErrorCode.ActionRefused && !message.isNullOrEmpty()) message else null
+    val refusal: String?
+        get() = if ((code == HubErrorCode.ActionRefused || code == HubErrorCode.FormRefused) && !message.isNullOrEmpty()) message else null
+
+    /** The field a module's refusal of a form names (`field`); null when it names none, or for any other error. */
+    val refusalField: String? get() = formDetail("field")
+
+    /** The module's code of a refused form (`code`, e.g. `key_expired`); null when it has none, or for any other error. */
+    val refusalCode: String? get() = formDetail("code")
+
+    private fun formDetail(key: String): String? =
+        if (code != HubErrorCode.FormRefused) {
+            null
+        } else {
+            (details[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotEmpty() }
+        }
 
     /**
      * What a confirmation came to before this answer (`decided`): `approved`, `denied`, or another end of it
