@@ -367,7 +367,7 @@ private fun NotAllowed(model: DeployModel) {
 }
 
 /** [text] with what stands between backticks in a monospace face, without the backticks. */
-private fun codeSpans(text: String): AnnotatedString = buildAnnotatedString {
+internal fun codeSpans(text: String): AnnotatedString = buildAnnotatedString {
     text.split('`').forEachIndexed { i, part ->
         if (i % 2 == 0) append(part) else withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(part) }
     }
