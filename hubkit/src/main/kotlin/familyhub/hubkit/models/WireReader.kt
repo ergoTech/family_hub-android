@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.intOrNull
 import java.time.Instant
 
 // The readers the hand-written model decoders share ([AccountJson], [ModuleJson]): they follow the rules of the Swift
@@ -46,6 +47,14 @@ internal fun JsonElement.bool(): Boolean {
     if (p == null || p.isString) throw SerializationException("not a boolean")
     return p.booleanOrNull ?: throw SerializationException("not a boolean")
 }
+
+internal fun JsonElement.int(): Int {
+    val p = this as? JsonPrimitive
+    if (p == null || p.isString) throw notNumber()
+    return p.intOrNull ?: throw notNumber()
+}
+
+internal fun notNumber() = SerializationException("not a number")
 
 internal fun JsonElement.time(): Instant =
     HubJson.parseTime(str()) ?: throw SerializationException("not an RFC 3339 time")

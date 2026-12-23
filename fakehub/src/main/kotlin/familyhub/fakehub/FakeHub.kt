@@ -9,6 +9,7 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.icons.PeoplePalette
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
@@ -938,7 +939,11 @@ class FakeHub(
                         },
                     )
                 }
-            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving = leaving(v))
+            // The family's colours as the hub gives them: by joining, the creator first, ties broken by id.
+            val peopleColors = members.sortedWith(compareBy({ it.joinedAt }, { it.id }))
+                .mapIndexed { i, m -> m.id to PeoplePalette.familyOrder[i % PeoplePalette.familyOrder.size] }
+                .toMap()
+            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving(v), peopleColors)
         }
     }
 
