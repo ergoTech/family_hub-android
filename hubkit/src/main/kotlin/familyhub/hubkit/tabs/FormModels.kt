@@ -1,0 +1,134 @@
+package familyhub.hubkit.tabs
+
+import familyhub.hubkit.models.LocalizedText
+import familyhub.hubkit.models.SealKey
+import familyhub.hubkit.models.SetupFieldType
+
+// A module's forms (`fh:docs/CONTRACT.md`, "Forms", family-hub v1.16.0): an action of its tab names one
+// (`TabAction.form`), the app reads it from the hub (`GET /api/account/modules/{id}/forms/{form}`, the manifest's form
+// with the module's key, prefill and notice), draws it natively and sends the values back; the module answers like an
+// action (`fh:ios/HubKit/Sources/HubKit/Tabs/FormModels.swift`). The state's `device` and `bundle` are not read: they
+// serve fields sealed to the device, which this app cannot fill yet.
+
+/**
+ * `GET /api/account/modules/{id}/forms/{form}`: the manifest's form, every text per language, merged with the module's
+ * state for the action that opened it.
+ */
+data class ModuleForm(
+    val id: String,
+    val title: LocalizedText,
+    val description: LocalizedText? = null,
+    /** The submit button's label; null: the app's own "Save". */
+    val submit: LocalizedText? = null,
+    val fields: List<FormField>,
+    /** The module's key for the form's sealed fields, while it has one. */
+    val key: SealKey? = null,
+    /** The module's plain text above the fields, already in the language asked for. */
+    val notice: String? = null,
+) {
+    /**
+     * Every field is one this app draws ([FieldRule]), and the field keys are unique and of the key form: otherwise the
+     * form says "Update the app" and sends nothing.
+     */
+    val isDrawable: Boolean
+        get() = FieldRule.validKeys(fields.map { it.key }) && fields.all { FieldRule.isDrawableInForm(it.type, it.seal) }
+
+    /** The form has a field sealed to the person's own device: only an iPhone can fill it for now. */
+    val sealsToDevice: Boolean get() = fields.any { it.sealsToDevice }
+
+    /** The form's field with `pins: receiver` (at most one is allowed; the first is taken). */
+    val pinsField: FormField? get() = fields.firstOrNull { it.pinsReceiver }
+}
+
+/** A field of a module's form: a setup field without `step` and `set`, with the module's prefill. */
+data class FormField(
+    val key: String,
+    val label: LocalizedText,
+    val type: SetupFieldType,
+    val required: Boolean = false,
+    /** An autofill hint, one of [Autocomplete.tokens]; null: none. */
+    val autocomplete: String? = null,
+    /** The module's prefill; never of a `secret` or `sealed` field. */
+    val value: String? = null,
+    /** As of a setup field, and also `device` (forms only). */
+    val seal: String? = null,
+    /** `qr` on a `text` field: a client may offer its camera next to it. This app draws a plain field. */
+    val scan: String? = null,
+    /** `receiver` on a `text` field: a fingerprint of a receiver the person is pairing. */
+    val pins: String? = null,
+    /** The options of a `choice` or `people` field for this opening, labels already in the language asked for. */
+    val options: List<FormOption> = emptyList(),
+    /** One line of plain text under the input, per language. */
+    val help: LocalizedText? = null,
+) {
+    /** A `text` field with `scan: qr`. */
+    val scansQR: Boolean get() = type == SetupFieldType.Text && scan == SCAN_QR
+
+    /** A `text` field with `pins: receiver`: never prefilled and no autofill. */
+    val pinsReceiver: Boolean get() = type == SetupFieldType.Text && pins == PINS_RECEIVER
+
+    /** A `sealed` field with `seal: device`: its value goes only into a bundle sealed to the person's own device. */
+    val sealsToDevice: Boolean get() = type == SetupFieldType.Sealed && seal == FieldRule.DEVICE_SEAL
+
+    private companion object {
+        const val SCAN_QR = "qr"
+        const val PINS_RECEIVER = "receiver"
+    }
+}
+
+/** An option of a `choice` or `people` field; for a `people` field it is a person. */
+data class FormOption(
+    val id: String,
+    val label: String,
+    val emoji: String? = null,
+    val initial: String? = null,
+    val me: Boolean = false,
+)
+
+/**
+ * The body of `POST /api/account/modules/{id}/forms/{form}`: the values (sealed ones only sealed) and the action that
+ * opened the form (`section` and `row` "" for a document action).
+ */
+data class FormRequest(val values: Map<String, String>, val opener: TabActionRequest)
+
+/**
+ * The value of an `emoji` field (`contract.ValidEmoji`, `fh:pkg/contract/tab_parse.go`): "" or one emoji of at most 16
+ * UTF-8 bytes, with no ASCII, control or bidirectional characters.
+ */
+object FormEmoji {
+    private const val MAX_BYTES = 16
+
+    private val bidiControls = setOf(0x061C, 0x200E, 0x200F) + (0x202A..0x202E) + (0x2066..0x2069)
+
+    /** "", or a string the hub takes that holds a pictograph (letters of other scripts pass the hub, not this app). */
+    fun isValid(value: String): Boolean {
+        if (value.isEmpty()) return true
+        if (value.toByteArray(Charsets.UTF_8).size > MAX_BYTES) return false
+        var pictograph = false
+        var i = 0
+        while (i < value.length) {
+            val c = value.codePointAt(i)
+            i += Character.charCount(c)
+            if (c < 0x80 || Character.isISOControl(c) || c == 0xFFFD || c in bidiControls) return false
+            if (c in 0x1F000..0x1FAFF || Character.getType(c) == Character.OTHER_SYMBOL.toInt()) pictograph = true
+        }
+        return pictograph
+    }
+
+    /**
+     * The value after the person typed [typed] into a field that held [old]: the last emoji typed, "" once everything is
+     * erased, and [old] when what was typed is not one.
+     */
+    fun pick(old: String, typed: String): String {
+        if (typed.isEmpty()) return ""
+        val graphemes = java.text.BreakIterator.getCharacterInstance()
+        graphemes.setText(typed)
+        // The new characters may be anywhere (the cursor may stand before the old emoji): the newest cluster wins.
+        val clusters = generateSequence(graphemes.first() to graphemes.next()) { (_, end) -> end to graphemes.next() }
+            .takeWhile { (_, end) -> end != java.text.BreakIterator.DONE }
+            .map { (start, end) -> typed.substring(start, end) }
+            .filter { it.isNotEmpty() && isValid(it) }
+            .toList()
+        return clusters.lastOrNull { it != old } ?: clusters.lastOrNull() ?: old
+    }
+}
