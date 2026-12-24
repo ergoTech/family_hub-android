@@ -67,6 +67,7 @@ import familyhub.hubkit.models.InviteRow
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.PendingRecovery
 import familyhub.hubkit.models.Role as PersonRole
+import familyhub.hubkit.models.SelfDelete
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -101,6 +102,9 @@ sealed interface FamilyDestination {
     /** F11 «Family log» / «My activity». */
     data object Audit : FamilyDestination
 
+    /** «Delete my account». */
+    data object Leave : FamilyDestination
+
     /** F12 «Delete everything». */
     data object Delete : FamilyDestination
 
@@ -110,7 +114,8 @@ sealed interface FamilyDestination {
 
 /**
  * The Family tab's root (F1): the person, the hub, the family's people, sign-in, language and appearance, the log,
- * «Sign out» and «Delete everything» (`fh:ios/FamilyHub/UI/Family/FamilyTab.swift`, family-hub v1.11.0). The shell keeps
+ * «Sign out», «Delete my account» while the hub offers it, and «Delete everything»
+ * (`fh:ios/FamilyHub/UI/Family/FamilyTab.swift`, family-hub v1.17.1 without «About»). The shell keeps
  * the [family] model across the tab's screens; the root reads the hub once, on a pull, and when the hub answers again.
  */
 @Composable
@@ -283,6 +288,17 @@ private fun FamilyList(
         }
         Section {
             SignOutRow(hub)
+        }
+        // Only while the hub offers it (`self_delete` on the account); the page says why not when it may not be done.
+        family.account?.selfDelete?.let { selfDelete ->
+            Section(
+                footer = if (selfDelete == SelfDelete.Allowed) stringResource(R.string.leave_footer, family.title) else null,
+            ) {
+                TileRow(
+                    R.drawable.ic_person_remove, Color(0xFFFF3B30), stringResource(R.string.leave_row),
+                    titleColor = FamilyHubTheme.colors.dangerText,
+                ) { open(FamilyDestination.Leave) }
+            }
         }
         if (owner) {
             Section(footer = stringResource(R.string.account_delete_footer, family.title)) {

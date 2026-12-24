@@ -55,6 +55,7 @@ import familyhub.hubkit.models.ReleaseRef
 import familyhub.hubkit.models.ReleaseState
 import familyhub.hubkit.models.ResourceRef
 import familyhub.hubkit.models.Role
+import familyhub.hubkit.models.SelfDelete
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SetupField
@@ -173,6 +174,11 @@ class FakeHub(
 
         /** Every owner or superadmin route answers `403 forbidden` (a role lost meanwhile). */
         val noAccess: Boolean = false,
+
+        /** The account carries `self_delete` and `DELETE /api/me` exists; off, it is an older hub. */
+        val selfDelete: Boolean = true,
+        /** `DELETE /api/me` answers this refusal whatever the account said (another owner left meanwhile). */
+        val selfDeleteRefusal: SelfDelete? = null,
     )
 
     /** What the hub does about the per-person pins of module tabs (`FakeHub.TabPinMode` on iOS). */
@@ -208,7 +214,7 @@ class FakeHub(
     /** The RP ID the discovery document names: the origin's host. */
     val rpId: String = origin.substringAfter("://").substringBefore('/').substringBefore(':')
 
-    private val demoData = if (scenario == Scenario.Demo) DemoData(demo) else null
+    private val demoData = if (scenario.usesDemoData) DemoData(demo) else null
 
     /** What the hub knows about modules in its scenario. */
     private val catalog = demoData?.catalog() ?: FakeCatalog.MOCK
@@ -219,7 +225,7 @@ class FakeHub(
 
     init {
         val t = now()
-        val seed = demoData?.seed(t) ?: FakeData.seed(scenario, t)
+        val seed = demoData?.seed(scenario, t) ?: FakeData.seed(scenario, t)
         db = if (stepUpFresh) seed.copy(stepUpUntil = t.plus(STEP_UP_WINDOW)) else seed
     }
 
@@ -308,16 +314,22 @@ class FakeHub(
         if (superadmin && (!person.superadmin || conditions.noAccess)) throw fail(403, "forbidden", "superadmin only")
         if (owner && (person.role != Role.Owner || conditions.noAccess)) throw fail(403, "forbidden", "owner only")
         // The demo never asks again (iOS's fake ceremony answers at once): it has no key on the device to step up with.
-        if (stepUp && demoData == null && db.stepUpUntil < now()) throw fail(403, "step_up_required", "this needs a fresh passkey")
+        if (stepUp && db.scenario != Scenario.Demo && db.stepUpUntil < now()) throw fail(403, "step_up_required", "this needs a fresh passkey")
         val session = db.sessionId
         db = db.copy(sessions = db.sessions.map { if (it.id == session) it.copy(lastSeenAt = now()) else it })
         return person
     }
 
     /** Adds a line to the log, the viewer as its actor (`audit(_:account:target:detail:)` of the iOS FakeHub). */
-    private fun audit(action: String, account: String? = null, target: String? = null, detail: Map<String, String> = emptyMap()) {
+    private fun audit(
+        action: String,
+        account: String? = null,
+        target: String? = null,
+        detail: Map<String, String> = emptyMap(),
+        actorName: String? = null,
+    ) {
         val seq = db.auditSeq + 1
-        val entry = MAudit("b" + "%023x".format(seq), now(), account, db.viewer, action, target, detail, AUDIT_IP)
+        val entry = MAudit("b" + "%023x".format(seq), now(), account, db.viewer, action, target, detail, AUDIT_IP, actorName)
         db = db.copy(auditSeq = seq, audit = listOf(entry) + db.audit)
     }
 
@@ -957,7 +969,53 @@ class FakeHub(
             val peopleColors = members.sortedWith(compareBy({ it.joinedAt }, { it.id }))
                 .mapIndexed { i, m -> m.id to PeoplePalette.familyOrder[i % PeoplePalette.familyOrder.size] }
                 .toMap()
-            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving(v), peopleColors)
+            val selfDelete = if (conditions.selfDelete) selfDelete(v) else null
+            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving(v), peopleColors, selfDelete)
+        }
+    }
+
+    /**
+     * What the hub says about [v] deleting their own account (the gatekeeper's `people.Service.Leave`): the superadmin
+     * never, an owner while another owner of the family remains, a member always. The demo shows the whole flow, whatever
+     * the rules.
+     */
+    private fun selfDelete(v: MPerson): SelfDelete = when {
+        db.scenario == Scenario.Demo -> SelfDelete.Allowed
+        v.superadmin -> SelfDelete.Superadmin
+        v.role == Role.Owner && db.people.none { it.account == v.account && it.id != v.id && it.role == Role.Owner } ->
+            SelfDelete.LastOwner
+        else -> SelfDelete.Allowed
+    }
+
+    /**
+     * `DELETE /api/me`, with the hub's order of checks: the session, the refusals, the step-up, the body. The person goes
+     * with their passkeys, sessions, connections and own setups; the family stays.
+     */
+    override suspend fun deleteMe(confirm: String) {
+        gate()
+        synchronized(lock) {
+            if (!conditions.selfDelete) throw fail(404, "not_found", "not found")
+            val v = viewer()
+            when (conditions.selfDeleteRefusal ?: selfDelete(v)) {
+                SelfDelete.Allowed -> Unit
+                SelfDelete.LastOwner ->
+                    throw fail(409, "last_owner", "you are the last owner of the account: delete the account instead")
+                SelfDelete.Superadmin -> throw fail(409, "superadmin", "the superadmin cannot delete their own account here")
+            }
+            viewer(stepUp = true)
+            if (confirm != v.name) throw fail(400, "invalid", "confirm must equal your name")
+            audit("account.member.leave", account = v.account, target = v.id, detail = mapOf("role" to v.role.wire), actorName = v.name)
+            db = db.copy(
+                people = db.people - v,
+                grants = db.grants.filter { it.person != v.id },
+                passkeys = db.passkeys.filter { it.person != v.id },
+                sessions = db.sessions.filter { it.person != v.id },
+                personal = db.personal.filter { it.person != v.id },
+                notices = db.notices - v.id,
+                viewer = null,
+                sessionId = null,
+                stepUpUntil = Instant.MIN,
+            )
         }
     }
 
@@ -1118,7 +1176,7 @@ class FakeHub(
         val sorted = list.sortedByDescending { it.id }
         val from = if (before == null) 0 else sorted.indexOfFirst { it.id < before }.let { if (it < 0) sorted.size else it }
         return sorted.drop(from).take(if (limit > 0) limit else DEFAULT_AUDIT_LIMIT).map { e ->
-            val name = e.actor?.let { actor -> db.people.firstOrNull { it.id == actor }?.name }
+            val name = e.actorName ?: e.actor?.let { actor -> db.people.firstOrNull { it.id == actor }?.name }
             AuditEntry(e.id, e.at, e.action, e.actor, name, e.target, e.detail, e.ip)
         }
     }

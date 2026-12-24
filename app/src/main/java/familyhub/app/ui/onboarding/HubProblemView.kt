@@ -250,12 +250,14 @@ fun errorText(code: HubErrorCode): String = stringResource(
         HubErrorCode.Forbidden -> R.string.error_forbidden
         HubErrorCode.Internal -> R.string.error_internal
         HubErrorCode.Invalid -> R.string.error_invalid
+        HubErrorCode.LastOwner -> R.string.error_last_owner
         HubErrorCode.ModuleOff -> R.string.error_module_off
         HubErrorCode.NoSession -> R.string.error_no_session
         HubErrorCode.NotFound -> R.string.error_not_found
         HubErrorCode.RecoveryRefused -> R.string.error_recovery_refused
         HubErrorCode.RateLimited -> R.string.error_rate_limited
         HubErrorCode.StepUpRequired -> R.string.error_step_up_required
+        HubErrorCode.Superadmin -> R.string.error_superadmin
         HubErrorCode.Upstream -> R.string.error_upstream
         HubErrorCode.Unreachable, HubErrorCode.Offline -> R.string.error_offline
         else -> R.string.error_generic

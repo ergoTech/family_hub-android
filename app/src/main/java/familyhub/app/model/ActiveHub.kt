@@ -375,6 +375,9 @@ class ActiveHub internal constructor(
     @Suppress("UNCHECKED_CAST")
     fun <T : Any> kept(key: String, make: () -> T): T = kept.getOrPut(key, make) as T
 
+    /** The model [kept] under [key], if there is one. */
+    fun keptOrNull(key: String): Any? = kept[key]
+
     /** The page of [key] was left for good: what its model was still waiting for is stopped. */
     fun forget(key: String) {
         (kept.remove(key) as? AutoCloseable)?.close()

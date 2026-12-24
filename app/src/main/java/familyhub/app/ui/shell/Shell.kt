@@ -71,6 +71,7 @@ import familyhub.app.model.CreateFamilyModel
 import familyhub.app.model.DeployStart
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
+import familyhub.app.model.LeaveModel
 import familyhub.app.model.ServicesModel
 import familyhub.app.ui.BAR_TEXT_SCALE
 import familyhub.app.ui.BarTitle
@@ -109,6 +110,8 @@ import familyhub.app.ui.family.FamilyPage
 import familyhub.app.ui.family.FamilyRoot
 import familyhub.app.ui.family.INVITE_PAGE_KEY
 import familyhub.app.ui.family.InviteScreen
+import familyhub.app.ui.family.LEAVE_PAGE_KEY
+import familyhub.app.ui.family.LeaveScreen
 import familyhub.app.ui.family.NOTIFY_PAGE_KEY
 import familyhub.app.ui.family.NotifySettingsScreen
 import familyhub.app.ui.family.PASSKEYS_PAGE_KEY
@@ -192,6 +195,9 @@ private sealed interface TabRoute {
     /** F11 «Family log» / «My activity», in the Family tab. */
     data object Audit : TabRoute
 
+    /** «Delete my account», in the Family tab. */
+    data object Leave : TabRoute
+
     /** F12 «Delete everything», in the Family tab. */
     data object Delete : TabRoute
 
@@ -256,6 +262,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "notify" -> this[tab] += TabRoute.Notify
                             "sessions" -> this[tab] += TabRoute.Sessions
                             "audit" -> this[tab] += TabRoute.Audit
+                            "leave" -> this[tab] += TabRoute.Leave
                             "delete" -> this[tab] += TabRoute.Delete
                             "deploy" -> this[tab] += TabRoute.Deploy(parts.drop(1).joinToString("/").ifEmpty { null })
                             "module" -> if (parts.size >= 2) this[tab] += TabRoute.AdminModule(parts.drop(1).joinToString("/"))
@@ -288,6 +295,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Notify -> "notify"
             TabRoute.Sessions -> "sessions"
             TabRoute.Audit -> "audit"
+            TabRoute.Leave -> "leave"
             TabRoute.Delete -> "delete"
             is TabRoute.Deploy -> module?.let { "deploy/$it" } ?: "deploy"
             is TabRoute.AdminModule -> "module/$id"
@@ -541,7 +549,17 @@ fun Shell(model: AppModel, hub: ActiveHub) {
 
                                 TabRoute.Sessions -> SessionsScreen(hub, onChange = family::invalidate, back = { pop(hub, stack) })
                                 TabRoute.Audit -> AuditScreen(hub, AuditScope.Family, back = { pop(hub, stack) })
-                                // F12 ends in F13: the app forgets this hub and shows the farewell over everything.
+                                // Both end in F13: the app forgets this hub and shows the farewell over everything.
+                                TabRoute.Leave -> LeaveScreen(
+                                    hub, family,
+                                    onLeft = { model.personLeft(hub) },
+                                    // F12 in this page's place: back leads to the root, not to the explanation.
+                                    deleteEverything = {
+                                        pop(hub, stack)
+                                        stack += TabRoute.Delete
+                                    },
+                                    back = { pop(hub, stack) },
+                                )
                                 TabRoute.Delete -> DeleteScreen(hub, family, onDeleted = model::accountDeleted, back = { pop(hub, stack) })
                                 is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
                                 is TabRoute.Deploy -> DeployScreen(
@@ -604,12 +622,15 @@ fun Shell(model: AppModel, hub: ActiveHub) {
 }
 
 /**
- * Back to the tab's root, unless A2 is locked on it: the new family's one-time link must not go with a tap on the tab,
- * as the iOS sheet covers the tab bar.
+ * Back to the tab's root, unless the page on top is locked, as the iOS sheet covers the tab bar: the new family's one-time
+ * link (A2) must not go with a tap on the tab, nor «Delete my account» while the hub works on it.
  */
 private fun popToRoot(hub: ActiveHub, admin: AdminStore, stack: SnapshotStateList<TabRoute>) {
-    val locked = stack.lastOrNull() == TabRoute.CreateFamily &&
-        hub.kept(CREATE_FAMILY_PAGE_KEY) { CreateFamilyModel(hub, admin) }.locked
+    val locked = when (stack.lastOrNull()) {
+        TabRoute.CreateFamily -> hub.kept(CREATE_FAMILY_PAGE_KEY) { CreateFamilyModel(hub, admin) }.locked
+        TabRoute.Leave -> (hub.keptOrNull(LEAVE_PAGE_KEY) as? LeaveModel)?.busy == true
+        else -> false
+    }
     if (!locked) stack.drop(hub, 1)
 }
 
@@ -641,6 +662,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
             TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
             TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
+            TabRoute.Leave -> hub.forget(LEAVE_PAGE_KEY)
             is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
             is TabRoute.AdminModule -> hub.forget(modulePageKey(route.id))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
@@ -664,6 +686,7 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
     FamilyDestination.Invite -> TabRoute.Invite
     FamilyDestination.Sessions -> TabRoute.Sessions
     FamilyDestination.Audit -> TabRoute.Audit
+    FamilyDestination.Leave -> TabRoute.Leave
     FamilyDestination.Delete -> TabRoute.Delete
     is FamilyDestination.Person -> TabRoute.Person(id, name)
     is FamilyDestination.Page -> when (page) {

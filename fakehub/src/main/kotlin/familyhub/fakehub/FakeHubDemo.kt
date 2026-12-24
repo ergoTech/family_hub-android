@@ -38,8 +38,7 @@ data class DemoWords(val translate: (String) -> String = { it }, val locale: Loc
  * made-up family and its modules, everything invented (`example.com` addresses), times relative to the hub's clock.
  *
  * Not ported: the module forms (the document actions that open one, a login's "Edit" and "Show", pairing a computer),
- * the pages of rows, monograms and status symbols of rows, section previews, the people of a reminder, and leaving a
- * family.
+ * the pages of rows, monograms and status symbols of rows, section previews, and the people of a reminder.
  */
 internal class DemoData(private val words: DemoWords, private val zone: ZoneId = ZoneId.systemDefault()) {
     private fun tr(english: String): String = words.translate(english)
@@ -611,6 +610,17 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
     }
 
     // The seed
+
+    /** The demo hub's state seen by the viewer of a «delete my account» scenario, who takes over the app's session. */
+    fun seed(scenario: Scenario, now: Instant): State {
+        val state = seed(now)
+        val viewer = scenario.leaveViewer ?: return state
+        return state.copy(
+            scenario = scenario,
+            viewer = viewer,
+            sessions = state.sessions.map { if (it.id == state.sessionId) it.copy(person = viewer) else it },
+        )
+    }
 
     /** The demo hub's state: Alice, the owner of "Our Family" and the superadmin, at [now]. */
     fun seed(now: Instant): State {

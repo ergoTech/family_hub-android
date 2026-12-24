@@ -42,6 +42,12 @@ sealed interface HubErrorCode {
     /** 409: already exists, the last passkey, too many pending links. */
     data object Conflict : HubErrorCode { override val wire = "conflict" }
 
+    /** 409 to the person deleting their own account: they are the family's last owner. */
+    data object LastOwner : HubErrorCode { override val wire = "last_owner" }
+
+    /** 409 to the person deleting their own account: they are the hub's superadmin. */
+    data object Superadmin : HubErrorCode { override val wire = "superadmin" }
+
     /** 409 from a confirmation: it has an answer or ended already; `details` carry its `state` ([HubError.decidedState]). */
     data object Decided : HubErrorCode { override val wire = "decided" }
 
@@ -77,8 +83,8 @@ sealed interface HubErrorCode {
 
     companion object {
         private val known: Map<String, HubErrorCode> = listOf(
-            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, FormRefused, NotFound, Conflict, Decided, Expired,
-            DeviceRequired, Invalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
+            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, FormRefused, NotFound, Conflict, LastOwner,
+            Superadmin, Decided, Expired, DeviceRequired, Invalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
         ).associateBy { it.wire }
 
         /** Reads the hub's `error` field. */

@@ -442,6 +442,12 @@ class HubClient(
         forgetSession()
     }
 
+    /** `DELETE /api/me`; the session is forgotten once the hub says the person is gone. */
+    override suspend fun deleteMe(confirm: String) {
+        perform("DELETE", "/api/me", body = obj("confirm" to confirm))
+        forgetSession()
+    }
+
     override suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry> =
         call(AuditJson, "GET", "/api/account/audit", query = auditQuery(before, limit))
 

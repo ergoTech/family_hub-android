@@ -119,6 +119,7 @@ class ModuleIconsTest {
         override suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry> = error("not used")
         override suspend fun adminAudit(before: String?, limit: Int): List<AuditEntry> = error("not used")
         override suspend fun deleteAccount(confirm: String) = error("not used")
+        override suspend fun deleteMe(confirm: String) = error("not used")
         override suspend fun setModuleEnabled(id: String, enabled: Boolean) = error("not used")
         override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess = error("not used")
         override suspend fun setup(moduleId: String): SetupState = error("not used")

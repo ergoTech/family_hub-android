@@ -156,6 +156,16 @@ class AppAuthenticator(
     fun forgetKeys() = store.deleteKeys(relyingParty.origin)
 
     /**
+     * Forgets this hub's keys of one person, pending and lost ones included: they have no account there any more. A key's
+     * user handle is the person id's bytes (`gk:docs/NATIVE.md`, "The app authenticator"). Other people's keys for the same
+     * hub on this device stay.
+     */
+    fun forgetKeysOf(personId: String) {
+        val handle = personId.encodeToByteArray()
+        for (key in ownKeys()) if (key.hasUserHandle(handle)) store.delete(key)
+    }
+
+    /**
      * Forgets this hub's keys whose credential id is among [credentialIds], and no other: the person removed those
      * passkeys on the hub. Keys of other hubs, of other credentials and of other people stay. Ids this device holds no
      * key for are ignored.

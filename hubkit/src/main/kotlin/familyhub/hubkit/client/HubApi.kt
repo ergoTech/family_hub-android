@@ -207,6 +207,14 @@ interface HubApi {
      */
     suspend fun deleteAccount(confirm: String)
 
+    /**
+     * `DELETE /api/me` (step-up) with `{"confirm": <the person's own name>}`: the viewer deletes their own account, and
+     * this device's session is forgotten; the family and its data stay. Refused before the step-up: `409 last_owner`
+     * for the family's last owner, `409 superadmin` for the hub's superadmin. A hub that does not offer it
+     * ([Account.selfDelete] is null) answers `404`.
+     */
+    suspend fun deleteMe(confirm: String)
+
     // The family's modules (the hub's `internal/admin`)
 
     /** `POST /api/account/modules/{id}/enable` or `/disable` (owner, step-up). */
