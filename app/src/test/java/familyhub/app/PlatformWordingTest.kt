@@ -200,18 +200,25 @@ class PlatformWordingTest {
      * with quotes of its own around that name showed them twice: «Сім’ю ««Коваленки»» створено».
      */
     private val quotedByTheApp = listOf(
-        "admin_family_created", "admin_family_deleted", "admin_family_share_text", "admin_kept_wipe_title", "admin_kept_wiped",
-        "connect_revoke_confirm", "connect_site_revoke_confirm", "connect_site_revoked", "deploy_job_installed",
-        "deploy_job_installing", "deploy_job_updated", "deploy_job_updating", "deploy_update_title", "ios_bundle_chatgpt_step2",
-        "ios_bundle_duplicates", "ios_bundle_header", "ios_bundle_name_line", "module_failed_title", "module_remove_text",
-        "module_removed", "module_rollback_confirm", "module_start_confirm", "module_stop_confirm", "secrets_text",
-        "setup_reset_confirm", "setup_reset_done", "setup_signout_confirm", "setup_signout_done", "stepup_action_access",
-        "stepup_action_bundle_add", "stepup_action_family_delete", "stepup_action_install", "stepup_action_remove",
-        "stepup_action_rollback", "stepup_action_secrets", "stepup_action_start", "stepup_action_stop", "stepup_action_unwatch",
-        "stepup_action_update", "stepup_action_visibility", "stepup_action_watch", "stepup_action_wipe",
+        "admin_family_created", "admin_family_deleted", "admin_family_share_text", "admin_kept_wipe_text",
+        "admin_kept_wipe_title", "admin_kept_wiped", "connect_revoke_confirm", "connect_site_revoke_confirm",
+        "connect_site_revoked", "deploy_install_button", "deploy_job_installed", "deploy_job_installing",
+        "deploy_job_updated", "deploy_job_updating", "deploy_update_button", "deploy_update_title",
+        "ios_bundle_chatgpt_step2", "ios_bundle_duplicates", "ios_bundle_header", "ios_bundle_name_line",
+        "job_done_deploy", "job_done_remove", "job_done_rollback", "job_done_start", "job_done_stop", "job_done_wipe",
+        "job_title_deploy", "job_title_remove", "job_title_rollback", "job_title_start", "job_title_stop",
+        "job_title_wipe", "module_failed_title", "module_remove_text", "module_removed", "module_rollback_confirm",
+        "module_start_confirm", "module_stop_confirm", "secrets_text", "setup_reset_confirm", "setup_reset_done",
+        "setup_signout_confirm", "setup_signout_done", "stepup_action_access", "stepup_action_bundle_add",
+        "stepup_action_disable", "stepup_action_enable", "stepup_action_family_delete", "stepup_action_install",
+        "stepup_action_remove", "stepup_action_rollback", "stepup_action_secrets", "stepup_action_signout",
+        "stepup_action_start", "stepup_action_stop", "stepup_action_unwatch", "stepup_action_update",
+        "stepup_action_visibility", "stepup_action_watch", "stepup_action_wipe",
     )
 
-    private val quotedPlaceholder = Regex("[«“”„‟\"「『‘‚'][\\s\\u00A0\\u202F]?%(?:\\d\\$)?s[\\s\\u00A0\\u202F]?[»“”\"」』’‘']")
+    /** Marks between the quotes, such as no-break spaces and the direction marks of Arabic, do not hide them. */
+    private val quotedPlaceholder =
+        Regex("[«“”„‟\"「『‘‚'][\\s\\u00A0\\u202F\\u2066-\\u2069]*%(?:\\d\\$)?s[\\s\\u00A0\\u202F\\u2066-\\u2069]*[»“”\"」』’‘']")
 
     @Test
     fun noTranslationQuotesANameTheAppQuotes() {

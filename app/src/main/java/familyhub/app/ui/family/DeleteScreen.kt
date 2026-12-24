@@ -52,20 +52,20 @@ const val DELETE_PAGE_KEY = "delete"
  * `fh:ios/FamilyHub/UI/Family/DeleteView.swift`, family-hub v1.11.0). Only an owner has it; anyone else sees the
  * refusal.
  *
- * @param onDeleted the family is gone: the app forgets the hub and shows the farewell (F13).
+ * @param onDeleted the family of these people (their ids) is gone: the app forgets the hub and shows the farewell (F13).
  */
 @Composable
 fun DeleteScreen(
     hub: ActiveHub,
     family: FamilyModel,
-    onDeleted: suspend () -> Unit,
+    onDeleted: suspend (people: List<String>) -> Unit,
     back: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val model = remember(hub, family) { hub.kept(DELETE_PAGE_KEY) { DeleteModel(hub, family) }.also { it.family = family } }
     model.onDeleted = onDeleted
     // The family's name is the account's: read it when the people were not read yet (the page opened from a saved state).
-    LaunchedEffect(model) { if (family.account == null && !model.busy) family.load() }
+    LaunchedEffect(model, model.busy) { if (family.account == null && !model.busy) family.load() }
     // The page stays while the hub deletes the family: its answer has to find the person here.
     DeleteContent(hub, model, back = { if (!model.busy) back() }, modifier)
 }

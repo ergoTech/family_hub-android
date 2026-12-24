@@ -46,8 +46,8 @@ class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
     /** Another refusal, or what failed on the way (the step-up's key): the page's alert says it. */
     var error: Throwable? by mutableStateOf(null)
 
-    /** Called when the family is gone (the app shows the farewell). Set by the page. */
-    var onDeleted: (suspend () -> Unit)? = null
+    /** Called when the family is gone, with the ids of its people (the app forgets their keys and shows the farewell). */
+    var onDeleted: (suspend (people: List<String>) -> Unit)? = null
 
     /** The family's name: the account's, else the person's. */
     val familyName: String get() = family.account?.name ?: hub.me?.account?.name.orEmpty()
@@ -75,6 +75,8 @@ class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
         failure = null
         error = null
         val confirm = typed.trim()
+        // Taken now: a page that is made again while the hub works (a rotation) may have a family that is not read yet.
+        val people = family.account?.members.orEmpty().map { it.id }
         var gone = false
         try {
             try {
@@ -86,7 +88,7 @@ class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
                 // Another hub is in front by now: the family is gone all the same, and this device still has to forget it.
                 if (!gone) throw e
             }
-            onDeleted?.invoke()
+            onDeleted?.invoke(people)
         } catch (_: ActionDroppedException) {
             // Cancelled, or no longer wanted: nothing to say.
         } catch (e: CancellationException) {

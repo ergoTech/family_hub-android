@@ -577,7 +577,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 )
                                 TabRoute.Delete -> DeleteScreen(
                                     hub, family,
-                                    onDeleted = { model.accountDeleted(hub, family.account?.members.orEmpty().map { it.id }) },
+                                    onDeleted = { people -> model.accountDeleted(hub, people) },
                                     back = { popIfTop(hub, stack, route) },
                                 )
                                 is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
