@@ -5,17 +5,29 @@ import familyhub.app.model.AppTab
 import familyhub.app.model.Connection
 import familyhub.app.model.FakeAppEnvironment
 import familyhub.app.model.assertNotAnswering
+import familyhub.fakehub.FakeHub
+import familyhub.hubkit.client.SessionCipher
+import familyhub.hubkit.snapshot.HmacSnapshotNames
+import familyhub.hubkit.snapshot.SnapshotStore
+import familyhub.hubkit.tabs.TabActionRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /** The debug launch's extras (`adb shell am start … --es fakeHub default`). */
 @RunWith(RobolectricTestRunner::class)
 class DebugLaunchTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private fun launch(vararg extras: Pair<String, String>): AppLaunch? =
         DebugLaunch.from(Intent().apply { extras.forEach { (key, value) -> putExtra(key, value) } })
 
@@ -50,6 +62,64 @@ class DebugLaunchTest {
             listOf("login", "password") + (1..6).map { "extra$it" },
             fields(DebugLaunch.EXTRA_LONG_FORMS to "YES"),
         )
+    }
+
+    @Test
+    fun fakeLongFormsAddsSixFieldsToThePortalLoginFormToo() {
+        fun fields(vararg extras: Pair<String, String>): List<String> {
+            val env = env(launch(DebugLaunch.EXTRA_HUB to "default", *extras))
+            return runBlocking {
+                env.hubs.single().form("school", "portal_login", "en", TabActionRequest.document("portal_login")).fields.map { it.key }
+            }
+        }
+        val own = listOf("site", "login", "password")
+        assertEquals(own, fields())
+        assertEquals(own + (1..6).map { "extra$it" }, fields(DebugLaunch.EXTRA_LONG_FORMS to "YES"))
+    }
+
+    @Test
+    fun fakeTabPinsSetsWhatTheHubDoesAboutPins() {
+        fun pins(vararg extras: Pair<String, String>) =
+            env(launch(DebugLaunch.EXTRA_HUB to "default", *extras)).hubs.single().conditions().tabPins
+        assertEquals(FakeHub.TabPinMode.StartsOn, pins())
+        assertEquals(FakeHub.TabPinMode.StartsOn, pins(DebugLaunch.EXTRA_TAB_PINS to "all"))
+        assertEquals(FakeHub.TabPinMode.StartsOff, pins(DebugLaunch.EXTRA_TAB_PINS to "empty"))
+        assertEquals(FakeHub.TabPinMode.Unsupported, pins(DebugLaunch.EXTRA_TAB_PINS to "none"))
+        assertEquals(FakeHub.TabPinMode.StartsOn, pins(DebugLaunch.EXTRA_TAB_PINS to "some"))
+    }
+
+    @Test
+    fun fakeConfirmLeavesARequestWaiting() {
+        fun waiting(vararg extras: Pair<String, String>): List<Pair<String, Boolean>> {
+            val hub = env(launch(*extras)).hubs.single()
+            return if (!hub.conditions().confirm) emptyList() else runBlocking { hub.pendingConfirms().map { it.title to it.approvable } }
+        }
+        val fake = DebugLaunch.EXTRA_HUB to "default"
+        assertEquals(emptyList<Any>(), waiting(fake))
+        assertEquals(listOf("Send the message?" to true), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "banner"))
+        assertEquals(listOf("Log in to example.com?" to false), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "login"))
+        assertEquals(emptyList<Any>(), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "twin"))
+        // Nobody to ask: the launch still works.
+        assertNotNull(launch(DebugLaunch.EXTRA_HUB to "signed-out", DebugLaunch.EXTRA_CONFIRM to "banner"))
+    }
+
+    @Test
+    fun fakeFreshDeletesTheSnapshotsOfTheLastLaunch() {
+        val left = folder.newFile("left" + SnapshotStore.EXTENSION)
+        val store = SnapshotStore(folder.root, NoCipher, HmacSnapshotNames(HmacSnapshotNames.makeSalt()))
+        val intent = Intent().putExtra(DebugLaunch.EXTRA_HUB, "default")
+
+        DebugLaunch.from(intent, snapshots = store)
+        assertTrue(left.exists())
+        DebugLaunch.from(intent.putExtra(DebugLaunch.EXTRA_FRESH, "YES"), snapshots = store)
+        assertFalse(left.exists())
+    }
+
+    /** Nothing is sealed or opened by a launch alone. */
+    private object NoCipher : SessionCipher {
+        override fun seal(plaintext: ByteArray, aad: ByteArray) = throw UnsupportedOperationException()
+
+        override fun open(sealed: SessionCipher.Sealed, aad: ByteArray) = throw UnsupportedOperationException()
     }
 
     @Test
@@ -146,7 +216,10 @@ class DebugLaunchTest {
     @Test
     fun theExtrasAreNamedAsOnIos() {
         assertEquals(
-            listOf("fakeHub", "fakeSecondHub", "fakeSaved", "fakeState", "screen", "fakeLatency"),
+            listOf(
+                "fakeHub", "fakeSecondHub", "fakeSaved", "fakeState", "screen", "fakeLatency", "fakeLongForms",
+                "fakeTabPins", "fakeConfirm", "fakeFresh",
+            ),
             listOf(
                 DebugLaunch.EXTRA_HUB,
                 DebugLaunch.EXTRA_SECOND_HUB,
@@ -154,6 +227,10 @@ class DebugLaunchTest {
                 DebugLaunch.EXTRA_STATE,
                 DebugLaunch.EXTRA_SCREEN,
                 DebugLaunch.EXTRA_LATENCY,
+                DebugLaunch.EXTRA_LONG_FORMS,
+                DebugLaunch.EXTRA_TAB_PINS,
+                DebugLaunch.EXTRA_CONFIRM,
+                DebugLaunch.EXTRA_FRESH,
             ),
         )
     }

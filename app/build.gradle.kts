@@ -20,6 +20,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     androidResources {
@@ -46,6 +47,17 @@ android {
     testOptions {
         // Robolectric reads the app's resources.
         unitTests.isIncludeAndroidResources = true
+        managedDevices {
+            localDevices {
+                // The device of the UI scenarios (src/androidTest): `:app:api34DebugAndroidTest`. A full AOSP image, not
+                // an automated-test one: the keyboard scenarios measure the system's own keyboard.
+                create("api34") {
+                    device = "Pixel 6"
+                    apiLevel = 34
+                    systemImageSource = "aosp"
+                }
+            }
+        }
     }
 }
 
@@ -116,4 +128,10 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     // The empty activity the Compose test rule starts; debug only, as the tests that use it.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    // The UI scenarios on a device (`fh:ios/FamilyHubUITests`): the app itself on a fake hub.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.junit)
 }

@@ -188,6 +188,11 @@ untracked-файлів — дописав код після ревью, апру
 - `./gradlew :app:testDebugUnitTest --tests 'familyhub.app.ui.*'` — лише Compose UI-тести кореня й
   оболонки на fake-оточенні (Robolectric, без емулятора); входять у `test` і `check`. Тести, яким
   потрібні debug-класи (`FakeAppEnvironment`, активність `ui-test-manifest`), — у `app/src/testDebug/`.
+- `./gradlew :app:api34DebugAndroidTest` — UI-сценарії (`app/src/androidTest/`) на справжньому `MainActivity` з FakeHub, на
+  емуляторі, який Gradle створює, запускає й гасить сам (Gradle Managed Devices, Pixel 6, API 34; перший запуск качає
+  в SDK образ AOSP, архів близько 700 МБ). Один клас: `-Pandroid.testInstrumentationRunnerArguments.class=familyhub.app.scenarios.DemoScenarios`.
+  Те саме ганяє CI job `ui-tests`; у `check` не входить. Звіт — `app/build/reports/androidTests/managedDevice/`. Стан
+  фейкового хаба сценарії задають екстрами `DebugLaunch` (`fakeTabPins`, `fakeConfirm`, `fakeLongForms`, `fakeFresh`, …).
 - `./gradlew :hubkit:test` — тести HubKit, зокрема `HubClient` і `Discovery.fetch` на MockWebServer зі справжнім TLS
   (test fixture `TestHub` у `hubkit/src/testFixtures/`: сертифікат на `hub.example.org` генерує `keytool` з JDK тесту,
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
