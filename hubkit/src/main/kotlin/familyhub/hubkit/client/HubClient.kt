@@ -22,6 +22,8 @@ import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AllowlistJson
 import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.AuditJson
+import familyhub.hubkit.models.BundleCard
+import familyhub.hubkit.models.BundleJson
 import familyhub.hubkit.models.ConnectionsJson
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
@@ -444,6 +446,12 @@ class HubClient(
         forgetSession()
     }
 
+    /** `DELETE /api/me`; the session is forgotten once the hub says the person is gone. */
+    override suspend fun deleteMe(confirm: String) {
+        perform("DELETE", "/api/me", body = obj("confirm" to confirm))
+        forgetSession()
+    }
+
     override suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry> =
         call(AuditJson, "GET", "/api/account/audit", query = auditQuery(before, limit))
 
@@ -476,6 +484,11 @@ class HubClient(
         call(ConnectionsJson, "GET", "/api/account/connections")
 
     override suspend fun revokeConnection(id: String) = perform("DELETE", "/api/account/connections/${seg(id)}")
+
+    override suspend fun bundle(): BundleCard = call(BundleJson, "GET", "/api/account/bundle")
+
+    override suspend fun setBundle(modules: List<String>): BundleCard =
+        call(BundleJson, "PUT", "/api/account/bundle", body = BundleJson.body(modules))
 
     // The family's modules
 

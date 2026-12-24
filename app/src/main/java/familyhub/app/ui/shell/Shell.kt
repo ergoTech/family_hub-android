@@ -71,6 +71,7 @@ import familyhub.app.model.CreateFamilyModel
 import familyhub.app.model.DeployStart
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
+import familyhub.app.model.LeaveModel
 import familyhub.app.model.ServicesModel
 import familyhub.app.ui.BAR_TEXT_SCALE
 import familyhub.app.ui.BarTitle
@@ -109,6 +110,8 @@ import familyhub.app.ui.family.FamilyPage
 import familyhub.app.ui.family.FamilyRoot
 import familyhub.app.ui.family.INVITE_PAGE_KEY
 import familyhub.app.ui.family.InviteScreen
+import familyhub.app.ui.family.LEAVE_PAGE_KEY
+import familyhub.app.ui.family.LeaveScreen
 import familyhub.app.ui.family.NOTIFY_PAGE_KEY
 import familyhub.app.ui.family.NotifySettingsScreen
 import familyhub.app.ui.family.PASSKEYS_PAGE_KEY
@@ -119,6 +122,7 @@ import familyhub.app.ui.family.RecoveryScreen
 import familyhub.app.ui.family.SessionsScreen
 import familyhub.app.ui.family.recoveryPageKey
 import familyhub.app.ui.hubs.HubSettingsScreen
+import familyhub.app.ui.services.BundleScreen
 import familyhub.app.ui.services.ServiceScreen
 import familyhub.app.ui.services.ServicesRoot
 import familyhub.app.ui.services.SetupScreen
@@ -132,6 +136,7 @@ import familyhub.app.ui.tabs.TabIconRes
 import familyhub.app.ui.tabs.moduleTabKey
 import familyhub.app.ui.tabs.rowPageKey
 import familyhub.app.ui.warning
+import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.RecoveryLinkInfo
 import familyhub.hubkit.models.RecoveryState
@@ -145,6 +150,9 @@ private val RAIL_MIN_WIDTH = 600.dp
 
 /** The key under which the Admin tab's store survives a rotation ([ActiveHub.kept]). */
 private const val ADMIN_STORE_KEY = "admin-store"
+
+/** The key under which the Services tab's model survives a rotation. */
+private const val SERVICES_MODEL_KEY = "services"
 
 /** A screen in a tab's stack. */
 private sealed interface TabRoute {
@@ -167,6 +175,9 @@ private sealed interface TabRoute {
 
     /** C2, a service's page, in the Services tab. */
     data class Service(val id: String) : TabRoute
+
+    /** The page of the "all in one" connector, in the Services tab. */
+    data object Bundle : TabRoute
 
     /** C3 over C2: a service's setup page. */
     data class ServiceSetup(val id: String) : TabRoute
@@ -199,6 +210,9 @@ private sealed interface TabRoute {
 
     /** F11 «Family log» / «My activity», in the Family tab. */
     data object Audit : TabRoute
+
+    /** «Delete my account», in the Family tab. */
+    data object Leave : TabRoute
 
     /** F12 «Delete everything», in the Family tab. */
     data object Delete : TabRoute
@@ -264,6 +278,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "notify" -> this[tab] += TabRoute.Notify
                             "sessions" -> this[tab] += TabRoute.Sessions
                             "audit" -> this[tab] += TabRoute.Audit
+                            "leave" -> this[tab] += TabRoute.Leave
                             "delete" -> this[tab] += TabRoute.Delete
                             "deploy" -> this[tab] += TabRoute.Deploy(parts.drop(1).joinToString("/").ifEmpty { null })
                             "module" -> if (parts.size >= 2) this[tab] += TabRoute.AdminModule(parts.drop(1).joinToString("/"))
@@ -274,6 +289,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                             "service" -> if (parts.size >= 2) this[tab] += TabRoute.Service(parts.drop(1).joinToString("/"))
+                            "bundle" -> this[tab] += TabRoute.Bundle
                             "setup" -> if (parts.size >= 2) this[tab] += TabRoute.ServiceSetup(parts.drop(1).joinToString("/"))
                             "passkeys" -> this[tab] += TabRoute.Passkeys
                             "device-link" -> this[tab] += TabRoute.DeviceLink
@@ -304,6 +320,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.Notify -> "notify"
             TabRoute.Sessions -> "sessions"
             TabRoute.Audit -> "audit"
+            TabRoute.Leave -> "leave"
             TabRoute.Delete -> "delete"
             is TabRoute.Deploy -> module?.let { "deploy/$it" } ?: "deploy"
             is TabRoute.AdminModule -> "module/$id"
@@ -314,6 +331,7 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
+            TabRoute.Bundle -> "bundle"
             is TabRoute.ModuleScreen -> "module-screen/$id"
             is TabRoute.ModuleOver -> when (link) {
                 is ModulePageLink.Section -> "module-section/$id/${link.section}"
@@ -438,7 +456,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         if (adminOnFront) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { admin.poll() }
     }
     // C1 and C2 share one model, so the page opens on what the list read (`ServicesModel` is a `@State` of the tab on iOS).
-    val services = remember(hub) { ServicesModel(hub) }
+    // Kept by the hub: a rotation must not drop a switch that waits for the hub, nor the cards that were read.
+    val services = remember(hub) { hub.kept(SERVICES_MODEL_KEY) { ServicesModel(hub) } }
     val saved = rememberSaveableStateHolder()
     val selected = model.tab
     val stack = stacks[selected]
@@ -517,6 +536,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                     openAdmin = { push(stack, it.toRoute()) },
                                     goHome = { model.tab = AppTab.Services },
                                     openService = { push(stack, TabRoute.Service(it)) },
+                                    openBundle = { push(stack, TabRoute.Bundle) },
                                     openModulePage = { id, link -> push(stack, TabRoute.ModuleOver(id, pushed = false, link)) },
                                     install = {
                                         // The Admin tab lands on its install screen (`opensInstall` of the iOS `AppModel`).
@@ -533,6 +553,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                     back = { pop(hub, stack) },
                                     openSetup = { push(stack, TabRoute.ServiceSetup(it)) },
                                 )
+                                TabRoute.Bundle -> BundleScreen(hub, services, back = { pop(hub, stack) })
                                 is TabRoute.ServiceSetup -> SetupScreen(hub, services, route.id, back = { popIfTop(hub, stack, route) })
                                 is TabRoute.ModuleScreen -> ModuleScreenPage(
                                     hub, route.id,
@@ -571,7 +592,17 @@ fun Shell(model: AppModel, hub: ActiveHub) {
 
                                 TabRoute.Sessions -> SessionsScreen(hub, onChange = family::invalidate, back = { pop(hub, stack) })
                                 TabRoute.Audit -> AuditScreen(hub, AuditScope.Family, back = { pop(hub, stack) })
-                                // F12 ends in F13: the app forgets this hub and shows the farewell over everything.
+                                // Both end in F13: the app forgets this hub and shows the farewell over everything.
+                                TabRoute.Leave -> LeaveScreen(
+                                    hub, family,
+                                    onLeft = { model.personLeft(hub) },
+                                    // F12 in this page's place: back leads to the root, not to the explanation.
+                                    deleteEverything = {
+                                        pop(hub, stack)
+                                        stack += TabRoute.Delete
+                                    },
+                                    back = { pop(hub, stack) },
+                                )
                                 TabRoute.Delete -> DeleteScreen(hub, family, onDeleted = model::accountDeleted, back = { pop(hub, stack) })
                                 is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
                                 is TabRoute.Deploy -> DeployScreen(
@@ -634,12 +665,15 @@ fun Shell(model: AppModel, hub: ActiveHub) {
 }
 
 /**
- * Back to the tab's root, unless A2 is locked on it: the new family's one-time link must not go with a tap on the tab,
- * as the iOS sheet covers the tab bar.
+ * Back to the tab's root, unless the page on top is locked, as the iOS sheet covers the tab bar: the new family's one-time
+ * link (A2) must not go with a tap on the tab, nor «Delete my account» while the hub works on it.
  */
 private fun popToRoot(hub: ActiveHub, admin: AdminStore, stack: SnapshotStateList<TabRoute>) {
-    val locked = stack.lastOrNull() == TabRoute.CreateFamily &&
-        hub.kept(CREATE_FAMILY_PAGE_KEY) { CreateFamilyModel(hub, admin) }.locked
+    val locked = when (stack.lastOrNull()) {
+        TabRoute.CreateFamily -> hub.kept(CREATE_FAMILY_PAGE_KEY) { CreateFamilyModel(hub, admin) }.locked
+        TabRoute.Leave -> (hub.keptOrNull(LEAVE_PAGE_KEY) as? LeaveModel)?.busy == true
+        else -> false
+    }
     if (!locked) stack.drop(hub, 1)
 }
 
@@ -671,11 +705,13 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Recovery -> hub.forget(recoveryPageKey(route.id))
             TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
             TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
+            TabRoute.Leave -> hub.forget(LEAVE_PAGE_KEY)
             is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
             is TabRoute.AdminModule -> hub.forget(modulePageKey(route.id))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
             is TabRoute.ModuleOver -> (route.link as? ModulePageLink.Row)?.let { hub.forget(rowPageKey(route.id, route.pushed, it)) }
             is TabRoute.Service -> hub.forget(assistantsKey(route.id))
+            TabRoute.Bundle -> hub.forget(assistantsKey(BundleCard.RESOURCE_ID))
             is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
             TabRoute.CreateFamily -> hub.forget(CREATE_FAMILY_PAGE_KEY)
             is TabRoute.AdminFamily -> hub.forget(familySheetKey(route.id))
@@ -695,6 +731,7 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
     FamilyDestination.Invite -> TabRoute.Invite
     FamilyDestination.Sessions -> TabRoute.Sessions
     FamilyDestination.Audit -> TabRoute.Audit
+    FamilyDestination.Leave -> TabRoute.Leave
     FamilyDestination.Delete -> TabRoute.Delete
     is FamilyDestination.Person -> TabRoute.Person(id, name)
     is FamilyDestination.Page -> when (page) {
@@ -729,13 +766,14 @@ private fun TabRoot(
     openAdmin: (AdminDestination) -> Unit,
     goHome: () -> Unit,
     openService: (String) -> Unit,
+    openBundle: () -> Unit,
     openModulePage: (String, ModulePageLink) -> Unit,
     install: () -> Unit,
 ) {
     when (tab) {
         AppTab.Family -> FamilyRoot(hub, family, open)
         AppTab.Admin -> AdminRoot(hub, admin, goHome, openAdmin)
-        AppTab.Services -> ServicesRoot(hub, services, openService, install)
+        AppTab.Services -> ServicesRoot(hub, services, openService, openBundle, install)
         is AppTab.Module -> ModuleTabRoot(hub, tab.id, open = { openModulePage(tab.id, it) })
     }
 }

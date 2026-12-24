@@ -43,7 +43,7 @@ data class DemoWords(val translate: (String) -> String = { it }, val locale: Loc
  * made-up family and its modules, everything invented (`example.com` addresses), times relative to the hub's clock.
  *
  * Not ported: the module forms other than a reminder's (the diary's and the vault's document actions, a login's "Edit"
- * and "Show", pairing a computer), and leaving a family.
+ * and "Show", pairing a computer).
  */
 internal class DemoData(private val words: DemoWords, private val zone: ZoneId = ZoneId.systemDefault()) {
     private fun tr(english: String): String = words.translate(english)
@@ -684,6 +684,17 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
 
     // The seed
 
+    /** The demo hub's state seen by the viewer of a «delete my account» scenario, who takes over the app's session. */
+    fun seed(scenario: Scenario, now: Instant): State {
+        val state = seed(now)
+        val viewer = scenario.leaveViewer ?: return state
+        return state.copy(
+            scenario = scenario,
+            viewer = viewer,
+            sessions = state.sessions.map { if (it.id == state.sessionId) it.copy(person = viewer) else it },
+        )
+    }
+
     /** The demo hub's state: Alice, the owner of "Our Family" and the superadmin, at [now]. */
     fun seed(now: Instant): State {
         fun ago(d: Duration): Instant = now.minus(d)
@@ -762,6 +773,8 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
                 MGrant("grt_alice_school", FAM, "per_alice", "school", "chatgpt", "ChatGPT", ago(d(6)), ago(h(26))),
                 MGrant("grt_sam_reminders", FAM, "per_sam", "reminders", "chatgpt", "ChatGPT", ago(d(2)), ago(h(5))),
             ),
+            // Alice saved her "all in one" card before the weather module came: it is on the card, new and unticked.
+            bundleChoices = mapOf("per_alice" to MBundleChoice(ticked = ON_CARD, seen = ON_CARD)),
             passkeys = listOf(
                 MPasskey("pk_phone", "per_alice", "Pixel", ago(d(40)), ago(m(20))),
                 MPasskey("pk_mac", "per_alice", "MacBook", ago(d(38)), ago(d(2))),
@@ -800,6 +813,11 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
         const val HILL = "acc_hilltop"
         const val RIVER = "acc_riverside"
         const val APP = "Family Hub AI"
+
+        /** What Alice ticked on her "all in one" card. */
+        val ON_CARD = listOf(
+            "bank", "car", "chats", "kindergarten", "notes", "passwords", "pets", "photos", "reminders", "school", "shopping",
+        )
 
         /** The computer the demo family's assistants sign in through. */
         const val COMPUTER = "alice-macbook"

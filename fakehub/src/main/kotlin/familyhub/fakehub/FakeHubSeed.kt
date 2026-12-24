@@ -88,7 +88,32 @@ enum class Scenario(val wire: String) {
 
     /** The app's "Try the demo": a made-up family, in the app's language ([DemoData]). */
     Demo("demo"),
+
+    /** The demo's data with the hub's own rules of self-deletion, seen by Bella, a member: `allowed`. */
+    LeaveMember("leave-member"),
+
+    /** As [LeaveMember], seen by Sam, an owner while Alice, another owner, remains: `allowed`. */
+    LeaveOwner("leave-owner"),
+
+    /** As [LeaveMember], seen by Morgan, the only owner of the Hilltop Family: `last_owner`. */
+    LeaveLastOwner("leave-last-owner"),
+
+    /** As [LeaveMember], seen by Alice, the hub's superadmin: `superadmin`. */
+    LeaveSuperadmin("leave-superadmin"),
     ;
+
+    /** The viewer of a «delete my account» scenario, one of the demo's people; null for any other scenario. */
+    internal val leaveViewer: String?
+        get() = when (this) {
+            LeaveMember -> "per_bella"
+            LeaveOwner -> "per_sam"
+            LeaveLastOwner -> "per_morgan"
+            LeaveSuperadmin -> "per_alice"
+            else -> null
+        }
+
+    /** The scenario runs on the demo's data. */
+    internal val usesDemoData: Boolean get() = this == Demo || leaveViewer != null
 
     companion object {
         /** The scenario named on the wire, or null for a name that is not ported (yet). */
@@ -240,6 +265,14 @@ internal data class MGrant(
     val lastUsedAt: Instant? = null,
 )
 
+/** A person's "all in one" card as they saved it (`MBundleChoice` of `FakeHubSeed.swift`). */
+internal data class MBundleChoice(
+    /** The ids ticked in. */
+    val ticked: List<String>,
+    /** The ids the card held then: a service on the card now that is not among them is new. */
+    val seen: List<String>,
+)
+
 internal data class MPasskey(
     val id: String,
     val person: String,
@@ -272,6 +305,8 @@ internal data class MAudit(
     val target: String? = null,
     val detail: Map<String, String> = emptyMap(),
     val ip: String? = null,
+    /** The actor's name as it was, for one who is gone; null: the person's name now. */
+    val actorName: String? = null,
 )
 
 /** The mock hub's whole state. */
@@ -291,6 +326,10 @@ internal data class State(
     val grants: List<MGrant> = emptyList(),
     /** The people's own setups of person-scoped modules. */
     val personal: List<MPersonal> = emptyList(),
+    /** Each person's saved "all in one" card, by person id; a person who never saved has none. */
+    val bundleChoices: Map<String, MBundleChoice> = emptyMap(),
+    /** Every write of the "all in one" card that was saved, oldest first: the ticked ids joined by ",". */
+    val bundleWrites: List<String> = emptyList(),
     /** "<person> <module>" → whether the person pinned the module's tab; a pin never set follows `TabPinMode`. */
     val pins: Map<String, Boolean> = emptyMap(),
     /** The access-restored notices waiting for their person (a recovery link was redeemed), by the person's id. */
@@ -802,7 +841,8 @@ internal object FakeData {
 
         return when (scenario) {
             // The demo has its own seed, with its words: [DemoData.seed].
-            Scenario.Demo -> error("the demo is seeded by DemoData")
+            Scenario.Demo, Scenario.LeaveMember, Scenario.LeaveOwner, Scenario.LeaveLastOwner, Scenario.LeaveSuperadmin,
+            -> error("${scenario.wire} is seeded by DemoData")
             Scenario.Default -> base.copy(push = PushState.seed(now))
             Scenario.PlanProblems -> base.copy(
                 push = PushState.seed(now),

@@ -120,4 +120,25 @@ data class Account(
      * people; null from an older hub.
      */
     val peopleColors: Map<String, Int>? = null,
+    /**
+     * `self_delete` (family-hub v1.14.0): whether the viewer may delete their own account now (`DELETE /api/me`); null
+     * from a hub that does not offer it, and for a word this app does not know.
+     */
+    val selfDelete: SelfDelete? = null,
 )
+
+/** What the hub says about the viewer deleting their own account (`gk:docs/NATIVE.md`, "Deleting your own account"). */
+enum class SelfDelete(val wire: String) {
+    Allowed("allowed"),
+
+    /** The viewer is the family's last owner: deleting the whole family is how they leave. */
+    LastOwner("last_owner"),
+
+    /** The viewer is the hub's superadmin: the operator manages their access on the server. */
+    Superadmin("superadmin"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String): SelfDelete? = entries.firstOrNull { it.wire == wire }
+    }
+}

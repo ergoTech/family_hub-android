@@ -5,6 +5,7 @@ import familyhub.hubkit.client.SessionCipher
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.Role
+import familyhub.hubkit.models.SelfDelete
 import familyhub.hubkit.snapshot.SnapshotFixtures.fullSnapshot
 import familyhub.hubkit.snapshot.SnapshotFixtures.origin
 import familyhub.hubkit.snapshot.SnapshotFixtures.other
@@ -63,20 +64,22 @@ class SnapshotHardeningTest {
         assertFalse(s.hasExpired(now))
     }
 
-    // The family's colours
+    // The family's colours, and whether the person may delete their account
 
     @Test
-    fun theSnapshotKeepsThePeoplesColoursAndOneWithoutThemOpens() {
+    fun theSnapshotKeepsTheColoursAndTheDeletionAndOneWithoutThemOpens() {
         val version = SnapshotStore.SCHEMA_VERSION
         val written = SnapshotJson.encode(SnapshotFixtures.fullSnapshot(), version)
         val kept = SnapshotJson.decode(written, version) as SnapshotJson.Decoded.Snapshot
         assertEquals(mapOf("per_alice" to 1, "per_bob" to 4, "per_cara" to 2), kept.snapshot.account?.peopleColors)
+        assertEquals(SelfDelete.LastOwner, kept.snapshot.account?.selfDelete)
         // As the app without the field wrote it, under the same schema version.
         val old = """{"schema":1,"snapshot":{"origin":"https://hub.example.org","person_id":"per_alice",
             "account":{"id":"acc","name":"Rivera","members":[],"invites":[],"modules":[],"leaving":[]}}}"""
         val opened = SnapshotJson.decode(old.encodeToByteArray(), version) as SnapshotJson.Decoded.Snapshot
         assertEquals("Rivera", opened.snapshot.account?.name)
         assertNull(opened.snapshot.account?.peopleColors)
+        assertNull(opened.snapshot.account?.selfDelete)
     }
 
     // H4
@@ -191,7 +194,7 @@ class SnapshotHardeningTest {
             "expires_at",
             "members", "joined_at", "you", "access_until", "created_at", "invites", "modules", "description", "enabled",
             "configured", "healthy", "mcp_url", "setup_scope", "setup_steps", "note", "setup_errors", "tab", "title", "icon",
-            "pinned", "access", "mode", "people", "leaving", "hidden", "people_colors",
+            "pinned", "access", "mode", "people", "leaving", "hidden", "people_colors", "self_delete",
             "admin", "repo", "path", "commit", "tag", "state", "deployed_at", "visibility", "all", "accounts", "enabled_in",
             "secrets", "kept", "kept_in", "alerts", "module", "since", "allowlist", "patterns", "owners",
         )

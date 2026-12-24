@@ -49,6 +49,7 @@ class FakeHubTest {
             listOf(
                 "default", "member", "signed-out", "fresh", "trouble", "plan-problems", "delete-fails", "delete-kept",
                 "personal", "personal-member", "personal-off", "personal-off-owner", "personal-hidden", "demo",
+                "leave-member", "leave-owner", "leave-last-owner", "leave-superadmin",
             ),
             Scenario.entries.map { it.wire },
         )

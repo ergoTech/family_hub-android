@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +60,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AssistantConnector
@@ -99,7 +102,6 @@ import kotlinx.coroutines.launch
  * @param openSetup opens the service's setup page.
  * @param home back to C1 (G8 «Go home»).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServiceScreen(
     hub: ActiveHub,
@@ -111,21 +113,48 @@ fun ServiceScreen(
     modifier: Modifier = Modifier,
     openSetup: (String) -> Unit = {},
 ) {
+    // A service the person does not see (a member, and the owner switched it off) is not found, as on iOS.
+    val card = model.cards.firstOrNull { it.id == id }
+    val leavesPage = { flash: ServicesModel.Flash -> flash is ServicesModel.Flash.SignedOut && (card == null || card.isBare) }
+    ConnectPage(hub, model, id, card?.name.orEmpty(), back, modifier, leavesPage) { connector, snackbar ->
+        when {
+            card != null -> ServicePage(hub, model, connector, card, openScreen, openSetup, back, snackbar)
+            model.account != null -> NotFound(home)
+            else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { PlaceholderRows() }
+        }
+    }
+}
+
+/**
+ * What a service's page and the "all in one" connector's page share: the bar with «Back», the page's own read, pull to
+ * refresh, the snackbar and the errors, and the [AssistantConnector] of the card [id] with its two sheets. [leavesPage] as
+ * in [FlashSnackbar].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ConnectPage(
+    hub: ActiveHub,
+    model: ServicesModel,
+    id: String,
+    title: String,
+    back: () -> Unit,
+    modifier: Modifier = Modifier,
+    leavesPage: (ServicesModel.Flash) -> Boolean = { false },
+    content: @Composable (AssistantConnector, SnackbarHostState) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val connector = remember(hub, id) { hub.kept(assistantsKey(id)) { AssistantConnector(hub) } }
     AssistantEffects(hub, model, connector)
     // The page reads on its own: the list under it is not composed while the page shows, so its read stops with it.
     LaunchedEffect(model, hub.refreshEpoch) { model.load() }
-    // A service the person does not see (a member, and the owner switched it off) is not found, as on iOS.
-    val card = model.cards.firstOrNull { it.id == id }
     var pulling by remember { mutableStateOf(false) }
-    FlashSnackbar(model, snackbar, leavesPage = { it is ServicesModel.Flash.SignedOut && (card == null || card.isBare) })
+    FlashSnackbar(model, snackbar, leavesPage)
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { BarTitle(card?.name.orEmpty()) },
+                title = { BarTitle(title) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -149,13 +178,7 @@ fun ServiceScreen(
                 }
             },
             modifier = Modifier.padding(padding).fillMaxSize(),
-        ) {
-            when {
-                card != null -> ServicePage(hub, model, connector, card, openScreen, openSetup, back, snackbar)
-                model.account != null -> NotFound(home)
-                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { PlaceholderRows() }
-            }
-        }
+        ) { content(connector, snackbar) }
     }
     model.error?.let { ErrorDialog(it, dismiss = { model.error = null }) }
     connector.error?.let { ErrorDialog(it, dismiss = { connector.error = null }) }
@@ -186,14 +209,16 @@ private fun AssistantEffects(hub: ActiveHub, model: ServicesModel, connector: As
         }
         onDispose { connector.detach(browser) }
     }
+    // The activity's lifecycle, not the page's: every change of page pauses a page too, and that is not leaving the app.
     val activity = LocalActivity.current
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (activity?.isChangingConfigurations != true) connector.leftApp() }
+    val owner = activity as? LifecycleOwner ?: LocalLifecycleOwner.current
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE, owner) { if (activity?.isChangingConfigurations != true) connector.leftApp() }
     // The app's scope: the read goes on if the person leaves the page at once.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hub.launch { connector.becameActive() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME, owner) { hub.launch { connector.becameActive() } }
 }
 
 @Composable
-private fun NotFound(home: () -> Unit) {
+internal fun NotFound(home: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -222,17 +247,11 @@ private fun ServicePage(
     snackbar: SnackbarHostState,
 ) {
     var accessOpen by rememberSaveable(card.id) { mutableStateOf(false) }
-    // The connect section starts closed.
-    var connectOpen by rememberSaveable(card.id) { mutableStateOf(false) }
-    // It opens by itself when a connection is pending or the person comes back from an assistant.
-    val returnsBefore = remember { connector.returns }
-    LaunchedEffect(connector.pending != null) { if (connector.pending != null) connectOpen = true }
-    LaunchedEffect(connector.returns) { if (connector.returns > returnsBefore) connectOpen = true }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         ServiceHeader(hub, card, model)
         if (card.enabled) {
             if (model.hasScreen(card)) ScreenSection(hub, model, card, openScreen)
-            ConnectSection(hub, model, connector, card, connectOpen, toggle = { connectOpen = !connectOpen }, snackbar)
+            ConnectSection(hub, model, connector, card, stringResource(model.hint(card)), snackbar)
             if (card.isPersonal || hub.isOwner) SetupSection(model, card, open = { openSetup(card.id) })
         }
         if (hub.isOwner && !card.isBare) {
@@ -308,19 +327,29 @@ private fun ScreenSection(hub: ActiveHub, model: ServicesModel, card: ServiceCar
 }
 
 /**
- * The address and the connections: one collapsible section, closed by default, whose header says who the service is
- * connected to.
+ * The address and the connections: one collapsible section, closed by default, whose header says who the card is connected
+ * to. It opens by itself when a connection is pending or the person comes back from an assistant.
+ *
+ * @param hint the footnote under the Connect buttons.
+ * @param intro a line over the address.
+ * @param connects false dims the Connect buttons.
  */
 @Composable
-private fun ConnectSection(
+internal fun ConnectSection(
     hub: ActiveHub,
     model: ServicesModel,
     connector: AssistantConnector,
     card: ServiceCard,
-    open: Boolean,
-    toggle: () -> Unit,
+    hint: String,
     snackbar: SnackbarHostState,
+    intro: String? = null,
+    connects: Boolean = true,
 ) {
+    var open by rememberSaveable(card.id) { mutableStateOf(false) }
+    val toggle = { open = !open }
+    val returnsBefore = remember { connector.returns }
+    LaunchedEffect(connector.pending != null) { if (connector.pending != null) open = true }
+    LaunchedEffect(connector.returns) { if (connector.returns > returnsBefore) open = true }
     val summary = when (val s = model.connectSummary(card)) {
         ConnectSummary.Unknown -> null
         ConnectSummary.None -> stringResource(R.string.ios_services_connect_none)
@@ -345,18 +374,17 @@ private fun ConnectSection(
         )
         if (open) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (intro != null) {
+                    Text(intro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
                     stringResource(R.string.connect_address),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 CopyField(card.mcpUrl, snackbar)
-                ConnectButtons(hub, card, connector)
-                Text(
-                    stringResource(model.hint(card)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                ConnectButtons(hub, card, connector, connects)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ConnectionsRows(hub, model, card)
             }
         }
@@ -393,9 +421,9 @@ fun CopyField(value: String, snackbar: SnackbarHostState) {
     }
 }
 
-/** A service page's two Connect buttons: ChatGPT's explains (its sheet), Claude's leaves the app. */
+/** The two Connect buttons, dimmed when not [enabled]: ChatGPT's explains (its sheet), Claude's leaves the app. */
 @Composable
-private fun ConnectButtons(hub: ActiveHub, card: ServiceCard, connector: AssistantConnector) {
+private fun ConnectButtons(hub: ActiveHub, card: ServiceCard, connector: AssistantConnector, enabled: Boolean) {
     for (assistant in AssistantKind.entries) {
         val title = stringResource(if (assistant == AssistantKind.ChatGPT) R.string.connect_chatgpt else R.string.connect_claude)
         ListItem(
@@ -409,7 +437,7 @@ private fun ConnectButtons(hub: ActiveHub, card: ServiceCard, connector: Assista
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
-            modifier = Modifier.clickable(enabled = !connector.checking, role = Role.Button) {
+            modifier = Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA).clickable(enabled = enabled && !connector.checking, role = Role.Button) {
                 // The app's scope: a rotation while the hub is asked about the browser's key must not lose the tap.
                 hub.launch { connector.connect(assistant, card) }
             },
@@ -647,6 +675,9 @@ private fun LeaveSection(model: ServicesModel, card: ServiceCard, back: () -> Un
 }
 
 private const val OPEN_ROTATION = 90f
+
+/** Material's opacity of what cannot be used. */
+private const val DISABLED_ALPHA = 0.38f
 
 /** Lets a long address break after a slash. */
 internal const val ZERO_WIDTH_SPACE = "\u200B"

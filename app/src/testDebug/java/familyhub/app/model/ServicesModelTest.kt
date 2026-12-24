@@ -13,11 +13,14 @@ import familyhub.hubkit.models.AccountModule
 import familyhub.hubkit.models.LeavingModule
 import familyhub.hubkit.models.PersonRef
 import familyhub.hubkit.models.ResourceRef
+import familyhub.hubkit.models.SetupState
 import familyhub.hubkit.tabs.ModuleTab as HubModuleTab
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -158,6 +161,33 @@ class ServicesModelTest {
         assertEquals(false, owner.setupState(notes).configured)
         val (member, _) = ready(Scenario.PersonalMember)
         assertEquals(ServiceLook.Ok, member.look(member.card("notes")!!))
+    }
+
+    /** The person left the list before the hub said whether their own service is set up: the next visit asks. */
+    @Test
+    fun aSetupThatTheScreenCutShortIsReadOnTheNextVisit() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val made = FamilyApp.make(
+            Scenario.PersonalMember,
+            client = { fake ->
+                object : HubApi by fake {
+                    override suspend fun setup(moduleId: String): SetupState {
+                        gate.await()
+                        return fake.setup(moduleId)
+                    }
+                }
+            },
+        ).also { app = it }
+        val model = ServicesModel(made.hub)
+        val visit = launch(start = CoroutineStart.UNDISPATCHED) { model.load() }
+        while (model.connections == null || model.bundle == null) yield()
+        assertNull(model.look(model.card("notes")!!))
+        visit.cancelAndJoin()
+
+        gate.complete(Unit)
+        model.load()
+
+        assertEquals(ServiceLook.Ok, model.look(model.card("notes")!!))
     }
 
     @Test

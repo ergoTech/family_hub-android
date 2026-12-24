@@ -87,6 +87,12 @@ private fun GlyphTile(@DrawableRes icon: Int, color: Color, size: TileSize) {
     }
 }
 
+/** The tile of the "all in one" connector: stacked layers (`BundleTile` of `fh:ios/FamilyHub/UI/Services/BundleView.swift`). */
+@Composable
+fun BundleTile(modifier: Modifier = Modifier, size: TileSize = TileSize.List) {
+    Box(modifier.clearAndSetSemantics { }) { GlyphTile(R.drawable.ic_layers, TileColor.Purple.color(), size) }
+}
+
 /** An assistant's tile (the web's `AssistantTile`): a neutral glyph on a tile colour, no brand artwork. */
 @Composable
 fun AssistantTile(assistant: String, modifier: Modifier = Modifier, size: TileSize = TileSize.Row) {

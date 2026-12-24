@@ -15,7 +15,8 @@ import java.time.Instant
 /**
  * The log, the sessions' writes and «Delete everything» against a hub on MockWebServer (`accountAudit`, `adminAudit`,
  * `deleteSession`, `revokeOtherSessions`, `deleteAccount` of `fh:ios/HubKit/Sources/HubKit/Client/HubClient.swift`,
- * family-hub v1.11.0).
+ * family-hub v1.11.0), and «Delete my account» (`SelfDeleteTests` of `fh:ios/HubKit/Tests/HubKitTests/Models/`,
+ * family-hub v1.17.1).
  */
 class HubClientAuditTest {
     private val hub = TestHub()
@@ -130,6 +131,32 @@ class HubClientAuditTest {
         val kept = hubError { client.deleteAccount("Наша семья") }
         assertEquals("weather" to "not_deployed", kept.module to kept.reason)
         assertNotNull(client.currentSession())
+    }
+
+    @Test
+    fun deletingMyAccountIsADeleteOfMeWithMyNameAndForgetsTheSession() = runBlocking {
+        hub.enqueue(noContent())
+        val client = client()
+        client.deleteMe("Bella")
+        assertEquals("DELETE", hub.last.method)
+        assertEquals("/api/me", hub.last.url.encodedPath)
+        assertEquals("1", hub.last.headers["X-Family-Hub"])
+        assertTrue(hub.last.headers["Authorization"].orEmpty().startsWith("Session "))
+        assertEquals("""{"confirm":"Bella"}""", hub.last.body!!.utf8())
+        assertNull("the hub ended it", client.currentSession())
+    }
+
+    @Test
+    fun theRefusalsOfDeletingMyAccountAreTheirOwnCodesAndKeepTheSession() = runBlocking {
+        for ((wire, code) in listOf("last_owner" to HubErrorCode.LastOwner, "superadmin" to HubErrorCode.Superadmin)) {
+            hub.enqueue(json(409, """{"error":"$wire","message":"no"}"""))
+            val client = client()
+            val refused = hubError { client.deleteMe("Bella") }
+            assertEquals(code, refused.code)
+            assertEquals(409, refused.status)
+            assertEquals(wire, refused.code.wire)
+            assertNotNull(client.currentSession())
+        }
     }
 
     @Test
