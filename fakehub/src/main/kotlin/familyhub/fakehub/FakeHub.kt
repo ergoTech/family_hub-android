@@ -1259,11 +1259,11 @@ class FakeHub(
 
     // The "all in one" connector (`FakeHubBundle.swift`), by the hub's rules (`fh:internal/bundle/selection.go`)
 
-    /** A service the person may have in their bundle: on and open to them. [configured]: its setup is finished. */
+    /** A service the person may have in their bundle: running, on and open to them. [configured]: its setup is finished. */
     private class BundleCandidate(val module: MModule, val configured: Boolean)
 
     private fun bundleCandidates(v: MPerson): List<BundleCandidate> = visible(v.account)
-        .filter { switchOf(v.account, it.id).enabled && reachable(v, it) }
+        .filter { it.state == ModuleState.Running && switchOf(v.account, it.id).enabled && reachable(v, it) }
         .map { m ->
             val personal = m.manifest.setupScope == SetupScope.Person
             BundleCandidate(m, if (personal) connected(v, m.id) else configured(m, switchOf(v.account, m.id)))

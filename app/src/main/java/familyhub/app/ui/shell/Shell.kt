@@ -148,6 +148,9 @@ private val RAIL_MIN_WIDTH = 600.dp
 /** The key under which the Admin tab's store survives a rotation ([ActiveHub.kept]). */
 private const val ADMIN_STORE_KEY = "admin-store"
 
+/** The key under which the Services tab's model survives a rotation. */
+private const val SERVICES_MODEL_KEY = "services"
+
 /** A screen in a tab's stack. */
 private sealed interface TabRoute {
     data class Root(val tab: AppTab) : TabRoute
@@ -433,7 +436,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
         if (adminOnFront) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { admin.poll() }
     }
     // C1 and C2 share one model, so the page opens on what the list read (`ServicesModel` is a `@State` of the tab on iOS).
-    val services = remember(hub) { ServicesModel(hub) }
+    // Kept by the hub: a rotation must not drop a switch that waits for the hub, nor the cards that were read.
+    val services = remember(hub) { hub.kept(SERVICES_MODEL_KEY) { ServicesModel(hub) } }
     val saved = rememberSaveableStateHolder()
     val selected = model.tab
     val stack = stacks[selected]

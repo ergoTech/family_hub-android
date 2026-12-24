@@ -206,15 +206,29 @@ class HubCallTest {
         assertEquals(HubState.Ready, hub.state)
     }
 
+    /** The person signs out, or the session ends by itself (below): no page of it outlives it. */
+    @Test
+    fun whatThePagesHeldGoesWithTheSession() {
+        val (_, hub) = ready()
+        hub.kept("page") { Any() }
+
+        runBlocking { hub.signOut().join() }
+
+        assertEquals(HubState.SignedOut(expired = false), hub.state)
+        assertNull(hub.keptOrNull("page"))
+    }
+
     @Test
     fun aCancelledSignInShowsTheSignInScreen() {
         val (model, hub) = ready()
+        hub.kept("page") { Any() }
         fake.endSession()
         inner.verifier.failure = PasskeyError.CANCELLED
 
         assertDropped { hub.call { it.account() } }
 
         assertEquals(HubState.SignedOut(expired = true), hub.state)
+        assertNull("what its pages held is gone", hub.keptOrNull("page"))
         assertSame("the hub stays the active one", hub, model.active)
     }
 

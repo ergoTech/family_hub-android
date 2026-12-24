@@ -3,6 +3,7 @@ package familyhub.fakehub
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.BundleCard
+import familyhub.hubkit.models.ModuleState
 import familyhub.hubkit.models.isBundle
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -10,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /**
  * The "all in one" card on FakeHub, by the hub's rules (`fh:internal/bundle/selection.go`, `fh:internal/admin/bundle.go`):
@@ -34,6 +36,18 @@ class FakeHubBundleTest {
         assertTrue(card.mcpUrl.endsWith("/mcp/all"))
         assertEquals(listOf("photos", "school"), card.modules.map { it.id })
         assertTrue(card.modules.all { it.selected && !it.new && !it.needsSetup })
+    }
+
+    /** The hub offers only what runs (`candidates` of `fh:internal/bundle/selection.go`). */
+    @Test
+    fun aServiceThatDoesNotRunIsNotOnTheCard() = runBlocking {
+        var now = Instant.parse("2026-12-24T12:00:00Z")
+        val hub = FakeHub(now = { now }, stepUpFresh = true)
+        hub.stop("photos")
+        now = now.plusSeconds(300)
+        assertEquals("the job is over", ModuleState.Stopped, hub.adminModules().first { it.id == "photos" }.state)
+        assertEquals(listOf("school"), hub.bundle().modules.map { it.id })
+        assertEquals(HubErrorCode.Invalid, code { hub.setBundle(listOf("photos", "school")) })
     }
 
     @Test

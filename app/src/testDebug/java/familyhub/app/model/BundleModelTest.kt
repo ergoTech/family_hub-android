@@ -6,13 +6,17 @@ import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.isBundle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +46,17 @@ class BundleModelTest {
         var failWrite: HubError? = null
         var reads = 0
         var writes = 0
+
+        /** Other names of services: id to name. */
+        var names: Map<String, String> = emptyMap()
+
+        /** The connections as the hub lists them, changed. */
+        var connected: (AccountConnection) -> AccountConnection = { it }
+
+        override suspend fun account(): Account =
+            hub.account().let { a -> a.copy(modules = a.modules.map { m -> names[m.id]?.let { m.copy(name = it) } ?: m }) }
+
+        override suspend fun connections(): List<AccountConnection> = hub.connections().map(connected)
 
         override suspend fun bundle(): BundleCard {
             reads++
@@ -89,6 +104,45 @@ class BundleModelTest {
         assertTrue(card.isBundle)
         assertEquals("Family Hub" to bundle.mcpUrl, card.name to card.mcpUrl)
         assertTrue("no service is the bundle", rig.model.cards.none { it.isBundle })
+    }
+
+    /** The hub sorts its card by id, the list its services by name. */
+    @Test
+    fun theServicesStandInTheOrderOfTheList() {
+        val rig = ready { it.names = mapOf("school" to "Arithmetic") }
+        assertEquals(listOf("photos", "school"), rig.model.bundle!!.modules.map { it.id })
+        assertEquals(listOf("school", "photos"), rig.model.cards.map { it.id })
+        assertEquals(listOf("school", "photos"), rig.model.bundleModules.map { it.id })
+    }
+
+    /** The person opened a service before the slow answer came: the screen's reads ended with it. */
+    @Test
+    fun aReadThatTheScreenCutShortIsMadeOnTheNextVisit() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val made = FamilyApp.make(stepUpFresh = true, client = { Gated(it).also { g -> g.holdRead = gate } })
+        app = made
+        val model = ServicesModel(made.hub)
+        val visit = launch(start = CoroutineStart.UNDISPATCHED) { model.load() }
+        while (model.account == null) yield()
+        assertNull(model.bundle)
+        visit.cancelAndJoin()
+
+        gate.complete(Unit)
+        model.load()
+
+        assertNotNull("the services are fresh, the card is still read", model.bundle)
+    }
+
+    /** The hub was updated while the app ran: its discovery is another one, so its bundle is asked about again. */
+    @Test
+    fun anUpdatedHubIsAskedAgain() = runBlocking {
+        val rig = ready(conditions = FakeHub.Conditions(bundle = false))
+        assertTrue(rig.model.hasNoBundle)
+        rig.fake.setConditions(FakeHub.Conditions(recoveryOff = true))
+        rig.app.hub.sceneBecameActive(awayFor = ActiveHub.REVALIDATE_AFTER)
+        assertFalse(rig.model.hasNoBundle)
+        rig.model.load(force = true)
+        assertTrue(rig.model.showsBundle)
     }
 
     @Test
@@ -220,11 +274,32 @@ class BundleModelTest {
         assertEquals(ticked, rig.model.bundle!!.selectedIds)
     }
 
+    /** The same, while the person looks at the prompt of the step-up: it named one service, and only that one is added. */
+    @Test
+    fun aServiceTakenOutWhileThePromptIsOpenStaysOut() = runBlocking {
+        val rig = ready()
+        rig.model.setBundle("photos", false)
+        rig.fake.expireStepUp()
+        val answer = CompletableDeferred<Unit>().also { rig.app.env.verifier.hold = it }
+        val write = launch(start = CoroutineStart.UNDISPATCHED) { rig.model.setBundle("photos", true) }
+        while (rig.app.reasons.isEmpty()) yield()
+        rig.fake.setBundle(emptyList())
+
+        answer.complete(Unit)
+        write.join()
+
+        assertEquals(listOf("photos"), rig.fake.bundle().selectedIds)
+        assertEquals(listOf("photos"), rig.model.bundle!!.selectedIds)
+        assertEquals("one prompt", 1, rig.app.reasons.size)
+    }
+
     @Test
     fun aReadThatWasOnItsWayDoesNotUndoAWrite() = runBlocking {
         val rig = ready()
+        val before = rig.api.reads
         val gate = CompletableDeferred<Unit>().also { rig.api.holdRead = it }
         val read = launch(start = CoroutineStart.UNDISPATCHED) { rig.model.load(force = true) }
+        while (rig.api.reads == before) yield()
         assertFalse("the old card is still on its way", read.isCompleted)
         rig.api.holdRead = null
         rig.model.setBundle("photos", false)
@@ -236,12 +311,19 @@ class BundleModelTest {
     @Test
     fun theDuplicatesAreTheTickedServicesTheViewerAlsoConnectedOnTheirOwn() = runBlocking {
         val rig = ready()
-        // Alice has her own connections to both; Bob's connection to the school does not count.
+        // Alice has her own connections to both, Bob one to the school.
         assertEquals("in the order of the list", rig.model.cards.map { it.name }, rig.model.bundleDuplicates)
+        rig.api.connected = { if (it.resource.id == "school") it.copy(assistant = "site") else it }
+        rig.model.load(force = true)
+        assertEquals("a site's key brings no tools to a chat", listOf(rig.model.card("photos")!!.name), rig.model.bundleDuplicates)
+        rig.api.connected = { it }
+        rig.model.load(force = true)
         rig.model.setBundle("school", false)
         assertEquals("not in the bundle: nothing doubles", listOf(rig.model.card("photos")!!.name), rig.model.bundleDuplicates)
+        rig.model.setBundle("school", true)
         rig.fake.removeSeparateConnections()
         rig.model.load(force = true)
+        assertTrue("Bob's is still there", rig.model.connections.orEmpty().any { it.resource.id == "school" })
         assertTrue("no connection of their own: nothing doubles", rig.model.bundleDuplicates.isEmpty())
     }
 

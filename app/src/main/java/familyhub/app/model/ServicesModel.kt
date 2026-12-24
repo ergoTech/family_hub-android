@@ -11,6 +11,7 @@ import familyhub.app.R
 import familyhub.app.ui.services.ServicesFormat
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -82,9 +84,11 @@ class ServicesModel(
     var bundleError: Throwable? by mutableStateOf(null)
         private set
 
-    /** The hub answered `404`: it has no bundle, and is not asked again. */
-    var hasNoBundle: Boolean by mutableStateOf(false)
-        private set
+    /** The hub, as its discovery describes it, that answered `404`: it has no bundle. */
+    private var withoutBundle: DiscoveryDocument? by mutableStateOf(null)
+
+    /** The hub has no bundle. It is asked again only once its discovery says something new: it was updated. */
+    val hasNoBundle: Boolean get() = withoutBundle != null && withoutBundle == hub.document
 
     /** The bundle's services whose switch waits for the hub: the row shows the old value until it answers. */
     val bundlePending: List<String> get() = bundlePendingIds
@@ -265,7 +269,15 @@ class ServicesModel(
     /** Reads everything again, unless the last read is under 10 s old (IA §1.3) and [force] is off. */
     suspend fun load(force: Boolean = false) {
         val at = loadedAt
-        if (!force && at != null && now() - at < FRESH_MS && account != null) return
+        if (!force && at != null && now() - at < FRESH_MS && account != null) {
+            // Leaving the screen ended its reads: what they did not get to is read now. The bundle is the slow one, since
+            // the hub asks every service about it.
+            coroutineScope {
+                if (connections == null) launch { loadConnections() }
+                if (bundle == null) launch { loadBundle() }
+            }
+            return
+        }
         coroutineScope {
             listOf(async { loadAccount() }, async { loadConnections() }, async { loadBundle() }).awaitAll()
         }
@@ -322,7 +334,7 @@ class ServicesModel(
             throw e
         } catch (e: Exception) {
             if ((e as? HubError)?.code == HubErrorCode.NotFound) {
-                hasNoBundle = true
+                withoutBundle = hub.document
                 bundle = null
             } else if (bundle == null) {
                 bundleError = e
@@ -504,16 +516,17 @@ class ServicesModel(
     }
 
     private suspend fun writeBundle(id: String, on: Boolean) {
+        val name = bundle?.modules?.firstOrNull { it.id == id }?.name ?: return
+        val action = if (on) hub.text(R.string.stepup_action_bundle_add, quote(name)) else null
         try {
-            // The complete list is sent, so it is made from the card as it is now: from an older one it would put back a
-            // service that another device took out meanwhile.
-            val current = hub.call { it.bundle() }
-            bundle = current
-            val module = current.modules.firstOrNull { it.id == id } ?: return
-            if (module.selected == on) return
-            val ids = current.modules.filter { if (it.id == id) on else it.selected }.map { it.id }
-            val action = if (on) hub.text(R.string.stepup_action_bundle_add, quote(module.name)) else null
-            bundle = hub.call(stepUp = action) { it.setBundle(ids) }
+            // The complete list is sent, so it is made from the card as the hub has it then, and once more after the
+            // step-up: from an older one it would put back a service that another device took out meanwhile.
+            bundle = hub.call(stepUp = action) { api ->
+                val current = api.bundle()
+                bundle = current
+                if (current.modules.none { it.id == id && it.selected != on }) return@call current
+                api.setBundle(current.modules.filter { if (it.id == id) on else it.selected }.map { it.id })
+            }
         } catch (_: ActionDroppedException) {
             return
         } catch (e: CancellationException) {

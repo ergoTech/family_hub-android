@@ -257,6 +257,7 @@ class ActiveHub internal constructor(
         snapshot = null
         needsRevalidation = false
         state = HubState.SignedOut(expired = false)
+        forgetPages()
     }
 
     /** The shell came to the front: it reads the hub again, unless [connect] does that for it. */
@@ -383,6 +384,9 @@ class ActiveHub internal constructor(
         (kept.remove(key) as? AutoCloseable)?.close()
     }
 
+    /** No page of this session is coming back: the tabs start afresh after the next sign-in. */
+    private fun forgetPages() = kept.keys.toList().forEach(::forget)
+
     /** The app's language as a locale: the names in the words of a write ([quoted]) are quoted by it. */
     internal val locale: Locale get() = Locale.forLanguageTag(model.env.language())
 
@@ -475,8 +479,7 @@ class ActiveHub internal constructor(
     /** The hub is the active one no longer (switched away from, removed, replaced): no more retries, nothing kept. */
     internal fun retire() {
         retired = true
-        // No page of this hub is coming back: what their models still wait for is stopped.
-        kept.keys.toList().forEach(::forget)
+        forgetPages()
         snapshot = null
         needsRevalidation = false
         connection.stop()
@@ -745,6 +748,7 @@ class ActiveHub internal constructor(
         badges = Badges()
         model.env.forgetSession(saved)
         state = HubState.SignedOut(expired = expired)
+        forgetPages()
     }
 
     // The snapshot (stale-while-revalidate, `ios/README.md`, "Snapshots")

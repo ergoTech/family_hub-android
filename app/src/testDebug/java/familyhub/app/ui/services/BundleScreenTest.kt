@@ -3,6 +3,7 @@ package familyhub.app.ui.services
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
@@ -14,8 +15,10 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -38,6 +41,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,19 +71,39 @@ class BundleScreenTest {
     private fun text(@StringRes id: Int, vararg args: Any) = context.getString(id, *args)
 
     /** Opens the app on [fake], on the Services tab. The step-up is fresh, so a write needs no prompt. */
-    private fun openServices(fake: FakeHub, client: (FakeHub) -> HubApi = { it }) {
+    private fun openServices(
+        fake: FakeHub,
+        setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
+        client: (FakeHub) -> HubApi = { it },
+    ): AppModel {
         val model = AppModel(FakeAppEnvironment(listOf(fake), language = { "en" }, client = client), scope)
-        compose.setContent { FamilyHubTheme(darkTheme = false) { AppRoot(model) } }
+        setContent { FamilyHubTheme(darkTheme = false) { AppRoot(model) } }
         compose.runOnUiThread { model.start() }
         compose.waitForIdle()
         compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).performClick()
         compose.waitForIdle()
+        return model
     }
 
-    private fun openPage(fake: FakeHub = FakeHub(stepUpFresh = true), client: (FakeHub) -> HubApi = { it }) {
-        openServices(fake, client)
+    private fun openPage(
+        fake: FakeHub = FakeHub(stepUpFresh = true),
+        setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
+        client: (FakeHub) -> HubApi = { it },
+    ): AppModel {
+        val model = openServices(fake, setContent, client)
         tap(text(R.string.ios_bundle_title))
         settleUntil(hasText(text(R.string.ios_bundle_hint)))
+        return model
+    }
+
+    /** The hub answers a write of the bundle once [gate] is open. */
+    private fun slowWrites(gate: CompletableDeferred<Unit>): (FakeHub) -> HubApi = { hub ->
+        object : HubApi by hub {
+            override suspend fun setBundle(modules: List<String>): BundleCard {
+                gate.await()
+                return hub.setBundle(modules)
+            }
+        }
     }
 
     /** Frames, with the looper let go, until [what] is shown (at most five seconds): the hub answers off the UI thread. */
@@ -144,14 +169,7 @@ class BundleScreenTest {
     fun aRowThatWaitsForTheHubSaysSoAndTakesNoTap() {
         val fake = FakeHub(stepUpFresh = true)
         val gate = CompletableDeferred<Unit>()
-        openPage(fake) { hub ->
-            object : HubApi by hub {
-                override suspend fun setBundle(modules: List<String>): BundleCard {
-                    gate.await()
-                    return hub.setBundle(modules)
-                }
-            }
-        }
+        openPage(fake, client = slowWrites(gate))
         switch(fake, "photos").performClick()
         settleUntil(hasStateDescription(text(R.string.ios_bundle_pending)))
         switch(fake, "photos").assertIsNotEnabled().assertIsOn()
@@ -160,6 +178,37 @@ class BundleScreenTest {
         gate.complete(Unit)
         compose.waitForIdle()
         switch(fake, "photos").assertIsEnabled().assertIsOff()
+    }
+
+    /** The activity is made again (a rotation) while the hub works: the page, its card and the waiting row are still there. */
+    @Test
+    fun aRotationKeepsThePageAndTheRowThatWaits() {
+        val fake = FakeHub(stepUpFresh = true)
+        val gate = CompletableDeferred<Unit>()
+        val restoration = StateRestorationTester(compose)
+        openPage(fake, restoration::setContent, slowWrites(gate))
+        switch(fake, "photos").performClick()
+        settleUntil(hasStateDescription(text(R.string.ios_bundle_pending)))
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText(text(R.string.ios_bundle_hint)).assertExists()
+        switch(fake, "photos").assertIsNotEnabled().assertIsOn()
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+        switch(fake, "photos").assertIsEnabled().assertIsOff()
+    }
+
+    /** What waited for the person's return from an assistant ends with the page. */
+    @Test
+    fun thePagesConnectorIsForgottenWithThePage() {
+        val model = openPage()
+        val key = assistantsKey(BundleCard.RESOURCE_ID)
+        assertNotNull(model.active!!.keptOrNull(key))
+        compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
+        settleUntil(hasText(text(R.string.ios_bundle_caption)))
+        assertNull(model.active!!.keptOrNull(key))
     }
 
     @Test
