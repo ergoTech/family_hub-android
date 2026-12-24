@@ -180,6 +180,8 @@ untracked-файлів — дописав код після ревью, апру
 - `./gradlew assembleDebug assembleRelease test lint` — APK обох збірок, unit-тести, lint.
 - `./gradlew check` — тести, lint і звірка знімків; обов'язкова перед кожним PR. `test` сам
   знімків не звіряє.
+- `./gradlew bundleRelease` — AAB для Play (R8, підпис із `keystore.properties`; без файлу — непідписаний). Кроки
+  релізу, ручна перевірка й відповіді для Play — `docs/RELEASE.md`. `check` ганяє debug без R8 і поломок R8 не бачить.
 - `./gradlew :app:recordRoborazziDebug` — перезаписати еталонні знімки в
   `app/src/testDebug/screenshots/` (вони в git). Лише після свідомої зміни вигляду; нові PNG
   переглянь очима.

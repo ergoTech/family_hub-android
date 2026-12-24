@@ -1,10 +1,20 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
 }
+
+// The Play upload key (docs/RELEASE.md). The file is never in git; without it the release build is unsigned and every
+// other build works as before.
+val uploadKey: Properties? =
+    providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties")).asText.orNull
+        ?.let { text -> Properties().apply { load(text.reader()) } }
+
+fun Properties.required(name: String): String =
+    getProperty(name)?.takeIf { it.isNotBlank() } ?: error("keystore.properties: no $name (docs/RELEASE.md)")
 
 android {
     namespace = "familyhub.app"
@@ -27,9 +37,26 @@ android {
         generateLocaleConfig = true
     }
 
+    signingConfigs {
+        uploadKey?.let { key ->
+            create("upload") {
+                storeFile = rootProject.file(key.required("storeFile"))
+                storePassword = key.required("storePassword")
+                keyAlias = key.required("keyAlias")
+                keyPassword = key.required("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("upload")
         }
     }
 
