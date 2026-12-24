@@ -70,27 +70,30 @@ enum class AssistantKind(val id: String) {
 }
 
 /**
- * What ChatGPT's sheet holds and does: the service's address, to paste into ChatGPT's «Add custom MCP server», and Copy
- * with its «Copied». It opens nothing.
+ * What ChatGPT's sheet holds and does: the address to paste into ChatGPT's «Add custom MCP server», and Copy with its
+ * «Copied». It opens nothing.
+ *
+ * @param name the connector's name, for a sheet that asks to enter one (the "all in one" connector's «Family Hub»); null
+ *   for a service, which ChatGPT names by itself.
  */
 @Stable
-class ChatGPTSheetModel(val address: String, private val write: (String) -> Unit) {
+class ChatGPTSheetModel(val address: String, val name: String? = null, private val write: (String) -> Unit) {
     /** Grows on each copy: it restarts the time «Copied» shows. */
     var copies: Int by mutableIntStateOf(0)
         private set
 
-    /** The Copy button says «Copied» until [resetCopied]. */
-    var copied: Boolean by mutableStateOf(false)
+    /** What was copied last, the address or the name: its button says «Copied» until [resetCopied]. */
+    var copied: String? by mutableStateOf(null)
         private set
 
-    fun copyAddress() {
-        write(address)
+    fun copy(value: String) {
+        write(value)
         copies++
-        copied = true
+        copied = value
     }
 
     fun resetCopied() {
-        copied = false
+        copied = null
     }
 }
 
@@ -214,7 +217,7 @@ class AssistantConnector(private val hub: ActiveHub) {
 
     /** The sheet asks for [copy] when it is used: the activity may be made again while the sheet is open. */
     private fun showChatGPT(card: ServiceCard) {
-        chatGPTSheet = ChatGPTSheetModel(card.mcpUrl) { copy(it) }
+        chatGPTSheet = ChatGPTSheetModel(card.mcpUrl, name = card.name.takeIf { card.isBundle }) { copy(it) }
     }
 
     /**

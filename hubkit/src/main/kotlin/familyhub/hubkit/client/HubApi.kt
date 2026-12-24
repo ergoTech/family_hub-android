@@ -9,6 +9,7 @@ import familyhub.hubkit.models.AdminAccountCreated
 import familyhub.hubkit.models.AdminModule
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
+import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.DeviceLink
@@ -40,6 +41,7 @@ import familyhub.hubkit.tabs.ModuleForm
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPage
 import familyhub.hubkit.tabs.TabPin
 
 /**
@@ -49,7 +51,8 @@ import familyhub.hubkit.tabs.TabPin
  *
  * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
  * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
- * deletion, the family's modules, their icons, the tab pins and the module tabs, the list of open confirmations, the person's notification switches and the superadmin's routes
+ * deletion, the family's modules, their icons, the "all in one" connector, the tab pins and the module tabs, the list of
+ * open confirmations, the person's notification switches and the superadmin's routes
  * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes)
  * joins with the tasks that need it.
  */
@@ -131,6 +134,19 @@ interface HubApi {
     /** `DELETE /api/account/connections/{id}`: ends a connection (the person's own, or any as an owner; step-up). */
     suspend fun revokeConnection(id: String)
 
+    /**
+     * `GET /api/account/bundle`: the viewer's "all in one" connector and the services they can tick into it. `404
+     * not_found` on a hub without it (before v1.17).
+     */
+    suspend fun bundle(): BundleCard
+
+    /**
+     * `PUT /api/account/bundle` with `{"modules": [<id>, …]}`: the complete list of the services in the bundle; answers
+     * the card as it is then. Step-up only when it adds a service; `400 invalid` for one that is not on the card, and
+     * nothing changes.
+     */
+    suspend fun setBundle(modules: List<String>): BundleCard
+
     /** `GET /api/me/passkeys`. */
     suspend fun passkeys(): List<Passkey>
 
@@ -207,6 +223,14 @@ interface HubApi {
      */
     suspend fun deleteAccount(confirm: String)
 
+    /**
+     * `DELETE /api/me` (step-up) with `{"confirm": <the person's own name>}`: the viewer deletes their own account, and
+     * this device's session is forgotten; the family and its data stay. Refused before the step-up: `409 last_owner`
+     * for the family's last owner, `409 superadmin` for the hub's superadmin. A hub that does not offer it
+     * ([Account.selfDelete] is null) answers `404`.
+     */
+    suspend fun deleteMe(confirm: String)
+
     // The family's modules (the hub's `internal/admin`)
 
     /** `POST /api/account/modules/{id}/enable` or `/disable` (owner, step-up). */
@@ -244,6 +268,12 @@ interface HubApi {
      * `action_refused` (422): [HubError.refusal] is the module's sentence.
      */
     suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult
+
+    /**
+     * `GET /api/account/modules/{id}/tab/page?lang=&section=&row=`: the page of a row that says `page` (hubs whose
+     * discovery says `tab_pages`). A row that is gone for the person is `gone` (404): [HubError.isGone].
+     */
+    suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage
 
     /**
      * `GET /api/account/modules/{id}/forms/{form}?lang=&section=&row=&action=`: the form [opener] opens, with the

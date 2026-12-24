@@ -51,4 +51,7 @@
     <string name="android_form_discard_title">Discard changes?</string>
     <string name="android_form_discard">Discard</string>
     <string name="android_form_keep_editing">Keep editing</string>
+    <!-- A section's own page of a module's screen: what a screen reader says for the cross that empties the search field.
+         Short. -->
+    <string name="android_search_clear">Clear search</string>
 </resources>

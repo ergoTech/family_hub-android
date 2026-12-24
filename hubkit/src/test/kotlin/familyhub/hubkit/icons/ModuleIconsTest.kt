@@ -12,6 +12,7 @@ import familyhub.hubkit.models.AdminAccountCreated
 import familyhub.hubkit.models.AdminModule
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
+import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.DeviceLink
@@ -47,6 +48,7 @@ import familyhub.hubkit.tabs.ModuleForm
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPage
 import familyhub.hubkit.tabs.TabPin
 import org.junit.Test
 
@@ -95,6 +97,7 @@ class ModuleIconsTest {
         override suspend fun setTabPin(moduleId: String, pinned: Boolean) = error("not used")
         override suspend fun tabPins(): List<TabPin> = error("not used")
         override suspend fun tab(moduleId: String, language: String): TabDocument = error("not used")
+        override suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage = error("not used")
         override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult =
             error("not used")
         override suspend fun createInvite(name: String): CreatedLink = error("not used")
@@ -105,6 +108,8 @@ class ModuleIconsTest {
         override suspend fun deleteOwnerRecovery(personId: String) = error("not used")
         override suspend fun connections(): List<AccountConnection> = error("not used")
         override suspend fun revokeConnection(id: String) = error("not used")
+        override suspend fun bundle(): BundleCard = error("not used")
+        override suspend fun setBundle(modules: List<String>): BundleCard = error("not used")
         override suspend fun passkeys(): List<Passkey> = error("not used")
         override suspend fun passkeyBegin(): WebAuthnOptions = error("not used")
         override suspend fun passkeyFinish(credential: ByteArray, name: String?): Passkey = error("not used")
@@ -119,6 +124,7 @@ class ModuleIconsTest {
         override suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry> = error("not used")
         override suspend fun adminAudit(before: String?, limit: Int): List<AuditEntry> = error("not used")
         override suspend fun deleteAccount(confirm: String) = error("not used")
+        override suspend fun deleteMe(confirm: String) = error("not used")
         override suspend fun setModuleEnabled(id: String, enabled: Boolean) = error("not used")
         override suspend fun setModuleAccess(id: String, access: ModuleAccess): ModuleAccess = error("not used")
         override suspend fun setup(moduleId: String): SetupState = error("not used")

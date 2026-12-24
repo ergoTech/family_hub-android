@@ -22,6 +22,8 @@ import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AllowlistJson
 import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.AuditJson
+import familyhub.hubkit.models.BundleCard
+import familyhub.hubkit.models.BundleJson
 import familyhub.hubkit.models.ConnectionsJson
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
@@ -74,6 +76,8 @@ import familyhub.hubkit.tabs.TabActionResultJson
 import familyhub.hubkit.tabs.TabDocument
 import familyhub.hubkit.tabs.TabDocumentJson
 import familyhub.hubkit.tabs.TabJson
+import familyhub.hubkit.tabs.TabPage
+import familyhub.hubkit.tabs.TabPageJson
 import familyhub.hubkit.tabs.TabPin
 import familyhub.hubkit.tabs.TabPinsJson
 import familyhub.hubkit.push.NotifyKind
@@ -442,6 +446,12 @@ class HubClient(
         forgetSession()
     }
 
+    /** `DELETE /api/me`; the session is forgotten once the hub says the person is gone. */
+    override suspend fun deleteMe(confirm: String) {
+        perform("DELETE", "/api/me", body = obj("confirm" to confirm))
+        forgetSession()
+    }
+
     override suspend fun accountAudit(before: String?, limit: Int): List<AuditEntry> =
         call(AuditJson, "GET", "/api/account/audit", query = auditQuery(before, limit))
 
@@ -475,6 +485,11 @@ class HubClient(
 
     override suspend fun revokeConnection(id: String) = perform("DELETE", "/api/account/connections/${seg(id)}")
 
+    override suspend fun bundle(): BundleCard = call(BundleJson, "GET", "/api/account/bundle")
+
+    override suspend fun setBundle(modules: List<String>): BundleCard =
+        call(BundleJson, "PUT", "/api/account/bundle", body = BundleJson.body(modules))
+
     // The family's modules
 
     override suspend fun setModuleEnabled(id: String, enabled: Boolean) =
@@ -498,6 +513,14 @@ class HubClient(
             "/api/account/modules/${seg(moduleId)}/tab/action",
             body = TabJson.requestBody(request),
             query = listOf("lang" to language),
+        )
+
+    override suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage =
+        call(
+            TabPageJson,
+            "GET",
+            "/api/account/modules/${seg(moduleId)}/tab/page",
+            query = listOf("lang" to language, "section" to section, "row" to row),
         )
 
     override suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest): ModuleForm =

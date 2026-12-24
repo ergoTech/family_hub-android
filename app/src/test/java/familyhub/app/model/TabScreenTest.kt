@@ -5,6 +5,8 @@ import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabBadge
 import familyhub.hubkit.tabs.TabDocument
 import familyhub.hubkit.tabs.TabEmpty
+import familyhub.hubkit.tabs.TabLead
+import familyhub.hubkit.tabs.TabPerson
 import familyhub.hubkit.tabs.TabRow
 import familyhub.hubkit.tabs.TabSection
 import familyhub.hubkit.tabs.TabTone
@@ -139,5 +141,117 @@ class TabScreenTest {
         val action = TabScreen.Action(TabAction("add", "Add", confirm = "Sure?", form = "note"))
         assertEquals("note", action.form)
         assertNull(action.confirm)
+    }
+
+    // Taps, previews, menus and people (`TabPolishAppTests.swift` and `TabRedesignAppTests.swift`, family-hub v1.17.1)
+
+    private val done = TabAction("done", "Done", icon = "checkmark")
+    private val pair = TabAction("pair", "Connect", icon = "link")
+    private val delete = TabAction("delete", "Delete", TabActionStyle.Destructive, confirm = "Delete?", icon = "trash")
+    private val edit = TabAction("edit", "Edit", form = "f")
+
+    private fun section(vararg rows: TabRow, preview: Int = 0, pages: Boolean = true): TabScreen.Section =
+        TabScreen.of(TabDocument(sections = listOf(TabSection("s", rows = rows.toList(), preview = preview))), "Tab", pages).sections[0]
+
+    @Test
+    fun aRowsTapFollowsItsPageLinkTapOrMenu() {
+        val rows = section(
+            TabRow("page", "P", actions = listOf(done), page = true, url = "https://example.com/x"),
+            TabRow("link", "L", url = "https://example.com/x", actions = listOf(done)),
+            TabRow("tap", "T", actions = listOf(pair), lead = TabLead.symbol("link", TabTone.Accent), tap = "pair"),
+            TabRow("menu", "M", actions = listOf(done, delete)),
+            TabRow("none", "N"),
+        ).rows
+        assertEquals(
+            listOf(
+                TabScreen.Row.Routing.Page, TabScreen.Row.Routing.Link, TabScreen.Row.Routing.Tap(TabScreen.Action(pair)),
+                TabScreen.Row.Routing.Menu, TabScreen.Row.Routing.None,
+            ),
+            rows.map { it.routing },
+        )
+    }
+
+    @Test
+    fun aTapNeverGoesWithAPageOrALinkAndMustNameAnAction() {
+        val rows = section(
+            TabRow("a", "A", actions = listOf(pair), page = true, tap = "pair"),
+            TabRow("b", "B", url = "https://example.com", actions = listOf(pair), tap = "pair"),
+            TabRow("c", "C", actions = listOf(pair), tap = "missing"),
+        ).rows
+        assertTrue(rows.all { it.tap == null })
+        assertEquals("an unknown tap falls back to the menu", TabScreen.Row.Routing.Menu, rows[2].routing)
+        // Without the hub's pages, the page is ignored and the tap stands.
+        val older = section(TabRow("a", "A", actions = listOf(pair), page = true, tap = "pair"), pages = false).rows.single()
+        assertTrue(!older.page && older.tap?.id == "pair")
+    }
+
+    @Test
+    fun theMoreButtonShowsOnlyWhereItAddsSomething() {
+        val rows = section(
+            TabRow("menu", "M", actions = listOf(done, delete)),
+            TabRow("soleTap", "T", actions = listOf(pair), tap = "pair"),
+            TabRow("tapAndMore", "T2", actions = listOf(pair, delete), tap = "pair"),
+            TabRow("page", "P", actions = listOf(done), page = true),
+            TabRow("link", "L", url = "https://example.com", actions = listOf(done)),
+            TabRow("bare", "B"),
+        ).rows
+        assertEquals(listOf(true, false, true, false, false, false), rows.map { it.showsMore })
+    }
+
+    @Test
+    fun aCallToActionIsATapWithAnAccentLead() {
+        val rows = section(
+            TabRow("cta", "Connect", actions = listOf(pair), lead = TabLead.symbol("link", TabTone.Accent), tap = "pair"),
+            TabRow("plain", "Connect", actions = listOf(pair), lead = TabLead.symbol("link"), tap = "pair"),
+            TabRow("noTap", "Connect", actions = listOf(pair), lead = TabLead.symbol("link", TabTone.Accent)),
+        ).rows
+        assertEquals(listOf(true, false, false), rows.map { it.isCallToAction })
+    }
+
+    @Test
+    fun theStartSwipeHoldsTheFirstPlainActionAndTheMenuPutsDestructiveLast() {
+        val row = section(TabRow("r", "R", actions = listOf(delete, done, edit))).rows.single()
+        assertEquals(listOf("done"), row.leadingActions.map { it.id })
+        assertEquals(listOf("delete"), row.trailingActions.map { it.id })
+        assertEquals(listOf("done", "edit"), row.plainActions.map { it.id })
+        assertEquals("checkmark", row.plainActions[0].icon)
+        assertNull("an icon this app does not know", TabScreen.Action(TabAction("x", "X", icon = "rocket")).icon)
+    }
+
+    @Test
+    fun aSectionFoldsWhenItsPreviewHidesMoreThanOneRow() {
+        for ((preview, count, shown) in listOf(Triple(0, 9, 9), Triple(4, 5, 5), Triple(4, 6, 4), Triple(3, 5, 3), Triple(3, 4, 4))) {
+            val folded = section(*Array(count) { TabRow("r$it", "Row $it") }, preview = preview)
+            assertEquals("$preview of $count", shown, folded.shownRows.size)
+            assertEquals("$preview of $count", shown < count, folded.foldsRows)
+            assertEquals("the section's page has them all", count, folded.rows.size)
+        }
+    }
+
+    @Test
+    fun theSectionsSearchMatchesTitleSubtitleAndDetail() {
+        val searched = section(
+            TabRow("a", "greenmarket.example", subtitle = "shop.greenmarket.example"),
+            TabRow("b", "Bank", detail = "16 min ago"),
+            TabRow("c", "Caf\u00e9 Cr\u00e8me", subtitle = "Paris"),
+        )
+        fun found(query: String) = searched.rowsMatching(query).map { it.id }
+        assertEquals(listOf("a", "b", "c"), found(" "))
+        assertEquals(listOf("a"), found("SHOP"))
+        assertEquals(listOf("b"), found("16 min"))
+        assertEquals("case and accents do not matter", listOf("c"), found(" cafe creme "))
+        assertTrue(found("nothing").isEmpty())
+    }
+
+    @Test
+    fun aScreenKeepsTheContractsEightPeople() {
+        val people = List(10) { TabPerson("p$it", "P$it") }
+        assertEquals(8, section(TabRow("r", "T", people = people)).rows.single().people.size)
+    }
+
+    @Test
+    fun aLeadOfANewerHubLeavesTheEmoji() {
+        val row = section(TabRow("r", "T", emoji = "🔑", lead = TabLead.symbol("rocket"))).rows.single()
+        assertTrue(row.lead == null && row.emoji == "🔑")
     }
 }

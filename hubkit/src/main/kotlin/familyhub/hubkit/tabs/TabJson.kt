@@ -6,6 +6,7 @@ import familyhub.hubkit.models.bool
 import familyhub.hubkit.models.list
 import familyhub.hubkit.models.obj
 import familyhub.hubkit.models.optional
+import familyhub.hubkit.models.orNull
 import familyhub.hubkit.models.required
 import familyhub.hubkit.models.str
 import familyhub.hubkit.models.string
@@ -18,8 +19,9 @@ import kotlinx.serialization.json.intOrNull
 
 /**
  * Reads the models of a module's tab by the rules of the Swift `Codable` models (`TabModels.swift`): a list Go may send
- * as `null` reads as empty, an empty optional text is none, an unknown tone or style falls back to the first, a
- * required key that is missing or of another type is an error.
+ * as `null` reads as empty, an empty optional text is none, an unknown tone or style falls back to the first, a `lead`,
+ * a `preview` or a person's `color` this app cannot read is none, a required key that is missing or of another type is an
+ * error.
  */
 internal object TabJson {
     private fun JsonObject.text(key: String): String? = optional(key)?.str()?.takeIf { it.isNotEmpty() }
@@ -49,6 +51,7 @@ internal object TabJson {
             title = o.text("title"),
             footer = o.text("footer"),
             rows = o.list("rows", ::row),
+            preview = orNull { o.optional("preview")?.int() }?.coerceAtLeast(0) ?: 0,
         )
     }
 
@@ -63,7 +66,63 @@ internal object TabJson {
             badge = o.optional("badge")?.let(::badge),
             url = o.text("url"),
             actions = o.list("actions", ::action),
+            people = o.list("people", ::person),
+            page = o.optional("page")?.bool() ?: false,
+            lead = o.lead(),
+            tap = o.text("tap"),
         )
+    }
+
+    private fun JsonObject.lead(): TabLead? = orNull { optional("lead")?.let(::lead) }
+
+    private fun lead(e: JsonElement): TabLead {
+        val o = e.obj()
+        fun optionalText(key: String): String? = orNull { o.text(key) }
+        return TabLead(
+            symbol = optionalText("symbol"),
+            tone = optionalText("tone")?.let(TabTone::fromWire) ?: TabTone.Neutral,
+            monogram = optionalText("monogram"),
+            key = optionalText("key"),
+        )
+    }
+
+    private fun person(e: JsonElement): TabPerson {
+        val o = e.obj()
+        return TabPerson(
+            id = o.string("id"),
+            name = o.optional("name")?.str().orEmpty(),
+            initial = o.text("initial"),
+            me = o.optional("me")?.bool() ?: false,
+            color = orNull { o.optional("color")?.int() },
+        )
+    }
+
+    fun page(e: JsonElement): TabPage {
+        val o = e.obj()
+        return TabPage(
+            version = o.optional("version")?.int() ?: TabDocument.CURRENT_VERSION,
+            emoji = o.text("emoji"),
+            title = o.string("title"),
+            subtitle = o.text("subtitle"),
+            badge = o.optional("badge")?.let(::badge),
+            blocks = o.list("blocks", ::block),
+            actions = o.list("actions", ::action),
+            edit = o.optional("edit")?.let(::action),
+            lead = o.lead(),
+        )
+    }
+
+    /** A block of a newer type keeps only what every block has: its other keys may mean something else there. */
+    private fun block(e: JsonElement): TabBlock {
+        val o = e.obj()
+        val bare = TabBlock(type = o.string("type"), title = o.text("title"))
+        if (bare.kind == null) return bare
+        return bare.copy(text = o.optional("text")?.str(), facts = o.list("facts", ::fact), people = o.list("people", ::person))
+    }
+
+    private fun fact(e: JsonElement): TabFact {
+        val o = e.obj()
+        return TabFact(label = o.optional("label")?.str().orEmpty(), value = o.optional("value")?.str().orEmpty())
     }
 
     private fun badge(e: JsonElement): TabBadge {
@@ -79,6 +138,7 @@ internal object TabJson {
             style = o.optional("style")?.let { TabActionStyle.fromWire(it.str()) } ?: TabActionStyle.Default,
             confirm = o.text("confirm"),
             form = o.text("form"),
+            icon = o.text("icon"),
         )
     }
 
@@ -123,6 +183,7 @@ internal object TabJson {
             s.title?.let { put("title", JsonPrimitive(it)) }
             s.footer?.let { put("footer", JsonPrimitive(it)) }
             put("rows", JsonArray(s.rows.map(::write)))
+            if (s.preview > 0) put("preview", JsonPrimitive(s.preview))
         },
     )
 
@@ -136,6 +197,29 @@ internal object TabJson {
             r.badge?.let { put("badge", JsonObject(mapOf("text" to JsonPrimitive(it.text), "tone" to JsonPrimitive(it.tone.wire)))) }
             r.url?.let { put("url", JsonPrimitive(it)) }
             if (r.actions.isNotEmpty()) put("actions", JsonArray(r.actions.map(::write)))
+            if (r.people.isNotEmpty()) put("people", JsonArray(r.people.map(::write)))
+            if (r.page) put("page", JsonPrimitive(true))
+            r.lead?.let { put("lead", write(it)) }
+            r.tap?.let { put("tap", JsonPrimitive(it)) }
+        },
+    )
+
+    private fun write(l: TabLead): JsonObject = JsonObject(
+        buildMap {
+            l.symbol?.let { put("symbol", JsonPrimitive(it)) }
+            if (l.tone != TabTone.Neutral) put("tone", JsonPrimitive(l.tone.wire))
+            l.monogram?.let { put("monogram", JsonPrimitive(it)) }
+            l.key?.let { put("key", JsonPrimitive(it)) }
+        },
+    )
+
+    private fun write(p: TabPerson): JsonObject = JsonObject(
+        buildMap {
+            put("id", JsonPrimitive(p.id))
+            put("name", JsonPrimitive(p.name))
+            p.initial?.let { put("initial", JsonPrimitive(it)) }
+            if (p.me) put("me", JsonPrimitive(true))
+            p.color?.let { put("color", JsonPrimitive(it)) }
         },
     )
 
@@ -146,6 +230,7 @@ internal object TabJson {
             put("style", JsonPrimitive(a.style.wire))
             a.confirm?.let { put("confirm", JsonPrimitive(it)) }
             a.form?.let { put("form", JsonPrimitive(it)) }
+            a.icon?.let { put("icon", JsonPrimitive(it)) }
         },
     )
 }
@@ -153,6 +238,11 @@ internal object TabJson {
 /** `GET /api/account/modules/{id}/tab`. */
 internal object TabDocumentJson : WireStrategy<TabDocument>("familyhub.TabDocument") {
     override fun read(root: JsonElement): TabDocument = TabJson.document(root)
+}
+
+/** `GET /api/account/modules/{id}/tab/page`. */
+internal object TabPageJson : WireStrategy<TabPage>("familyhub.TabPage") {
+    override fun read(root: JsonElement): TabPage = TabJson.page(root)
 }
 
 /** `POST /api/account/modules/{id}/tab/action`. */

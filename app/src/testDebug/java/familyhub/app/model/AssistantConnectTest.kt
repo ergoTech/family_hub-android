@@ -173,17 +173,32 @@ class AssistantConnectTest {
         val r = rig()
         r.connector.connect(AssistantKind.ChatGPT, card)
         val sheet = r.connector.chatGPTSheet!!
-        assertFalse(sheet.copied)
+        assertNull(sheet.copied)
         assertEquals(0, sheet.copies)
-        sheet.copyAddress()
+        sheet.copy(sheet.address)
         assertEquals(listOf(schoolUrl), r.copied)
-        assertTrue(sheet.copied)
+        assertEquals(schoolUrl, sheet.copied)
         assertEquals(1, sheet.copies)
         sheet.resetCopied()
-        assertFalse(sheet.copied)
-        sheet.copyAddress()
+        assertNull(sheet.copied)
+        sheet.copy(sheet.address)
         assertEquals(2, r.copied.size)
         assertEquals(2, sheet.copies)
+    }
+
+    @Test
+    fun onlyTheBundlesSheetAsksForAName() = runBlocking {
+        val r = rig()
+        r.connector.connect(AssistantKind.ChatGPT, card)
+        assertNull("ChatGPT names a service by itself", r.connector.chatGPTSheet?.name)
+
+        val bundleUrl = "https://hub.example.org/mcp/all"
+        r.connector.connect(AssistantKind.ChatGPT, ServiceCard(card.module!!.copy(id = "all", name = "Family Hub", mcpUrl = bundleUrl)))
+        val sheet = r.connector.chatGPTSheet!!
+        assertEquals("Family Hub" to bundleUrl, sheet.name to sheet.address)
+        sheet.copy("Family Hub")
+        assertEquals(listOf("Family Hub"), r.copied)
+        assertEquals("Family Hub", sheet.copied)
     }
 
     @Test
@@ -194,7 +209,7 @@ class AssistantConnectTest {
         // The activity is made again under the open sheet: the new screen sets its own clipboard.
         val later = mutableListOf<String>()
         r.connector.copy = { later += it }
-        sheet.copyAddress()
+        sheet.copy(sheet.address)
         assertTrue(r.copied.isEmpty())
         assertEquals(listOf(schoolUrl), later)
     }

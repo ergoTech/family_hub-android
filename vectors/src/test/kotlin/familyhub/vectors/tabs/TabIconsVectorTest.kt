@@ -26,6 +26,13 @@ class TabIconsVectorTest {
     }
 
     @Test
+    fun theStatusIconsAreTheContracts() {
+        val status = icons.filterValues { it.jsonObject["status"]?.jsonPrimitive?.content == "true" }.keys
+        assertEquals(status, TabIcons.statusNames)
+        assertEquals(false, TabIcons.isStatus("reset"))
+    }
+
+    @Test
     fun anUnknownNameHasNoIcon() {
         assertEquals("GraduationCap", TabIcons.lucide("school"))
         assertEquals(null, TabIcons.lucide("rocket"))

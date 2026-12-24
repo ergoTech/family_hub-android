@@ -42,6 +42,8 @@ import java.time.Duration
  * - `fakeLatency <seconds>`: every fake answer waits (loading states).
  * - `fakeLongForms YES`: the school module's setup and its "Portal login" form get six more text fields each ("Extra 1" to
  *   "Extra 6"), so both are taller than the screen with the keyboard up (keyboard-safe layout checks, [addLongForms]).
+ * - `fakePeople YES`: the school module's tab is the people-and-pages sample: rows with people and pages of their own, and a
+ *   "+" with a form of the newer field types ([FakeHub.offerPeoplePages]).
  * - `fakeTabPins all|empty|none`: the fake hub's tab pins: `all` (the default) pins every module's tab at first; `empty`
  *   is a hub with pins where nothing is pinned yet; `none` is an older hub without pins.
  * - `fakeConfirm banner`: the fake hub says `confirm`, and the school module's "Send the message?" waits in the banner.
@@ -68,6 +70,7 @@ object DebugLaunch {
     const val EXTRA_SCREEN = "screen"
     const val EXTRA_LATENCY = "fakeLatency"
     const val EXTRA_LONG_FORMS = "fakeLongForms"
+    const val EXTRA_PEOPLE = "fakePeople"
     const val EXTRA_TAB_PINS = "fakeTabPins"
     const val EXTRA_CONFIRM = "fakeConfirm"
     const val EXTRA_FRESH = "fakeFresh"
@@ -114,6 +117,7 @@ object DebugLaunch {
             stepUpFresh = true,
         )
         if (intent.getStringExtra(EXTRA_LONG_FORMS) == "YES") addLongForms(hub)
+        if (intent.getStringExtra(EXTRA_PEOPLE) == "YES") hub.offerPeoplePages()
         if (confirm != null) addConfirm(hub, confirm)
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(

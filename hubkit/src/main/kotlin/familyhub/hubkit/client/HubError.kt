@@ -39,8 +39,17 @@ sealed interface HubErrorCode {
     /** 404: gone, or out of reach. */
     data object NotFound : HubErrorCode { override val wire = "not_found" }
 
+    /** 404 from a row's page: the module says the row is gone for the person ([HubError.isGone]). */
+    data object Gone : HubErrorCode { override val wire = "gone" }
+
     /** 409: already exists, the last passkey, too many pending links. */
     data object Conflict : HubErrorCode { override val wire = "conflict" }
+
+    /** 409 to the person deleting their own account: they are the family's last owner. */
+    data object LastOwner : HubErrorCode { override val wire = "last_owner" }
+
+    /** 409 to the person deleting their own account: they are the hub's superadmin. */
+    data object Superadmin : HubErrorCode { override val wire = "superadmin" }
 
     /** 409 from a confirmation: it has an answer or ended already; `details` carry its `state` ([HubError.decidedState]). */
     data object Decided : HubErrorCode { override val wire = "decided" }
@@ -77,8 +86,8 @@ sealed interface HubErrorCode {
 
     companion object {
         private val known: Map<String, HubErrorCode> = listOf(
-            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, FormRefused, NotFound, Conflict, Decided, Expired,
-            DeviceRequired, Invalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
+            NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, FormRefused, NotFound, Gone, Conflict, LastOwner,
+            Superadmin, Decided, Expired, DeviceRequired, Invalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
         ).associateBy { it.wire }
 
         /** Reads the hub's `error` field. */
@@ -115,6 +124,9 @@ class HubError(
 
     /** No network, or no answer the app can read: the hub cannot be reached (`HubError.isConnectivity`). */
     val isConnectivity: Boolean get() = code == HubErrorCode.Offline || code == HubErrorCode.Unreachable
+
+    /** A row's page is not there any more: the module's `gone`, or the hub's own `not_found` (the module or its tab went). */
+    val isGone: Boolean get() = code == HubErrorCode.Gone || code == HubErrorCode.NotFound
 
     /**
      * The module's sentence for the person when it refused a tab action (`action_refused`) or a form (`form_refused`):

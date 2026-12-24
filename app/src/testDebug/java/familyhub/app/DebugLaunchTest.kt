@@ -218,7 +218,7 @@ class DebugLaunchTest {
         assertEquals(
             listOf(
                 "fakeHub", "fakeSecondHub", "fakeSaved", "fakeState", "screen", "fakeLatency", "fakeLongForms",
-                "fakeTabPins", "fakeConfirm", "fakeFresh",
+                "fakePeople", "fakeTabPins", "fakeConfirm", "fakeFresh",
             ),
             listOf(
                 DebugLaunch.EXTRA_HUB,
@@ -228,6 +228,7 @@ class DebugLaunchTest {
                 DebugLaunch.EXTRA_SCREEN,
                 DebugLaunch.EXTRA_LATENCY,
                 DebugLaunch.EXTRA_LONG_FORMS,
+                DebugLaunch.EXTRA_PEOPLE,
                 DebugLaunch.EXTRA_TAB_PINS,
                 DebugLaunch.EXTRA_CONFIRM,
                 DebugLaunch.EXTRA_FRESH,

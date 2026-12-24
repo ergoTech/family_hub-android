@@ -1,5 +1,8 @@
 package familyhub.hubkit.icons
 
+import familyhub.hubkit.tabs.graphemes
+import java.util.Locale
+
 /**
  * One colour of [PeoplePalette], each value `0xRRGGBB`. A person's circle is [lightRgb] in the light appearance and
  * [darkSolidRgb] in the dark one, with a white initial; a monogram keeps [lightRgb] and [darkRgb], tinted.
@@ -46,6 +49,10 @@ object PeoplePalette {
     /** The index into [entries] of the person [id]: the hub's [hubColor] when it is one of them, else the id's hash. */
     fun index(id: String, hubColor: Int? = null): Int =
         hubColor?.takeIf { it in entries.indices } ?: (fnv1a(id) % entries.size).toInt()
+
+    /** The letter in a person's circle: the first character of [initial], else of [name] upper-cased; «?» for neither. */
+    fun initial(initial: String?, name: String): String =
+        initial?.let { graphemes(it).firstOrNull() } ?: graphemes(name).firstOrNull()?.uppercase(Locale.ROOT) ?: "?"
 
     /** The colour of the person [id], by the rule of [index]. */
     fun color(id: String, hubColor: Int? = null): PeopleColor = entries[index(id, hubColor)]

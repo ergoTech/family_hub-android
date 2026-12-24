@@ -5,6 +5,8 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
+import familyhub.hubkit.models.BundleCard
+import familyhub.hubkit.models.isBundle
 import kotlinx.coroutines.CancellationException
 import java.time.Instant
 
@@ -26,9 +28,10 @@ data class NoticeConnection(
     companion object {
         /** From a connection of the account and the family's services (for the service's name). */
         fun of(connection: AccountConnection, modules: List<AccountModule>): NoticeConnection {
-            val service = modules.firstOrNull { it.id == connection.resource.id }?.name
-                ?: connection.resource.name
-                ?: ""
+            val service = when {
+                connection.resource.isBundle -> BundleCard.FALLBACK_NAME
+                else -> modules.firstOrNull { it.id == connection.resource.id }?.name ?: connection.resource.name.orEmpty()
+            }
             val name = when (connection.assistant) {
                 "chatgpt" -> "ChatGPT"
                 "claude" -> "Claude"

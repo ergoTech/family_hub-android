@@ -10,20 +10,29 @@ import androidx.compose.runtime.setValue
 import familyhub.app.R
 import familyhub.app.ui.services.ServicesFormat
 import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
+import familyhub.hubkit.models.AccountModule
+import familyhub.hubkit.models.BundleCard
+import familyhub.hubkit.models.BundleModule
 import familyhub.hubkit.models.ModuleAccess
 import familyhub.hubkit.models.SetupState
+import familyhub.hubkit.models.isBundle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The data of the Services tab (C1, C2), read through [ActiveHub.call]: the family's services and the ones the person can
  * only leave, the person's connections, their own setup of each personal service and why a service is unwell
- * (`fh:ios/FamilyHub/UI/Services/ServicesModel.swift`, family-hub v1.11.0). Read and changed on the main thread; Compose
- * observes its fields.
+ * (`fh:ios/FamilyHub/UI/Services/ServicesModel.swift`, family-hub v1.11.0), and the "all in one" connector (v1.17.1).
+ * Read and changed on the main thread; Compose observes its fields.
  *
  * Starts from the hub's snapshot: the last account, drawn at once and read again by [load]. The snapshot does not hold
  * the connections, the personal setups or the reasons yet, so they are empty until the first read.
@@ -66,6 +75,31 @@ class ServicesModel(
 
     private val switchingIds = mutableStateListOf<String>()
     private val pinningIds = mutableStateListOf<String>()
+
+    /** `GET /api/account/bundle`: the person's "all in one" card; null while it loads, and for a hub that has none. */
+    var bundle: BundleCard? by mutableStateOf(null)
+        private set
+
+    /** The first read of [bundle] failed (shown on its page in place of the card; the list shows no row). */
+    var bundleError: Throwable? by mutableStateOf(null)
+        private set
+
+    /** The hub, as its discovery describes it, that answered `404`: it has no bundle. */
+    private var withoutBundle: DiscoveryDocument? by mutableStateOf(null)
+
+    /** The hub has no bundle. It is asked again only once its discovery says something new: it was updated. */
+    val hasNoBundle: Boolean get() = withoutBundle != null && withoutBundle == hub.document
+
+    /** The bundle's services whose switch waits for the hub: the row shows the old value until it answers. */
+    val bundlePending: List<String> get() = bundlePendingIds
+
+    private val bundlePendingIds = mutableStateListOf<String>()
+
+    /** The bundle's writes run one after the other: each sends the complete list on top of the one before. */
+    private val bundleWrites = Mutex()
+
+    /** Grows with every write of the bundle, so a read that was on its way meanwhile is not drawn over it. */
+    private var bundleVersion = 0
 
     /** An action's error, for the screen's alert. */
     var error: Throwable? by mutableStateOf(null)
@@ -194,14 +228,65 @@ class ServicesModel(
     /** The words of a connection: the assistant's, or a Site key's label. */
     fun nameOf(c: AccountConnection): String = c.displayName(hub.text(R.string.connect_site_fallback))
 
+    // The bundle («All in one»)
+
+    /** The Services list has the bundle's row: only for a person with at least two services to put in it. */
+    val showsBundle: Boolean get() = (bundle?.modules?.size ?: 0) >= 2
+
+    /** The bundle's services in the order of the Services list (one that list does not have comes last). */
+    val bundleModules: List<BundleModule>
+        get() {
+            val order = cards.withIndex().associate { (i, card) -> card.id to i }
+            return bundle?.modules.orEmpty().sortedWith(compareBy({ order[it.id] ?: Int.MAX_VALUE }, { it.name }))
+        }
+
+    /** The bundle as the card its connect section draws: its address, and the name it has in the assistants. */
+    val bundleServiceCard: ServiceCard?
+        get() = bundle?.let {
+            ServiceCard(
+                AccountModule(
+                    BundleCard.RESOURCE_ID, it.name, description = "", enabled = true, configured = true, healthy = true, mcpUrl = it.mcpUrl,
+                ),
+            )
+        }
+
+    /**
+     * The services that are in the bundle and that the viewer also connected on their own: in one chat both would bring
+     * the same tools. Named in the order of the list.
+     */
+    val bundleDuplicates: List<String>
+        get() {
+            val ticked = bundle?.selectedIds.orEmpty().toSet()
+            val separate = connections.orEmpty()
+                .filter { !it.isSite && !isOthers(it) && !it.resource.isBundle }
+                .map { it.resource.id }
+                .toSet()
+            return cards.filter { it.id in ticked && it.id in separate }.map { it.name }
+        }
+
     // Reading
 
     /** Reads everything again, unless the last read is under 10 s old (IA §1.3) and [force] is off. */
     suspend fun load(force: Boolean = false) {
         val at = loadedAt
-        if (!force && at != null && now() - at < FRESH_MS && account != null) return
+        if (!force && at != null && now() - at < FRESH_MS && account != null) {
+            // Leaving the screen ended its reads: those it cut short are made now. The bundle is the slow one, since the hub
+            // asks every service about it. A read that failed is not repeated here, or an answer that never comes would be
+            // asked for each time the connection recovers.
+            coroutineScope {
+                if (connections == null && connectionsError == null) launch { loadConnections() }
+                if (bundle == null && bundleError == null) launch { loadBundle() }
+                if (ownServices.any { it !in ownSetup }) {
+                    launch {
+                        loadOwnSetups()
+                        loadDetails()
+                    }
+                }
+            }
+            return
+        }
         coroutineScope {
-            listOf(async { loadAccount() }, async { loadConnections() }).awaitAll()
+            listOf(async { loadAccount() }, async { loadConnections() }, async { loadBundle() }).awaitAll()
         }
     }
 
@@ -240,6 +325,31 @@ class ServicesModel(
     }
 
     /**
+     * The bundle's card. It is an extra: a hub without it (`404`) shows none, and any other failure leaves what is drawn,
+     * without an alert.
+     */
+    private suspend fun loadBundle() {
+        if (hasNoBundle) return
+        val version = bundleVersion
+        try {
+            val fresh = hub.call { it.bundle() }
+            if (bundlePendingIds.isNotEmpty() || version != bundleVersion) return
+            if (fresh != bundle) bundle = fresh
+            bundleError = null
+        } catch (_: ActionDroppedException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if ((e as? HubError)?.code == HubErrorCode.NotFound) {
+                withoutBundle = hub.document
+                bundle = null
+            } else if (bundle == null) {
+                bundleError = e
+            }
+        }
+    }
+
+    /**
      * A read again failed while the list shows: the banner says a connectivity problem; another error is said once with
      * the actions' alert, and the list stays.
      */
@@ -249,11 +359,14 @@ class ServicesModel(
         error = e
     }
 
+    /** The switched-on personal services: whether each is set up is the viewer's own state. */
+    private val ownServices: List<String>
+        get() = account?.modules.orEmpty().filter { it.isPersonal && it.enabled }.map { it.id }
+
     /** The viewer's own setup of every switched-on personal service (the web's `useOwnSetup`), read side by side. */
     private suspend fun loadOwnSetups() {
-        val personal = account?.modules.orEmpty().filter { it.isPersonal && it.enabled }.map { it.id }
         val reads = coroutineScope {
-            personal.map { id ->
+            ownServices.map { id ->
                 async {
                     id to try {
                         Result.success(hub.call { it.setup(id) })
@@ -392,10 +505,47 @@ class ServicesModel(
         account?.let { fresh -> hub.keep { it.withAccount(fresh) } }
     }
 
-    private fun replace(id: String, change: (familyhub.hubkit.models.AccountModule) -> familyhub.hubkit.models.AccountModule) {
+    private fun replace(id: String, change: (AccountModule) -> AccountModule) {
         val current = account ?: return
         if (current.modules.none { it.id == id }) return
         account = current.copy(modules = current.modules.map { if (it.id == id) change(it) else it })
+    }
+
+    /**
+     * The bundle's switch of a service. It changes only when the hub has answered: adding a service asks for the step-up
+     * first, taking one out asks nothing. A cancelled step-up changes nothing and says nothing.
+     */
+    suspend fun setBundle(id: String, on: Boolean) {
+        if (id in bundlePendingIds) return
+        bundlePendingIds += id
+        try {
+            bundleWrites.withLock { writeBundle(id, on) }
+        } finally {
+            bundlePendingIds -= id
+        }
+    }
+
+    private suspend fun writeBundle(id: String, on: Boolean) {
+        val name = bundle?.modules?.firstOrNull { it.id == id }?.name ?: return
+        val action = if (on) hub.text(R.string.stepup_action_bundle_add, quote(name)) else null
+        try {
+            // The complete list is sent, so it is made from the card as the hub has it then, and once more after the
+            // step-up: from an older one it would put back a service that another device took out meanwhile.
+            bundle = hub.call(stepUp = action) { api ->
+                val current = api.bundle()
+                bundle = current
+                if (current.modules.none { it.id == id && it.selected != on }) return@call current
+                api.setBundle(current.modules.filter { if (it.id == id) on else it.selected }.map { it.id })
+            }
+        } catch (_: ActionDroppedException) {
+            return
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e
+        } finally {
+            bundleVersion++
+        }
     }
 
     /** Revokes a connection: a grant at once; a Site's key with step-up when the hub asks. */

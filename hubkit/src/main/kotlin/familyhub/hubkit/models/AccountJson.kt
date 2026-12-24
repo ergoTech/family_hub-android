@@ -19,7 +19,8 @@ import java.time.Instant
  * - a list Go may send as `null` or leave out reads as empty (`decodeList`);
  * - a row's `recovery` is three states: absent, `null`, or a link (`RecoveryState.decode`);
  * - a module's `tab` or `access` this app cannot read is none, and the account still reads (`try?`);
- * - so is `people_colors` (v1.16.0), and an index outside the people palette is dropped.
+ * - so is `people_colors` (v1.16.0), and an index outside the people palette is dropped;
+ * - so is `self_delete` (v1.14.0), a word this app does not know included.
  *
  * A required key that is missing, `null` or of another type, or an optional one of another type, makes the whole
  * answer unreadable ([SerializationException]).
@@ -36,6 +37,7 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
             leaving = o.list("leaving", ::leaving),
             peopleColors = orNull { o.optional("people_colors")?.obj()?.mapValues { it.value.int() } }
                 ?.filterValues { it in PeoplePalette.entries.indices },
+            selfDelete = orNull { o.optional("self_delete")?.str()?.let(SelfDelete::fromWire) },
         )
     }
 
@@ -136,6 +138,7 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
             put("modules", JsonArray(account.modules.map(::writeModule)))
             put("leaving", JsonArray(account.leaving.map(::writeLeaving)))
             account.peopleColors?.let { colors -> put("people_colors", JsonObject(colors.mapValues { JsonPrimitive(it.value) })) }
+            account.selfDelete?.let { put("self_delete", text(it.wire)) }
         },
     )
 

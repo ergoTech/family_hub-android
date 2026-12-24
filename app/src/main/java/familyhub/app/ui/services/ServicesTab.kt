@@ -58,19 +58,21 @@ import kotlinx.coroutines.launch
 /**
  * The Services tab's root (C1): the family's services as rows (tile, name, description, status), each opening its page
  * (C2); the services the person can only leave; the empty and error states; pull to refresh
- * (`fh:ios/FamilyHub/UI/Services/ServicesTab.swift`, family-hub v1.11.0). The shell keeps the [model] across the tab's
- * screens; the root reads the hub when it is shown and when the hub answers again.
+ * (`fh:ios/FamilyHub/UI/Services/ServicesTab.swift`, family-hub v1.11.0); under them, for a person with at least two of
+ * them, the "all in one" connector (v1.17.1). The shell keeps the [model] across the tab's screens; the root reads the hub
+ * when it is shown and when the hub answers again.
  */
 @Composable
 fun ServicesRoot(
     hub: ActiveHub,
     model: ServicesModel,
     open: (String) -> Unit,
+    openBundle: () -> Unit,
     install: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(model, hub.refreshEpoch) { model.load() }
-    ServicesScreen(hub, model, open, install, modifier)
+    ServicesScreen(hub, model, open, install, modifier, openBundle)
 }
 
 /** C1 drawn from [model]; [ServicesRoot] reads, and a test or a preview holds the model in the state it wants. */
@@ -82,6 +84,7 @@ fun ServicesScreen(
     open: (String) -> Unit,
     install: () -> Unit,
     modifier: Modifier = Modifier,
+    openBundle: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -106,7 +109,7 @@ fun ServicesScreen(
             },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            ServicesContent(hub, model, open, install, retry = { scope.launch { model.load(force = true) } })
+            ServicesContent(hub, model, open, openBundle, install, retry = { scope.launch { model.load(force = true) } })
         }
     }
     model.error?.let { ErrorDialog(it, dismiss = { model.error = null }) }
@@ -122,7 +125,14 @@ private suspend fun ServicesModel.refresh(hub: ActiveHub) {
 }
 
 @Composable
-private fun ServicesContent(hub: ActiveHub, model: ServicesModel, open: (String) -> Unit, install: () -> Unit, retry: () -> Unit) {
+private fun ServicesContent(
+    hub: ActiveHub,
+    model: ServicesModel,
+    open: (String) -> Unit,
+    openBundle: () -> Unit,
+    install: () -> Unit,
+    retry: () -> Unit,
+) {
     val account = model.account
     val error = model.loadError
     when {
@@ -133,7 +143,12 @@ private fun ServicesContent(hub: ActiveHub, model: ServicesModel, open: (String)
         model.cards.isEmpty() -> ServicesEmptyView(model.empty, install)
         else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
-                stringResource(R.string.connect_intro),
+                if (model.showsBundle) {
+                    // The connector's name never breaks across lines.
+                    stringResource(R.string.ios_bundle_intro, stringResource(R.string.ios_bundle_title).replace(' ', Typography.nbsp))
+                } else {
+                    stringResource(R.string.connect_intro)
+                },
                 modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -141,6 +156,7 @@ private fun ServicesContent(hub: ActiveHub, model: ServicesModel, open: (String)
             Section {
                 model.cards.forEach { card -> ServiceRow(hub, card, model, onClick = { open(card.id) }) }
             }
+            if (model.showsBundle) BundleSection(openBundle)
         }
     }
 }

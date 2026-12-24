@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">Wijzigingen verwerpen?</string>
     <string name="android_form_discard">Verwerpen</string>
     <string name="android_form_keep_editing">Doorgaan met bewerken</string>
+    <string name="android_search_clear">Zoekopdracht wissen</string>
 </resources>

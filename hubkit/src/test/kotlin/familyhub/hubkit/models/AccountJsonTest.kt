@@ -68,6 +68,17 @@ class AccountJsonTest {
     }
 
     @Test
+    fun whetherThePersonMayDeleteTheirAccountIsOneOfThreeWords() {
+        fun read(value: String) = account("""{"id":"a","name":"F","self_delete":$value}""").selfDelete
+        assertEquals(SelfDelete.Allowed, read("\"allowed\""))
+        assertEquals(SelfDelete.LastOwner, read("\"last_owner\""))
+        assertEquals(SelfDelete.Superadmin, read("\"superadmin\""))
+        assertNull("an older hub does not offer it", account("""{"id":"a","name":"F"}""").selfDelete)
+        // A word this app does not know, or another type, is not offered and never fails the account.
+        for (value in listOf("\"later\"", "true", "null", "[]")) assertNull(value, read(value))
+    }
+
+    @Test
     fun aRowsRecoveryKeyIsAbsentNullOrALink() {
         assertEquals(RecoveryState.NotAllowed, member("$head}").recovery)
         assertEquals(RecoveryState.Allowed(null), member("""$head,"recovery":null}""").recovery)

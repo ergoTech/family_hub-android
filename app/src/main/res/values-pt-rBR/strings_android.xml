@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">Descartar as alterações?</string>
     <string name="android_form_discard">Descartar</string>
     <string name="android_form_keep_editing">Continuar editando</string>
+    <string name="android_search_clear">Limpar busca</string>
 </resources>

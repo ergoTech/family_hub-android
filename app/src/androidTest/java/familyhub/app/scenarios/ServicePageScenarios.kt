@@ -161,6 +161,26 @@ class ServicePageScenarios : AppScenario() {
         shown(claude, "back on the connect section")
     }
 
+    // «All in one» (`fh:ios/FamilyHubUITests/BundleUITests.swift`, family-hub v1.17.1)
+
+    @Test
+    fun theBundlesSwitchesWriteTheCompleteList() {
+        launch(DebugLaunch.EXTRA_TAB_PINS to "empty")
+        tap(tab(text(R.string.tab_connect)))
+        shown(text(R.string.ios_bundle_caption))
+        tap(text(R.string.ios_bundle_title))
+        shown(text(R.string.ios_bundle_header, "“Family Hub”"), "its page")
+
+        val photos = role(Role.Switch) and hasText(serviceName("photos"))
+        shown(photos).assertIsOn()
+        tap(photos)
+        waitFor("the hub received the change") { hub.receivedBundleWrites() == listOf("school") }
+        shown(photos).assertIsOff()
+        tap(photos)
+        waitFor("the hub received the other") { hub.receivedBundleWrites() == listOf("school", "photos,school") }
+        shown(photos).assertIsOn()
+    }
+
     /**
      * The first half of `testTheBrowserKeyStepComesFirstThenTheSheet`: the step's button opens the hub in the browser,
      * which a fake hub has no page for.

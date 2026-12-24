@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">要捨棄變更嗎？</string>
     <string name="android_form_discard">捨棄</string>
     <string name="android_form_keep_editing">繼續編輯</string>
+    <string name="android_search_clear">清除搜尋</string>
 </resources>

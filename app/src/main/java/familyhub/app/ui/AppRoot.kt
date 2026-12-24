@@ -92,7 +92,7 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
         }
     }
     // F13: over everything, the dialogs included in its own back handling.
-    if (model.showsFarewell) FarewellScreen(close = model::closeFarewell)
+    if (model.showsFarewell) FarewellScreen(person = model.farewellIsPerson, close = model::closeFarewell)
     model.notice?.let { RecoveryNoticeSheet(it) }
     model.dialog?.let { ModelDialog(model, it) }
 }

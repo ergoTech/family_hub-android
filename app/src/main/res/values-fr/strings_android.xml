@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">Abandonner les modifications ?</string>
     <string name="android_form_discard">Abandonner</string>
     <string name="android_form_keep_editing">Continuer la saisie</string>
+    <string name="android_search_clear">Effacer la recherche</string>
 </resources>

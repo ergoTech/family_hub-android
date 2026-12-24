@@ -20,6 +20,8 @@ import familyhub.hubkit.models.AdminModule
 import familyhub.hubkit.models.AdminOwner
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
+import familyhub.hubkit.models.BundleCard
+import familyhub.hubkit.models.BundleModule
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.DeviceLink
@@ -55,6 +57,7 @@ import familyhub.hubkit.models.ReleaseRef
 import familyhub.hubkit.models.ReleaseState
 import familyhub.hubkit.models.ResourceRef
 import familyhub.hubkit.models.Role
+import familyhub.hubkit.models.SelfDelete
 import familyhub.hubkit.models.SessionInfo
 import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SetupField
@@ -77,6 +80,7 @@ import familyhub.hubkit.push.PushPayload
 import familyhub.hubkit.push.PushPublicApi
 import familyhub.hubkit.push.PushSeal
 import familyhub.hubkit.tabs.FormDatetime
+import familyhub.hubkit.tabs.FormEmoji
 import familyhub.hubkit.tabs.FormField
 import familyhub.hubkit.tabs.FormRequest
 import familyhub.hubkit.tabs.ModuleForm
@@ -84,6 +88,7 @@ import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPage
 import familyhub.hubkit.tabs.TabPin
 import familyhub.hubkit.tabs.TabRow
 import familyhub.hubkit.tabs.TabActionStyle
@@ -170,9 +175,22 @@ class FakeHub(
         val revokeNeedsStepUp: Boolean = false,
         /** What the hub does about the per-person pins of module tabs. */
         val tabPins: TabPinMode = TabPinMode.StartsOn,
+        /**
+         * The hub serves the pages of rows and takes the newer form fields: discovery says `tab_pages` and `form_fields`.
+         * Off, it is an older hub: no such route, and discovery names neither.
+         */
+        val tabPages: Boolean = true,
 
         /** Every owner or superadmin route answers `403 forbidden` (a role lost meanwhile). */
         val noAccess: Boolean = false,
+
+        /** The account carries `self_delete` and `DELETE /api/me` exists; off, it is an older hub. */
+        val selfDelete: Boolean = true,
+        /** `DELETE /api/me` answers this refusal whatever the account said (another owner left meanwhile). */
+        val selfDeleteRefusal: SelfDelete? = null,
+
+        /** The hub offers the "all in one" connector; off, it is an older hub: both of its routes answer `404`. */
+        val bundle: Boolean = true,
     )
 
     /** What the hub does about the per-person pins of module tabs (`FakeHub.TabPinMode` on iOS). */
@@ -208,7 +226,7 @@ class FakeHub(
     /** The RP ID the discovery document names: the origin's host. */
     val rpId: String = origin.substringAfter("://").substringBefore('/').substringBefore(':')
 
-    private val demoData = if (scenario == Scenario.Demo) DemoData(demo) else null
+    private val demoData = if (scenario.usesDemoData) DemoData(demo) else null
 
     /** What the hub knows about modules in its scenario. */
     private val catalog = demoData?.catalog() ?: FakeCatalog.MOCK
@@ -219,7 +237,7 @@ class FakeHub(
 
     init {
         val t = now()
-        val seed = demoData?.seed(t) ?: FakeData.seed(scenario, t)
+        val seed = demoData?.seed(scenario, t) ?: FakeData.seed(scenario, t)
         db = if (stepUpFresh) seed.copy(stepUpUntil = t.plus(STEP_UP_WINDOW)) else seed
     }
 
@@ -308,16 +326,22 @@ class FakeHub(
         if (superadmin && (!person.superadmin || conditions.noAccess)) throw fail(403, "forbidden", "superadmin only")
         if (owner && (person.role != Role.Owner || conditions.noAccess)) throw fail(403, "forbidden", "owner only")
         // The demo never asks again (iOS's fake ceremony answers at once): it has no key on the device to step up with.
-        if (stepUp && demoData == null && db.stepUpUntil < now()) throw fail(403, "step_up_required", "this needs a fresh passkey")
+        if (stepUp && db.scenario != Scenario.Demo && db.stepUpUntil < now()) throw fail(403, "step_up_required", "this needs a fresh passkey")
         val session = db.sessionId
         db = db.copy(sessions = db.sessions.map { if (it.id == session) it.copy(lastSeenAt = now()) else it })
         return person
     }
 
     /** Adds a line to the log, the viewer as its actor (`audit(_:account:target:detail:)` of the iOS FakeHub). */
-    private fun audit(action: String, account: String? = null, target: String? = null, detail: Map<String, String> = emptyMap()) {
+    private fun audit(
+        action: String,
+        account: String? = null,
+        target: String? = null,
+        detail: Map<String, String> = emptyMap(),
+        actorName: String? = null,
+    ) {
         val seq = db.auditSeq + 1
-        val entry = MAudit("b" + "%023x".format(seq), now(), account, db.viewer, action, target, detail, AUDIT_IP)
+        val entry = MAudit("b" + "%023x".format(seq), now(), account, db.viewer, action, target, detail, AUDIT_IP, actorName)
         db = db.copy(auditSeq = seq, audit = listOf(entry) + db.audit)
     }
 
@@ -351,6 +375,8 @@ class FakeHub(
                 // The hub says both with its relay (`fh:internal/wellknown/wellknown.go`).
                 watchAlerts = !conditions.pushOff,
                 tabPins = conditions.tabPins != TabPinMode.Unsupported,
+                tabPages = conditions.tabPages,
+                formFields = if (conditions.tabPages) listOf("textarea", "emoji", "choice", "people") else emptyList(),
             ),
         )
     }
@@ -957,7 +983,53 @@ class FakeHub(
             val peopleColors = members.sortedWith(compareBy({ it.joinedAt }, { it.id }))
                 .mapIndexed { i, m -> m.id to PeoplePalette.familyOrder[i % PeoplePalette.familyOrder.size] }
                 .toMap()
-            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving(v), peopleColors)
+            val selfDelete = if (conditions.selfDelete) selfDelete(v) else null
+            Account(v.account, account?.name.orEmpty(), members, invites, modules, leaving(v), peopleColors, selfDelete)
+        }
+    }
+
+    /**
+     * What the hub says about [v] deleting their own account (the gatekeeper's `people.Service.Leave`): the superadmin
+     * never, an owner while another owner of the family remains, a member always. The demo shows the whole flow, whatever
+     * the rules.
+     */
+    private fun selfDelete(v: MPerson): SelfDelete = when {
+        db.scenario == Scenario.Demo -> SelfDelete.Allowed
+        v.superadmin -> SelfDelete.Superadmin
+        v.role == Role.Owner && db.people.none { it.account == v.account && it.id != v.id && it.role == Role.Owner } ->
+            SelfDelete.LastOwner
+        else -> SelfDelete.Allowed
+    }
+
+    /**
+     * `DELETE /api/me`, with the hub's order of checks: the session, the refusals, the step-up, the body. The person goes
+     * with their passkeys, sessions, connections and own setups; the family stays.
+     */
+    override suspend fun deleteMe(confirm: String) {
+        gate()
+        synchronized(lock) {
+            if (!conditions.selfDelete) throw fail(404, "not_found", "not found")
+            val v = viewer()
+            when (conditions.selfDeleteRefusal ?: selfDelete(v)) {
+                SelfDelete.Allowed -> Unit
+                SelfDelete.LastOwner ->
+                    throw fail(409, "last_owner", "you are the last owner of the account: delete the account instead")
+                SelfDelete.Superadmin -> throw fail(409, "superadmin", "the superadmin cannot delete their own account here")
+            }
+            viewer(stepUp = true)
+            if (confirm != v.name) throw fail(400, "invalid", "confirm must equal your name")
+            audit("account.member.leave", account = v.account, target = v.id, detail = mapOf("role" to v.role.wire), actorName = v.name)
+            db = db.copy(
+                people = db.people - v,
+                grants = db.grants.filter { it.person != v.id },
+                passkeys = db.passkeys.filter { it.person != v.id },
+                sessions = db.sessions.filter { it.person != v.id },
+                personal = db.personal.filter { it.person != v.id },
+                notices = db.notices - v.id,
+                viewer = null,
+                sessionId = null,
+                stepUpUntil = Instant.MIN,
+            )
         }
     }
 
@@ -1118,7 +1190,7 @@ class FakeHub(
         val sorted = list.sortedByDescending { it.id }
         val from = if (before == null) 0 else sorted.indexOfFirst { it.id < before }.let { if (it < 0) sorted.size else it }
         return sorted.drop(from).take(if (limit > 0) limit else DEFAULT_AUDIT_LIMIT).map { e ->
-            val name = e.actor?.let { actor -> db.people.firstOrNull { it.id == actor }?.name }
+            val name = e.actorName ?: e.actor?.let { actor -> db.people.firstOrNull { it.id == actor }?.name }
             AuditEntry(e.id, e.at, e.action, e.actor, name, e.target, e.detail, e.ip)
         }
     }
@@ -1192,6 +1264,107 @@ class FakeHub(
             db = db.copy(grants = db.grants - grant)
             audit("oauth.grant.revoke", account = v.account, target = grant.module)
         }
+    }
+
+    // The "all in one" connector (`FakeHubBundle.swift`), by the hub's rules (`fh:internal/bundle/selection.go`)
+
+    /** A service the person may have in their bundle: running, on and open to them. [configured]: its setup is finished. */
+    private class BundleCandidate(val module: MModule, val configured: Boolean)
+
+    private fun bundleCandidates(v: MPerson): List<BundleCandidate> = visible(v.account)
+        .filter { it.state == ModuleState.Running && switchOf(v.account, it.id).enabled && reachable(v, it) }
+        .map { m ->
+            val personal = m.manifest.setupScope == SetupScope.Person
+            BundleCandidate(m, if (personal) connected(v, m.id) else configured(m, switchOf(v.account, m.id)))
+        }
+        .sortedBy { it.module.id }
+
+    /**
+     * The person's card. A service whose setup is not finished shows only when they ticked it before; a card that was
+     * never saved has everything on it ticked; what came after the last save is new and unticked.
+     */
+    private fun bundleCard(v: MPerson): BundleCard {
+        val choice = db.bundleChoices[v.id]
+        val rows = bundleCandidates(v).mapNotNull { c ->
+            val id = c.module.id
+            val ticked = choice?.ticked?.contains(id) ?: c.configured
+            if (!ticked && !c.configured) return@mapNotNull null
+            BundleModule(
+                id = id,
+                name = c.module.manifest.name,
+                selected = ticked,
+                new = choice != null && id !in choice.seen,
+                needsSetup = choice != null && ticked && !c.configured,
+            )
+        }
+        return BundleCard(BundleCard.FALLBACK_NAME, "$origin/mcp/${BundleCard.RESOURCE_ID}", saved = choice != null, modules = rows)
+    }
+
+    override suspend fun bundle(): BundleCard {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (!conditions.bundle) throw fail(404, "not_found", "no such route")
+            bundleCard(v)
+        }
+    }
+
+    override suspend fun setBundle(modules: List<String>): BundleCard {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (!conditions.bundle) throw fail(404, "not_found", "no such route")
+            val card = bundleCard(v)
+            val shown = card.modules.map { it.id }
+            if (!shown.containsAll(modules)) throw fail(400, "invalid", "not a service you can put in the bundle")
+            val added = (modules - card.selectedIds.toSet()).distinct().sorted()
+            val removed = card.selectedIds - modules.toSet()
+            // Only a change that adds a service asks for a fresh step-up.
+            if (added.isNotEmpty()) viewer(stepUp = true)
+            // A tick of a service that is not on the card now stays, and it is not new when it comes back.
+            val kept = db.bundleChoices[v.id]?.ticked.orEmpty() - shown.toSet()
+            db = db.copy(
+                bundleChoices = db.bundleChoices + (v.id to MBundleChoice(modules.distinct() + kept, shown + kept)),
+                bundleWrites = db.bundleWrites + modules.joinToString(","),
+            )
+            if (added.isNotEmpty() || removed.isNotEmpty()) {
+                val detail = buildMap {
+                    if (added.isNotEmpty()) put("added", added.joinToString(","))
+                    if (removed.isNotEmpty()) put("removed", removed.joinToString(","))
+                }
+                audit("bundle.update", account = v.account, target = v.id, detail = detail)
+            }
+            bundleCard(v)
+        }
+    }
+
+    /** Every write of the "all in one" card the hub saved so far, oldest first: the ticked ids joined by ",". */
+    fun receivedBundleWrites(): List<String> = synchronized(lock) { db.bundleWrites }
+
+    /** Sets what the viewer saved on their "all in one" card: the [ticked] ids, and the [new] ones they have not seen yet. */
+    fun saveBundle(ticked: List<String>, new: List<String> = emptyList()) = synchronized(lock) {
+        val v = viewer()
+        val seen = bundleCandidates(v).map { it.module.id } - new.toSet()
+        db = db.copy(bundleChoices = db.bundleChoices + (v.id to MBundleChoice(ticked, seen)))
+    }
+
+    /**
+     * Connects [assistant] ("chatgpt", "claude") to a module, or to the bundle ([BundleCard.RESOURCE_ID]), for a person
+     * of the viewer's family; the viewer when null.
+     */
+    fun addConnection(module: String, assistant: String, person: String? = null) = synchronized(lock) {
+        val v = viewer()
+        val grant = MGrant(
+            newId("grt"), v.account, person ?: v.id, module, assistant, if (assistant == "claude") "Claude" else "ChatGPT",
+            createdAt = now().minus(Duration.ofDays(1)), lastUsedAt = now().minus(Duration.ofHours(3)),
+        )
+        db = db.copy(grants = db.grants + grant)
+    }
+
+    /** Ends the viewer's connections to single services; the one to the bundle stays. */
+    fun removeSeparateConnections() = synchronized(lock) {
+        val v = viewer()
+        db = db.copy(grants = db.grants.filterNot { it.person == v.id && it.module != BundleCard.RESOURCE_ID })
     }
 
     private fun visible(account: String): List<MModule> =
@@ -1307,12 +1480,24 @@ class FakeHub(
         return m
     }
 
+    /** The tasks of the people-and-pages sample ([FakeTasks]) when [module]'s tab is it; null for any other module. */
+    private fun tasksOf(module: String): List<MTask>? = db.push.tasks.takeIf { module == db.push.tasksModule }
+
+    private fun setTasks(tasks: List<MTask>) {
+        db = db.copy(push = db.push.copy(tasks = tasks))
+    }
+
+    /** The school diary's tab becomes the people-and-pages sample, with its "+" and its form ([FakeTasks]). */
+    fun offerPeoplePages() = synchronized(lock) { setTasks(FakeTasks.SAMPLE_TASKS) }
+
     private fun tabSections(v: MPerson, id: String): List<TabSection> =
-        db.push.tabs["${v.id} $id"] ?: catalog.tabSections(id, now()).also {
+        tasksOf(id)?.let(catalog.tasks::sections) ?: db.push.tabs["${v.id} $id"] ?: catalog.tabSections(id, now()).also {
             db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $id" to it)))
         }
 
-    private fun docActions(module: String): List<TabAction> = db.push.docActions[module] ?: catalog.docActions[module].orEmpty()
+    private fun docActions(module: String): List<TabAction> = db.push.docActions[module]
+        ?: tasksOf(module)?.let { listOf(catalog.tasks.addAction) }
+        ?: catalog.docActions[module].orEmpty()
 
     private fun tabDocument(v: MPerson, id: String) = TabDocument(
         sections = tabSections(v, id),
@@ -1330,6 +1515,19 @@ class FakeHub(
         }
     }
 
+    override suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (!conditions.tabPages) throw fail(404, "not_found", "no such route")
+            tabModule(v, moduleId)
+            val shown = tabSections(v, moduleId).firstOrNull { it.id == section }?.rows?.firstOrNull { it.id == row && it.page }
+            val task = tasksOf(moduleId)?.firstOrNull { it.id == row }
+            val page = if (task != null) catalog.tasks.page(task) else catalog.tabPage(moduleId, section, row, now())
+            page?.takeIf { shown != null } ?: throw fail(404, "gone", catalog.words.documentGone)
+        }
+    }
+
     override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult {
         gate()
         return synchronized(lock) {
@@ -1338,6 +1536,13 @@ class FakeHub(
             tabModule(v, moduleId)
             fun refuse(message: String) = HubError(HubErrorCode.ActionRefused, 422, message)
             if (request.section.isEmpty() && request.row.isEmpty()) return@synchronized documentAction(v, moduleId, request.action)
+            tasksOf(moduleId)?.let { tasks ->
+                val task = tasks.firstOrNull { it.id == request.row && it.section == request.section }
+                if (task == null || catalog.tasks.offered(task).none { it.id == request.action }) throw refuse(catalog.words.documentGone)
+                val (changed, said) = catalog.tasks.act(tasks, task.id, request.action) ?: throw refuse(catalog.words.unavailable)
+                setTasks(changed)
+                return@synchronized TabActionResult(tabDocument(v, moduleId), said)
+            }
             val sections = tabSections(v, moduleId).toMutableList()
             val si = sections.indexOfFirst { it.id == request.section }
             val ri = if (si < 0) -1 else sections[si].rows.indexOfFirst { it.id == request.row }
@@ -1442,6 +1647,7 @@ class FakeHub(
                 if (field.type == SetupFieldType.Sealed && !isSealedForm(value)) {
                     throw fail(400, "invalid", "the value of $key must be sealed on the device")
                 }
+                checkNewField(field, value)
                 if (field.type == SetupFieldType.Datetime && value.isNotEmpty() && FormDatetime.parse(value) == null) {
                     throw fail(400, "invalid", "$key is not a date-time with its offset")
                 }
@@ -1449,6 +1655,13 @@ class FakeHub(
             val values = request.values
             when (formId) {
                 FakeForms.NOTE -> saveNote(v, moduleId, values, request.opener)
+                FakeTasks.FORM -> try {
+                    val (saved, said) = catalog.tasks.save(tasksOf(moduleId).orEmpty(), request.opener.row, values, now())
+                    setTasks(saved)
+                    TabActionResult(tabDocument(v, moduleId), said)
+                } catch (e: FakeTasks.Refused) {
+                    throw formRefused(e.message, e.field)
+                }
                 FakeForms.LOGIN -> {
                     if (values["site"]?.startsWith("https://") != true) throw formRefused("That is not a web address.", "site")
                     if (values["login"].isNullOrEmpty()) throw formRefused("Enter the login.", "login")
@@ -1470,7 +1683,10 @@ class FakeHub(
      */
     private fun declaredForm(v: MPerson, moduleId: String, formId: String, opener: TabActionRequest): ModuleForm {
         tabModule(v, moduleId)
-        var form = FakeForms.forms[moduleId]?.get(formId) ?: throw fail(404, "not_found", "no such form")
+        val task = tasksOf(moduleId)?.firstOrNull { it.id == opener.row }
+        var form = catalog.tasks.form(task, now()).takeIf { formId == FakeTasks.FORM && tasksOf(moduleId) != null }
+            ?: FakeForms.forms[moduleId]?.get(formId)
+            ?: throw fail(404, "not_found", "no such form")
         for (extra in db.push.extraFormFields["$moduleId $formId"].orEmpty()) {
             val fields = if (form.fields.any { it.key == extra.key }) {
                 form.fields.map { if (it.key == extra.key) extra else it }
@@ -1482,11 +1698,28 @@ class FakeHub(
         if (opener.action.isEmpty() || opener.section.isEmpty() != opener.row.isEmpty()) throw fail(400, "invalid", "bad ids")
         val actions = if (opener.section.isEmpty()) {
             docActions(moduleId)
+        } else if (tasksOf(moduleId) != null) {
+            task?.takeIf { it.section == opener.section }?.let(catalog.tasks::offered).orEmpty()
         } else {
             tabSections(v, moduleId).firstOrNull { it.id == opener.section }?.rows?.firstOrNull { it.id == opener.row }?.actions.orEmpty()
         }
         if (actions.none { it.id == opener.action && it.form == formId }) throw formRefused("This is no longer there: reload the tab.")
         return form
+    }
+
+    /** The hub's checks of the field types it names in `form_fields`, before the module hears of the value. */
+    private fun checkNewField(field: FormField, value: String) {
+        val wrong = when (field.type) {
+            SetupFieldType.Textarea -> value.codePointCount(0, value.length) > MAX_TEXTAREA_BYTES / 4
+            SetupFieldType.Emoji -> !FormEmoji.isValid(value)
+            SetupFieldType.Choice, SetupFieldType.People -> {
+                val ids = if (value.isEmpty()) emptyList() else value.split(',')
+                val choice = field.type == SetupFieldType.Choice
+                "" in ids || ids.toSet().size != ids.size || (choice && (ids.size > 1 || field.options.none { it.id == value } && value.isNotEmpty()))
+            }
+            else -> false
+        }
+        if (wrong) throw fail(400, "invalid", "${field.key} is not a value of its type")
     }
 
     private fun formRefused(message: String, field: String? = null, code: String? = null) = HubError(

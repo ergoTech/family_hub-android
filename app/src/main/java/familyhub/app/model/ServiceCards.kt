@@ -5,6 +5,7 @@ import familyhub.app.R
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
+import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.LeavingModule
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.ModuleAccess
@@ -50,6 +51,9 @@ data class ServiceCard(
     val name: String get() = module?.name ?: leaving?.name.orEmpty()
     val description: String get() = module?.description.orEmpty()
     val isBare: Boolean get() = module == null
+
+    /** The "all in one" connector's card, not a service's. */
+    val isBundle: Boolean get() = id == BundleCard.RESOURCE_ID
     val enabled: Boolean get() = module?.enabled ?: false
 
     /** Every person has their own setup of it (a bare card is always a personal service). */
