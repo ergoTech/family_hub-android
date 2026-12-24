@@ -103,7 +103,7 @@ class HubSwitchTest {
 
         assertEquals(SECOND, model.active?.saved?.origin)
         assertEquals(HubState.Ready, model.active?.state)
-        assertEquals("Боб", model.active?.person?.name)
+        assertEquals("Bob", model.active?.person?.name)
         assertTrue(old.retired)
         assertEquals("the most recently used first", listOf(SECOND, FIRST), model.origins)
         assertEquals(SECOND, AppModel(env, scope).active?.saved?.origin)
@@ -163,7 +163,7 @@ class HubSwitchTest {
 
         assertTrue(refresh.isCompleted)
         assertDropped(call)
-        assertEquals("Боб", model.active?.person?.name)
+        assertEquals("Bob", model.active?.person?.name)
         assertEquals(tabs, model.active?.moduleTabs)
         assertEquals(tab, model.tab)
         assertEquals("nothing of it reaches the disk", SnapshotStore.Read.None, snapshotOf(FIRST, "per_alice"))

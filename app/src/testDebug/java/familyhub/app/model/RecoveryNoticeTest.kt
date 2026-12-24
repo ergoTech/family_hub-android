@@ -42,7 +42,7 @@ class RecoveryNoticeTest {
         val shown = async(start = CoroutineStart.UNDISPATCHED) { app.hub.showRecoveryNotice() }
         val notice = app.model.notice!!
         assertEquals(app.hub.text(R.string.recovery_notice_title), notice.title)
-        assertTrue(notice.message.contains("Алиса"))
+        assertTrue(notice.message.contains("Alice"))
         assertEquals(1, notice.connections.size)
         notice.disconnectAll()
         assertTrue(app.hub.ownConnections().isEmpty())

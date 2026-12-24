@@ -51,12 +51,12 @@ class HubClientFamilyTest {
 
     @Test
     fun aRecoveryLinkIsAPostWithAnEmptyObjectAndItsPrintedFormHasNoLink() = runBlocking {
-        val answer = """{"id":"inv_2","url":"https://hub.example.org/join#t=OTHERSECRET","expires_at":"2026-12-19T10:00:00Z","person":{"id":"per_bob","name":"Боб"}}"""
+        val answer = """{"id":"inv_2","url":"https://hub.example.org/join#t=OTHERSECRET","expires_at":"2026-12-19T10:00:00Z","person":{"id":"per_bob","name":"Bob"}}"""
         hub.enqueue(json(200, answer))
         val link = client().createMemberRecovery("per_bob")
         assertWrite("POST", "/api/account/members/per_bob/recovery")
         assertEquals("{}", hub.last.body!!.utf8())
-        assertEquals("Боб", link.person.name)
+        assertEquals("Bob", link.person.name)
         assertFalse(link.toString().contains("OTHERSECRET"))
 
         hub.enqueue(json(200, answer))
@@ -107,9 +107,9 @@ class HubClientFamilyTest {
                 """
                 [
                   {"grant_id":"grt_1","resource":"school","assistant":"claude","client_name":"Claude",
-                   "person":{"id":"per_bob","name":"Боб"},"created_at":"2026-12-10T10:00:00Z"},
+                   "person":{"id":"per_bob","name":"Bob"},"created_at":"2026-12-10T10:00:00Z"},
                   {"id":"key_2","grant_id":"","resource":{"id":"photos","name":"Photos"},"assistant":"other",
-                   "client_name":"My bot","label":"home","person":{"id":"per_bob","name":"Боб"}}
+                   "client_name":"My bot","label":"home","person":{"id":"per_bob","name":"Bob"}}
                 ]
                 """.trimIndent(),
             ),

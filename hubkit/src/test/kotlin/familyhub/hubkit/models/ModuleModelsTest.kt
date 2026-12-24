@@ -80,8 +80,8 @@ class ModuleModelsTest {
         val notes = account(
             """{"id":"notes","name":"Notes","description":"...","enabled":true,"configured":false,"healthy":true,
               "mcp_url":"https://hub.example.org/mcp/notes","setup_scope":"person",
-              "setup_steps":[{"id":"login","note":{"ru":"Почта","en":"Email"}},{"id":"code"}],
-              "setup_errors":{"invalid_code":{"ru":"Код не подошёл.","en":"That code didn't work."}}}""",
+              "setup_steps":[{"id":"login","note":{"uk":"Пошта","en":"Email"}},{"id":"code"}],
+              "setup_errors":{"invalid_code":{"uk":"Код не підійшов.","en":"That code didn't work."}}}""",
         ).modules.single()
         assertTrue(notes.isPersonal)
         assertEquals(listOf("login", "code"), notes.setupSteps.map { it.id })
@@ -107,15 +107,15 @@ class ModuleModelsTest {
     fun aStepSetupStateWithASealingKey() {
         val s = read(
             SetupStateJson,
-            """{"fields":[{"key":"login","label":{"ru":"Почта","en":"Email"},"type":"text","required":true,"set":true,"step":"login"},
-                          {"key":"code","label":{"ru":"Код","en":"Code"},"type":"text","required":true,"set":false,"step":"code"},
+            """{"fields":[{"key":"login","label":{"uk":"Пошта","en":"Email"},"type":"text","required":true,"set":true,"step":"login"},
+                          {"key":"code","label":{"uk":"Код","en":"Code"},"type":"text","required":true,"set":false,"step":"code"},
                           {"key":"password","label":"Password","type":"sealed","required":false,"set":false,"step":"code",
                            "autocomplete":"current-password","seal":"module"},
                           {"key":"when","label":"When","type":"datetime","required":false,"set":false},
                           {"key":"x","label":"X","type":"hologram","required":false,"set":false}],
               "configured":false,"error":"invalid_code","step":"code",
               "key":{"kid":"test-only-key-1","alg":"RSA-OAEP-256","spki":"MIIB"},
-              "note":{"ru":"Введите код","en":"Enter the code"},"error_text":{"ru":"Код не подошёл.","en":"That code didn't work."}}""",
+              "note":{"uk":"Введіть код","en":"Enter the code"},"error_text":{"uk":"Код не підійшов.","en":"That code didn't work."}}""",
         )
         assertEquals(
             listOf(SetupFieldType.Text, SetupFieldType.Text, SetupFieldType.Sealed, SetupFieldType.Datetime, SetupFieldType.Other("hologram")),
@@ -128,7 +128,7 @@ class ModuleModelsTest {
         assertTrue(s.fields[0].set && !s.fields[1].set && s.fields[0].required)
         assertEquals("test-only-key-1", s.key?.kid)
         assertEquals("RSA-OAEP-256", s.key?.alg)
-        assertEquals("Введите код", s.note?.text("ru"))
+        assertEquals("Введіть код", s.note?.text("uk"))
         assertEquals("That code didn't work.", s.errorText?.text("pl"))
         assertEquals("invalid_code", s.error)
         assertEquals("code", s.step)
@@ -157,8 +157,8 @@ class ModuleModelsTest {
             """{"fields":[{"key":"a","label":"A","type":"text","required":true,"set":false$extra}],"configured":false}""",
         ).fields.single().help
 
-        val both = help(""","help":{"en":"Your login","ru":"help-ru"}""")
-        assertEquals("help-ru", both?.text("ru"))
+        val both = help(""","help":{"en":"Your login","uk":"help-uk"}""")
+        assertEquals("help-uk", both?.text("uk"))
         // No text in the person's language: English, as Swift's `LocalizedText.text` picks it.
         assertEquals("Your login", both?.text("de"))
         assertEquals("Plain", help(""","help":"Plain"""")?.text("de"))
@@ -181,13 +181,13 @@ class ModuleModelsTest {
     // LocalizedText
 
     @Test
-    fun labelsPickTheWebsWay() {
-        val l = LocalizedText(mapOf("ru" to "Почта", "en" to "Email", "de" to "E-Mail"))
+    fun aLabelFallsBackToEnglishThenToTheFirstByKey() {
+        val l = LocalizedText(mapOf("uk" to "Пошта", "en" to "Email", "de" to "E-Mail"))
         assertEquals("E-Mail", l.text("de"))
-        assertEquals("Email", l.text("uk"))
-        assertEquals("Почта", LocalizedText(mapOf("ru" to "Почта")).text("uk"))
+        assertEquals("Email", l.text("fr"))
+        assertEquals("Пошта", LocalizedText(mapOf("uk" to "Пошта")).text("fr"))
         assertEquals("Posta", LocalizedText(mapOf("pl" to "Poczta", "it" to "Posta")).text("en"))
-        assertEquals("Login", LocalizedText.plain("Login").text("ru"))
+        assertEquals("Login", LocalizedText.plain("Login").text("uk"))
         assertEquals("", LocalizedText(emptyMap()).text("en"))
     }
 

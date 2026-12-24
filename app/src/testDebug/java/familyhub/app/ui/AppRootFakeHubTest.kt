@@ -47,7 +47,7 @@ class AppRootFakeHubTest {
         val model = show(Scenario.Default)
 
         assertEquals(HubState.Ready, model.active?.state)
-        assertEquals("Алиса", model.active?.person?.name)
+        assertEquals("Alice", model.active?.person?.name)
         // The diary's tab (the leftmost, so the one that is open), Services, Family, Admin.
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab) and hasText("Diary")).assertExists()
         compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).assertExists()
@@ -59,7 +59,7 @@ class AppRootFakeHubTest {
     fun memberOpensTheShellWithoutAdmin() {
         val model = show(Scenario.Member)
 
-        assertEquals("Боб", model.active?.person?.name)
+        assertEquals("Bob", model.active?.person?.name)
         compose.onNodeWithText(text(R.string.tab_account)).assertExists()
         compose.onNodeWithText(text(R.string.tab_admin)).assertDoesNotExist()
     }

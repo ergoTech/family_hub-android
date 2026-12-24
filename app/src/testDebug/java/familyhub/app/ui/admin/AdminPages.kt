@@ -49,7 +49,7 @@ internal class DrawnPage(val shown: String, val content: @Composable () -> Unit)
 
 private const val FAMILY_ID = "acc_kowalscy"
 private const val OWNER_ID = "per_marek"
-private const val OWNER_NAME = "Марек"
+private const val OWNER_NAME = "Marek"
 
 private const val SEED = 1L
 private val CLOCK = Instant.parse("2026-12-12T12:00:00Z")
@@ -87,7 +87,7 @@ internal fun drawnPage(page: AdminPage, scope: CoroutineScope): DrawnPage {
         icons.hashes.orEmpty().keys.forEach { icons.loadIcon(it) }
     }
     return when (page) {
-        AdminPage.Root -> DrawnPage("Наша семья") { AdminScreen(store, goHome = {}, open = {}) }
+        AdminPage.Root -> DrawnPage("Our Family") { AdminScreen(store, goHome = {}, open = {}) }
 
         AdminPage.Alerts -> {
             val alerts = AlertsModel(hub)

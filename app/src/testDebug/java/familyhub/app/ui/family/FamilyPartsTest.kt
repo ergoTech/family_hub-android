@@ -27,7 +27,7 @@ class FamilyPartsTest {
 
     @Test
     fun initialsAreTheFirstLettersOfTheFirstTwoWords() {
-        assertEquals("А", initials("Алиса"))
+        assertEquals("A", initials("Alice"))
         assertEquals("AR", initials("alice rivera"))
         assertEquals("MA", initials("  Mary  Ann Smith "))
         assertEquals("?", initials("   "))
@@ -77,7 +77,7 @@ class FamilyPartsTest {
         val long = QrCode.modules("https://hub.example.org/join#t=" + "a".repeat(300))!!
         assertTrue(long.size > short.size)
         assertNull(QrCode.modules("a".repeat(10_000)))
-        assertNotNull(QrCode.modules("Наша семья"))
+        assertNotNull(QrCode.modules("Our Family"))
     }
 
     @Test

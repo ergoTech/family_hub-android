@@ -269,8 +269,8 @@ class ModulePageTest {
         open(PHOTOS)
         tap(text(R.string.module_visibility))
         compose.onNodeWithText(text(R.string.module_visibility_all)).assertIsOff()
-        compose.onNodeWithText("Наша семья").assertIsOn()
-        compose.onNodeWithText("Ковальские").performClick()
+        compose.onNodeWithText("Our Family").assertIsOn()
+        compose.onNodeWithText("Kowalski Family").performClick()
         compose.waitForIdle()
         tapSheetButton()
 
@@ -314,7 +314,7 @@ class ModulePageTest {
     }
 
     private companion object {
-        const val SCHOOL = "Школьный дневник"
-        const val PHOTOS = "Фотоальбом"
+        const val SCHOOL = "School Diary"
+        const val PHOTOS = "Photo Album"
     }
 }

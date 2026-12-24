@@ -162,7 +162,7 @@ class DebugLaunchTest {
     @Test
     fun aNameThatIsNotPortedRunsDefault() {
         // Alice's family, as `default`.
-        assertEquals("Наша семья", env(launch(DebugLaunch.EXTRA_HUB to "pending-recovery")).savedHubs().single().name)
+        assertEquals("Our Family", env(launch(DebugLaunch.EXTRA_HUB to "pending-recovery")).savedHubs().single().name)
     }
 
     @Test

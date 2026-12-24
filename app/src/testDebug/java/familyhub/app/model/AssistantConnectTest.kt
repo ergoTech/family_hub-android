@@ -128,7 +128,7 @@ class AssistantConnectTest {
             AssistantLinks.encodeURIComponent("https://hub.example.org/mcp/school?x=1&y=2"),
         )
         assertEquals("a%20b!*'()~-_.", AssistantLinks.encodeURIComponent("a b!*'()~-_."))
-        assertEquals("%D0%94%D0%BD%D0%B5%D0%B2%D0%BD%D0%B8%D0%BA", AssistantLinks.encodeURIComponent("Дневник"))
+        assertEquals("%D0%A9%D0%BE%D0%B4%D0%B5%D0%BD%D0%BD%D0%B8%D0%BA", AssistantLinks.encodeURIComponent("Щоденник"))
         // A character outside the BMP is one UTF-8 sequence, not two surrogates.
         assertEquals("%F0%9F%93%9A", AssistantLinks.encodeURIComponent("📚"))
     }

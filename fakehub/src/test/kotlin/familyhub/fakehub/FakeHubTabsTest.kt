@@ -33,9 +33,9 @@ class FakeHubTabsTest {
     fun theAccountNamesTheTabsOfTheModulesThatHaveOne() = runBlocking {
         val modules = FakeHub().account().modules
         val school = modules.first { it.id == "school" }.tab!!
-        assertEquals(mapOf("en" to "Diary", "ru" to "Дневник"), school.title)
+        assertEquals(mapOf("en" to "Diary", "uk" to "Щоденник"), school.title)
         assertEquals("school", school.icon)
-        assertEquals("Дневник", school.label("ru"))
+        assertEquals("Щоденник", school.label("uk"))
         assertNull(modules.first { it.id == "photos" }.tab)
     }
 
@@ -65,7 +65,7 @@ class FakeHubTabsTest {
 
     @Test
     fun theSampleTabHasSectionsBadgesActionsAndALink() = runBlocking {
-        val doc = FakeHub().tab("school", "ru")
+        val doc = FakeHub().tab("school", "uk")
         assertTrue(doc.version == 1 && doc.refreshAfter == 300 && !doc.isEmpty && doc.empty != null)
         assertEquals(listOf("today", "grades", "messages"), doc.sections.map { it.id })
         val rows = doc.sections.flatMap { it.rows }
@@ -81,18 +81,18 @@ class FakeHubTabsTest {
     @Test
     fun actionsChangeTheTabOrAreRefusedWithTheModulesSentence() = runBlocking {
         val hub = FakeHub()
-        val read = hub.tabAction("school", "ru", TabActionRequest("messages", "m1", "read"))
+        val read = hub.tabAction("school", "uk", TabActionRequest("messages", "m1", "read"))
         assertNotNull(read.toast)
         val m1 = read.document!!.sections.first { it.id == "messages" }.rows.first { it.id == "m1" }
         assertTrue(m1.badge == null && m1.actions.none { it.id == "read" })
 
-        val deleted = hub.tabAction("school", "ru", TabActionRequest("messages", "m2", "delete"))
+        val deleted = hub.tabAction("school", "uk", TabActionRequest("messages", "m2", "delete"))
         assertEquals(listOf("m1"), deleted.document!!.sections.first { it.id == "messages" }.rows.map { it.id })
         assertEquals("the change stays", deleted.document, hub.tab("school", "en"))
 
         for (request in listOf(TabActionRequest("messages", "m2", "delete"), TabActionRequest("today", "l1", "read"))) {
             try {
-                hub.tabAction("school", "ru", request)
+                hub.tabAction("school", "uk", request)
                 fail("$request went through")
             } catch (e: HubError) {
                 assertTrue(e.code == HubErrorCode.ActionRefused && e.status == 422 && !e.refusal.isNullOrEmpty())
@@ -108,10 +108,10 @@ class FakeHubTabsTest {
     @Test
     fun aModuleThatRefusesAnActionSaysWhy() = runBlocking {
         val hub = FakeHub()
-        val m2 = hub.tab("school", "ru").sections.first { it.id == "messages" }.rows.first { it.id == "m2" }
+        val m2 = hub.tab("school", "uk").sections.first { it.id == "messages" }.rows.first { it.id == "m2" }
         assertTrue(m2.actions.any { it.id == "archive" })
         try {
-            hub.tabAction("school", "ru", TabActionRequest("messages", "m2", "archive"))
+            hub.tabAction("school", "uk", TabActionRequest("messages", "m2", "archive"))
             fail("the demo archived")
         } catch (e: HubError) {
             assertNotNull(e.refusal)
@@ -124,15 +124,15 @@ class FakeHubTabsTest {
         // An action with a form is opened by the app, never posted: a post is refused with a word to update.
         assertEquals(
             HubErrorCode.ActionRefused,
-            code { hub.tabAction("school", "ru", TabActionRequest.document("add_note")) },
+            code { hub.tabAction("school", "uk", TabActionRequest.document("add_note")) },
         )
         hub.setDocActions("school", listOf(TabAction("read_all", "Read all")))
-        val all = hub.tabAction("school", "ru", TabActionRequest.document("read_all"))
+        val all = hub.tabAction("school", "uk", TabActionRequest.document("read_all"))
         assertEquals("All read", all.toast)
         assertTrue(all.document!!.sections.flatMap { it.rows }.none { r -> r.actions.any { it.id == "read" } })
         assertEquals(listOf(TabAction("read_all", "Read all")), all.document!!.actions)
         // An action the document does not offer is refused too.
-        assertEquals(HubErrorCode.ActionRefused, code { hub.tabAction("school", "ru", TabActionRequest.document("ghost")) })
+        assertEquals(HubErrorCode.ActionRefused, code { hub.tabAction("school", "uk", TabActionRequest.document("ghost")) })
         assertEquals(TabDocument.MAX_ACTIONS, 2)
         try {
             hub.setDocActions("school", List(3) { TabAction("a$it", "A") })
@@ -164,12 +164,12 @@ class FakeHubTabsTest {
     @Test
     fun aTabIsTheViewersOwn() = runBlocking {
         val hub = FakeHub(stepUpFresh = true)
-        hub.tabAction("school", "ru", TabActionRequest("messages", "m2", "delete"))
+        hub.tabAction("school", "uk", TabActionRequest("messages", "m2", "delete"))
         hub.signInAs("per_bob")
         assertEquals(
             "the document is about the person who looks: Alice's delete is not Bob's",
             2,
-            hub.tab("school", "ru").sections.last().rows.size,
+            hub.tab("school", "uk").sections.last().rows.size,
         )
     }
 }

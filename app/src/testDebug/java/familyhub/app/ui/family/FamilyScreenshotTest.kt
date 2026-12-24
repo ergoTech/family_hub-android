@@ -87,7 +87,7 @@ class FamilyScreenshotTest {
         runBlocking { family.load() }
         captureRoboImage("src/testDebug/screenshots/family_person.png") {
             FamilyHubTheme(darkTheme = false) {
-                Surface(Modifier.fillMaxSize()) { PersonScreen(family, "per_bob", "Боб", openRecovery = {}, close = {}) }
+                Surface(Modifier.fillMaxSize()) { PersonScreen(family, "per_bob", "Bob", openRecovery = {}, close = {}) }
             }
         }
     }

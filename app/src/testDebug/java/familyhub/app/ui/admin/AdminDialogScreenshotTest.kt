@@ -44,7 +44,7 @@ class AdminDialogScreenshotTest {
     @Test
     fun revokeQuestion() {
         show(AdminPage.Family)
-        compose.onNodeWithContentDescription(context.getString(R.string.recovery_revoke_label, "Марек")).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.recovery_revoke_label, "Marek")).performClick()
         capture("admin_family_revoke_large_type")
     }
 

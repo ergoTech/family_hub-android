@@ -177,7 +177,7 @@ class AccessibilityTest {
     private fun family(darkTheme: Boolean) =
         tab(R.string.tab_account, shown = context.getString(R.string.account_logout), darkTheme)
 
-    private fun services(darkTheme: Boolean) = tab(R.string.tab_connect, shown = "Фотоальбом", darkTheme)
+    private fun services(darkTheme: Boolean) = tab(R.string.tab_connect, shown = "Photo Album", darkTheme)
 
     private fun tab(@StringRes label: Int, shown: String, darkTheme: Boolean) {
         show(FakeAppEnvironment(listOf(FakeHub()), language = { "en" }), darkTheme)

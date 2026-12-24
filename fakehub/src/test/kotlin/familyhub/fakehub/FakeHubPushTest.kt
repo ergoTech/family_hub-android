@@ -154,7 +154,7 @@ class FakeHubPushTest {
         assertNull(opened.call)
         assertEquals(PushKind.ALERT, opened.payload.kind)
         assertEquals("school", opened.payload.module)
-        assertEquals("Школьный дневник", opened.payload.moduleName)
+        assertEquals("School Diary", opened.payload.moduleName)
         assertEquals("Grade", opened.payload.title)
         assertEquals("Maths: 5", opened.payload.body)
         assertTrue(opened.payload.urgent)

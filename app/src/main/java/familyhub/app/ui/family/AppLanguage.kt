@@ -31,7 +31,7 @@ object AppLanguage {
     /**
      * The language the app is shown in now: the first of the system's [locales] that one of the app's [tags] covers, else
      * the default language (`resources.properties`: English), as the resources resolve it. A system language the app has
-     * no folder for (Russian, Czech) is never the answer: the texts are in another language.
+     * no folder for (Czech, say) is never the answer: the texts are in another language.
      */
     fun resolve(tags: List<String>, locales: android.os.LocaleList): Locale {
         val own = tags.map(Locale::forLanguageTag)

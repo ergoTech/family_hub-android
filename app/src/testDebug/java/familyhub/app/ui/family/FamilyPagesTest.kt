@@ -172,7 +172,7 @@ class FamilyPagesTest {
         assertEquals("text/plain", send.type)
         val sent = send.getStringExtra(Intent.EXTRA_TEXT)!!
         assertTrue(sent.contains(url))
-        assertTrue(sent.contains(text(R.string.invite_share_text, "Наша семья")))
+        assertTrue(sent.contains(text(R.string.invite_share_text, "Our Family")))
         assertNotLogged(url)
 
         // Done: the people list shows the invite, and the link is gone from the app.
@@ -196,7 +196,7 @@ class FamilyPagesTest {
         assertShown(text(R.string.error_forbidden))
         // Read as the owner (a member does not see the invites): the seed's one, and no «Carlos».
         rig.fake.signInAs("per_alice")
-        assertEquals(listOf("Бабушка"), runBlocking { rig.fake.account().invites.map { it.name } })
+        assertEquals(listOf("Grandma"), runBlocking { rig.fake.account().invites.map { it.name } })
     }
 
     @Test
@@ -239,11 +239,11 @@ class FamilyPagesTest {
     fun aPersonsPageShowsTheirRoleAndRestoreAndRemove() {
         open(rig())
 
-        tap("Боб")
+        tap("Bob")
 
         assertShown(text(R.string.role_member), substring = true)
         assertShown(text(R.string.recovery_title))
-        assertShown(text(R.string.recovery_row_footer, "Боб"))
+        assertShown(text(R.string.recovery_row_footer, "Bob"))
         assertShown(text(R.string.account_member_remove))
     }
 
@@ -251,7 +251,7 @@ class FamilyPagesTest {
     fun aHubThatDoesNotRestoreAccessOffersOnlyTheRemoval() {
         open(rig(conditions = FakeHub.Conditions(recoveryOff = true)))
 
-        tap("Боб")
+        tap("Bob")
 
         assertAbsent(text(R.string.recovery_title))
         assertShown(text(R.string.account_member_remove))
@@ -262,9 +262,9 @@ class FamilyPagesTest {
         val rig = rig()
         open(rig)
 
-        tap("Боб")
+        tap("Bob")
         tap(text(R.string.account_member_remove))
-        assertShown(text(R.string.account_member_remove_confirm, "Боб"))
+        assertShown(text(R.string.account_member_remove_confirm, "Bob"))
         compose.onNodeWithText(text(R.string.common_cancel)).performClick()
         compose.waitForIdle()
         assertEquals(2, runBlocking { rig.fake.account().members.size })
@@ -273,16 +273,16 @@ class FamilyPagesTest {
         // A snackbar goes by on the idle clock: hold it.
         compose.mainClock.autoAdvance = false
         tapLast(text(R.string.account_member_remove))
-        settleUntil(text(R.string.account_member_removed, "Боб"))
+        settleUntil(text(R.string.account_member_removed, "Bob"))
         // The news stays up for a while: it is not cancelled when the page that said it is consumed.
         compose.mainClock.advanceTimeBy(2_000)
 
         // Back on the list, which is read again, with the news.
-        assertShown(text(R.string.account_member_removed, "Боб"))
-        assertEquals(listOf("Алиса"), runBlocking { rig.fake.account().members.map { it.name } })
+        assertShown(text(R.string.account_member_removed, "Bob"))
+        assertEquals(listOf("Alice"), runBlocking { rig.fake.account().members.map { it.name } })
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
-        assertAbsent("Боб")
+        assertAbsent("Bob")
     }
 
     @Test
@@ -290,9 +290,9 @@ class FamilyPagesTest {
         val rig = rig { it.issueRecoveryLink("per_bob", "per_alice") }
         open(rig)
 
-        tap("Боб")
+        tap("Bob")
         assertShown(text(R.string.recovery_link))
-        assertShown("made by Алиса", substring = true)
+        assertShown("made by Alice", substring = true)
         tap(text(R.string.account_invite_revoke))
 
         assertShown(text(R.string.recovery_revoked))
@@ -308,20 +308,20 @@ class FamilyPagesTest {
         val model = open(rig)
         ShadowLog.clear()
 
-        tap("Боб")
+        tap("Bob")
         tap(text(R.string.recovery_title))
         // The consequences first.
-        assertShown(text(R.string.recovery_text, "Боб"))
-        assertShown(text(R.string.recovery_consequence_wipe, "Боб"))
+        assertShown(text(R.string.recovery_text, "Bob"))
+        assertShown(text(R.string.recovery_consequence_wipe, "Bob"))
         assertShown(text(R.string.recovery_consequence_keep))
         assertShown(text(R.string.recovery_consequence_once))
-        assertShown(text(R.string.recovery_consequence_log, "Боб"))
-        assertShown(text(R.string.recovery_consequence_hand, "Боб"))
+        assertShown(text(R.string.recovery_consequence_log, "Bob"))
+        assertShown(text(R.string.recovery_consequence_hand, "Bob"))
 
         tap(text(R.string.recovery_create))
-        assertShown(text(R.string.recovery_ready, "Боб"))
+        assertShown(text(R.string.recovery_ready, "Bob"))
         compose.onNodeWithContentDescription(text(R.string.recovery_qr)).assertExists()
-        assertShown(text(R.string.recovery_footnote, "Боб"))
+        assertShown(text(R.string.recovery_footnote, "Bob"))
         val url = linkOf(model, "per_bob")
         compose.onAllNodesWithText(url.substringAfter("#t="), substring = true).assertCountEquals(1)
         // Never offered to the person who made it: it is for another.
@@ -341,7 +341,7 @@ class FamilyPagesTest {
         val rig = rig()
         open(rig)
 
-        tap("Боб")
+        tap("Bob")
         tap(text(R.string.recovery_title))
         tap(text(R.string.recovery_create))
         compose.mainClock.autoAdvance = false
@@ -360,14 +360,14 @@ class FamilyPagesTest {
         open(rig)
         val first = rig.fake.liveRecoveryLink("per_bob")!!.id
 
-        tap("Боб")
+        tap("Bob")
         tap(text(R.string.recovery_title))
-        assertShown("made by Алиса", substring = true)
+        assertShown("made by Alice", substring = true)
         assertShown(text(R.string.recovery_replace))
         assertShown(text(R.string.recovery_revoke))
         tap(text(R.string.recovery_replace))
 
-        assertShown(text(R.string.recovery_ready, "Боб"))
+        assertShown(text(R.string.recovery_ready, "Bob"))
         assertTrue(rig.fake.liveRecoveryLink("per_bob")!!.id != first)
     }
 

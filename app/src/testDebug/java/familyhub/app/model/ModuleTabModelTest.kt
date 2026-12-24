@@ -68,7 +68,7 @@ class ModuleTabModelTest {
 
     private class Rig(val model: ModuleTabModel, val api: TabApi, val app: FamilyApp)
 
-    private fun ready(language: String = "ru", now: () -> Long = System::currentTimeMillis): Rig = runBlocking {
+    private fun ready(language: String = "uk", now: () -> Long = System::currentTimeMillis): Rig = runBlocking {
         lateinit var api: TabApi
         val made = FamilyApp.make(stepUpFresh = true, client = { fake -> TabApi(fake).also { api = it } }).also { app = it }
         Rig(ModuleTabModel("school", "Diary", made.hub, language, now, afterConfirmation = listOf(1L, 1L)), api, made)
@@ -90,9 +90,9 @@ class ModuleTabModelTest {
 
     @Test
     fun aReadAsksInTheAppsLanguage() = runBlocking {
-        val rig = ready(language = "ru")
+        val rig = ready(language = "uk")
         rig.model.load()
-        assertEquals(listOf("ru"), rig.api.languages)
+        assertEquals(listOf("uk"), rig.api.languages)
     }
 
     @Test
@@ -129,12 +129,12 @@ class ModuleTabModelTest {
         // Nothing was sent: the document is as it was, and the question is waiting.
         assertEquals(0, rig.api.actions)
         assertTrue(model.confirming?.action?.id == "delete" && model.confirming?.row?.id == "m1")
-        assertEquals("Удалить сообщение?", model.confirming?.action?.confirm)
+        assertEquals("Delete the message?", model.confirming?.action?.confirm)
         assertNotNull(model.screen?.row("messages", "m1"))
         model.confirm(model.confirming!!)
         assertNull(model.confirming)
         assertNull(model.screen?.row("messages", "m1"))
-        assertEquals("Удалено", model.flash)
+        assertEquals("Deleted", model.flash)
         assertNull(model.error)
     }
 
@@ -172,8 +172,8 @@ class ModuleTabModelTest {
         rig.model.choose(message.actions.first { it.id == "read" }, message)
         val after = rig.model.row("messages", "m1")
         assertTrue(after.badge == null && after.actions.none { it.id == "read" })
-        assertEquals("Отмечено прочитанным", rig.model.flash)
-        rig.model.consumeFlash("Отмечено прочитанным")
+        assertEquals("Marked as read", rig.model.flash)
+        rig.model.consumeFlash("Marked as read")
         assertNull(rig.model.flash)
     }
 
@@ -185,7 +185,7 @@ class ModuleTabModelTest {
         rig.model.perform(message.actions.first { it.id == "archive" }, message)
         val error = rig.model.error as HubError
         assertTrue(error.code == HubErrorCode.ActionRefused && error.status == 422)
-        assertEquals("Это действие в демо недоступно.", error.refusal)
+        assertEquals("This action is not available in the demo.", error.refusal)
         assertNull(rig.model.flash)
         assertEquals(2, rig.api.reads)
         assertNotNull(rig.model.document)
@@ -197,7 +197,7 @@ class ModuleTabModelTest {
         rig.model.load()
         val ghost = TabScreen.Row(id = "gone", section = "messages", title = "x")
         rig.model.perform(TabScreen.Action("delete", "Delete", isDestructive = true, confirm = null), ghost)
-        assertEquals("Этого уже нет: обновите вкладку.", (rig.model.error as HubError).refusal)
+        assertEquals("It is already gone: refresh the tab.", (rig.model.error as HubError).refusal)
     }
 
     @Test
@@ -405,7 +405,7 @@ class ModuleTabModelTest {
     fun aTabMadeAfterTheSheetClosedHasNothingToCatchUpWith() = runBlocking {
         val rig = ready()
         rig.closeAConfirmation()
-        val later = ModuleTabModel("school", "Diary", rig.app.hub, "ru")
+        val later = ModuleTabModel("school", "Diary", rig.app.hub, "uk")
         later.readAfterConfirmation()
         assertEquals("its first read is the usual one", 0, rig.api.reads)
         rig.model.readAfterConfirmation()
@@ -417,7 +417,7 @@ class ModuleTabModelTest {
     fun readsCutShortAreDoneAgain() = runBlocking {
         lateinit var api: TabApi
         val made = FamilyApp.make(stepUpFresh = true, client = { fake -> TabApi(fake).also { api = it } }).also { app = it }
-        val model = ModuleTabModel("school", "Diary", made.hub, "ru", afterConfirmation = listOf(60_000L))
+        val model = ModuleTabModel("school", "Diary", made.hub, "uk", afterConfirmation = listOf(60_000L))
         Rig(model, api, made).closeAConfirmation()
 
         repeat(2) { turn ->

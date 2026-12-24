@@ -73,34 +73,34 @@ class LinkFlowTest {
     fun aMemberInviteAsksForTheNameAndOpensTheServicesOfTheFamily() {
         val hub = FakeHub(Scenario.SignedOut)
         val (model, env) = show(hub)
-        open(model, hub.issueMemberInvite("acc_family", "Бабушка"))
+        open(model, hub.issueMemberInvite("acc_family", "Grandma"))
 
         // A hub that is not saved here: its address is confirmed first.
         compose.onNodeWithText(text(R.string.ios_link_confirm_text)).assertExists()
         click(R.string.ios_link_confirm_continue)
 
-        compose.onNodeWithText(text(R.string.onboarding_welcome_member_title, "Наша семья")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_welcome_member_title, "Our Family")).assertExists()
         compose.onNode(hasContentDescription(text(R.string.onboarding_step, 1, 3))).assertExists()
         click(R.string.onboarding_start)
 
         compose.onNodeWithText(text(R.string.onboarding_name_title)).assertExists()
-        compose.onNode(hasSetTextAction()).performTextReplacement("  Бабуля ")
+        compose.onNode(hasSetTextAction()).performTextReplacement("  Granny ")
         click(R.string.common_next)
 
         compose.onNodeWithText(text(R.string.android_passkey_text_app)).assertExists()
         click(R.string.onboarding_passkey_button)
 
-        compose.onNodeWithText(text(R.string.onboarding_done_title, "Бабуля")).assertExists()
-        compose.onNodeWithText(text(R.string.onboarding_done_member, "Наша семья")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_done_title, "Granny")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_done_member, "Our Family")).assertExists()
         assertEquals(listOf(text(R.string.ios_reason_register, origin.string)), env.verifier.reasons)
         // Saved before «Open services»: the hub's person is the new one, and this device holds their key.
-        assertEquals("Бабуля", hub.viewerName())
+        assertEquals("Granny", hub.viewerName())
         assertEquals(listOf(origin), env.knownHubs())
 
         click(R.string.onboarding_done_button)
 
         assertEquals(HubState.Ready, model.active?.state)
-        assertEquals("Бабуля", model.active?.person?.name)
+        assertEquals("Granny", model.active?.person?.name)
         assertEquals(AppTab.Services, model.tab)
         assertTrue(model.rootOnboarding.path.isEmpty())
     }
@@ -109,10 +109,10 @@ class LinkFlowTest {
     fun anOwnerInviteIntoANewAccountAsksForTheFamilysName() {
         val hub = FakeHub(Scenario.SignedOut)
         val (model, _) = show(hub)
-        open(model, hub.issueOwnerInvite("acc_nowak", "Анна"))
+        open(model, hub.issueOwnerInvite("acc_nowak", "Anna"))
         click(R.string.ios_link_confirm_continue)
 
-        compose.onNodeWithText(text(R.string.onboarding_welcome_owner_title, "Новаки")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_welcome_owner_title, "Nowak Family")).assertExists()
         compose.onNode(hasContentDescription(text(R.string.onboarding_step, 1, 4))).assertExists()
         click(R.string.onboarding_start)
         click(R.string.common_next) // the name, prefilled with the invite's
@@ -120,13 +120,13 @@ class LinkFlowTest {
         compose.onNodeWithText(text(R.string.onboarding_family_title)).assertExists()
         compose.onNode(hasSetTextAction()).performTextReplacement("")
         compose.onNodeWithText(text(R.string.common_next)).assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).performTextReplacement("Новаки-Ковальские")
-        compose.onNodeWithText(text(R.string.onboarding_family_preview, "Новаки-Ковальские")).assertExists()
+        compose.onNode(hasSetTextAction()).performTextReplacement("Nowak-Kowalski Family")
+        compose.onNodeWithText(text(R.string.onboarding_family_preview, "Nowak-Kowalski Family")).assertExists()
         click(R.string.common_next)
         click(R.string.onboarding_passkey_button)
 
-        compose.onNodeWithText(text(R.string.onboarding_done_owner, "Новаки-Ковальские")).assertExists()
-        assertEquals("Новаки-Ковальские", hub.viewerFamilyName())
+        compose.onNodeWithText(text(R.string.onboarding_done_owner, "Nowak-Kowalski Family")).assertExists()
+        assertEquals("Nowak-Kowalski Family", hub.viewerFamilyName())
     }
 
     @Test
@@ -137,14 +137,14 @@ class LinkFlowTest {
         click(R.string.ios_link_confirm_continue)
 
         compose.onNodeWithText(text(R.string.onboarding_welcome_device_title)).assertExists()
-        compose.onNodeWithText(text(R.string.onboarding_welcome_who, "Алиса", "Наша семья")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_welcome_who, "Alice", "Our Family")).assertExists()
         compose.onNode(hasContentDescription(text(R.string.onboarding_step, 1, 2))).assertExists()
         click(R.string.onboarding_start)
         click(R.string.onboarding_passkey_button)
 
-        compose.onNodeWithText(text(R.string.onboarding_done_device, "Наша семья")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_done_device, "Our Family")).assertExists()
         click(R.string.onboarding_done_button)
-        assertEquals("Алиса", model.active?.person?.name)
+        assertEquals("Alice", model.active?.person?.name)
         assertEquals(HubState.Ready, model.active?.state)
     }
 
@@ -156,34 +156,34 @@ class LinkFlowTest {
         click(R.string.ios_link_confirm_continue)
 
         compose.onNodeWithText(text(R.string.onboarding_welcome_recovery_title)).assertExists()
-        compose.onNodeWithText(text(R.string.onboarding_welcome_recovery_by, "Алиса")).assertExists()
-        compose.onNodeWithText(text(R.string.recovery_consequence_wipe, "Боб")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_welcome_recovery_by, "Alice")).assertExists()
+        compose.onNodeWithText(text(R.string.recovery_consequence_wipe, "Bob")).assertExists()
         click(R.string.common_next)
 
         compose.onNodeWithText(text(R.string.onboarding_passkey_text_recovery)).assertExists()
         click(R.string.onboarding_passkey_button)
 
-        compose.onNodeWithText(text(R.string.onboarding_done_recovery, "Наша семья")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_done_recovery, "Our Family")).assertExists()
         assertEquals(1, hub.passkeyCount("per_bob"))
         click(R.string.onboarding_done_button)
-        assertEquals("Боб", model.active?.person?.name)
+        assertEquals("Bob", model.active?.person?.name)
     }
 
     @Test
     fun theBackArrowGoesToThePreviousStepAndKeepsTheName() {
         val hub = FakeHub(Scenario.SignedOut)
         val (model, _) = show(hub)
-        open(model, hub.issueMemberInvite("acc_family", "Бабушка"))
+        open(model, hub.issueMemberInvite("acc_family", "Grandma"))
         click(R.string.ios_link_confirm_continue)
         click(R.string.onboarding_start)
-        compose.onNode(hasSetTextAction()).performTextReplacement("Бабуля")
+        compose.onNode(hasSetTextAction()).performTextReplacement("Granny")
         click(R.string.common_next)
 
         compose.onNode(hasContentDescription(text(R.string.ios_back))).performClick()
         compose.waitForIdle()
 
         assertEquals(LinkFlow.Step.Name, flow(model).step)
-        assertEquals("Бабуля", flow(model).name)
+        assertEquals("Granny", flow(model).name)
     }
 
     // An app connect hub
@@ -197,7 +197,7 @@ class LinkFlowTest {
         click(R.string.onboarding_start)
         click(R.string.onboarding_passkey_button)
 
-        compose.onNodeWithText(text(R.string.onboarding_done_device, "Наша семья")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_done_device, "Our Family")).assertExists()
     }
 
     // Problems
@@ -342,7 +342,7 @@ class LinkFlowTest {
 
         env.verifier.failure = null
         click(R.string.onboarding_passkey_button)
-        compose.onNodeWithText(text(R.string.onboarding_done_device, "Наша семья")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_done_device, "Our Family")).assertExists()
     }
 
     /** Android only: without a screen lock the Keystore makes no key; the step says so and offers the settings. */
@@ -400,7 +400,7 @@ class LinkFlowTest {
         click(R.string.onboarding_start)
         click(R.string.onboarding_passkey_button)
 
-        compose.onNodeWithText(text(R.string.ios_link_same_person, "Алиса")).assertExists()
+        compose.onNodeWithText(text(R.string.ios_link_same_person, "Alice")).assertExists()
         click(R.string.common_ok)
         assertTrue(model.rootOnboarding.path.isEmpty())
     }
@@ -412,13 +412,13 @@ class LinkFlowTest {
         val hub = FakeHub(Scenario.Default)
         val (model, _) = show(hub)
         assertEquals(HubState.Ready, model.active?.state)
-        open(model, hub.issueMemberInvite("acc_family", "Бабушка"))
+        open(model, hub.issueMemberInvite("acc_family", "Grandma"))
 
         // Saved here: no address check, but the question.
-        compose.onNodeWithText(text(R.string.ios_link_replace_title, origin.string, "Алиса")).assertExists()
+        compose.onNodeWithText(text(R.string.ios_link_replace_title, origin.string, "Alice")).assertExists()
         click(R.string.ios_link_replace_action)
 
-        compose.onNodeWithText(text(R.string.onboarding_welcome_member_title, "Наша семья")).assertExists()
+        compose.onNodeWithText(text(R.string.onboarding_welcome_member_title, "Our Family")).assertExists()
         assertNull(hub.viewerId())
     }
 
@@ -466,7 +466,7 @@ class LinkFlowTest {
         click(R.string.login_button)
 
         assertEquals(HubState.Ready, model.active?.state)
-        assertEquals("Боб", model.active?.person?.name)
+        assertEquals("Bob", model.active?.person?.name)
         assertEquals(listOf(text(R.string.ios_reason_signin, origin.string)), env.verifier.reasons.drop(1))
     }
 
@@ -489,7 +489,7 @@ class LinkFlowTest {
         compose.onNodeWithText(text(R.string.login_button)).assertIsEnabled().performClick()
         compose.waitForIdle()
 
-        assertEquals("Боб", model.active?.person?.name)
+        assertEquals("Bob", model.active?.person?.name)
     }
 
     @Test
@@ -519,7 +519,7 @@ class LinkFlowTest {
         click(R.string.login_button)
 
         assertEquals(HubState.Ready, model.active?.state)
-        assertEquals("Алиса", model.active?.person?.name)
+        assertEquals("Alice", model.active?.person?.name)
     }
 
     // Helpers

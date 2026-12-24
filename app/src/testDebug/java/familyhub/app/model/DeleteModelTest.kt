@@ -51,11 +51,11 @@ class DeleteModelTest {
     @Test
     fun theButtonWaitsForTheFamilysName() = runBlocking {
         val delete = model(app())
-        assertEquals("Наша семья", delete.familyName)
+        assertEquals("Our Family", delete.familyName)
         assertFalse(delete.matches)
-        delete.typed = "наша семья"
+        delete.typed = "our family"
         assertFalse("the name is case sensitive, as on the web", delete.matches)
-        delete.typed = " Наша семья "
+        delete.typed = " Our Family "
         assertTrue(delete.matches)
         assertEquals(listOf("photos", "school"), delete.modules.map { it.id }.sorted())
     }
@@ -64,7 +64,7 @@ class DeleteModelTest {
     fun deletingAsksForAStepUpAndTellsTheApp() = runBlocking {
         val app = app()
         val delete = model(app)
-        delete.typed = "Наша семья"
+        delete.typed = "Our Family"
         var told = false
         delete.onDeleted = { told = true }
         delete.delete()
@@ -78,15 +78,15 @@ class DeleteModelTest {
     fun aServiceThatFailsKeepsTheFamilyUntilARetryWorks() = runBlocking {
         val app = app(Scenario.DeleteFails, stepUpFresh = true)
         val delete = model(app)
-        delete.typed = "Наша семья"
+        delete.typed = "Our Family"
         var told = 0
         delete.onDeleted = { told++ }
         delete.delete()
         assertEquals(0, told)
         assertTrue(delete.isRetry)
         // The failure names the service as the family's list knows it.
-        assertEquals(DeleteFailure.Upstream("Школьный дневник"), delete.failure)
-        assertEquals("Наша семья", app.fake.account().name)
+        assertEquals(DeleteFailure.Upstream("School Diary"), delete.failure)
+        assertEquals("Our Family", app.fake.account().name)
         delete.delete()
         assertEquals(1, told)
         assertFalse(delete.isRetry)
@@ -96,11 +96,11 @@ class DeleteModelTest {
     fun aServiceThatIsNotInstalledSaysSo() = runBlocking {
         val app = app(Scenario.DeleteKept, stepUpFresh = true)
         val delete = model(app)
-        delete.typed = "Наша семья"
+        delete.typed = "Our Family"
         delete.delete()
         assertEquals("not the plain failure", DeleteFailure.NotDeployed("weather"), delete.failure)
         assertTrue(delete.isRetry)
-        assertEquals("Наша семья", app.fake.account().name)
+        assertEquals("Our Family", app.fake.account().name)
     }
 
     @Test
@@ -108,7 +108,7 @@ class DeleteModelTest {
         // A member has no right to delete: the hub says 403, the page's alert says it.
         val app = app(Scenario.Member, stepUpFresh = true)
         val delete = model(app)
-        delete.typed = "Наша семья"
+        delete.typed = "Our Family"
         delete.delete()
         assertNull(delete.failure)
         assertNotNull(delete.error)
@@ -120,7 +120,7 @@ class DeleteModelTest {
         val app = app()
         app.env.verifier.failure = PasskeyError.CANCELLED
         val delete = model(app)
-        delete.typed = "Наша семья"
+        delete.typed = "Our Family"
         var told = false
         delete.onDeleted = { told = true }
         delete.delete()
@@ -132,10 +132,10 @@ class DeleteModelTest {
     fun aWrongNameNeverCallsTheHub() = runBlocking {
         val app = app(stepUpFresh = true)
         val delete = model(app)
-        delete.typed = "Другая"
+        delete.typed = "Another"
         delete.delete()
         assertEquals(0, app.reasons.size)
-        assertEquals("Наша семья", app.fake.account().name)
+        assertEquals("Our Family", app.fake.account().name)
     }
 
     @Test
@@ -145,7 +145,7 @@ class DeleteModelTest {
         val document = (app.fake.discovery() as DiscoveryFetch.Document).document
         assertTrue("this device has a key for the hub", app.env.keys.keys(RelyingParty.of(document).id).isNotEmpty())
         val delete = model(app)
-        delete.typed = "Наша семья"
+        delete.typed = "Our Family"
         delete.onDeleted = { app.model.accountDeleted(app.hub, it) }
         delete.delete()
         assertTrue(app.model.showsFarewell)
@@ -165,7 +165,7 @@ class DeleteModelTest {
         val app = app(stepUpFresh = true, others = listOf(second))
         assertEquals(2, app.model.hubs.size)
         val delete = model(app)
-        delete.typed = "Наша семья"
+        delete.typed = "Our Family"
         delete.onDeleted = { app.model.accountDeleted(app.hub, it) }
         delete.delete()
         assertTrue(app.model.showsFarewell)
@@ -180,7 +180,7 @@ class DeleteModelTest {
         val second = FakeHub(Scenario.Member, origin = "https://second.example.org")
         val app = app(stepUpFresh = true, others = listOf(second))
         val delete = model(app)
-        delete.typed = "Наша семья"
+        delete.typed = "Our Family"
         delete.onDeleted = { app.model.accountDeleted(app.hub, it) }
         delete.delete()
         app.model.closeFarewell()

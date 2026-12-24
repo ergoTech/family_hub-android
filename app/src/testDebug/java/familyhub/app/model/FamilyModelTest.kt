@@ -54,11 +54,11 @@ class FamilyModelTest {
     fun loadsThePeopleAndTheCounts() = runBlocking {
         val family = FamilyModel(rig().hub)
         family.load()
-        assertEquals("Наша семья", family.account?.name)
-        assertEquals(listOf("Алиса", "Боб"), family.account?.members?.map { it.name })
+        assertEquals("Our Family", family.account?.name)
+        assertEquals(listOf("Alice", "Bob"), family.account?.members?.map { it.name })
         assertEquals(3, family.passkeyCount)
         assertEquals(2, family.sessionCount)
-        assertEquals("Наша семья", family.title)
+        assertEquals("Our Family", family.title)
         assertNull(family.accountError)
         assertFalse(family.isLoading)
     }
@@ -106,7 +106,7 @@ class FamilyModelTest {
         val family = FamilyModel(rig.hub)
         family.load()
         val invite = family.account!!.invites.first()
-        assertEquals("Бабушка", invite.name)
+        assertEquals("Grandma", invite.name)
         family.revokeInvite(invite)
         assertTrue(family.account!!.invites.isEmpty())
         assertTrue(rig.fake.account().invites.isEmpty())
@@ -157,7 +157,7 @@ class FamilyModelTest {
         rig.fake.issueRecoveryLink("per_bob", "per_alice")
         rig.hub.refreshMe()
         val pending = rig.hub.livePendingRecovery(Instant.now())!!
-        assertEquals("Алиса", pending.createdBy.name)
+        assertEquals("Alice", pending.createdBy.name)
         assertTrue(pending.expiresAt.isAfter(Instant.now()))
         assertNull(rig.hub.livePendingRecovery(pending.expiresAt.plus(Duration.ofSeconds(1))))
         // The owner has none of their own.
