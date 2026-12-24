@@ -124,10 +124,13 @@ import familyhub.app.ui.services.ServicesRoot
 import familyhub.app.ui.services.SetupScreen
 import familyhub.app.ui.services.assistantsKey
 import familyhub.app.ui.services.setupPageKey
+import familyhub.app.ui.tabs.ModuleOverPage
+import familyhub.app.ui.tabs.ModulePageLink
 import familyhub.app.ui.tabs.ModuleScreenPage
 import familyhub.app.ui.tabs.ModuleTabRoot
 import familyhub.app.ui.tabs.TabIconRes
 import familyhub.app.ui.tabs.moduleTabKey
+import familyhub.app.ui.tabs.rowPageKey
 import familyhub.app.ui.warning
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.RecoveryLinkInfo
@@ -170,6 +173,11 @@ private sealed interface TabRoute {
 
     /** A module's own screen, opened from C2's «Open» or a link for a tab that is not in the bar. */
     data class ModuleScreen(val id: String) : TabRoute
+
+    /**
+     * The page of a row or of a section over module [id]'s own tab, or over its [ModuleScreen] in Services ([pushed]).
+     */
+    data class ModuleOver(val id: String, val pushed: Boolean, val link: ModulePageLink) : TabRoute
 
     /** «Notifications and calls», in the Family tab. */
     data object Notify : TabRoute
@@ -275,6 +283,14 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "owner-recovery" -> if (parts.size == 3) this[tab] += TabRoute.OwnerRecovery(parts[1], parts[2])
                             "kept" -> if (parts.size >= 2) this[tab] += TabRoute.Kept(parts.drop(1).joinToString("/"))
                             "module-screen" -> if (parts.size >= 2) this[tab] += TabRoute.ModuleScreen(parts.drop(1).joinToString("/"))
+                            // The contract's ids of modules, sections and rows hold no «/» and no «@».
+                            "module-section" -> if (parts.size == 3) {
+                                this[tab] += TabRoute.ModuleOver(parts[1], tab !is AppTab.Module, ModulePageLink.Section(parts[2]))
+                            }
+                            "module-row" -> if (parts.size == 3) {
+                                val row = ModulePageLink.Row(parts[2].substringBefore('/'), parts[2].substringAfter('/'))
+                                this[tab] += TabRoute.ModuleOver(parts[1], tab !is AppTab.Module, row)
+                            }
                         }
                     }
                 }
@@ -299,6 +315,10 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
             is TabRoute.ModuleScreen -> "module-screen/$id"
+            is TabRoute.ModuleOver -> when (link) {
+                is ModulePageLink.Section -> "module-section/$id/${link.section}"
+                is ModulePageLink.Row -> "module-row/$id/${link.section}/${link.row}"
+            }
             is TabRoute.ServiceSetup -> "setup/$id"
             TabRoute.Passkeys -> "passkeys"
             is TabRoute.Passkey -> "passkey/$id"
@@ -497,6 +517,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                     openAdmin = { push(stack, it.toRoute()) },
                                     goHome = { model.tab = AppTab.Services },
                                     openService = { push(stack, TabRoute.Service(it)) },
+                                    openModulePage = { id, link -> push(stack, TabRoute.ModuleOver(id, pushed = false, link)) },
                                     install = {
                                         // The Admin tab lands on its install screen (`opensInstall` of the iOS `AppModel`).
                                         val admins = stacks[AppTab.Admin]
@@ -513,7 +534,16 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                     openSetup = { push(stack, TabRoute.ServiceSetup(it)) },
                                 )
                                 is TabRoute.ServiceSetup -> SetupScreen(hub, services, route.id, back = { popIfTop(hub, stack, route) })
-                                is TabRoute.ModuleScreen -> ModuleScreenPage(hub, route.id, back = { popIfTop(hub, stack, route) })
+                                is TabRoute.ModuleScreen -> ModuleScreenPage(
+                                    hub, route.id,
+                                    open = { push(stack, TabRoute.ModuleOver(route.id, pushed = true, it)) },
+                                    back = { popIfTop(hub, stack, route) },
+                                )
+                                is TabRoute.ModuleOver -> ModuleOverPage(
+                                    hub, route.id, route.pushed, route.link,
+                                    open = { push(stack, route.copy(link = it)) },
+                                    back = { popIfTop(hub, stack, route) },
+                                )
                                 TabRoute.Hub -> HubSettingsScreen(model, hub, back = { pop(hub, stack) })
                                 TabRoute.Appearance -> AppearanceScreen(back = { pop(hub, stack) })
                                 TabRoute.Invite -> InviteScreen(hub, family, close = { pop(hub, stack) })
@@ -644,6 +674,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
             is TabRoute.AdminModule -> hub.forget(modulePageKey(route.id))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
+            is TabRoute.ModuleOver -> (route.link as? ModulePageLink.Row)?.let { hub.forget(rowPageKey(route.id, route.pushed, it)) }
             is TabRoute.Service -> hub.forget(assistantsKey(route.id))
             is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
             TabRoute.CreateFamily -> hub.forget(CREATE_FAMILY_PAGE_KEY)
@@ -698,13 +729,14 @@ private fun TabRoot(
     openAdmin: (AdminDestination) -> Unit,
     goHome: () -> Unit,
     openService: (String) -> Unit,
+    openModulePage: (String, ModulePageLink) -> Unit,
     install: () -> Unit,
 ) {
     when (tab) {
         AppTab.Family -> FamilyRoot(hub, family, open)
         AppTab.Admin -> AdminRoot(hub, admin, goHome, openAdmin)
         AppTab.Services -> ServicesRoot(hub, services, openService, install)
-        is AppTab.Module -> ModuleTabRoot(hub, tab.id)
+        is AppTab.Module -> ModuleTabRoot(hub, tab.id, open = { openModulePage(tab.id, it) })
     }
 }
 

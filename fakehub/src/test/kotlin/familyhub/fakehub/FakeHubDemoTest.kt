@@ -4,8 +4,11 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.icons.PngCheck
 import familyhub.hubkit.models.PlanRequest
+import familyhub.hubkit.tabs.FormRequest
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabLead
+import familyhub.hubkit.tabs.TabTone
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -57,7 +60,7 @@ class FakeHubDemoTest {
         assertEquals(10, documents.size)
         for ((module, document) in documents) {
             assertFalse(module, document.isEmpty)
-            assertTrue(module, document.actions.isEmpty())
+            assertEquals(module, if (module == "reminders") listOf("task") else emptyList<String>(), document.actions.map { it.form })
             for (section in document.sections) {
                 assertEquals(module, section.rows.size, section.rows.map { it.id }.toSet().size)
                 assertTrue(module, section.rows.flatMap { it.actions }.all { it.form == null })
@@ -70,7 +73,8 @@ class FakeHubDemoTest {
         for ((module, document) in demo().tabsOfEveryModule()) {
             for (section in document.sections) {
                 for (row in section.rows) {
-                    for (action in row.actions) {
+                    // Pairing a computer needs a device's keys, which the demo has none of: refused in words.
+                    for (action in row.actions.filter { it.id != "pair" }) {
                         // A hub of its own: a delete takes the row with it.
                         val hub = demo()
                         hub.tab(module, "en")
@@ -90,6 +94,62 @@ class FakeHubDemoTest {
         } catch (e: HubError) {
             assertEquals(HubErrorCode.ActionRefused, e.code)
             assertEquals("This is gone: reload the tab.", e.refusal)
+        }
+    }
+
+    @Test
+    fun everyRowThatSaysPageHasOneAndTheVaultShowsEveryKindOfLead() = runBlocking {
+        val hub = demo()
+        val documents = hub.tabsOfEveryModule()
+        for ((module, document) in documents) {
+            for (section in document.sections) {
+                for (row in section.rows.filter { it.page }) {
+                    val page = hub.tabPage(module, "en", section.id, row.id)
+                    assertEquals("$module ${row.id}", row.title, page.title)
+                    assertTrue("$module ${row.id}", page.blocks.isNotEmpty() && page.blocks.all { it.isDrawable })
+                }
+            }
+        }
+        val vault = documents.getValue("passwords").sections
+        assertEquals(listOf(0, 4, 3), vault.map { it.preview })
+        assertEquals("pair", vault[0].rows.last().tap)
+        assertEquals(TabLead.Drawable.Monogram("G", "greenmarket.example"), vault[1].rows.first().lead?.drawable)
+        assertEquals(TabLead.Drawable.Symbol("done", TabTone.Success, status = true), vault[2].rows.first().lead?.drawable)
+        val family = documents.getValue("reminders").sections.first { it.id == "later" }.rows.first { it.id == "t5" }.people
+        assertEquals(listOf("You", "Sam", "Bella", "Dana"), family.map { it.name })
+        // The same colours as on the Family tab.
+        val colors = hub.account().peopleColors!!
+        assertEquals(listOf("per_alice", "per_sam", "per_bella", "per_dana").map { colors[it] }, family.map { it.color })
+    }
+
+    @Test
+    fun aReminderAddedAfterAnotherWasDoneHasAnIdOfItsOwnAndStandsOnItsDay() = runBlocking {
+        val hub = demo()
+        val add = TabActionRequest.document("add")
+        val offered = hub.form("reminders", "task", "en", add).fields.associate { it.key to it.value.orEmpty() } + ("title" to "New one")
+        assertTrue(offered.getValue("when"), offered.getValue("when").startsWith("2026-12-24T09:00:00"))
+        hub.submitForm("reminders", "task", "en", FormRequest(offered, add))
+        hub.tabAction("reminders", "en", TabActionRequest("today", "t3", "done"))
+        val sections = hub.submitForm("reminders", "task", "en", FormRequest(offered, add)).document!!.sections
+        val ids = sections.flatMap { s -> s.rows.map { it.id } }
+        assertEquals(ids.toString(), ids.size, ids.toSet().size)
+        val added = sections.first { it.id == "later" }.rows.filter { it.title == "New one" }
+        assertEquals(listOf("Thu, 24 Dec, 09:00", "Thu, 24 Dec, 09:00"), added.map { it.detail })
+        // One of today stays with today's.
+        val today = offered + ("when" to "2026-12-23T12:30:00Z")
+        val saved = hub.submitForm("reminders", "task", "en", FormRequest(today, add)).document!!
+        assertTrue(saved.sections.first { it.id == "today" }.rows.any { it.title == "New one" })
+    }
+
+    @Test
+    fun aGoneLoginHasNoPage() = runBlocking {
+        val hub = demo()
+        hub.tabAction("passwords", "en", TabActionRequest("logins", "l1", "delete"))
+        try {
+            hub.tabPage("passwords", "en", "logins", "l1")
+            fail("gone")
+        } catch (e: HubError) {
+            assertTrue(e.isGone)
         }
     }
 
@@ -126,8 +186,10 @@ class FakeHubDemoTest {
         val paid = documents.getValue("car").sections.last().rows.single().title
         assertTrue(paid, paid.startsWith("«Paid until ") && paid.endsWith("»"))
         hub.setup("notes")
+        hub.form("reminders", "task", "en", TabActionRequest.document("add"))
         for ((module, document) in documents) {
             val section = document.sections.first { s -> s.rows.any { it.actions.isNotEmpty() } || s == document.sections.last() }
+            for (each in document.sections) for (row in each.rows.filter { it.page }) hub.tabPage(module, "en", each.id, row.id)
             val row = section.rows.firstOrNull { it.actions.isNotEmpty() } ?: continue
             hub.tabAction(module, "en", TabActionRequest(section.id, row.id, row.actions.first().id))
         }

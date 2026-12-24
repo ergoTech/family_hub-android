@@ -74,6 +74,8 @@ import familyhub.hubkit.tabs.TabActionResultJson
 import familyhub.hubkit.tabs.TabDocument
 import familyhub.hubkit.tabs.TabDocumentJson
 import familyhub.hubkit.tabs.TabJson
+import familyhub.hubkit.tabs.TabPage
+import familyhub.hubkit.tabs.TabPageJson
 import familyhub.hubkit.tabs.TabPin
 import familyhub.hubkit.tabs.TabPinsJson
 import familyhub.hubkit.push.NotifyKind
@@ -498,6 +500,14 @@ class HubClient(
             "/api/account/modules/${seg(moduleId)}/tab/action",
             body = TabJson.requestBody(request),
             query = listOf("lang" to language),
+        )
+
+    override suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage =
+        call(
+            TabPageJson,
+            "GET",
+            "/api/account/modules/${seg(moduleId)}/tab/page",
+            query = listOf("lang" to language, "section" to section, "row" to row),
         )
 
     override suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest): ModuleForm =

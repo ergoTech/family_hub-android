@@ -4,6 +4,7 @@ import familyhub.hubkit.push.NotifyKind
 import familyhub.hubkit.tabs.ModuleTab
 import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabEmpty
+import familyhub.hubkit.tabs.TabPage
 import familyhub.hubkit.tabs.TabSection
 import java.time.Instant
 
@@ -32,6 +33,10 @@ internal class FakeCatalog(
     val generic: (String) -> Manifest,
     /** A module's tab as it starts, at the hub's time. */
     val tabSections: (String, Instant) -> List<TabSection>,
+    /** The page of a row that says `page`: module, section, row, the hub's time. */
+    val tabPage: (String, String, String, Instant) -> TabPage? = { _, _, _, _ -> null },
+    /** The people-and-pages sample in this catalogue's words. */
+    val tasks: FakeTasks = FakeTasks.SAMPLE,
 ) {
     /** What a fake module answers a tab action with. */
     class Words(

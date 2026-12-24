@@ -5,6 +5,7 @@ import familyhub.hubkit.models.ModuleJson
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.WireStrategy
 import familyhub.hubkit.models.bool
+import familyhub.hubkit.models.int
 import familyhub.hubkit.models.list
 import familyhub.hubkit.models.obj
 import familyhub.hubkit.models.optional
@@ -64,6 +65,7 @@ internal object FormJson {
             emoji = o.text("emoji"),
             initial = o.text("initial"),
             me = o.optional("me")?.bool() ?: false,
+            color = orNull { o.optional("color")?.int() },
         )
     }
 

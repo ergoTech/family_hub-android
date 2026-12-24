@@ -77,6 +77,7 @@ import familyhub.hubkit.push.PushPayload
 import familyhub.hubkit.push.PushPublicApi
 import familyhub.hubkit.push.PushSeal
 import familyhub.hubkit.tabs.FormDatetime
+import familyhub.hubkit.tabs.FormEmoji
 import familyhub.hubkit.tabs.FormField
 import familyhub.hubkit.tabs.FormRequest
 import familyhub.hubkit.tabs.ModuleForm
@@ -84,6 +85,7 @@ import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPage
 import familyhub.hubkit.tabs.TabPin
 import familyhub.hubkit.tabs.TabRow
 import familyhub.hubkit.tabs.TabActionStyle
@@ -170,6 +172,11 @@ class FakeHub(
         val revokeNeedsStepUp: Boolean = false,
         /** What the hub does about the per-person pins of module tabs. */
         val tabPins: TabPinMode = TabPinMode.StartsOn,
+        /**
+         * The hub serves the pages of rows and takes the newer form fields: discovery says `tab_pages` and `form_fields`.
+         * Off, it is an older hub: no such route, and discovery names neither.
+         */
+        val tabPages: Boolean = true,
 
         /** Every owner or superadmin route answers `403 forbidden` (a role lost meanwhile). */
         val noAccess: Boolean = false,
@@ -351,6 +358,8 @@ class FakeHub(
                 // The hub says both with its relay (`fh:internal/wellknown/wellknown.go`).
                 watchAlerts = !conditions.pushOff,
                 tabPins = conditions.tabPins != TabPinMode.Unsupported,
+                tabPages = conditions.tabPages,
+                formFields = if (conditions.tabPages) listOf("textarea", "emoji", "choice", "people") else emptyList(),
             ),
         )
     }
@@ -1307,12 +1316,24 @@ class FakeHub(
         return m
     }
 
+    /** The tasks of the people-and-pages sample ([FakeTasks]) when [module]'s tab is it; null for any other module. */
+    private fun tasksOf(module: String): List<MTask>? = db.push.tasks.takeIf { module == db.push.tasksModule }
+
+    private fun setTasks(tasks: List<MTask>) {
+        db = db.copy(push = db.push.copy(tasks = tasks))
+    }
+
+    /** The school diary's tab becomes the people-and-pages sample, with its "+" and its form ([FakeTasks]). */
+    fun offerPeoplePages() = synchronized(lock) { setTasks(FakeTasks.SAMPLE_TASKS) }
+
     private fun tabSections(v: MPerson, id: String): List<TabSection> =
-        db.push.tabs["${v.id} $id"] ?: catalog.tabSections(id, now()).also {
+        tasksOf(id)?.let(catalog.tasks::sections) ?: db.push.tabs["${v.id} $id"] ?: catalog.tabSections(id, now()).also {
             db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $id" to it)))
         }
 
-    private fun docActions(module: String): List<TabAction> = db.push.docActions[module] ?: catalog.docActions[module].orEmpty()
+    private fun docActions(module: String): List<TabAction> = db.push.docActions[module]
+        ?: tasksOf(module)?.let { listOf(catalog.tasks.addAction) }
+        ?: catalog.docActions[module].orEmpty()
 
     private fun tabDocument(v: MPerson, id: String) = TabDocument(
         sections = tabSections(v, id),
@@ -1330,6 +1351,19 @@ class FakeHub(
         }
     }
 
+    override suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (!conditions.tabPages) throw fail(404, "not_found", "no such route")
+            tabModule(v, moduleId)
+            val shown = tabSections(v, moduleId).firstOrNull { it.id == section }?.rows?.firstOrNull { it.id == row && it.page }
+            val task = tasksOf(moduleId)?.firstOrNull { it.id == row }
+            val page = if (task != null) catalog.tasks.page(task) else catalog.tabPage(moduleId, section, row, now())
+            page?.takeIf { shown != null } ?: throw fail(404, "gone", catalog.words.documentGone)
+        }
+    }
+
     override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult {
         gate()
         return synchronized(lock) {
@@ -1338,6 +1372,13 @@ class FakeHub(
             tabModule(v, moduleId)
             fun refuse(message: String) = HubError(HubErrorCode.ActionRefused, 422, message)
             if (request.section.isEmpty() && request.row.isEmpty()) return@synchronized documentAction(v, moduleId, request.action)
+            tasksOf(moduleId)?.let { tasks ->
+                val task = tasks.firstOrNull { it.id == request.row && it.section == request.section }
+                if (task == null || catalog.tasks.offered(task).none { it.id == request.action }) throw refuse(catalog.words.documentGone)
+                val (changed, said) = catalog.tasks.act(tasks, task.id, request.action) ?: throw refuse(catalog.words.unavailable)
+                setTasks(changed)
+                return@synchronized TabActionResult(tabDocument(v, moduleId), said)
+            }
             val sections = tabSections(v, moduleId).toMutableList()
             val si = sections.indexOfFirst { it.id == request.section }
             val ri = if (si < 0) -1 else sections[si].rows.indexOfFirst { it.id == request.row }
@@ -1442,6 +1483,7 @@ class FakeHub(
                 if (field.type == SetupFieldType.Sealed && !isSealedForm(value)) {
                     throw fail(400, "invalid", "the value of $key must be sealed on the device")
                 }
+                checkNewField(field, value)
                 if (field.type == SetupFieldType.Datetime && value.isNotEmpty() && FormDatetime.parse(value) == null) {
                     throw fail(400, "invalid", "$key is not a date-time with its offset")
                 }
@@ -1449,6 +1491,13 @@ class FakeHub(
             val values = request.values
             when (formId) {
                 FakeForms.NOTE -> saveNote(v, moduleId, values, request.opener)
+                FakeTasks.FORM -> try {
+                    val (saved, said) = catalog.tasks.save(tasksOf(moduleId).orEmpty(), request.opener.row, values, now())
+                    setTasks(saved)
+                    TabActionResult(tabDocument(v, moduleId), said)
+                } catch (e: FakeTasks.Refused) {
+                    throw formRefused(e.message, e.field)
+                }
                 FakeForms.LOGIN -> {
                     if (values["site"]?.startsWith("https://") != true) throw formRefused("That is not a web address.", "site")
                     if (values["login"].isNullOrEmpty()) throw formRefused("Enter the login.", "login")
@@ -1470,7 +1519,10 @@ class FakeHub(
      */
     private fun declaredForm(v: MPerson, moduleId: String, formId: String, opener: TabActionRequest): ModuleForm {
         tabModule(v, moduleId)
-        var form = FakeForms.forms[moduleId]?.get(formId) ?: throw fail(404, "not_found", "no such form")
+        val task = tasksOf(moduleId)?.firstOrNull { it.id == opener.row }
+        var form = catalog.tasks.form(task, now()).takeIf { formId == FakeTasks.FORM && tasksOf(moduleId) != null }
+            ?: FakeForms.forms[moduleId]?.get(formId)
+            ?: throw fail(404, "not_found", "no such form")
         for (extra in db.push.extraFormFields["$moduleId $formId"].orEmpty()) {
             val fields = if (form.fields.any { it.key == extra.key }) {
                 form.fields.map { if (it.key == extra.key) extra else it }
@@ -1482,11 +1534,28 @@ class FakeHub(
         if (opener.action.isEmpty() || opener.section.isEmpty() != opener.row.isEmpty()) throw fail(400, "invalid", "bad ids")
         val actions = if (opener.section.isEmpty()) {
             docActions(moduleId)
+        } else if (tasksOf(moduleId) != null) {
+            task?.takeIf { it.section == opener.section }?.let(catalog.tasks::offered).orEmpty()
         } else {
             tabSections(v, moduleId).firstOrNull { it.id == opener.section }?.rows?.firstOrNull { it.id == opener.row }?.actions.orEmpty()
         }
         if (actions.none { it.id == opener.action && it.form == formId }) throw formRefused("This is no longer there: reload the tab.")
         return form
+    }
+
+    /** The hub's checks of the field types it names in `form_fields`, before the module hears of the value. */
+    private fun checkNewField(field: FormField, value: String) {
+        val wrong = when (field.type) {
+            SetupFieldType.Textarea -> value.codePointCount(0, value.length) > MAX_TEXTAREA_BYTES / 4
+            SetupFieldType.Emoji -> !FormEmoji.isValid(value)
+            SetupFieldType.Choice, SetupFieldType.People -> {
+                val ids = if (value.isEmpty()) emptyList() else value.split(',')
+                val choice = field.type == SetupFieldType.Choice
+                "" in ids || ids.toSet().size != ids.size || (choice && (ids.size > 1 || field.options.none { it.id == value } && value.isNotEmpty()))
+            }
+            else -> false
+        }
+        if (wrong) throw fail(400, "invalid", "${field.key} is not a value of its type")
     }
 
     private fun formRefused(message: String, field: String? = null, code: String? = null) = HubError(

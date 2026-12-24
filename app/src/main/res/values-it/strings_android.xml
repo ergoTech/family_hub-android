@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">Annullare le modifiche?</string>
     <string name="android_form_discard">Annulla modifiche</string>
     <string name="android_form_keep_editing">Continua a modificare</string>
+    <string name="android_search_clear">Cancella ricerca</string>
 </resources>

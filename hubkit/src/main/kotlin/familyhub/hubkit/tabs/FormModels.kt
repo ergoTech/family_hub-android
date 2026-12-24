@@ -1,5 +1,6 @@
 package familyhub.hubkit.tabs
 
+import familyhub.hubkit.icons.PeoplePalette
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.SealKey
 import familyhub.hubkit.models.SetupFieldType
@@ -83,7 +84,15 @@ data class FormOption(
     val emoji: String? = null,
     val initial: String? = null,
     val me: Boolean = false,
-)
+    /** Of a person of the family: the palette index the hub gives them; null: by the hash of [id] ([colorIndex]). */
+    val color: Int? = null,
+) {
+    /** The letter in a person's circle. */
+    val displayInitial: String get() = PeoplePalette.initial(initial, label)
+
+    /** The index into [PeoplePalette.entries]. */
+    val colorIndex: Int get() = PeoplePalette.index(id, color)
+}
 
 /**
  * The body of `POST /api/account/modules/{id}/forms/{form}`: the values (sealed ones only sealed) and the action that
@@ -121,14 +130,8 @@ object FormEmoji {
      */
     fun pick(old: String, typed: String): String {
         if (typed.isEmpty()) return ""
-        val graphemes = java.text.BreakIterator.getCharacterInstance()
-        graphemes.setText(typed)
         // The new characters may be anywhere (the cursor may stand before the old emoji): the newest cluster wins.
-        val clusters = generateSequence(graphemes.first() to graphemes.next()) { (_, end) -> end to graphemes.next() }
-            .takeWhile { (_, end) -> end != java.text.BreakIterator.DONE }
-            .map { (start, end) -> typed.substring(start, end) }
-            .filter { it.isNotEmpty() && isValid(it) }
-            .toList()
+        val clusters = graphemes(typed).filter { it.isNotEmpty() && isValid(it) }
         return clusters.lastOrNull { it != old } ?: clusters.lastOrNull() ?: old
     }
 }
