@@ -2,15 +2,14 @@
 
 Статус: затверджено користувачем 12.12.2026.
 
-Станом на 2026-12-12; еталон звірено 2026-12-19.
+Станом на 2026-12-12; еталон звірено 2026-12-24. Що зроблено й що лишилося — на початку [TASKS.md](TASKS.md).
 
 **Еталон**
-- `fh:` — devXpro/family-hub **v1.16.0** (`dccaee4`), iPhone-додаток 1.0.1. `main` (`e30efe9`) відрізняється від тега
-  лише текстами App Store, контракти ті самі.
-- `gk:` — devXpro/mcp-gatekeeper **v0.10.1** (`020cb7a`), версія з `fh:go.mod:11`.
-- План писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`). Що змінилося відтоді й кого це зачіпає:
-  [android/etalon-v1.16.0.md](android/etalon-v1.16.0.md).
-- Код, рядки й CI репозиторію ще звіряються з v1.11.0 і v0.9.0; їх переводить картка ERG-G05V3.
+- `fh:` — devXpro/family-hub **v1.17.1** (`bce1f7f`), iPhone-додаток 1.1.0; з ним звіряються код, рядки й CI.
+- `gk:` — devXpro/mcp-gatekeeper **v0.11.0** (`46f9b5d`), версія з `fh:go.mod`.
+- План писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`), розділи 2–6 звірено за v1.16.0 (`dccaee4`) і v0.10.1
+  (`020cb7a`). Що змінилося відтоді й кого це зачіпає: [android/etalon-v1.16.0.md](android/etalon-v1.16.0.md),
+  [android/etalon-v1.17.1.md](android/etalon-v1.17.1.md) (там же про v1.18.0).
 - Задачі цього репозиторію ці репозиторії не змінюють. Зміни сервера для Android (блокери B1–B3) — окремі задачі в
   окремих клонах, див. розділ 4.
 - Шлях без префікса в розділах 2–6 теж означає `fh:` v1.16.0.
@@ -74,13 +73,14 @@ worktree, у гілках `android-devices` і `android-push` (family-hub) та 
 - `android-key-attestation` (mcp-gatekeeper) виправляє B3; після релізу gatekeeper у family-hub потрібна ще невелика
   зміна конфігурації.
 
-**Стан на 19.12.2026.** Жоден блокер не знято: family-hub v1.16.0 не має коду для Android.
+**Стан на 24.12.2026.** Жоден блокер не знято: ні v1.17.1, ні v1.18.0 не мають коду для Android.
 - B2: [family-hub #14](https://github.com/devXpro/family-hub/pull/14) відкрито, конфліктує з `main`; переносить картка
   ERG-R557C.
 - B1: [family-hub #15](https://github.com/devXpro/family-hub/pull/15) відкрито, конфліктує з `main`; переносить картка
   ERG-0Z0E6, після #14.
-- B3: [mcp-gatekeeper #1](https://github.com/devXpro/mcp-gatekeeper/pull/1) змерджено в `main` 12.12.2026, але релізи
-  v0.10.0 і v0.10.1 вийшли без нього. Ще потрібні реліз gatekeeper і зміна в хабі.
+- B3: [mcp-gatekeeper #1](https://github.com/devXpro/mcp-gatekeeper/pull/1) вийшов у gatekeeper v0.11.0, і хаб v1.17.1 уже
+  на ньому, але `AndroidAttest` не вмикає (`fh:internal/gatekeeper/authconfig.go`). Лишилася зміна в хабі: налаштування з
+  пакетом і відбитком підпису додатка. PR на неї ще немає.
 
 Це серверна робота: вона окрема і **не входить у години цього плану**. Форк, пуш чи PR в ті репозиторії робимо лише за прямим словом користувача.
 
@@ -419,9 +419,9 @@ API-шляхи наведено за `ios/HubKit/Sources/HubKit/Client/HubClient
   (https://developer.android.com/privacy-and-security/security-key-attestation);
 - пакет і дайджест підпису з `attestationApplicationId` (https://source.android.com/docs/security/features/keystore/attestation).
 
-**Контракт уже є** в `main` gatekeeper (не в релізі): `docs/NATIVE.md`, «Android Key Attestation», і
-`auth/androidattest.go`. Обмін приймає `attestation_format: "android-key"` і `certificate_chain`; discovery каже
-`android_key_attestation: true`, коли перевірку ввімкнено. Хаб v1.16.0 цієї опції не вмикає.
+**Контракт уже є** в gatekeeper v0.11.0: `docs/NATIVE.md`, «Android Key Attestation», і `auth/androidattest.go`. Обмін
+приймає `attestation_format: "android-key"` і `certificate_chain`; discovery каже `android_key_attestation: true`, коли
+перевірку ввімкнено. Хаб v1.17.1 цієї опції не вмикає.
 
 Play Integrity standard для цього не підходить: токен розшифровує лише сервер Google
 (https://developer.android.com/google/play/integrity/standard), а `gk` навмисно не ходить до сторонніх сервісів.
@@ -562,8 +562,7 @@ Play Integrity standard для цього не підходить: токен р
 
 ### 6.3 Мови й ресурси
 
-- Скрипт `tools/xcstrings2android` (Python) у новому репозиторії бере `.xcstrings` з еталона (поки v1.11.0: на
-  v1.16.0 він зупиняється, див. ERG-G05V3) і пише
+- Скрипт `tools/xcstrings2android` (Python) у новому репозиторії бере `.xcstrings` з еталона і пише
   `res/values-*/strings.xml`:
   - ключі: `.` стає `_`;
   - `%@` стає `%s`, `%lld` стає `%d`, позиційні аргументи зберігаються;
@@ -648,7 +647,7 @@ Play Integrity standard для цього не підходить: токен р
 
 | Вектор | Що фіксує | Звідки |
 |---|---|---|
-| `gk:auth/testdata/app-authenticator.json` (копія в `ios/HubKit/Tests/Fixtures/`; я перевірив, що вона ідентична) | реєстрація й вхід автентифікатора, побайтово, крім підпису | gatekeeper v0.9.0; у v0.10.1 той самий файл |
+| `gk:auth/testdata/app-authenticator.json` (копія в `ios/HubKit/Tests/Fixtures/`; я перевірив, що вона ідентична) | реєстрація й вхід автентифікатора, побайтово, крім підпису | gatekeeper v0.11.0; від v0.9.0 файл не змінювався |
 | `fh:docs/snippets/push-vector.json` | ChaCha20-Poly1305: 3 випадки й 4 відмови | `fh:internal/notify/seal_test.go:41-88` |
 | `fh:docs/snippets/confirm-vector.json` | ключі, Tuple, доказ, бандл, конверт, рішення, відмови | `fh:pkg/contract/confirm/vector_test.go` |
 | `fh:pkg/contract/confirm/testdata/trust-vector.json`, `swift_trust_vector.json` | хеш запиту на пару (`trust`) і підписане схвалення | `fh:pkg/contract/confirm/trust_test.go` |
@@ -658,14 +657,13 @@ Play Integrity standard для цього не підходить: токен р
 
 **Зворотна перевірка** (Kotlin → Go) іде без змін у чужих репозиторіях. CI нового репозиторію клонує теги в
 тимчасову теку й запускає:
-- `GK_APP_AUTH_VECTOR=<наш файл> go test ./auth -run TestAppAuthenticatorVector` у gatekeeper (у CI поки v0.9.0)
+- `GK_APP_AUTH_VECTOR=<наш файл> go test ./auth -run TestAppAuthenticatorVector` у gatekeeper
   (`gk:docs/NATIVE.md`, «The test vector»);
-- `go test ./pkg/contract/sealed -run TestSwiftVector` і `./pkg/contract/confirm -run TestSwiftVector` у family-hub
-  (у CI поки v1.11.0; на v1.16.0 обидва теж проходять), підклавши наш файл замість `testdata/swift-vector.json`. Тести
-  читають саме цей шлях:
+- `go test ./pkg/contract/sealed -run TestSwiftVector` і `./pkg/contract/confirm -run TestSwiftVector` у family-hub,
+  підклавши наш файл замість `testdata/swift-vector.json`. Тести читають саме цей шлях:
   `fh:pkg/contract/sealed/swift_test.go:17`, `fh:pkg/contract/confirm/swift_test.go:41`;
-- `go test ./pkg/contract/confirm -run TestSwiftTrustVector` у family-hub v1.16.0 (окремий клон у CI), підклавши наш файл
-  замість `testdata/swift_trust_vector.json`.
+- `go test ./pkg/contract/confirm -run TestSwiftTrustVector` у family-hub, підклавши наш файл замість
+  `testdata/swift_trust_vector.json`.
 
 ---
 

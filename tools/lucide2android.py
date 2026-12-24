@@ -3,10 +3,12 @@
 
 Usage: tools/lucide2android.py <family-hub clone> <lucide-react package dir>
 
-Every name of the contract's `docs/snippets/tab-icons.json` (family-hub v1.11.0) gets the lucide icon its `lucide`
+Every name of the contract's `docs/snippets/tab-icons.json` (family-hub v1.17.1) gets the lucide icon its `lucide`
 column names, drawn by lucide-react 1.73.0 (the version of the hub's web app, `web/package.json`; ISC licence). A
 lucide icon is a set of strokes on a 24x24 grid; it becomes a VectorDrawable with `strokeColor` black (the app tints
-it), 2 wide, round caps and joins. Needs Node (reads the package's ES modules) and Python 3, nothing else.
+it), 2 wide, round caps and joins. Needs Node (reads the package's ES modules) and Python 3, nothing else. The package's
+modules import react, so install both in a temporary folder: `npm install --ignore-scripts lucide-react@1.73.0 react`,
+and pass its `node_modules/lucide-react`.
 """
 import json
 import re
@@ -19,7 +21,15 @@ OUT = ROOT / "app/src/main/res/drawable"
 
 
 def kebab(pascal: str) -> str:
-    return re.sub(r"(?<=[a-z0-9])([A-Z])", r"-\1", pascal).lower()
+    # `Trash2` is lucide's `trash-2`.
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[a-z])(?=[0-9])", "-", pascal).lower()
+
+
+def module(icons: Path, lucide: str) -> Path:
+    """The file with the icon's strokes: an older name's file only passes on the default of the icon it became."""
+    path = icons / f"{kebab(lucide)}.mjs"
+    alias = re.search(r"export \{ default \} from '\./([a-z0-9-]+\.mjs)'", path.read_text(encoding="utf-8"))
+    return icons / alias[1] if alias else path
 
 
 def num(value) -> str:
@@ -60,9 +70,9 @@ def shape(tag: str, a: dict) -> str:
 def main() -> None:
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
-    hub, package = Path(sys.argv[1]), Path(sys.argv[2])
+    hub, package = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     icons = json.loads((hub / "docs/snippets/tab-icons.json").read_text())["icons"]
-    files = {name: package / "dist/esm/icons" / f"{kebab(entry['lucide'])}.mjs" for name, entry in icons.items()}
+    files = {name: module(package / "dist/esm/icons", entry["lucide"]) for name, entry in icons.items()}
     script = "const out = {};\n" + "".join(
         f"out[{json.dumps(name)}] = (await import({json.dumps(path.as_uri())})).__iconData.node;\n"
         for name, path in files.items()

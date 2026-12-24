@@ -1,6 +1,8 @@
 package familyhub.app.scenarios
 
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.performScrollTo
 import familyhub.app.R
 import org.junit.Assert.assertEquals
@@ -11,8 +13,8 @@ import org.junit.Test
 /**
  * «Try the demo» from the welcome screen of an app with no hub: the strip that says so is over every tab, each tab has
  * the sample family's content, and leaving shows the welcome again with no saved hub
- * (`fh:ios/FamilyHubUITests/DemoUITests.swift`, family-hub v1.16.0). The demo's row pages, forms and refusals are not in
- * this app yet, and ChatGPT's button explains itself as Claude's does, where iOS shows a sheet.
+ * (`fh:ios/FamilyHubUITests/DemoUITests.swift`, family-hub v1.17.1). The demo's row pages, forms and refusals are not in
+ * this app yet, and its second parent is still Sam, whom v1.17.1 calls Bob: the catalogue's own words name Sam.
  */
 class DemoScenarios : AppScenario() {
     private val badge get() = hasText(text(R.string.demo_badge_label))
@@ -45,14 +47,17 @@ class DemoScenarios : AppScenario() {
     }
 
     @Test
-    fun theAssistantsExplainThemselvesInsteadOfOpening() {
+    fun chatGPTShowsItsSheetAndClaudeExplainsItself() {
         enterDemo()
         openTab(text(R.string.tab_connect))
         tap("School Diary")
         tap(text(R.string.ios_services_connect_title))
 
         tap(text(R.string.connect_chatgpt))
-        shown(text(R.string.demo_cant_link), "one sentence instead of opening ChatGPT")
+        shown(text(R.string.connect_chatgpt_sheet_step1), "the same sheet as on a real hub")
+        assertFalse("nothing of the demo leaves the device", exists(button(text(R.string.connect_chatgpt_sheet_share))))
+        tap(hasTextExactly(text(R.string.common_done)) and hasClickAction())
+        waitUntilGone(hasText(text(R.string.connect_chatgpt_sheet_step1)), "the sheet closed")
 
         tap(text(R.string.connect_claude))
         shown(text(R.string.demo_cant_claude), "one sentence instead of opening Claude")

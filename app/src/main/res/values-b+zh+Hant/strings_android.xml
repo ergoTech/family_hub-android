@@ -20,7 +20,7 @@
     <string name="android_no_browser">此裝置上沒有可開啟該連結的應用程式。請安裝瀏覽器後再試一次。</string>
     <!-- The camera screen after the person said no once: the system can still ask again (the button «Allow camera»
          does). Without «in Settings»: that is the text after a permanent no. -->
-    <string name="android_scan_camera_ask_text">請允許使用相機以掃描 QR 碼。或者，如果有人傳了連結給你，直接輕點它即可。</string>
+    <string name="android_scan_camera_ask_text">請允許使用相機以掃描 QR 碼。如果有人傳了連結給你，請返回並貼上。</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">允許使用相機</string>
     <string name="android_hub_remove_this">移除此中樞</string>

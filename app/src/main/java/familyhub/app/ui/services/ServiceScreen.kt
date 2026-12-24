@@ -2,6 +2,7 @@ package familyhub.app.ui.services
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,7 +63,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AssistantConnector
-import familyhub.app.model.AssistantFlash
 import familyhub.app.model.AssistantKind
 import familyhub.app.model.ConnectSummary
 import familyhub.app.model.ServiceCard
@@ -91,9 +91,9 @@ import kotlinx.coroutines.launch
  * revoke buttons, the setup row, the owner's switch and «Who can use it» (a sheet), and the sign-out of a personal service
  * the person can only leave (`fh:ios/FamilyHub/UI/Services/ServiceView.swift`, family-hub v1.11.0).
  *
- * The ChatGPT and Claude buttons (C4) open the assistant's page after the browser-key step, where the hub needs it
- * (`AssistantConnect.swift`, `BrowserKeyStep.swift`). The Setup row shows the setup's state and opens C3, the setup page
- * ([SetupScreen]).
+ * The ChatGPT and Claude buttons (C4) open ChatGPT's sheet ([ChatGPTSheet]) or Claude's page after the browser-key step,
+ * where the hub needs it (`AssistantConnect.swift`, `BrowserKeyStep.swift`). The Setup row shows the setup's state and
+ * opens C3, the setup page ([SetupScreen]).
  *
  * @param openScreen opens the service's own screen (what its tab shows).
  * @param openSetup opens the service's setup page.
@@ -113,8 +113,8 @@ fun ServiceScreen(
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val connector = remember(hub, id) { hub.kept("assistants:$id") { AssistantConnector(hub) } }
-    AssistantEffects(hub, model, connector, snackbar)
+    val connector = remember(hub, id) { hub.kept(assistantsKey(id)) { AssistantConnector(hub) } }
+    AssistantEffects(hub, model, connector)
     // The page reads on its own: the list under it is not composed while the page shows, so its read stops with it.
     LaunchedEffect(model, hub.refreshEpoch) { model.load() }
     // A service the person does not see (a member, and the owner switched it off) is not found, as on iOS.
@@ -160,18 +160,20 @@ fun ServiceScreen(
     model.error?.let { ErrorDialog(it, dismiss = { model.error = null }) }
     connector.error?.let { ErrorDialog(it, dismiss = { connector.error = null }) }
     if (connector.pending != null) BrowserKeySheet(hub, connector)
+    connector.chatGPTSheet?.let { ChatGPTSheet(hub, connector, it) }
 }
+
+/** The key under which a service page's [AssistantConnector] survives a rotation ([ActiveHub.kept]). */
+internal fun assistantsKey(id: String) = "assistants:$id"
 
 /**
  * What the page gives its connector while it is shown: the clipboard, the Custom Tab and the link opener over this
- * activity, and the page's own read. `ON_RESUME` is how the app learns the person is back from Claude; the snackbar says
- * what was copied for ChatGPT.
+ * activity, and the page's own read. `ON_PAUSE` and `ON_RESUME` are how it learns that the person left the app and is back
+ * from an assistant.
  */
 @Composable
-private fun AssistantEffects(hub: ActiveHub, model: ServicesModel, connector: AssistantConnector, snackbar: SnackbarHostState) {
+private fun AssistantEffects(hub: ActiveHub, model: ServicesModel, connector: AssistantConnector) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
     val label = stringResource(R.string.connect_address)
     DisposableEffect(connector, context, model, label) {
         connector.copy = { copyToClipboard(context, label, it) }
@@ -184,18 +186,10 @@ private fun AssistantEffects(hub: ActiveHub, model: ServicesModel, connector: As
         }
         onDispose { connector.detach(browser) }
     }
+    val activity = LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (activity?.isChangingConfigurations != true) connector.leftApp() }
     // The app's scope: the read goes on if the person leaves the page at once.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hub.launch { connector.becameActive() } }
-    val flash = connector.flash
-    val text = (flash as? AssistantFlash.Copied)?.let { stringResource(R.string.connect_copied, it.assistantName) }
-    LaunchedEffect(flash) {
-        if (flash != null && text != null) {
-            connector.consumeFlash(flash)
-            haptic.copied()
-            // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
-            scope.launch { snackbar.showSnackbar(text) }
-        }
-    }
 }
 
 @Composable
@@ -370,7 +364,8 @@ private fun ConnectSection(
 }
 
 /**
- * A value to copy (IA `CopyField`): monospaced, wrapping after each `/`, a copy button; «Copied» in the snackbar.
+ * An address to copy (IA `CopyField`): monospaced, wrapping as [breakableAddress] says, a copy button; «Copied» in the
+ * snackbar.
  */
 @Composable
 fun CopyField(value: String, snackbar: SnackbarHostState) {
@@ -381,7 +376,7 @@ fun CopyField(value: String, snackbar: SnackbarHostState) {
     val label = stringResource(R.string.connect_address)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            value.replace("/", "/" + ZERO_WIDTH_SPACE),
+            breakableAddress(value),
             modifier = Modifier.weight(1f).semantics { contentDescription = value },
             style = MaterialTheme.typography.bodyMedium,
             fontFamily = FontFamily.Monospace,
@@ -398,7 +393,7 @@ fun CopyField(value: String, snackbar: SnackbarHostState) {
     }
 }
 
-/** A service page's two Connect buttons. */
+/** A service page's two Connect buttons: ChatGPT's explains (its sheet), Claude's leaves the app. */
 @Composable
 private fun ConnectButtons(hub: ActiveHub, card: ServiceCard, connector: AssistantConnector) {
     for (assistant in AssistantKind.entries) {
@@ -408,14 +403,14 @@ private fun ConnectButtons(hub: ActiveHub, card: ServiceCard, connector: Assista
             leadingContent = { AssistantTile(assistant.id) },
             trailingContent = {
                 Icon(
-                    painterResource(R.drawable.ic_open_in_new),
+                    painterResource(if (assistant == AssistantKind.ChatGPT) R.drawable.ic_info else R.drawable.ic_open_in_new),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
             modifier = Modifier.clickable(enabled = !connector.checking, role = Role.Button) {
-                // The app's scope: the page may be left while the Custom Tab shows, and the flow still has to finish.
+                // The app's scope: a rotation while the hub is asked about the browser's key must not lose the tap.
                 hub.launch { connector.connect(assistant, card) }
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -653,5 +648,8 @@ private fun LeaveSection(model: ServicesModel, card: ServiceCard, back: () -> Un
 
 private const val OPEN_ROTATION = 90f
 
-/** Lets a long address break after each slash. */
-private const val ZERO_WIDTH_SPACE = "\u200B"
+/** Lets a long address break after a slash. */
+internal const val ZERO_WIDTH_SPACE = "\u200B"
+
+/** Keeps a long address from breaking after a slash. */
+internal const val WORD_JOINER = "\u2060"

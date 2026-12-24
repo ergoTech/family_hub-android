@@ -30,7 +30,7 @@ import java.time.Instant
 import java.util.Base64
 
 /**
- * The vectors of `fh:docs/snippets/push-vector.json` (family-hub v1.11.0), which the hub's Go sealer writes
+ * The vectors of `fh:docs/snippets/push-vector.json` (family-hub v1.17.1), which the hub's Go sealer writes
  * (`fh:docs/PUSH.md`, "The sealed payload"): every case opens to its plaintext, sealing it again with its nonce gives
  * its `s`, and every refusal fails.
  *

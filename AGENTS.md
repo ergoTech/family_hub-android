@@ -33,7 +33,7 @@ iOS, веб і сервер Family Hub задачі цього репозито�
 ## Еталон: iPhone-застосунок і контракти
 
 Еталон — публічний `devXpro/family-hub`, локальний клон `/Users/ergo/Development/family-hub`
-(на момент створення цього файлу — `v1.11.0`). Перед роботою — `git -C <клон> fetch` і звір, від
+(рядки, вектори й CI цього репозиторію звірено з `v1.17.1`). Перед роботою — `git -C <клон> fetch` і звір, від
 якої версії переносиш.
 
 - iPhone-застосунок — `ios/`, починай з `ios/README.md` (мапа тек і екранів). Ядро без UI
@@ -42,7 +42,7 @@ iOS, веб і сервер Family Hub задачі цього репозито�
 - Контракти сервера — `docs/CONTRACT.md`, `docs/PUSH.md`, `docs/SECURITY.md`; дизайн —
   `docs/DESIGN.md`.
 - Контракт нативних клієнтів — публічний `devXpro/mcp-gatekeeper`, `docs/NATIVE.md`, у версії з
-  `go.mod` family-hub (зараз `v0.9.0`):
+  `go.mod` family-hub (зараз `v0.11.0`):
   `gh api 'repos/devXpro/mcp-gatekeeper/contents/docs/NATIVE.md?ref=<версія>' --jq .content | base64 -d`.
 
 Правила звірки:
@@ -57,10 +57,11 @@ iOS, веб і сервер Family Hub задачі цього репозито�
 ## Блокери з боку сервера
 
 Сервер і gatekeeper писались під iPhone. Відомі обмеження: реєстрація пристрою для пушів у
-family-hub `v1.11.0` приймає лише `platform` `ios` і `watchos` (`internal/notify/devices.go:240`);
-у mcp-gatekeeper `v0.9.0` Apple App Attest, коли увімкнено, перевіряється лише в обміні App
-connect (`auth/appconnect.go:166`, `auth/auth.go:95-99`), а посилання `/join#t=…` (device,
-invite, recovery) і вхід ключем додатка атестації не вимагають.
+family-hub `v1.17.1` приймає лише `platform` `ios` і `watchos` (`internal/notify/devices.go:249`);
+атестацію mcp-gatekeeper `v0.11.0` перевіряє лише в обміні App connect (`auth/appconnect.go:259`,
+`auth/auth.go:95-107`), а посилання `/join#t=…` (device, invite, recovery) і вхід ключем додатка її
+не вимагають. Android Key Attestation gatekeeper уже вміє (`AndroidAttest`), але хаб `v1.17.1` її не
+вмикає (`internal/gatekeeper/authconfig.go`).
 Там, де Android потребує того, чого сервер не дає:
 
 - **Не обходь мовчки** — ні вимкненою перевіркою, ні фейковою атестацією, ні власним протоколом,
@@ -212,42 +213,43 @@ untracked-файлів — дописав код після ревью, апру
   репо). Без `-PkotlinVectorOut` цей тест пропускається. Копії векторів у `vectors/sealed/` і їхні SHA-256 —
   `vectors/README.md`.
 - Звірка Kotlin-вектора з Go (`TestSwiftVector`), лише на тимчасовій копії, клон еталона не змінюй:
-  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.11.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.17.1 file:///Users/ergo/Development/family-hub "$T/fh" &&
   cp vectors/sealed/kotlin-vector.json "$T/fh/pkg/contract/sealed/testdata/swift-vector.json" &&
   (cd "$T/fh" && go test ./pkg/contract/sealed -run TestSwiftVector -count=1 -v); rm -rf "$T"`.
-  Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.11.0) і за `GOTOOLCHAIN=auto` сам його
+  Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.17.1) і за `GOTOOLCHAIN=auto` сам його
   завантажує. Той самий тест ганяє CI job `reference`.
 - `./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector'
   -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Конверт у ньому
   запечатує наш Kotlin, бандл поки скопійований з `confirm-vector.json` (запечатування бандла — T8.5). Звірка з Go — та сама команда, що вище, з
   `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json` і
   `go test ./pkg/contract/confirm`; CI job `reference` теж її ганяє.
-- Звірка нашого вектора пари (`trust`) з Go v1.16.0 (те саме робить CI job `reference`), після `./gradlew :vectors:test`,
+- Звірка нашого вектора пари (`trust`) з Go (те саме робить CI job `reference`), після `./gradlew :vectors:test`,
   лише на тимчасовій копії:
-  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.16.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.17.1 file:///Users/ergo/Development/family-hub "$T/fh" &&
   cp vectors/build/vectors-out/confirm-trust-vector.json "$T/fh/pkg/contract/confirm/testdata/swift_trust_vector.json" &&
   (cd "$T/fh" && go test ./pkg/contract/confirm -run '^TestSwiftTrustVector$' -count=1 -v); rm -rf "$T"`.
 - `./gradlew :vectors:test` — тести-вектори: SHA-256 копій у `vectors/` проти `vectors/SOURCES.md` і вектор
   автентифікатора проти копії gatekeeper. Пише наш вектор у `vectors/build/vectors-out/app-authenticator.json`.
   Входить у `test` і `check`.
 - Зворотна перевірка вектора gatekeeper'ом (те саме робить CI job `reference`): після `./gradlew :vectors:test`
-  `git clone --depth 1 --branch v0.9.0 https://github.com/devXpro/mcp-gatekeeper /tmp/gk`, далі в `/tmp/gk`
+  `git clone --depth 1 --branch v0.11.0 https://github.com/devXpro/mcp-gatekeeper /tmp/gk`, далі в `/tmp/gk`
   `GK_APP_AUTH_VECTOR=<worktree>/vectors/build/vectors-out/app-authenticator.json go test ./auth -run TestAppAuthenticatorVector -count=1 -v`.
   У виводі мусить бути `--- PASS: TestAppAuthenticatorVector/external`: без змінної тест зелений лише на файлі
   gatekeeper. Клон після роботи видали.
 - Зворотна перевірка вектора пушів хабом (те саме робить CI job `reference`), після `./gradlew :vectors:test`, лише на
   тимчасовій копії:
-  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.11.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.17.1 file:///Users/ergo/Development/family-hub "$T/fh" &&
   cp vectors/build/vectors-out/push-vector.json "$T/fh/docs/snippets/push-vector.json" &&
   (cd "$T/fh" && go test ./internal/notify -run '^TestSealVectors$' -count=1 -v); rm -rf "$T"`.
-- `tools/xcstrings2android.py /Users/ergo/Development/family-hub` — перегенерувати
-  `app/src/main/res/values*/strings.xml` з каталогів еталона (клон на тегу релізу, Python 3 без
-  залежностей). Ці файли руками не правити; свої рядки — в інших XML поруч.
+- Перегенерувати рядки з каталогів еталона (Python 3 без залежностей, клон — на тегу релізу):
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.17.1 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  tools/xcstrings2android.py "$T/fh" && tools/xcstrings2android.py "$T/fh" --demo; rm -rf "$T"`.
+  Перший запуск пише `app/src/main/res/values*/strings.xml`, `--demo` — тексти демо (`values*/demo.xml` і
+  `raw*/demo_content.json`). Ці файли руками не правити; свої рядки — в інших XML поруч. CI job `reference` звіряє обидва.
 - `:fakehub` входить і в release: на ньому працює демо з екрана привітання (`familyhub.app.model.demoEnvironment`).
   Демо не ходить у мережу й не чіпає Keystore, справжні хаби, сесії та знімки.
-- `tools/xcstrings2android.py <клон на v1.16.0> --demo` — перегенерувати `values*/demo.xml` і
-  `raw*/demo_content.json` (тексти демо; тег окремий від решти рядків). Клон роби тимчасовий:
-  `git clone --depth 1 --branch v1.16.0 file:///Users/ergo/Development/family-hub "$T/fh"`.
+- `tools/lucide2android.py` — перегенерувати іконки вкладок (`ic_lucide_*.xml`) за `docs/snippets/tab-icons.json`
+  еталона; що йому потрібно, написано на початку файлу.
 - Встановити й запустити debug-збірку (клас повністю, бо пакет коду не збігається з `applicationId`):
   `adb install -r app/build/outputs/apk/debug/app-debug.apk`, далі
   `adb shell am start -W -n <fh.applicationId>.debug/familyhub.app.MainActivity`.

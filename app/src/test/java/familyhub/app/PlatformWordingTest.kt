@@ -2,6 +2,9 @@ package familyhub.app
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,9 +48,11 @@ class PlatformWordingTest {
      * «Réglages» in French, «Ajustes» in Brazilian Portuguese and «Параметри» in Ukrainian, while Android's is
      * «Paramètres», «Configurações» and «Налаштування»; the same words in lower case or opening a text are the common
      * noun («Réglages enregistrés»), so only a capitalised one inside a sentence or after an opening quote counts. Spanish «Ajustes» is
-     * Android's name too.
+     * Android's name too. iOS's Passwords app is checked in English alone: an override of the English text needs every
+     * language's.
      */
     private val localized = mapOf(
+        "values" to Regex("""(?<=\S[\s\u00A0\u202F])Passwords\b"""),
         "values-b+zh+Hans" to Regex("面容|触控|钥匙串|苹果"),
         "values-b+zh+Hant" to Regex("面容|觸控|鑰匙圈|蘋果"),
         "values-ar" to Regex("آيفون|آي فون|سفاري|آبل|أبل|آي كلاود"),
@@ -70,7 +75,7 @@ class PlatformWordingTest {
     )
 
     /**
-     * The hub website's own name of its passkeys page (mcp-gatekeeper v0.9.0, `ui/src/i18n/<language>.json`,
+     * The hub website's own name of its passkeys page (mcp-gatekeeper v0.11.0, `ui/src/i18n/<language>.json`,
      * `passkeys.title`). A path on the website, «Family → <name>», keeps it, so that the person finds the page.
      */
     private val websitePasskeys = mapOf(
@@ -138,6 +143,25 @@ class PlatformWordingTest {
             }
         }
         assertTrue("${found.size} strings name an iOS thing:\n${found.joinToString("\n")}", found.isEmpty())
+    }
+
+    /**
+     * The sample family's words (`demo_content.json` of each language): what is shown, not the English key. Only the Latin
+     * names count here: the shopping list has real apples, «苹果».
+     */
+    @Test
+    fun noWordOfTheDemoNamesAnIosThing() {
+        val files = resources.listFiles { folder -> folder.isDirectory && folder.name.startsWith("raw") }.orEmpty()
+            .map { File(it, "demo_content.json") }
+            .filter { it.isFile }
+            .sorted()
+        assertEquals("a file for each language of the strings", folders.size, files.size)
+        val found = files.flatMap { file ->
+            Json.parseToJsonElement(file.readText()).jsonObject.values.map { it.jsonPrimitive.content }
+                .filter { everywhere.containsMatchIn(it) }
+                .map { "${file.parentFile.name}: $it" }
+        }
+        assertTrue("${found.size} words name an iOS thing:\n${found.joinToString("\n")}", found.isEmpty())
     }
 
     @Test
@@ -222,11 +246,13 @@ class PlatformWordingTest {
         assertEquals(listOf("Параметр"), iosWords("values-uk", "увімкніть їх у Параметрах."))
         assertEquals(listOf("Face ID"), iosWords("values-ar", "فقط Face ID"))
         assertEquals(listOf("Ajustes"), iosWords("values-pt-rBR", "Abra “Ajustes”."))
+        assertEquals(listOf("Passwords"), iosWords("values", "Enter or pick from Passwords"))
         // Not caught: the common noun, Android's own names, and words that only look alike.
         assertEquals(emptyList<String>(), iosWords("values-fr", "Réglages enregistrés"))
         assertEquals(emptyList<String>(), iosWords("values-pt-rBR", "Ajustes do Telegram salvos"))
         assertEquals(emptyList<String>(), iosWords("values-es", "Permite la cámara en Ajustes."))
         assertEquals(emptyList<String>(), iosWords("values-uk", "Відкрити Налаштування"))
         assertEquals(emptyList<String>(), iosWords("values", "Update Family Hub in Google Play. Watched modules."))
+        assertEquals(emptyList<String>(), iosWords("values", "Passwords are stored only on a real phone."))
     }
 }

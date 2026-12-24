@@ -17,8 +17,10 @@ import com.github.takahirom.roborazzi.checkRoboAccessibility
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
 import familyhub.app.R
 import familyhub.app.model.AppModel
+import familyhub.app.model.ChatGPTSheetModel
 import familyhub.app.model.FakeAppEnvironment
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.services.ChatGPTSteps
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import kotlinx.coroutines.MainScope
@@ -31,7 +33,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Google's Accessibility Test Framework over O1, F1 and C1, the whole app on a `FakeHub`: no finding, warnings included. */
+/**
+ * Google's Accessibility Test Framework over O1, F1 and C1, the whole app on a `FakeHub`, and over what ChatGPT's sheet
+ * holds: no finding, warnings included.
+ */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -63,6 +68,21 @@ class AccessibilityTest {
 
     @Test
     fun servicesDark() = services(darkTheme = true)
+
+    @Test
+    fun chatGPTSheetLight() = chatGPTSheet(darkTheme = false)
+
+    @Test
+    fun chatGPTSheetDark() = chatGPTSheet(darkTheme = true)
+
+    private fun chatGPTSheet(darkTheme: Boolean) {
+        compose.setContent {
+            FamilyHubTheme(darkTheme = darkTheme) {
+                Surface(Modifier.fillMaxSize()) { ChatGPTSteps(ChatGPTSheetModel("https://hub.example.org/mcp/school") {}, close = {}) }
+            }
+        }
+        check(shown = context.getString(R.string.connect_chatgpt_sheet_title))
+    }
 
     private fun welcome(darkTheme: Boolean) {
         show(FakeAppEnvironment(listOf(FakeHub(Scenario.SignedOut)), language = { "en" }), darkTheme)

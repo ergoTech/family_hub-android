@@ -20,7 +20,7 @@
     <string name="android_no_browser">No app on this device can open the link. Install a browser and try again.</string>
     <!-- The camera screen after the person said no once: the system can still ask again (the button «Allow camera»
          does). Without «in Settings»: that is the text after a permanent no. -->
-    <string name="android_scan_camera_ask_text">Allow the camera to scan the code. Or just tap the link if someone sent it to you.</string>
+    <string name="android_scan_camera_ask_text">Allow the camera to scan the code. If someone sent you a link, go back and paste it.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Allow camera</string>
     <!-- The active hub's sign-in or problem screen, when no other hub is saved: removes it from this device (asks first).

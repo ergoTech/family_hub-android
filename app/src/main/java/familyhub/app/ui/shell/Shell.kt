@@ -122,6 +122,7 @@ import familyhub.app.ui.hubs.HubSettingsScreen
 import familyhub.app.ui.services.ServiceScreen
 import familyhub.app.ui.services.ServicesRoot
 import familyhub.app.ui.services.SetupScreen
+import familyhub.app.ui.services.assistantsKey
 import familyhub.app.ui.services.setupPageKey
 import familyhub.app.ui.tabs.ModuleScreenPage
 import familyhub.app.ui.tabs.ModuleTabRoot
@@ -643,6 +644,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
             is TabRoute.AdminModule -> hub.forget(modulePageKey(route.id))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))
+            is TabRoute.Service -> hub.forget(assistantsKey(route.id))
             is TabRoute.ServiceSetup -> hub.forget(setupPageKey(route.id))
             TabRoute.CreateFamily -> hub.forget(CREATE_FAMILY_PAGE_KEY)
             is TabRoute.AdminFamily -> hub.forget(familySheetKey(route.id))

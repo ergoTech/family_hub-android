@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Every icon of the contract's `tab-icons.json` (`fh:docs/snippets/tab-icons.json`, family-hub v1.11.0, a copy in
+ * Every icon of the contract's `tab-icons.json` (`fh:docs/snippets/tab-icons.json`, family-hub v1.17.1, a copy in
  * `vectors/tabs/`) has an Android resource: a vector drawable of the lucide icon the file names, which [TabIconRes]
  * hands out.
  */

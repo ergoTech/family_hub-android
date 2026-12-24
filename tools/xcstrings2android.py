@@ -3,9 +3,8 @@
 
 Usage: tools/xcstrings2android.py <family-hub checkout> [--demo] [--out app/src/main/res]
 
-`--demo` writes only the demo's two tables, which follow their own tag (the demo is newer than the rest of the
-strings): `Demo` to `values*/demo.xml`, and `DemoContent` (the sample family's words, looked up by their English text)
-to `raw*/demo_content.json`. The demo's Android wording is in `tools/android-wording-demo.json`; a key
+`--demo` writes only the demo's two tables: `Demo` to `values*/demo.xml`, and `DemoContent` (the sample family's words,
+looked up by their English text) to `raw*/demo_content.json`. The demo's Android wording is in `tools/android-wording-demo.json`; a key
 `DemoContent:<English text>` there replaces a content word, in every language including `en`. A plain run leaves
 both tables out.
 

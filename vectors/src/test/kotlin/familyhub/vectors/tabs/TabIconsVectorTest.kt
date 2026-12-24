@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The tab icons of `TabIcons` equal the contract's (`fh:docs/snippets/tab-icons.json`, family-hub v1.11.0; the iPhone's
+ * The tab icons of `TabIcons` equal the contract's (`fh:docs/snippets/tab-icons.json`, family-hub v1.17.1; the iPhone's
  * `theIconMapEqualsTheContracts`): the same names, and the lucide icon the contract gives each. The copy is pinned by its
  * SHA-256 in `SOURCES.md`.
  */

@@ -5,7 +5,7 @@
     <!-- The QR scanner (O2). The only permission the app asks for. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Without these Play takes the permission as "needs a camera" and hides the app from devices without one; the
-         app works without (a hub's link can be tapped, pasted or shared). -->
+         app works without (a hub's link can be pasted or shared, its address typed). -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
