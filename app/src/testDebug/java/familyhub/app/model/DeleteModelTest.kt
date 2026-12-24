@@ -236,6 +236,26 @@ class DeleteModelTest {
         assertEquals(people, gone)
     }
 
+    /** The name was typed before the slow read of the family came: the people of that read count too. */
+    @Test
+    fun aFamilyThatIsReadWhileTheHubWorksCounts() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val app = FamilyApp.make(Scenario.LeaveOwner, stepUpFresh = true, client = { SlowDeletion(it, gate) })
+            .also { this@DeleteModelTest.app = it }
+        val read = FamilyModel(app.hub).also { it.load() }
+        val delete = DeleteModel(app.hub, FamilyModel(app.hub))
+        delete.typed = "Our Family"
+        var gone: List<String>? = null
+        delete.onDeleted = { gone = it }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { delete.delete() }
+        delete.family = read
+
+        gate.complete(Unit)
+        job.join()
+
+        assertEquals(read.account!!.members.map { it.id }, gone)
+    }
+
     /** The answer came after another hub was opened: this one is forgotten all the same, the other stays in front. */
     @Test
     fun aHubWhoseFamilyWentWhileItAnsweredIsForgottenToo() = runBlocking {

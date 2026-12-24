@@ -75,8 +75,9 @@ class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
         failure = null
         error = null
         val confirm = typed.trim()
-        // Taken now: a page that is made again while the hub works (a rotation) may have a family that is not read yet.
-        val people = family.account?.members.orEmpty().map { it.id }
+        // Taken now, and once more after the answer: a page that is made again while the hub works (a rotation) may have a
+        // family that is not read yet, and the family of a slow read may come only then.
+        val people = members()
         var gone = false
         try {
             try {
@@ -88,7 +89,7 @@ class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
                 // Another hub is in front by now: the family is gone all the same, and this device still has to forget it.
                 if (!gone) throw e
             }
-            onDeleted?.invoke(people)
+            onDeleted?.invoke((people + members()).distinct())
         } catch (_: ActionDroppedException) {
             // Cancelled, or no longer wanted: nothing to say.
         } catch (e: CancellationException) {
@@ -106,6 +107,8 @@ class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
             busy = false
         }
     }
+
+    private fun members(): List<String> = family.account?.members.orEmpty().map { it.id }
 
     private companion object {
         const val NOT_DEPLOYED = "not_deployed"

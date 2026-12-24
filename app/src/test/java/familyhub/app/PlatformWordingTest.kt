@@ -211,9 +211,10 @@ class PlatformWordingTest {
         "module_start_confirm", "module_stop_confirm", "secrets_text", "setup_reset_confirm", "setup_reset_done",
         "setup_signout_confirm", "setup_signout_done", "stepup_action_access", "stepup_action_bundle_add",
         "stepup_action_disable", "stepup_action_enable", "stepup_action_family_delete", "stepup_action_install",
-        "stepup_action_remove", "stepup_action_rollback", "stepup_action_secrets", "stepup_action_signout",
-        "stepup_action_start", "stepup_action_stop", "stepup_action_unwatch", "stepup_action_update",
-        "stepup_action_visibility", "stepup_action_watch", "stepup_action_wipe",
+        "stepup_action_remove", "stepup_action_reset", "stepup_action_rollback", "stepup_action_secrets",
+        "stepup_action_setup", "stepup_action_signout", "stepup_action_start", "stepup_action_start_over",
+        "stepup_action_stop", "stepup_action_unwatch", "stepup_action_update", "stepup_action_visibility",
+        "stepup_action_watch", "stepup_action_wipe",
     )
 
     /** Marks between the quotes, such as no-break spaces and the direction marks of Arabic, do not hide them. */
