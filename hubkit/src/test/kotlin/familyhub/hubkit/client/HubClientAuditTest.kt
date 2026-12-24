@@ -75,8 +75,8 @@ class HubClientAuditTest {
                 200,
                 """
                 [
-                  {"id":"3","at":"2026-12-10T10:00:00Z","action":"a","actor":{"id":"per_bob","name":"Боб"},"actor_name":"Old"},
-                  {"id":"2","at":"2026-12-10T10:00:00Z","action":"b","actor":{"id":"per_bob"},"actor_name":"Боб","target":"school",
+                  {"id":"3","at":"2026-12-10T10:00:00Z","action":"a","actor":{"id":"per_bob","name":"Bob"},"actor_name":"Old"},
+                  {"id":"2","at":"2026-12-10T10:00:00Z","action":"b","actor":{"id":"per_bob"},"actor_name":"Bob","target":"school",
                    "detail":{"assistant":"claude"}},
                   {"id":"1","at":"2026-12-10T10:00:00Z","action":"c","actor":null},
                   {"id":"0","at":"2026-12-10T10:00:00Z","action":"d","actor":7}
@@ -85,8 +85,8 @@ class HubClientAuditTest {
             ),
         )
         val entries = client().accountAudit(null, 50)
-        assertEquals("per_bob" to "Боб", entries[0].actorId to entries[0].actorName)
-        assertEquals("per_bob" to "Боб", entries[1].actorId to entries[1].actorName)
+        assertEquals("per_bob" to "Bob", entries[0].actorId to entries[0].actorName)
+        assertEquals("per_bob" to "Bob", entries[1].actorId to entries[1].actorName)
         assertEquals("school", entries[1].target)
         assertEquals(mapOf("assistant" to "claude"), entries[1].detail)
         assertNull(entries[2].actorId)
@@ -109,11 +109,11 @@ class HubClientAuditTest {
         hub.enqueue(noContent())
         val client = client()
         assertNotNull(client.currentSession())
-        client.deleteAccount("Наша семья")
+        client.deleteAccount("Our Family")
         assertEquals("DELETE", hub.last.method)
         assertEquals("/api/account", hub.last.url.encodedPath)
         assertEquals("1", hub.last.headers["X-Family-Hub"])
-        assertEquals("""{"confirm":"Наша семья"}""", hub.last.body!!.utf8())
+        assertEquals("""{"confirm":"Our Family"}""", hub.last.body!!.utf8())
         assertNull(client.currentSession())
     }
 
@@ -121,14 +121,14 @@ class HubClientAuditTest {
     fun aModuleThatFailsIsNamedAndTheSessionStays() = runBlocking {
         hub.enqueue(json(502, """{"error":"upstream","message":"a module did not erase the account","module":"school"}"""))
         val client = client()
-        val failed = hubError { client.deleteAccount("Наша семья") }
+        val failed = hubError { client.deleteAccount("Our Family") }
         assertEquals(HubErrorCode.Upstream, failed.code)
         assertEquals("school", failed.module)
         assertNull(failed.reason)
         assertNotNull(client.currentSession())
 
         hub.enqueue(json(502, """{"error":"upstream","message":"not installed","module":"weather","reason":"not_deployed"}"""))
-        val kept = hubError { client.deleteAccount("Наша семья") }
+        val kept = hubError { client.deleteAccount("Our Family") }
         assertEquals("weather" to "not_deployed", kept.module to kept.reason)
         assertNotNull(client.currentSession())
     }

@@ -28,7 +28,7 @@ class RecoveryModelTest {
     private fun app(scenario: Scenario = Scenario.Default, stepUpFresh: Boolean = false) =
         FamilyApp.make(scenario, stepUpFresh).also { app = it }
 
-    private val bob = PersonRef("per_bob", "Боб")
+    private val bob = PersonRef("per_bob", "Bob")
 
     private fun linkOf(model: RecoveryModel) = (model.phase as? RecoveryModel.Phase.Link)?.link
 
@@ -38,9 +38,9 @@ class RecoveryModelTest {
         val model = RecoveryModel(app.hub, bob)
         model.create()
         val link = linkOf(model)!!
-        assertEquals("Боб", link.person.name)
+        assertEquals("Bob", link.person.name)
         assertTrue(link.url.contains("/join#t="))
-        assertTrue(app.reasons.first().contains("Боб"))
+        assertTrue(app.reasons.first().contains("Bob"))
         val live = (app.fake.account().members.first { it.id == "per_bob" }.recovery as familyhub.hubkit.models.RecoveryState.Allowed).link
         assertEquals("the family's list now shows the live link", link.id, live?.id)
     }
@@ -62,7 +62,7 @@ class RecoveryModelTest {
     @Test
     fun oneselfIsRefusedAndNeverRetried() = runBlocking {
         val app = app(stepUpFresh = true)
-        val model = RecoveryModel(app.hub, PersonRef("per_alice", "Алиса"))
+        val model = RecoveryModel(app.hub, PersonRef("per_alice", "Alice"))
         model.create()
         assertEquals(HubErrorCode.RecoveryRefused, model.error?.code)
         assertTrue(model.refused)
@@ -73,7 +73,7 @@ class RecoveryModelTest {
     @Test
     fun aPersonWhoLeftClosesTheSheet() = runBlocking {
         val app = app(stepUpFresh = true)
-        val model = RecoveryModel(app.hub, PersonRef("per_nobody", "Никто"))
+        val model = RecoveryModel(app.hub, PersonRef("per_nobody", "Nobody"))
         model.create()
         assertTrue(model.finished)
         assertEquals(RecoveryModel.Outcome.Gone, model.outcome)
@@ -109,7 +109,7 @@ class RecoveryModelTest {
     @Test
     fun theSuperadminRecoversAnOwnerOfAnotherFamilyOnTheHubRoute() = runBlocking {
         val app = app(stepUpFresh = true)
-        val model = RecoveryModel(app.hub, PersonRef("per_marek", "Марек"), RecoveryModel.Route.Hub)
+        val model = RecoveryModel(app.hub, PersonRef("per_marek", "Marek"), RecoveryModel.Route.Hub)
         model.create()
         val link = linkOf(model) ?: error("no link: ${model.error}")
         assertEquals("per_marek", link.person.id)
@@ -122,7 +122,7 @@ class RecoveryModelTest {
     @Test
     fun aMemberCannotMakeOne() = runBlocking {
         val app = app(Scenario.Member, stepUpFresh = true)
-        val model = RecoveryModel(app.hub, PersonRef("per_alice", "Алиса"))
+        val model = RecoveryModel(app.hub, PersonRef("per_alice", "Alice"))
         model.create()
         assertEquals(HubErrorCode.Forbidden, model.error?.code)
     }

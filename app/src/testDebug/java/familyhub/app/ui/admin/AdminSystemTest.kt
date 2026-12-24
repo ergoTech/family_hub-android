@@ -186,7 +186,7 @@ class AdminSystemTest {
     fun aWatchSwitchSavesTheWatchedModules() {
         open(R.string.alerts_title)
 
-        val school = compose.onNode(isToggleable() and hasText("Школьный дневник"))
+        val school = compose.onNode(isToggleable() and hasText("School Diary"))
         school.assertIsOn()
         school.performClick()
         compose.waitForIdle()
@@ -201,7 +201,7 @@ class AdminSystemTest {
 
         compose.onNodeWithText(text(R.string.alerts_footer)).assertExists()
         // The same module has a switch above: the alert's row is the one that is not toggleable.
-        compose.onNode(hasText("Школьный дневник") and hasClickAction() and !isToggleable()).performScrollTo().performClick()
+        compose.onNode(hasText("School Diary") and hasClickAction() and !isToggleable()).performScrollTo().performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText(text(R.string.module_source)).assertExists()

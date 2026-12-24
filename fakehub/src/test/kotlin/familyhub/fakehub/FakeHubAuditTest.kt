@@ -32,7 +32,7 @@ class FakeHubAuditTest {
             listOf("a0000000000000000000000a", "a00000000000000000000009", "a00000000000000000000008", "a00000000000000000000004", "a00000000000000000000003"),
             log.map { it.id },
         )
-        assertEquals("Алиса", log.first().actorName)
+        assertEquals("Alice", log.first().actorName)
         assertTrue(log.none { it.action == "admin.setup-link" })
     }
 
@@ -99,17 +99,17 @@ class FakeHubAuditTest {
     fun deletingTheFamilyNeedsItsNameAnOwnerAndAStepUp() {
         val hub = FakeHub(Scenario.Default)
         hub.expireStepUp()
-        assertEquals(HubErrorCode.StepUpRequired, failure { hub.deleteAccount("Наша семья") }.code)
+        assertEquals(HubErrorCode.StepUpRequired, failure { hub.deleteAccount("Our Family") }.code)
         hub.grantStepUp()
-        assertEquals(HubErrorCode.Invalid, failure { hub.deleteAccount("наша семья") }.code)
-        assertEquals("Наша семья", runBlocking { hub.account().name })
-        assertEquals(HubErrorCode.Forbidden, failure { FakeHub(Scenario.Member, stepUpFresh = true).deleteAccount("Наша семья") }.code)
+        assertEquals(HubErrorCode.Invalid, failure { hub.deleteAccount("our family") }.code)
+        assertEquals("Our Family", runBlocking { hub.account().name })
+        assertEquals(HubErrorCode.Forbidden, failure { FakeHub(Scenario.Member, stepUpFresh = true).deleteAccount("Our Family") }.code)
     }
 
     @Test
     fun deletingTheFamilyRemovesItsPeopleAndTheSession() = runBlocking {
         val hub = FakeHub(Scenario.Default, stepUpFresh = true)
-        hub.deleteAccount("Наша семья")
+        hub.deleteAccount("Our Family")
         assertNull(hub.viewerId())
         assertEquals(0, hub.passkeyCount("per_bob"))
         assertEquals(HubErrorCode.NoSession, failure { hub.account() }.code)
@@ -118,12 +118,12 @@ class FakeHubAuditTest {
     @Test
     fun aModuleThatFailsKeepsTheFamilyOnceThenTheRetryWorks() = runBlocking {
         val hub = FakeHub(Scenario.DeleteFails, stepUpFresh = true)
-        val failed = failure { hub.deleteAccount("Наша семья") }
+        val failed = failure { hub.deleteAccount("Our Family") }
         assertEquals(HubErrorCode.Upstream, failed.code)
         assertEquals("school", failed.module)
         assertNull(failed.reason)
-        assertEquals("Наша семья", hub.account().name)
-        hub.deleteAccount("Наша семья")
+        assertEquals("Our Family", hub.account().name)
+        hub.deleteAccount("Our Family")
         assertNull(hub.viewerId())
     }
 
@@ -131,7 +131,7 @@ class FakeHubAuditTest {
     fun aModuleThatIsNotInstalledKeepsTheFamilyUntilItsDataIsErased() = runBlocking {
         val hub = FakeHub(Scenario.DeleteKept, stepUpFresh = true)
         repeat(2) {
-            val kept = failure { hub.deleteAccount("Наша семья") }
+            val kept = failure { hub.deleteAccount("Our Family") }
             assertEquals(HubErrorCode.Upstream, kept.code)
             assertEquals("weather" to "not_deployed", kept.module to kept.reason)
         }

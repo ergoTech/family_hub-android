@@ -4,17 +4,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ModuleTabTest {
-    private val tab = ModuleTab(title = mapOf("en" to "Diary", "ru" to "Дневник", "pt-BR" to "Diário"), icon = "school")
+    private val tab = ModuleTab(title = mapOf("en" to "Diary", "uk" to "Щоденник", "pt-BR" to "Diário"), icon = "school")
 
     @Test
     fun theLanguageItselfWins() {
-        assertEquals("Дневник", tab.label("ru"))
+        assertEquals("Щоденник", tab.label("uk"))
         assertEquals("Diário", tab.label("pt-BR"))
     }
 
     @Test
     fun aRegionFallsBackToItsPrimaryLanguage() {
-        assertEquals("Дневник", tab.label("ru-UA"))
+        assertEquals("Щоденник", tab.label("uk-UA"))
     }
 
     @Test
@@ -29,7 +29,7 @@ class ModuleTabTest {
 
     @Test
     fun withoutEnglishTheFirstByKeyIsUsed() {
-        assertEquals("Дневник", ModuleTab(title = mapOf("ru" to "Дневник", "uk" to "Щоденник"), icon = "").label("de"))
+        assertEquals("Dziennik", ModuleTab(title = mapOf("uk" to "Щоденник", "pl" to "Dziennik"), icon = "").label("de"))
     }
 
     @Test

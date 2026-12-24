@@ -62,11 +62,11 @@ class ModelDialogTest {
         val model = show(AppModel(ScriptedEnvironment(ScriptedHub()), scope))
 
         var answer: Int? = -1
-        compose.runOnUiThread { scope.launch { answer = model.choose(R.string.ios_login_choose, listOf("Алиса", "Боб")) } }
+        compose.runOnUiThread { scope.launch { answer = model.choose(R.string.ios_login_choose, listOf("Alice", "Bob")) } }
         compose.waitForIdle()
 
         compose.onNodeWithText(text(R.string.ios_login_choose)).assertExists()
-        compose.onNodeWithText("Боб").performClick()
+        compose.onNodeWithText("Bob").performClick()
         compose.waitForIdle()
         assertEquals(1, answer)
         assertNull(model.dialog)
@@ -77,7 +77,7 @@ class ModelDialogTest {
         val model = show(AppModel(ScriptedEnvironment(ScriptedHub()), scope))
 
         var answer: Int? = -1
-        compose.runOnUiThread { scope.launch { answer = model.choose(R.string.ios_login_choose, listOf("Алиса", "Боб")) } }
+        compose.runOnUiThread { scope.launch { answer = model.choose(R.string.ios_login_choose, listOf("Alice", "Bob")) } }
         compose.waitForIdle()
 
         compose.onNodeWithText(text(R.string.common_cancel)).performClick()

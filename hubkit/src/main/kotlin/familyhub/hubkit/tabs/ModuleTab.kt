@@ -5,7 +5,7 @@ package familyhub.hubkit.tabs
  * (`fh:ios/HubKit/Sources/HubKit/Tabs/TabModels.swift`, `ModuleTab`).
  */
 data class ModuleTab(
-    /** Language code ("en", "ru", "pt-BR") → the tab's label; "en" is always there. */
+    /** Language code ("en", "uk", "pt-BR") → the tab's label; "en" is always there. */
     val title: Map<String, String>,
     /** One of the contract's tab icons. */
     val icon: String,

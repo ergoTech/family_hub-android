@@ -186,7 +186,7 @@ class FakeHubModulesTest {
         assertTrue(s.configured)
         assertNull(s.error)
         assertEquals("Diary login", s.fields[0].label.text("en"))
-        assertEquals("Логин дневника", s.fields[0].label.text("ru"))
+        assertEquals("Логін щоденника", s.fields[0].label.text("uk"))
         assertEquals(HubErrorCode.NotFound, code { hub().setup("nope") })
         assertEquals(HubErrorCode.NotFound, code { hub().setup("hello") })
     }

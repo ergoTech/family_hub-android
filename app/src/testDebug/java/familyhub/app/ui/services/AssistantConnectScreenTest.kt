@@ -76,7 +76,7 @@ class AssistantConnectScreenTest {
         compose.waitForIdle()
         compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).performClick()
         compose.waitForIdle()
-        tap("Школьный дневник")
+        tap("School Diary")
         tap(text(R.string.ios_services_connect_title))
     }
 
@@ -153,7 +153,7 @@ class AssistantConnectScreenTest {
         assertEquals(Intent.ACTION_VIEW, started!!.action)
         assertEquals(
             "https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=" +
-                "%D0%A8%D0%BA%D0%BE%D0%BB%D1%8C%D0%BD%D1%8B%D0%B9%20%D0%B4%D0%BD%D0%B5%D0%B2%D0%BD%D0%B8%D0%BA" +
+                "School%20Diary" +
                 "&connectorUrl=https%3A%2F%2Fhub.example.org%2Fmcp%2Fschool",
             started.dataString,
         )
@@ -247,7 +247,7 @@ class AssistantConnectScreenTest {
         gate.complete(Unit)
         compose.waitForIdle()
 
-        tap("Школьный дневник")
+        tap("School Diary")
         assertShown(text(R.string.ios_services_connect_title))
         assertGone(text(R.string.connect_chatgpt_sheet_title))
         assertGone(text(R.string.connect_chatgpt_sheet_step1))

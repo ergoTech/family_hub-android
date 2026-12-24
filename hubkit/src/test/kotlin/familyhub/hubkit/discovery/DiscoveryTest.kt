@@ -347,7 +347,7 @@ class DiscoveryTest {
         for (name in listOf("X-Family-Hub", "x", "A1", "!#$%&'*+-.^_`|~", "a".repeat(64))) {
             assertTrue(name, Discovery.isHeaderName(name))
         }
-        for (name in listOf("", " ", "X Family", "X:Family", "X-Семья", "a".repeat(65), "X-Family\n", "(X)", "a,b", "é")) {
+        for (name in listOf("", " ", "X Family", "X:Family", "X-Родина", "a".repeat(65), "X-Family\n", "(X)", "a,b", "é")) {
             assertFalse(name, Discovery.isHeaderName(name))
         }
     }

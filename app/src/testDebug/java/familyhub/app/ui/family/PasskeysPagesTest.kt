@@ -262,7 +262,7 @@ class PasskeysPagesTest {
         tap(text(R.string.device_link_title))
         assertShown(text(R.string.device_link_text))
         compose.onNodeWithContentDescription(text(R.string.device_link_qr)).assertExists()
-        assertShown(text(R.string.device_link_footnote, "Алиса"))
+        assertShown(text(R.string.device_link_footnote, "Alice"))
         val link = runBlocking { rig.fake.deviceLinks() }.single()
 
         // The link is on the page once: the row that copies it.

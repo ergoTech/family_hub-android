@@ -45,7 +45,7 @@ class AuditModelTest {
         assertEquals(5, seeded.size)
         assertTrue(entries.none { it.action == "admin.setup-link" || it.action == "module.deploy" || it.action == "account.create" })
         assertFalse(model.isMine)
-        assertEquals("Алиса", model.who(entries[0]))
+        assertEquals("Alice", model.who(entries[0]))
         val system = entry("x", "admin.setup-link", Instant.now())
         assertNull("the page says «System»", model.who(system))
         assertFalse(model.hasMore)

@@ -115,8 +115,8 @@ class ServicesTabTest {
         open()
 
         assertShown(listIntro)
-        assertShown("Школьный дневник")
-        assertShown("Фотоальбом")
+        assertShown("School Diary")
+        assertShown("Photo Album")
         assertEquals(2, compose.onAllNodesWithText(text(R.string.service_ok)).fetchSemanticsNodes().size)
     }
 
@@ -133,7 +133,7 @@ class ServicesTabTest {
     fun aMemberSeesWhatTheOwnerSwitchedOn() {
         open(Scenario.Member)
 
-        assertShown("Школьный дневник")
+        assertShown("School Diary")
     }
 
     @Test
@@ -154,7 +154,7 @@ class ServicesTabTest {
     fun aServicesPageHasItsSectionsAndTheOwnersRows() {
         open()
 
-        tap("Школьный дневник")
+        tap("School Diary")
 
         assertShown(text(R.string.ios_services_open))
         assertShown(text(R.string.ios_services_pin))
@@ -173,7 +173,7 @@ class ServicesTabTest {
     fun aMemberSeesNoOwnersRowsOnAServicesPage() {
         open(Scenario.Member)
 
-        tap("Школьный дневник")
+        tap("School Diary")
 
         assertShown(text(R.string.ios_services_connect_title))
         assertAbsent(text(R.string.connect_enabled))
@@ -184,7 +184,7 @@ class ServicesTabTest {
     @Test
     fun theConnectSectionOpensWithTheAddressAndTheConnections() {
         open()
-        tap("Школьный дневник")
+        tap("School Diary")
         // Alice connected the school diary to ChatGPT.
         assertShown(text(R.string.ios_services_connect_some, "ChatGPT"))
 
@@ -199,15 +199,15 @@ class ServicesTabTest {
     @Test
     fun revokingSomeoneElsesConnectionAsksFirstAndSaysSo() {
         open()
-        tap("Школьный дневник")
+        tap("School Diary")
         tap(text(R.string.ios_services_connect_title))
         val revoke = text(R.string.connect_revoke)
 
         // The owner sees both people's connections: Bob's is the second revoke button.
         compose.onAllNodesWithText(revoke)[1].performScrollTo().performClick()
         compose.waitForIdle()
-        assertShown(text(R.string.connect_revoke_confirm, "Claude", "“Школьный дневник”"))
-        assertShown(text(R.string.connect_revoke_other, "Боб"))
+        assertShown(text(R.string.connect_revoke_confirm, "Claude", "“School Diary”"))
+        assertShown(text(R.string.connect_revoke_other, "Bob"))
         compose.onNodeWithText(text(R.string.common_cancel)).performClick()
         compose.waitForIdle()
         assertEquals(2, compose.onAllNodesWithText(revoke).fetchSemanticsNodes().size)
@@ -225,7 +225,7 @@ class ServicesTabTest {
     fun thePinTakesTheTabOutOfTheBarAndBack() {
         open()
         assertTrue("the diary's tab is in the bar", compose.onAllNodesWithText("Diary").fetchSemanticsNodes().isNotEmpty())
-        tap("Школьный дневник")
+        tap("School Diary")
 
         tap(text(R.string.ios_services_pin))
         assertFalse("the tab left the bar", tabBarHas("Diary"))
@@ -237,7 +237,7 @@ class ServicesTabTest {
     @Test
     fun anOlderHubWithoutPinsShowsNoPinSwitch() {
         open(conditions = FakeHub.Conditions(tabPins = FakeHub.TabPinMode.Unsupported))
-        tap("Школьный дневник")
+        tap("School Diary")
 
         assertShown(text(R.string.ios_services_open))
         assertAbsent(text(R.string.ios_services_pin))
@@ -247,7 +247,7 @@ class ServicesTabTest {
     @Test
     fun theOwnersSwitchTurnsTheServiceOff() {
         val (_, fake) = open()
-        tap("Фотоальбом")
+        tap("Photo Album")
 
         tap(text(R.string.connect_enabled))
 
@@ -260,24 +260,24 @@ class ServicesTabTest {
     @Test
     fun whoCanUseItSavesTheChosenPeople() {
         val (_, fake) = open()
-        tap("Школьный дневник")
+        tap("School Diary")
 
         tap(text(R.string.access_title))
         // The sheet: the whole family first; «Selected people» lists the owner, locked, and Bob to tick.
         tap(text(R.string.access_selected))
         assertShown(text(R.string.access_owner))
         compose.onNodeWithText(text(R.string.common_save)).assertIsEnabled()
-        tap("Боб")
+        tap("Bob")
         tap(text(R.string.common_save))
 
         assertEquals(listOf("school:selected:per_bob"), fake.receivedAccessChanges())
-        assertShown(text(R.string.access_you_and, "Боб"))
+        assertShown(text(R.string.access_you_and, "Bob"))
     }
 
     @Test
     fun theSaveOfAnUntouchedSheetIsOff() {
         open()
-        tap("Школьный дневник")
+        tap("School Diary")
         tap(text(R.string.access_title))
 
         compose.onNodeWithText(text(R.string.common_save)).assertIsNotEnabled()
@@ -287,9 +287,9 @@ class ServicesTabTest {
     fun aBareCardsPageSaysWhyItIsThereAndOffersNothingElse() {
         val (_, fake) = open(Scenario.PersonalOff)
         // Bob is signed in to the switched-off notebook: its bare card is in the list, the diary is not.
-        assertShown("Блокнот")
+        assertShown("Notebook")
         assertShown(text(R.string.connect_leaving_off))
-        tap("Блокнот")
+        tap("Notebook")
 
         assertShown(text(R.string.connect_leaving_off))
         assertAbsent(text(R.string.ios_services_open))
@@ -299,20 +299,20 @@ class ServicesTabTest {
     @Test
     fun leavingASwitchedOffServiceAsksFirstThenGoesBackToTheList() {
         val (_, fake) = open(Scenario.PersonalOff)
-        tap("Блокнот")
+        tap("Notebook")
 
         tap(text(R.string.setup_signout))
         assertShown(text(R.string.setup_signout_text_off))
         // A snackbar goes by on the idle clock: hold it.
         compose.mainClock.autoAdvance = false
         compose.onAllNodesWithText(text(R.string.setup_signout)).onLast().performClick()
-        settleUntil(text(R.string.setup_signout_done, "“Блокнот”"))
+        settleUntil(text(R.string.setup_signout_done, "“Notebook”"))
         // The page leaves with a transition; the snackbar (four seconds) is still up after it.
         compose.mainClock.advanceTimeBy(1_000)
 
         // The bare card is gone, and the list says so.
         assertTrue(runBlocking { fake.account() }.leaving.isEmpty())
-        assertAbsent("Блокнот")
+        assertAbsent("Notebook")
         // Back on the list, not on a «not found» page.
         assertAbsent(text(R.string.notfound_title))
         assertShown(listIntro)
@@ -321,7 +321,7 @@ class ServicesTabTest {
     @Test
     fun theBackArrowGoesBackToTheList() {
         open()
-        tap("Школьный дневник")
+        tap("School Diary")
 
         compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
         compose.waitForIdle()

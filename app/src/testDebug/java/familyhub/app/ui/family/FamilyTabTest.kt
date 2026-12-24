@@ -93,9 +93,9 @@ class FamilyTabTest {
     fun anOwnerSeesThePeopleTheInviteAndTheOwnersRows() {
         open()
 
-        assertShown(text(R.string.account_member_you, "Алиса"))
-        assertShown("Боб")
-        assertShown("Бабушка")
+        assertShown(text(R.string.account_member_you, "Alice"))
+        assertShown("Bob")
+        assertShown("Grandma")
         assertShown(text(R.string.account_invite))
         assertShown(text(R.string.account_delete))
         assertShown(text(R.string.audit_account_title))
@@ -110,9 +110,9 @@ class FamilyTabTest {
     fun aMemberSeesTheListAndNothingToManage() {
         open(Scenario.Member)
 
-        assertShown(text(R.string.account_member_you, "Боб"))
-        assertShown("Алиса")
-        assertAbsent("Бабушка")
+        assertShown(text(R.string.account_member_you, "Bob"))
+        assertShown("Alice")
+        assertAbsent("Grandma")
         assertAbsent(text(R.string.account_invite))
         assertAbsent(text(R.string.account_delete))
         assertAbsent(text(R.string.account_people_footer_recovery))
@@ -142,24 +142,24 @@ class FamilyTabTest {
     fun aRecoveryLinkMadeForThePersonShowsItsBanner() {
         open(Scenario.Member) { it.issueRecoveryLink("per_bob", "per_alice") }
 
-        compose.onNodeWithText("Алиса created a link", substring = true).assertExists()
+        compose.onNodeWithText("Alice created a link", substring = true).assertExists()
     }
 
     @Test
     fun revokingAnInviteAsksFirstAndTakesItAway() {
         val model = open()
 
-        tap("Бабушка")
-        assertShown(text(R.string.account_invite_revoke_confirm, "Бабушка"))
+        tap("Grandma")
+        assertShown(text(R.string.account_invite_revoke_confirm, "Grandma"))
         compose.onNodeWithText(text(R.string.common_cancel)).performClick()
         compose.waitForIdle()
-        assertShown("Бабушка")
+        assertShown("Grandma")
 
-        tap("Бабушка")
+        tap("Grandma")
         compose.onNodeWithText(text(R.string.account_invite_revoke)).performClick()
         compose.waitForIdle()
 
-        assertAbsent("Бабушка")
+        assertAbsent("Grandma")
         assertShown(text(R.string.account_invite_revoked))
         assertEquals(HubState.Ready, model.active?.state)
     }

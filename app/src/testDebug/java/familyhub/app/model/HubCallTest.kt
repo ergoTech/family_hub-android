@@ -201,7 +201,7 @@ class HubCallTest {
 
         val me: Me = runBlocking { hub.call { it.me() } }
 
-        assertEquals("Алиса", me.person.name)
+        assertEquals("Alice", me.person.name)
         assertEquals(listOf(inner.text(R.string.ios_reason_signin, fake.origin)), prompts)
         assertEquals(HubState.Ready, hub.state)
     }
@@ -312,7 +312,7 @@ class HubCallTest {
             val call = async { hub.call { it.me() } }
             val choice = awaitChoice(model)
             assertEquals(R.string.ios_login_choose, choice.title)
-            assertEquals(listOf("Алиса", "Боб"), choice.options)
+            assertEquals(listOf("Alice", "Bob"), choice.options)
             assertTrue("the person picks before the prompt", prompts.isEmpty())
             choice.choose(0)
             call.await()

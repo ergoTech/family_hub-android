@@ -52,7 +52,7 @@ class SnapshotLaunchTest {
         return rig.launch(env) to env
     }
 
-    private val alice: SavedHub get() = SavedHub(FakeHub.DEFAULT_ORIGIN, "Наша семья", personId = "per_alice", personName = "Алиса")
+    private val alice: SavedHub get() = SavedHub(FakeHub.DEFAULT_ORIGIN, "Our Family", personId = "per_alice", personName = "Alice")
 
     // The launch
 
@@ -114,7 +114,7 @@ class SnapshotLaunchTest {
         }
         assertFalse(hub.moduleTabs!!.any { it.id == "school" })
         // The person, the same; the tab that went is replaced by the leftmost one.
-        assertEquals("Алиса", hub.person?.name)
+        assertEquals("Alice", hub.person?.name)
         assertEquals(model.leftmostTab, model.tab)
 
         // The change reaches the snapshot.

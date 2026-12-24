@@ -59,9 +59,9 @@ class ModuleTabListTest {
 
     @Test
     fun theLabelIsInTheAppsLanguageElseEnglish() {
-        val modules = listOf(module("diary", tab = HubModuleTab(mapOf("en" to "Diary", "ru" to "Дневник", "pt-BR" to "Diário"), "school")))
+        val modules = listOf(module("diary", tab = HubModuleTab(mapOf("en" to "Diary", "uk" to "Щоденник", "pt-BR" to "Diário"), "school")))
         fun label(language: String) = moduleTabs(modules, language, pins = false).first().label
-        assertEquals("Дневник", label("ru"))
+        assertEquals("Щоденник", label("uk"))
         assertEquals("Diário", label("pt-BR"))
         assertEquals("Diary", label("de"))
         assertEquals("Diary", label("zh-Hans"))

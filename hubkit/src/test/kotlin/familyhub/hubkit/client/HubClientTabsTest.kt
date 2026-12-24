@@ -191,7 +191,7 @@ class HubClientTabsTest {
     @Test
     fun anActionWithoutADocumentMeansLoadAgain() = runBlocking {
         hub.enqueue(json(200, "{}"))
-        val result = client().tabAction("notes", "ru", TabActionRequest("s", "r", "a"))
+        val result = client().tabAction("notes", "uk", TabActionRequest("s", "r", "a"))
         assertTrue(result.document == null && result.toast == null)
     }
 
@@ -199,7 +199,7 @@ class HubClientTabsTest {
     fun aRefusedActionCarriesTheModulesSentence() = runBlocking {
         hub.enqueue(json(422, """{"error":"action_refused","message":"This note is shared: ask Bella."}"""))
         try {
-            client().tabAction("notes", "ru", TabActionRequest("s", "r", "delete"))
+            client().tabAction("notes", "uk", TabActionRequest("s", "r", "delete"))
             fail("the refusal should throw")
         } catch (e: HubError) {
             assertEquals(HubErrorCode.ActionRefused, e.code)
@@ -220,7 +220,7 @@ class HubClientTabsTest {
         for ((status, body, code) in cases) {
             hub.enqueue(json(status, body))
             try {
-                client().tab("notes", "ru")
+                client().tab("notes", "uk")
                 fail("$code should throw")
             } catch (e: HubError) {
                 assertEquals(code, e.code)
@@ -232,7 +232,7 @@ class HubClientTabsTest {
     fun aDocumentOfAnotherShapeIsABadAnswer() = runBlocking {
         hub.enqueue(json(200, """{"sections":[]}"""))
         try {
-            client().tab("notes", "ru")
+            client().tab("notes", "uk")
             fail("a document without a version is not one")
         } catch (e: HubError) {
             assertEquals(HubErrorCode.BadAnswer, e.code)

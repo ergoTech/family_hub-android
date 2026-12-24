@@ -88,11 +88,11 @@ class ModuleTabScreenTest {
     fun theTabShowsItsSectionsRowsBadgesAndHeaderActions() {
         open()
 
-        settleUntil("Математика")
-        compose.onNodeWithText("Сегодня").assertExists()
-        compose.onNodeWithText("Новые оценки").assertExists()
-        compose.onNodeWithText("Замена").assertExists()
-        compose.onNodeWithText("Оценки за последнюю неделю.").assertExists()
+        settleUntil("Maths")
+        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("New grades").assertExists()
+        compose.onNodeWithText("Replaced").assertExists()
+        compose.onNodeWithText("The last week's grades.").assertExists()
         // At most two header actions, both open a form.
         compose.onNodeWithText("Add a note").assertExists()
         compose.onNodeWithText("Portal login").assertExists()
@@ -215,18 +215,18 @@ class ModuleTabScreenTest {
     @Test
     fun aLongPressOpensTheRowsActionsAndADestructiveOneAsksFirst() {
         open()
-        settleUntil("Родительское собрание")
+        settleUntil("Parents' evening")
 
-        compose.onNodeWithText("Родительское собрание").performTouchInput { longClick() }
+        compose.onNodeWithText("Parents' evening").performTouchInput { longClick() }
         compose.waitForIdle()
-        compose.onNodeWithText("Прочитано").assertExists()
-        compose.onNodeWithText("Удалить").performClick()
+        compose.onNodeWithText("Mark as read").assertExists()
+        compose.onNodeWithText("Delete").performClick()
         compose.waitForIdle()
         // The question first; nothing reached the hub yet.
-        compose.onNodeWithText("Удалить сообщение?").assertExists()
+        compose.onNodeWithText("Delete the message?").assertExists()
         assertTrue(fake.receivedTabActions().isEmpty())
 
-        compose.onNodeWithText("Удалить").performClick()
+        compose.onNodeWithText("Delete").performClick()
         val end = System.currentTimeMillis() + 5_000
         while (fake.receivedTabActions().isEmpty() && System.currentTimeMillis() < end) {
             compose.mainClock.advanceTimeByFrame()
@@ -236,23 +236,23 @@ class ModuleTabScreenTest {
         compose.waitForIdle()
 
         assertEquals(listOf(TabActionRequest("messages", "m1", "delete")), fake.receivedTabActions())
-        compose.onNodeWithText("Родительское собрание").assertDoesNotExist()
+        compose.onNodeWithText("Parents' evening").assertDoesNotExist()
     }
 
     @Test
     fun cancellingTheQuestionSendsNothing() {
         open()
-        settleUntil("Родительское собрание")
+        settleUntil("Parents' evening")
 
-        compose.onNodeWithText("Родительское собрание").performTouchInput { longClick() }
+        compose.onNodeWithText("Parents' evening").performTouchInput { longClick() }
         compose.waitForIdle()
-        compose.onNodeWithText("Удалить").performClick()
+        compose.onNodeWithText("Delete").performClick()
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.common_cancel)).performClick()
         compose.waitForIdle()
 
         assertTrue(fake.receivedTabActions().isEmpty())
-        compose.onNodeWithText("Родительское собрание").assertExists()
+        compose.onNodeWithText("Parents' evening").assertExists()
     }
 
     private fun waitForActions(count: Int) {
@@ -269,9 +269,9 @@ class ModuleTabScreenTest {
     @Test
     fun oneSwipeSendsTheRowsActionOnce() {
         open()
-        settleUntil("Родительское собрание")
+        settleUntil("Parents' evening")
 
-        compose.onNodeWithText("Родительское собрание").performTouchInput { swipeRight() }
+        compose.onNodeWithText("Parents' evening").performTouchInput { swipeRight() }
         waitForActions(1)
         // Let any second send show up.
         repeat(20) {
@@ -281,19 +281,19 @@ class ModuleTabScreenTest {
         }
 
         assertEquals(listOf(TabActionRequest("messages", "m1", "read")), fake.receivedTabActions())
-        compose.onNodeWithText("Родительское собрание").assertExists()
+        compose.onNodeWithText("Parents' evening").assertExists()
     }
 
     /** A destructive swipe from the end asks first, and the row springs back. */
     @Test
     fun aDestructiveSwipeAsksBeforeItSends() {
         open()
-        settleUntil("Родительское собрание")
+        settleUntil("Parents' evening")
 
-        compose.onNodeWithText("Родительское собрание").performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Parents' evening").performTouchInput { swipeLeft() }
         compose.waitForIdle()
 
-        compose.onNodeWithText("Удалить сообщение?").assertExists()
+        compose.onNodeWithText("Delete the message?").assertExists()
         assertTrue(fake.receivedTabActions().isEmpty())
     }
 
@@ -301,16 +301,16 @@ class ModuleTabScreenTest {
     @Test
     fun aSwipeActsOnTheRowNowOnScreen() {
         open()
-        settleUntil("Родительское собрание")
-        compose.onNodeWithText("Родительское собрание").performTouchInput { longClick() }
+        settleUntil("Parents' evening")
+        compose.onNodeWithText("Parents' evening").performTouchInput { longClick() }
         compose.waitForIdle()
-        compose.onNodeWithText("Удалить").performClick()
+        compose.onNodeWithText("Delete").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Удалить").performClick()
+        compose.onNodeWithText("Delete").performClick()
         waitForActions(1)
-        compose.onNodeWithText("Родительское собрание").assertDoesNotExist()
+        compose.onNodeWithText("Parents' evening").assertDoesNotExist()
 
-        compose.onNodeWithText("Экскурсия в музей").performTouchInput { swipeRight() }
+        compose.onNodeWithText("Trip to the museum").performTouchInput { swipeRight() }
         waitForActions(2)
 
         assertEquals(
@@ -322,9 +322,9 @@ class ModuleTabScreenTest {
     @Test
     fun aRowsLinkShowsItsHostBeforeOpening() {
         open()
-        settleUntil("Экскурсия в музей")
+        settleUntil("Trip to the museum")
 
-        compose.onNodeWithText("Экскурсия в музей").performClick()
+        compose.onNodeWithText("Trip to the museum").performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText(text(R.string.ios_tabs_link_message, "school.example.org")).assertExists()

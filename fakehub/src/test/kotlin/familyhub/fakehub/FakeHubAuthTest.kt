@@ -58,23 +58,23 @@ class FakeHubAuthTest {
 
     @Test
     fun aMemberInviteMakesAMemberWithASessionAndIsUsedOnce() = runBlocking {
-        val token = hub.issueMemberInvite("acc_family", "Бабушка")
+        val token = hub.issueMemberInvite("acc_family", "Grandma")
         assertEquals(43, token.length)
 
         val info = hub.tokenInfo(token)
         assertEquals(InviteKind.Member, info.kind)
-        assertEquals("Бабушка", info.name)
-        assertEquals("Наша семья", info.accountName)
+        assertEquals("Grandma", info.name)
+        assertEquals("Our Family", info.accountName)
 
-        val signedIn = register(token, name = "Бабушка")
-        assertEquals("Бабушка", signedIn.person.name)
+        val signedIn = register(token, name = "Grandma")
+        assertEquals("Grandma", signedIn.person.name)
         assertEquals(Role.Member, signedIn.person.role)
-        assertEquals("Наша семья", signedIn.account.name)
+        assertEquals("Our Family", signedIn.account.name)
         val session = signedIn.session!!
         assertEquals(SessionKind.App, session.kind)
         assertTrue(SessionToken.isWellFormed(session.token))
         assertEquals(signedIn.person.id, hub.viewerId())
-        assertEquals("Наша семья", hub.viewerFamilyName())
+        assertEquals("Our Family", hub.viewerFamilyName())
         assertEquals(1, hub.passkeyCount(signedIn.person.id))
         // The session is listed with the app's name and the platform.
         assertEquals("Family Hub AI on Android", hub.sessions().single { it.current }.label)
@@ -84,24 +84,24 @@ class FakeHubAuthTest {
 
     @Test
     fun anOwnerInviteIntoAnEmptyAccountNamesTheFamily() = runBlocking {
-        val token = hub.issueOwnerInvite("acc_nowak", "Анна")
+        val token = hub.issueOwnerInvite("acc_nowak", "Anna")
         assertFalse(hub.tokenInfo(token).coOwner)
         // The family's name is required for a new account's owner.
-        assertEquals(HubErrorCode.Invalid, failure { hub.registerBegin(token, "Анна", null) }.code)
+        assertEquals(HubErrorCode.Invalid, failure { hub.registerBegin(token, "Anna", null) }.code)
 
-        val signedIn = register(token, name = "Анна", family = "Новаки-Ковальские")
+        val signedIn = register(token, name = "Anna", family = "Nowak-Kowalski Family")
         assertEquals(Role.Owner, signedIn.person.role)
-        assertEquals("Новаки-Ковальские", signedIn.account.name)
+        assertEquals("Nowak-Kowalski Family", signedIn.account.name)
     }
 
     @Test
     fun anOwnerInviteIntoAnAccountWithAnOwnerIsACoOwner() = runBlocking {
-        val token = hub.issueOwnerInvite("acc_family", "Ева")
+        val token = hub.issueOwnerInvite("acc_family", "Eva")
         assertTrue(hub.tokenInfo(token).coOwner)
 
-        val signedIn = register(token, name = "Ева")
+        val signedIn = register(token, name = "Eva")
         assertEquals(Role.Owner, signedIn.person.role)
-        assertEquals("Наша семья", signedIn.account.name)
+        assertEquals("Our Family", signedIn.account.name)
     }
 
     @Test
@@ -109,7 +109,7 @@ class FakeHubAuthTest {
         val before = hub.passkeyCount("per_alice")
         val info = hub.tokenInfo(hub.issueDeviceLink("per_alice"))
         assertEquals(InviteKind.Device, info.kind)
-        assertEquals("Алиса", info.name)
+        assertEquals("Alice", info.name)
 
         val signedIn = register(hub.issueDeviceLink("per_alice"))
         assertEquals("per_alice", signedIn.person.id)
@@ -130,8 +130,8 @@ class FakeHubAuthTest {
         val token = hub.issueRecoveryLink("per_bob", issuerId = "per_alice")
         val info = hub.tokenInfo(token)
         assertEquals(InviteKind.Recovery, info.kind)
-        assertEquals("Боб", info.name)
-        assertEquals("Алиса", info.issuedBy)
+        assertEquals("Bob", info.name)
+        assertEquals("Alice", info.issuedBy)
 
         val signedIn = register(token)
         assertEquals("per_bob", signedIn.person.id)
@@ -143,7 +143,7 @@ class FakeHubAuthTest {
         val token = hub.issueRecoveryLink("per_bob", issuerId = "per_alice")
         register(token)
         val notice = hub.me().recoveryNotice
-        assertEquals("Алиса", notice?.by?.name)
+        assertEquals("Alice", notice?.by?.name)
         hub.acknowledgeRecoveryNotice()
         assertNull(hub.me().recoveryNotice)
     }
@@ -199,7 +199,7 @@ class FakeHubAuthTest {
         val options = hub.stepUpBegin()
         // The authenticator signs with a listed key only: Alice's, without asking whose.
         val assertion = authenticator.assert(options, reason = "Confirm")
-        assertEquals("Алиса", assertion.key.userName)
+        assertEquals("Alice", assertion.key.userName)
         val stepUp = hub.stepUpFinish(assertion.credential)
 
         assertEquals(stepUp.stepUpUntil, hub.me().stepUpUntil)

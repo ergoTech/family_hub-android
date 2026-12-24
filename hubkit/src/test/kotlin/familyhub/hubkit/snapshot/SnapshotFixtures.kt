@@ -79,7 +79,7 @@ internal object SnapshotFixtures {
             "access":{"mode":"selected","people":["per_bob"]}},
            {"id":"notes","name":"Notes","description":"","enabled":true,"configured":false,"healthy":true,
             "mcp_url":"https://hub.example.org/mcp/notes","setup_scope":"person",
-            "setup_steps":[{"id":"login","note":{"ru":"x","en":"Email"}},{"id":"code","note":"One text"}],
+            "setup_steps":[{"id":"login","note":{"uk":"x","en":"Email"}},{"id":"code","note":"One text"}],
             "setup_errors":{"invalid_code":{"en":"That code didn't work."},"plain":"Plain"},
             "tab":{"title":{"en":"Notes"},"icon":"note"},"access":{"mode":"all"}},
            {"id":"photos","name":"Photos","description":"","enabled":false,"configured":true,"healthy":false,

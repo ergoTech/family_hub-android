@@ -89,11 +89,11 @@ class AdminTabTest {
         open()
 
         assertShown(text(R.string.admin_families))
-        assertShown("Наша семья")
-        assertShown("Ковальские")
-        assertShown("Новаки")
+        assertShown("Our Family")
+        assertShown("Kowalski Family")
+        assertShown("Nowak Family")
         assertShown(text(R.string.admin_family_create))
-        for (name in listOf("Школьный дневник", "Фотоальбом")) compose.onNodeWithText(name).performScrollTo().assertExists()
+        for (name in listOf("School Diary", "Photo Album")) compose.onNodeWithText(name).performScrollTo().assertExists()
         compose.onNodeWithText(text(R.string.admin_modules_install)).performScrollTo().assertExists()
         compose.onNodeWithText(text(R.string.admin_kept)).performScrollTo().assertExists()
         compose.onNodeWithText("weather").performScrollTo().assertExists()
@@ -105,7 +105,7 @@ class AdminTabTest {
     fun aModuleRowOpensItsPage() {
         open()
 
-        compose.onNodeWithText("Школьный дневник").performScrollTo().performClick()
+        compose.onNodeWithText("School Diary").performScrollTo().performClick()
         compose.waitForIdle()
         // Under its name, in the bar and over the tile.
         compose.onNodeWithText(text(R.string.module_source)).assertExists()

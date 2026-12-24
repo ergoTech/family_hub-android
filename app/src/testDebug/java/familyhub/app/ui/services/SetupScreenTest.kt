@@ -127,7 +127,7 @@ class SetupScreenTest {
         onAllNodes(hasTestTag(name)).fetchSemanticsNodes().isNotEmpty()
 
     /** The setup page of the school diary, from the Services tab. */
-    private fun openSetup(service: String = "Школьный дневник", row: String = text(R.string.connect_setup)) {
+    private fun openSetup(service: String = "School Diary", row: String = text(R.string.connect_setup)) {
         tap(service)
         tap(row)
         settleUntilTag("setup.submit")
@@ -155,7 +155,7 @@ class SetupScreenTest {
 
         openSetup()
 
-        settleUntil(text(R.string.setup_title, "Школьный дневник"))
+        settleUntil(text(R.string.setup_title, "School Diary"))
         compose.onNodeWithText(text(R.string.setup_text)).assertExists()
         // The module's own error, in the hub's words.
         compose.onNodeWithText(text(R.string.setup_error_invalid_credentials)).assertExists()
@@ -196,7 +196,7 @@ class SetupScreenTest {
     @Test
     fun aSteppedSetupShowsItsStepAndTheSealedHint() {
         open(Scenario.Personal)
-        openSetup(service = "Блокнот", row = text(R.string.connect_setup_mine, "Блокнот"))
+        openSetup(service = "Notebook", row = text(R.string.connect_setup_mine, "Notebook"))
 
         settleUntil(text(R.string.setup_step, 1, 2))
         compose.onNodeWithText("The notebook emails a sign-in code to this address.").assertExists()
@@ -221,7 +221,7 @@ class SetupScreenTest {
             }
         }
         open(Scenario.Trouble, client = { Helped(it) })
-        tap("Школьный дневник")
+        tap("School Diary")
         tap(text(R.string.connect_setup))
         settleUntilTag("field.login")
 
@@ -245,7 +245,7 @@ class SetupScreenTest {
         }
         open(Scenario.Trouble, client = { Newer(it) })
 
-        tap("Школьный дневник")
+        tap("School Diary")
         tap(text(R.string.connect_setup))
 
         settleUntil(text(R.string.ios_tabs_form_update_title))

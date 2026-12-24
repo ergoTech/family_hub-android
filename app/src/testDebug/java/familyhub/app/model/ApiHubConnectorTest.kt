@@ -25,14 +25,14 @@ class ApiHubConnectorTest {
     fun defaultIsAliceTheSuperadminWithTheDiaryTab() {
         val info = shell(env(Scenario.Default))
 
-        assertEquals(Person(name = "Алиса", superadmin = true), info.person)
+        assertEquals(Person(name = "Alice", superadmin = true), info.person)
         assertEquals(listOf(ModuleTab("school", "Diary", "school")), info.moduleTabs)
         assertEquals(Badges(services = 0, admin = 0), info.badges)
     }
 
     @Test
     fun theTabsLabelFollowsTheAppsLanguage() {
-        assertEquals(listOf(ModuleTab("school", "Дневник", "school")), shell(env(Scenario.Default, language = "ru")).moduleTabs)
+        assertEquals(listOf(ModuleTab("school", "Щоденник", "school")), shell(env(Scenario.Default, language = "uk")).moduleTabs)
         assertEquals(listOf(ModuleTab("school", "Diary", "school")), shell(env(Scenario.Default, language = "de")).moduleTabs)
     }
 
@@ -40,7 +40,7 @@ class ApiHubConnectorTest {
     fun memberIsBobWhoIsNotTheSuperadmin() {
         val info = shell(env(Scenario.Member))
 
-        assertEquals(Person(name = "Боб", superadmin = false), info.person)
+        assertEquals(Person(name = "Bob", superadmin = false), info.person)
         assertEquals(listOf(ModuleTab("school", "Diary", "school")), info.moduleTabs)
     }
 
@@ -73,7 +73,7 @@ class ApiHubConnectorTest {
     @Test
     fun savedHubIsNamedByTheViewersFamilyAndTheHubsOrigin() {
         assertEquals(
-            listOf(SavedHub("https://hub.example.org", "Наша семья", personId = "per_alice", personName = "Алиса")),
+            listOf(SavedHub("https://hub.example.org", "Our Family", personId = "per_alice", personName = "Alice")),
             env(Scenario.Default).savedHubs(),
         )
     }

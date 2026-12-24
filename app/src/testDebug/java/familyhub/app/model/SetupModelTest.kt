@@ -67,7 +67,7 @@ class SetupModelTest {
         assertEquals(listOf("login", "password"), form.fields.map { it.key })
         assertEquals(listOf(SetupFieldType.Text, SetupFieldType.Secret), form.fields.map { it.type })
         assertEquals("Diary login", SetupModel.label(form.fields[0], "en"))
-        assertEquals("Логин дневника", SetupModel.label(form.fields[0], "ru"))
+        assertEquals("Логін щоденника", SetupModel.label(form.fields[0], "uk"))
         assertEquals("Diary login", SetupModel.label(form.fields[0], "de"))
         // The module's error, without words of its own in the manifest: the hub's words for the code.
         assertEquals(form.hub.text(R.string.setup_error_invalid_credentials), form.problem)
@@ -130,7 +130,7 @@ class SetupModelTest {
         assertTrue(made.form.clear(SetupModel.Clearing.Reset))
         assertEquals(false, made.form.state?.configured)
         assertTrue(made.app.fake.setup("school").fields.all { !it.set })
-        assertEquals(ServicesModel.Flash.SetupReset("“Школьный дневник”"), made.form.clearedWords(SetupModel.Clearing.Reset))
+        assertEquals(ServicesModel.Flash.SetupReset("“School Diary”"), made.form.clearedWords(SetupModel.Clearing.Reset))
     }
 
     // A stepped personal setup with a sealed field
@@ -211,7 +211,7 @@ class SetupModelTest {
         assertTrue(made.form.offersReset)
         assertTrue(made.form.clear(SetupModel.Clearing.SignOut))
         assertFalse(made.app.fake.setup("notes").configured)
-        assertEquals(ServicesModel.Flash.SignedOut("“Блокнот”"), made.form.clearedWords(SetupModel.Clearing.SignOut))
+        assertEquals(ServicesModel.Flash.SignedOut("“Notebook”"), made.form.clearedWords(SetupModel.Clearing.SignOut))
     }
 
     // The payload

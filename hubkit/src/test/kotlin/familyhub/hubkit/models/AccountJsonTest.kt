@@ -35,7 +35,7 @@ class AccountJsonTest {
              "invites":[{"id":"inv_grandma","name":"Grandma","expires_at":"2026-12-09T08:00:00.000Z"}],
              "modules":[{"id":"school","name":"School","description":"...","enabled":true,"configured":true,"healthy":true,"mcp_url":"https://hub.example.org/mcp/school"},
                         {"id":"notes","name":"Notes","description":"...","enabled":true,"configured":false,"healthy":true,"mcp_url":"https://hub.example.org/mcp/notes",
-                         "setup_scope":"person","setup_steps":[{"id":"login","note":{"ru":"x","en":"Email"}},{"id":"code"}],
+                         "setup_scope":"person","setup_steps":[{"id":"login","note":{"uk":"x","en":"Email"}},{"id":"code"}],
                          "setup_errors":{"invalid_code":{"en":"That code didn't work."}}}],
              "leaving":[{"id":"notes","name":"Notes","hidden":true}]}
             """,

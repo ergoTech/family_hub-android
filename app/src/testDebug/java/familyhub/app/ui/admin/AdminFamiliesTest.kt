@@ -120,26 +120,26 @@ class AdminFamiliesTest {
     @Test
     fun aFamilyIsDeletedOnlyOnceItsNameIsTyped() {
         open()
-        tap("Новаки")
+        tap("Nowak Family")
         val delete = text(R.string.admin_family_delete)
         compose.onNodeWithText(delete).performScrollTo().assertIsNotEnabled()
 
-        type(text(R.string.admin_family_name), "Новак")
+        type(text(R.string.admin_family_name), "Nowak")
         compose.onNodeWithText(delete).assertIsNotEnabled()
 
-        type(text(R.string.admin_family_name), "и")
+        type(text(R.string.admin_family_name), " Family")
         compose.onNodeWithText(delete).assertIsEnabled()
         tap(delete)
 
-        assertFalse("Новаки" in families())
+        assertFalse("Nowak Family" in families())
         compose.onNodeWithText(text(R.string.admin_families)).assertExists()
-        compose.onNodeWithText("Новаки").assertDoesNotExist()
-        compose.onNodeWithText(text(R.string.admin_family_deleted, quoted("Новаки", Locale.ENGLISH))).assertExists()
+        compose.onNodeWithText("Nowak Family").assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.admin_family_deleted, quoted("Nowak Family", Locale.ENGLISH))).assertExists()
     }
 
     @Test
     fun anOwnersRecoveryLinkIsMadeAndRevoked() {
-        val family = runBlocking { fake.adminAccounts() }.first { !it.owners.isNullOrEmpty() && it.name != "Наша семья" }
+        val family = runBlocking { fake.adminAccounts() }.first { !it.owners.isNullOrEmpty() && it.name != "Our Family" }
         val owner = family.owners!!.first()
         fun live() = runBlocking { fake.adminAccounts() }.first { it.id == family.id }.owners!!.first().recovery
         open()
@@ -162,7 +162,7 @@ class AdminFamiliesTest {
     @Test
     fun theViewersOwnFamilyIsNotDeletedFromHere() {
         open()
-        tap("Наша семья")
+        tap("Our Family")
 
         compose.onNodeWithText(text(R.string.admin_family_own)).assertExists()
         compose.onNodeWithText(text(R.string.admin_family_delete)).assertDoesNotExist()

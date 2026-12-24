@@ -60,7 +60,7 @@ class AccessTextTest {
     @Test
     fun aNameIsQuotedInTheLanguagesMarks() {
         assertEquals("“School”", ServicesFormat.quote("School", "en"))
-        assertEquals("«Школа»", ServicesFormat.quote("Школа", "uk"))
+        assertEquals("«Щоденник»", ServicesFormat.quote("Щоденник", "uk"))
         assertEquals("„Schule“", ServicesFormat.quote("Schule", "de"))
     }
 

@@ -63,11 +63,11 @@ class FakeHubTest {
     fun defaultIsAliceTheOwnerAndSuperadmin() = runBlocking {
         val me = hub(Scenario.Default).me()
 
-        assertEquals("Алиса", me.person.name)
+        assertEquals("Alice", me.person.name)
         assertEquals(Role.Owner, me.person.role)
         assertTrue(me.person.superadmin)
         assertEquals("acc_family", me.account.id)
-        assertEquals("Наша семья", me.account.name)
+        assertEquals("Our Family", me.account.name)
         assertNull(me.stepUpUntil)
         assertNull(me.pendingRecovery)
     }
@@ -76,12 +76,12 @@ class FakeHubTest {
     fun defaultAccountHoldsTheFamilyInvitesAndModulesTheOwnerSees() = runBlocking {
         val account = hub(Scenario.Default).account()
 
-        assertEquals(listOf("Алиса", "Боб"), account.members.map { it.name })
+        assertEquals(listOf("Alice", "Bob"), account.members.map { it.name })
         assertEquals(listOf(true, false), account.members.map { it.you })
         // The owner may recover a member, not themselves.
         assertEquals(RecoveryState.NotAllowed, account.members[0].recovery)
         assertEquals(RecoveryState.Allowed(null), account.members[1].recovery)
-        assertEquals(listOf("Бабушка"), account.invites.map { it.name })
+        assertEquals(listOf("Grandma"), account.invites.map { it.name })
         assertEquals(listOf("school", "photos"), account.modules.map { it.id })
         val school = account.modules[0]
         assertTrue(school.enabled && school.configured && school.healthy)
@@ -97,7 +97,7 @@ class FakeHubTest {
 
         val tab = modules[0].tab
         assertEquals("Diary", tab?.label("en"))
-        assertEquals("Дневник", tab?.label("ru"))
+        assertEquals("Щоденник", tab?.label("uk"))
         assertEquals(true, tab?.pinned)
         assertNull(modules[1].tab)
     }
@@ -137,7 +137,7 @@ class FakeHubTest {
         val me = hub.me()
         val account = hub.account()
 
-        assertEquals("Боб", me.person.name)
+        assertEquals("Bob", me.person.name)
         assertEquals(Role.Member, me.person.role)
         assertFalse(me.person.superadmin)
         assertTrue(account.invites.isEmpty())
@@ -184,7 +184,7 @@ class FakeHubTest {
         val hub = hub(Scenario.Fresh)
         val account = hub.account()
 
-        assertEquals(listOf("Алиса"), account.members.map { it.name })
+        assertEquals(listOf("Alice"), account.members.map { it.name })
         assertTrue(account.modules.isEmpty())
         assertTrue(account.invites.isEmpty())
         assertEquals(3, hub.passkeys().size)
@@ -311,7 +311,7 @@ class FakeHubTest {
         assertEquals(HubErrorCode.Offline, failure { hub.me() }.code)
 
         hub.setConditions(FakeHub.Conditions())
-        assertEquals("Алиса", hub.me().person.name)
+        assertEquals("Alice", hub.me().person.name)
     }
 
     // latency
@@ -343,7 +343,7 @@ class FakeHubTest {
     @Test
     fun anOwnerRevokesAnInviteAndItIsGone() = runBlocking {
         val hub = hub(Scenario.Default)
-        assertEquals(listOf("Бабушка"), hub.account().invites.map { it.name })
+        assertEquals(listOf("Grandma"), hub.account().invites.map { it.name })
         hub.deleteInvite("inv_grandma")
         assertTrue(hub.account().invites.isEmpty())
         assertEquals(HubErrorCode.NotFound, failure { hub.deleteInvite("inv_grandma") }.code)
@@ -352,7 +352,7 @@ class FakeHubTest {
     @Test
     fun aMemberAndAnotherFamilysOwnerCannotRevokeAnInvite() {
         assertEquals(HubErrorCode.Forbidden, failure { hub(Scenario.Member).deleteInvite("inv_grandma") }.code)
-        // «Анна»'s invite belongs to another family: it is not found for Alice.
+        // "Anna"'s invite belongs to another family: it is not found for Alice.
         assertEquals(HubErrorCode.NotFound, failure { hub(Scenario.Default).deleteInvite("inv_anna") }.code)
     }
 

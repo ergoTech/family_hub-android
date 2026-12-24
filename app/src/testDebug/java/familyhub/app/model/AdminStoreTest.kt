@@ -156,10 +156,10 @@ class AdminStoreTest {
     fun aFamilyIsDeletedOnlyWithItsNameTyped() = runBlocking {
         val store = storeOf(app())
         store.refreshAccounts()
-        val family = store.accounts!!.first { it.name == "Новаки" }
+        val family = store.accounts!!.first { it.name == "Nowak Family" }
         assertThrows<HubError> { store.deleteFamily(family, "Nowak") }
         assertEquals(3, store.accounts?.size)
-        store.deleteFamily(family, "Новаки")
+        store.deleteFamily(family, "Nowak Family")
         assertEquals(2, store.accounts?.size)
     }
 
@@ -208,7 +208,7 @@ class AdminStoreTest {
         store.refreshModules()
         store.run(AdminStore.Action.Rollback, store.moduleOf("school"))
         val reason = app.reasons.first()
-        assertTrue(reason, reason.contains(app.hub.text(familyhub.app.R.string.stepup_action_rollback, "“Школьный дневник”")))
+        assertTrue(reason, reason.contains(app.hub.text(familyhub.app.R.string.stepup_action_rollback, "“School Diary”")))
     }
 
     @Test

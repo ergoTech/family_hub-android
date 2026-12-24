@@ -1,7 +1,7 @@
 package familyhub.hubkit.models
 
 /**
- * A text a module's manifest gives per language (`{"ru": …, "en": …}`), or one plain string
+ * A text a module's manifest gives per language (`{"uk": …, "en": …}`), or one plain string
  * (`fh:ios/HubKit/Sources/HubKit/Models/ModuleModels.swift`, `LocalizedText`, family-hub v1.11.0).
  */
 data class LocalizedText(
@@ -9,12 +9,12 @@ data class LocalizedText(
     val values: Map<String, String>,
 ) {
     /**
-     * The text in [language], as the web's `label()` picks it: that language, else English, else Russian, else any
-     * (the first by key, so the pick is stable). A plain string is used as is. "" when there is none.
+     * The text in [language]: that language, else English (the contract asks for it in every label), else any (the first by
+     * key, so the pick is stable). A plain string is used as is. "" when there is none.
      */
     fun text(language: String): String {
         values[""]?.let { return it }
-        return values[language] ?: values["en"] ?: values["ru"] ?: values.keys.minOrNull()?.let { values[it] } ?: ""
+        return values[language] ?: values["en"] ?: values.keys.minOrNull()?.let { values[it] } ?: ""
     }
 
     companion object {

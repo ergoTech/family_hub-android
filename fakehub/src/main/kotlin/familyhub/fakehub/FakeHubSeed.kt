@@ -44,7 +44,7 @@ import java.time.Instant
 
 /** The web mocks' scenarios (`?mock=<name>`), with the same names. */
 enum class Scenario(val wire: String) {
-    /** Alice: the owner of «Наша семья» and the superadmin; three families, three modules. */
+    /** Alice: the owner of "Our Family" and the superadmin; three families, three modules. */
     Default("default"),
 
     /** Bob, a member of Alice's family. */
@@ -479,92 +479,92 @@ internal data class PendingRegistration(val token: String, val name: String, val
 
 /** The fixed data of the mocks. */
 internal object FakeData {
-    private fun label(ru: String, en: String) = LocalizedText(mapOf("ru" to ru, "en" to en))
+    private fun label(uk: String, en: String) = LocalizedText(mapOf("uk" to uk, "en" to en))
 
     val school = Manifest(
         id = "school",
-        name = "Школьный дневник",
-        description = "Школьный дневник: оценки, расписание и сообщения от учителей.",
+        name = "School Diary",
+        description = "School diary: grades, timetable and messages from teachers.",
         version = "1.4.0",
         tools = listOf(
-            ManifestTool("grades", "Оценки", access = "read"),
-            ManifestTool("timetable", "Расписание", access = "read"),
-            ManifestTool("messages_list", "Сообщения от учителей", access = "read"),
-            ManifestTool("announcements", "Объявления школы", access = "read"),
-            ManifestTool("message_send", "Написать учителю", access = "write"),
-            ManifestTool("message_mark_read", "Отметить сообщение прочитанным", access = "write"),
+            ManifestTool("grades", "Grades", access = "read"),
+            ManifestTool("timetable", "Timetable", access = "read"),
+            ManifestTool("messages_list", "Messages from teachers", access = "read"),
+            ManifestTool("announcements", "School announcements", access = "read"),
+            ManifestTool("message_send", "Write to a teacher", access = "write"),
+            ManifestTool("message_mark_read", "Mark a message as read", access = "write"),
         ),
         processes = mapOf("worker" to ModuleManifest.ProcessSpec(listOf("python", "-m", "worker"))),
         storage = ModuleManifest.Storage(volume = true, database = "mongo"),
         egress = listOf("portal.example.org", "api.example.org"),
         setup = listOf(
-            ManifestSetupField("login", label("Логин дневника", "Diary login"), SetupFieldType.Text, required = true),
-            ManifestSetupField("password", label("Пароль дневника", "Diary password"), SetupFieldType.Secret, required = true),
+            ManifestSetupField("login", label("Логін щоденника", "Diary login"), SetupFieldType.Text, required = true),
+            ManifestSetupField("password", label("Пароль щоденника", "Diary password"), SetupFieldType.Secret, required = true),
         ),
     )
 
     val photos = Manifest(
         id = "photos",
-        name = "Фотоальбом",
-        description = "Семейные альбомы и недавние снимки.",
+        name = "Photo Album",
+        description = "Family albums and recent photos.",
         version = "0.9.2",
         tools = listOf(
-            ManifestTool("albums", "Альбомы", access = "read"),
-            ManifestTool("recent", "Последние снимки", access = "read"),
-            ManifestTool("search", "Поиск по подписям", access = "read"),
-            ManifestTool("album_create", "Создать альбом", access = "write"),
+            ManifestTool("albums", "Albums", access = "read"),
+            ManifestTool("recent", "Recent photos", access = "read"),
+            ManifestTool("search", "Search by caption", access = "read"),
+            ManifestTool("album_create", "Create an album", access = "write"),
         ),
         storage = ModuleManifest.Storage(volume = true),
         egress = listOf("photos.example.org"),
         setup = listOf(
-            ManifestSetupField("login", label("Логин фотосервиса", "Photo service login"), SetupFieldType.Text, required = true),
+            ManifestSetupField("login", label("Логін фотосервісу", "Photo service login"), SetupFieldType.Text, required = true),
             ManifestSetupField(
-                "password", label("Пароль фотосервиса", "Photo service password"), SetupFieldType.Secret, required = true,
+                "password", label("Пароль фотосервісу", "Photo service password"), SetupFieldType.Secret, required = true,
             ),
         ),
     )
 
     val hello = Manifest(
         id = "hello",
-        name = "Заметки",
-        description = "Пример модуля: общие заметки семьи.",
+        name = "Notes",
+        description = "A sample module: notes the family shares.",
         version = "0.1.0",
         tools = listOf(
-            ManifestTool("note_list", "Список заметок", access = "read"),
-            ManifestTool("note_add", "Добавить заметку", access = "write"),
+            ManifestTool("note_list", "List notes", access = "read"),
+            ManifestTool("note_add", "Add a note", access = "write"),
         ),
     )
 
     /** A personal setup in two steps: an email address, then the emailed code and a sealed password. */
     val notes = Manifest(
-        name = "Блокнот",
-        description = "Личные заметки: у каждого в семье свой блокнот.",
+        name = "Notebook",
+        description = "Personal notes: everyone in the family has their own notebook.",
         setup = listOf(
-            ManifestSetupField("login", label("Почта", "Email"), SetupFieldType.Text, required = true, step = "login"),
-            ManifestSetupField("code", label("Код из письма", "Code from the email"), SetupFieldType.Text, required = true, step = "code"),
+            ManifestSetupField("login", label("Пошта", "Email"), SetupFieldType.Text, required = true, step = "login"),
+            ManifestSetupField("code", label("Код із листа", "Code from the email"), SetupFieldType.Text, required = true, step = "code"),
             ManifestSetupField(
-                "password", label("Пароль (если включён)", "Password (if you set one)"), SetupFieldType.Sealed,
+                "password", label("Пароль (якщо ввімкнено)", "Password (if you set one)"), SetupFieldType.Sealed,
                 required = false, step = "code",
             ),
         ),
         setupScope = SetupScope.Person,
         setupSteps = listOf(
-            SetupStep("login", label("Блокнот пришлёт на эту почту код для входа.", "The notebook emails a sign-in code to this address.")),
+            SetupStep("login", label("Блокнот надішле на цю адресу код для входу.", "The notebook emails a sign-in code to this address.")),
             SetupStep(
                 "code",
                 label(
-                    "Введите код из письма. Если в Блокноте включён пароль, введите и его.",
+                    "Введіть код із листа. Якщо в Блокноті ввімкнено пароль, введіть і його.",
                     "Enter the code from the email, and your notebook password if you set one.",
                 ),
             ),
         ),
         setupErrors = mapOf(
             "invalid_code" to label(
-                "Код не подошёл. Проверьте письмо и введите код ещё раз.",
+                "Код не підійшов. Перевірте лист і введіть код ще раз.",
                 "That code didn't work. Check the email and enter it again.",
             ),
             "password_required" to label(
-                "В Блокноте включён пароль: введите его вместе с кодом.",
+                "У Блокноті ввімкнено пароль: введіть його разом із кодом.",
                 "Your notebook has a password: enter it with the code.",
             ),
         ),
@@ -604,8 +604,8 @@ internal object FakeData {
         var id = last.lowercase().map { if (it in 'a'..'z' || it in '0'..'9' || it == '-') it else '-' }.joinToString("")
         id = id.dropWhile { it !in 'a'..'z' }.ifEmpty { "module" }
         return Manifest(
-            id = id.take(MAX_ID), name = last.replaceFirstChar { it.uppercase() }, description = "Модуль из $repo.",
-            version = "0.1.0", tools = listOf(ManifestTool("status", "Статус", access = "read")),
+            id = id.take(MAX_ID), name = last.replaceFirstChar { it.uppercase() }, description = "A module from $repo.",
+            version = "0.1.0", tools = listOf(ManifestTool("status", "Status", access = "read")),
             storage = ModuleManifest.Storage(volume = true), egress = listOf("api.example.com"), secrets = listOf("API_TOKEN"),
         )
     }
@@ -635,7 +635,7 @@ internal object FakeData {
     )
 
     /** The tab's empty state (`FakeData.tabEmpty`). */
-    val tabEmpty = TabEmpty(title = "Всё спокойно", text = "Новых оценок и сообщений нет.")
+    val tabEmpty = TabEmpty(title = "All quiet", text = "No new grades or messages.")
 
     /**
      * The mock modules' own document actions (`FakeData.docActions` in `FakeHubForms.swift`, at most 2). Both open a form
@@ -650,41 +650,41 @@ internal object FakeData {
 
     /** A mock module's tab as it starts: sections, badges in every tone, actions (one the module refuses) and a link. */
     fun tabSections(module: String): List<TabSection> {
-        val delete = TabAction(id = "delete", title = "Удалить", style = TabActionStyle.Destructive, confirm = "Удалить сообщение?")
+        val delete = TabAction(id = "delete", title = "Delete", style = TabActionStyle.Destructive, confirm = "Delete the message?")
         return when (module) {
             "school" -> listOf(
                 TabSection(
-                    id = "today", title = "Сегодня",
+                    id = "today", title = "Today",
                     rows = listOf(
-                        TabRow(id = "l1", title = "Математика", subtitle = "Кабинет 12", detail = "8:00", emoji = "📐"),
+                        TabRow(id = "l1", title = "Maths", subtitle = "Room 12", detail = "8:00", emoji = "📐"),
                         TabRow(
-                            id = "l2", title = "Физика", subtitle = "Вместо истории", detail = "8:55", emoji = "🔭",
-                            badge = TabBadge("Замена", TabTone.Warning),
+                            id = "l2", title = "Physics", subtitle = "Instead of History", detail = "8:55", emoji = "🔭",
+                            badge = TabBadge("Replaced", TabTone.Warning),
                         ),
-                        TabRow(id = "l3", title = "Английский", detail = "9:50", emoji = "🇬🇧"),
+                        TabRow(id = "l3", title = "English", detail = "9:50", emoji = "🇬🇧"),
                     ),
                 ),
                 TabSection(
-                    id = "grades", title = "Новые оценки", footer = "Оценки за последнюю неделю.",
+                    id = "grades", title = "New grades", footer = "The last week's grades.",
                     rows = listOf(
-                        TabRow(id = "g1", title = "Математика", subtitle = "Контрольная", badge = TabBadge("5", TabTone.Success)),
-                        TabRow(id = "g2", title = "Физика", subtitle = "Лабораторная", badge = TabBadge("3", TabTone.Danger)),
-                        TabRow(id = "g3", title = "История", subtitle = "Устный ответ", badge = TabBadge("4", TabTone.Accent)),
+                        TabRow(id = "g1", title = "Maths", subtitle = "Test", badge = TabBadge("5", TabTone.Success)),
+                        TabRow(id = "g2", title = "Physics", subtitle = "Lab work", badge = TabBadge("3", TabTone.Danger)),
+                        TabRow(id = "g3", title = "History", subtitle = "Oral answer", badge = TabBadge("4", TabTone.Accent)),
                     ),
                 ),
                 TabSection(
-                    id = "messages", title = "Сообщения",
+                    id = "messages", title = "Messages",
                     rows = listOf(
                         TabRow(
-                            id = "m1", title = "Родительское собрание", subtitle = "Классный руководитель", detail = "вчера",
-                            emoji = "✉️", badge = TabBadge("Новое", TabTone.Accent),
-                            actions = listOf(TabAction(id = "read", title = "Прочитано"), delete),
+                            id = "m1", title = "Parents' evening", subtitle = "Form teacher", detail = "yesterday",
+                            emoji = "✉️", badge = TabBadge("New", TabTone.Accent),
+                            actions = listOf(TabAction(id = "read", title = "Mark as read"), delete),
                         ),
                         TabRow(
-                            id = "m2", title = "Экскурсия в музей", subtitle = "Открыть в дневнике", detail = "пн",
-                            emoji = "🏛️", badge = TabBadge("Архив", TabTone.Neutral),
+                            id = "m2", title = "Trip to the museum", subtitle = "Open in the diary", detail = "Mon",
+                            emoji = "🏛️", badge = TabBadge("Archive", TabTone.Neutral),
                             url = "https://school.example.org/messages/42",
-                            actions = listOf(TabAction(id = "archive", title = "В архив"), delete),
+                            actions = listOf(TabAction(id = "archive", title = "To the archive"), delete),
                         ),
                     ),
                 ),
@@ -694,9 +694,9 @@ internal object FakeData {
                     id = "notes",
                     rows = listOf(
                         TabRow(
-                            id = "n1", title = "Купить молоко", emoji = "🥛",
+                            id = "n1", title = "Buy milk", emoji = "🥛",
                             actions = listOf(
-                                TabAction(id = "delete", title = "Удалить", style = TabActionStyle.Destructive, confirm = "Удалить заметку?"),
+                                TabAction(id = "delete", title = "Delete", style = TabActionStyle.Destructive, confirm = "Delete the note?"),
                             ),
                         ),
                     ),
@@ -708,8 +708,8 @@ internal object FakeData {
 
     /** Modules' own tabs (`FakeData.tabs` in `FakeHubPush.swift`): only the school diary and the notes have one. */
     val tabs: Map<String, ModuleTab> = mapOf(
-        "school" to ModuleTab(title = mapOf("en" to "Diary", "ru" to "Дневник"), icon = "school"),
-        "hello" to ModuleTab(title = mapOf("en" to "Notes", "ru" to "Заметки"), icon = "list"),
+        "school" to ModuleTab(title = mapOf("en" to "Diary", "uk" to "Щоденник"), icon = "school"),
+        "hello" to ModuleTab(title = mapOf("en" to "Notes", "uk" to "Нотатки"), icon = "list"),
     )
 
     /** The mocks' commit of a seed: FNV-1a rounds, 40 hex characters (`commitOf` of the web mocks' `data.ts`). */
@@ -747,20 +747,20 @@ internal object FakeData {
             sessionId = "ses_phone22222222222",
             stepUpUntil = Instant.MIN,
             accounts = listOf(
-                MAccount(FAM, "Наша семья", ago(d(40))),
-                MAccount(FRIENDS, "Ковальские", ago(d(12))),
-                MAccount(NOWAK, "Новаки", ago(h(2))),
+                MAccount(FAM, "Our Family", ago(d(40))),
+                MAccount(FRIENDS, "Kowalski Family", ago(d(12))),
+                MAccount(NOWAK, "Nowak Family", ago(h(2))),
             ),
             people = listOf(
-                MPerson("per_alice", FAM, "Алиса", Role.Owner, superadmin = true, joinedAt = ago(d(40))),
-                MPerson("per_bob", FAM, "Боб", Role.Member, superadmin = false, joinedAt = ago(d(39))),
-                MPerson("per_marek", FRIENDS, "Марек", Role.Owner, superadmin = false, joinedAt = ago(d(12))),
-                MPerson("per_ola", FRIENDS, "Оля", Role.Member, superadmin = false, joinedAt = ago(d(11))),
-                MPerson("per_kuba", FRIENDS, "Куба", Role.Member, superadmin = false, joinedAt = ago(d(9))),
+                MPerson("per_alice", FAM, "Alice", Role.Owner, superadmin = true, joinedAt = ago(d(40))),
+                MPerson("per_bob", FAM, "Bob", Role.Member, superadmin = false, joinedAt = ago(d(39))),
+                MPerson("per_marek", FRIENDS, "Marek", Role.Owner, superadmin = false, joinedAt = ago(d(12))),
+                MPerson("per_ola", FRIENDS, "Ola", Role.Member, superadmin = false, joinedAt = ago(d(11))),
+                MPerson("per_kuba", FRIENDS, "Kuba", Role.Member, superadmin = false, joinedAt = ago(d(9))),
             ),
             invites = listOf(
-                MInvite("inv_grandma", "member-ok", InviteKind.Member, FAM, "Бабушка", ago(h(4)), ahead(h(20))),
-                MInvite("inv_anna", "owner-ok", InviteKind.Owner, NOWAK, "Анна", ago(h(2)), ahead(h(22))),
+                MInvite("inv_grandma", "member-ok", InviteKind.Member, FAM, "Grandma", ago(h(4)), ahead(h(20))),
+                MInvite("inv_anna", "owner-ok", InviteKind.Owner, NOWAK, "Anna", ago(h(2)), ahead(h(22))),
             ),
             modules = listOf(
                 MModule(

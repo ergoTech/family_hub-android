@@ -44,9 +44,9 @@ class FakeHubFamilyTest {
         val hub = owner()
         val link = hub.createInvite("  Carlos ")
         assertTrue(link.url.startsWith("https://hub.example.org/join#t="))
-        assertEquals(listOf("Бабушка", "Carlos"), hub.account().invites.map { it.name })
+        assertEquals(listOf("Grandma", "Carlos"), hub.account().invites.map { it.name })
         hub.deleteInvite(link.id)
-        assertEquals(listOf("Бабушка"), hub.account().invites.map { it.name })
+        assertEquals(listOf("Grandma"), hub.account().invites.map { it.name })
         assertEquals(HubErrorCode.Invalid, failure { hub.createInvite("   ") }.code)
     }
 
@@ -63,7 +63,7 @@ class FakeHubFamilyTest {
     fun removingAPersonTakesTheirKeysSessionsAndConnections() = runBlocking {
         val hub = owner()
         hub.removeMember("per_bob")
-        assertEquals(listOf("Алиса"), hub.account().members.map { it.name })
+        assertEquals(listOf("Alice"), hub.account().members.map { it.name })
         assertEquals(0, hub.passkeyCount("per_bob"))
         assertTrue(hub.connections().none { it.person.id == "per_bob" })
         assertEquals(HubErrorCode.NotFound, failure { hub.removeMember("per_bob") }.code)
@@ -100,7 +100,7 @@ class FakeHubFamilyTest {
         assertEquals(3, owner().connections().size)
         val bob = FakeHub(Scenario.Member).connections()
         assertEquals(listOf("per_bob"), bob.map { it.person.id }.distinct())
-        assertEquals("Боб", bob.first().person.name)
+        assertEquals("Bob", bob.first().person.name)
         assertEquals("school", bob.first().resource.id)
     }
 
@@ -127,7 +127,7 @@ class FakeHubFamilyTest {
         hub.leaveRecoveryNotice("per_bob", "per_alice")
         val notice = hub.me().recoveryNotice
         assertNotNull(notice)
-        assertEquals("Алиса", notice?.by?.name)
+        assertEquals("Alice", notice?.by?.name)
         hub.acknowledgeRecoveryNotice()
         assertNull(hub.me().recoveryNotice)
         assertFalse(hub.connections().isEmpty())
