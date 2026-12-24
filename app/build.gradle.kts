@@ -16,6 +16,15 @@ val uploadKey: Properties? =
 fun Properties.required(name: String): String =
     getProperty(name)?.takeIf { it.isNotBlank() } ?: error("keystore.properties: no $name (docs/RELEASE.md)")
 
+/** The address of a public page of the app from `gradle.properties`, as a Java literal; empty when there is none. */
+fun publicPage(property: String): String {
+    val url = providers.gradleProperty(property).getOrElse("").trim()
+    require(url.isEmpty() || url.startsWith("https://") && url.none { it == '"' || it == '\\' || it.isWhitespace() }) {
+        "$property is not an https address: $url"
+    }
+    return "\"$url\""
+}
+
 android {
     namespace = "familyhub.app"
     compileSdk {
@@ -31,6 +40,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "PRIVACY_URL", publicPage("fh.privacyUrl"))
+        buildConfigField("String", "SUPPORT_URL", publicPage("fh.supportUrl"))
     }
 
     androidResources {

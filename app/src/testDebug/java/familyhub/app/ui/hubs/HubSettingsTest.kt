@@ -129,7 +129,7 @@ class HubSettingsTest {
         val model = openHubScreen(launch())
 
         back()
-        compose.onNodeWithText(text(R.string.ios_hub_version)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.ios_hub_add)).assertDoesNotExist()
         assertEquals(AppTab.Family, model.tab)
 
         back()
@@ -143,7 +143,7 @@ class HubSettingsTest {
         compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText(text(R.string.ios_hub_version)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.ios_hub_add)).assertDoesNotExist()
     }
 
     /** Android: the activity is made again on a rotation; the screen and the open question stay. */
@@ -156,7 +156,7 @@ class HubSettingsTest {
 
         restoration.emulateSavedInstanceStateRestore()
 
-        compose.onNodeWithText(text(R.string.ios_hub_version)).assertExists()
+        compose.onNodeWithText(text(R.string.ios_hub_add)).assertExists()
         compose.onNodeWithText(text(R.string.ios_hub_remove_confirm, SECOND)).assertExists()
     }
 
@@ -172,7 +172,7 @@ class HubSettingsTest {
         // Back closes it, and S1 is still there.
         back()
         assertNull(model.overlay)
-        compose.onNodeWithText(text(R.string.ios_hub_version)).assertExists()
+        compose.onNodeWithText(text(R.string.ios_hub_add)).assertExists()
     }
 
     @Test
