@@ -163,8 +163,8 @@ class SetupScreenTest {
         tag("field.password").assertExists()
         compose.onNodeWithText("Diary login").assertExists()
         // A password is typed as dots, with a show button.
-        compose.onNodeWithContentDescription(text(R.string.common_show)).performClick()
-        compose.onNodeWithContentDescription(text(R.string.common_hide)).assertExists()
+        compose.onNodeWithContentDescription(text(R.string.common_show), substring = true).performClick()
+        compose.onNodeWithContentDescription(text(R.string.common_hide), substring = true).assertExists()
         compose.onNodeWithText(text(R.string.setup_footer)).assertExists()
     }
 
@@ -228,8 +228,8 @@ class SetupScreenTest {
         tag("field.login.help").assertIsDisplayed()
         assertTrue("the line is under its input", bounds("field.login.help").top >= bounds("field.login").bottom)
         assertTrue("the line is above the next input", bounds("field.login.help").bottom <= bounds("field.password").top)
-        val spoken = tag("field.login").fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
-        assertTrue("$spoken", spoken.single().endsWith("\n$line"))
+        val spoken = tag("field.login").fetchSemanticsNode().config[SemanticsProperties.HintText]
+        assertTrue(spoken, spoken.endsWith("\n$line"))
         tag("field.login.help").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility))
         // A field without a line draws none.
         compose.onAllNodes(hasTestTag("field.password.help")).assertCountEquals(0)

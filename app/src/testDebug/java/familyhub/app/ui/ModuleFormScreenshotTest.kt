@@ -105,6 +105,38 @@ class ModuleFormScreenshotTest {
     }
 
     @Test
+    @Config(qualifiers = "+h2900dp", fontScale = 2f)
+    fun everyTypeLargeType() = capture("module_form_large_type", refused(app.everyTypeForm()))
+
+    @Test
+    @Config(qualifiers = "+ar-ldrtl-h1700dp")
+    fun everyTypeArabic() = capture("module_form_arabic", refused(app.everyTypeForm("ar")))
+
+    @Test
+    @Config(fontScale = 2f)
+    fun emojiHeaderLargeType() = emojiHeader("module_form_emoji_large_type")
+
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun emojiHeaderArabic() = emojiHeader("module_form_emoji_arabic", language = "ar")
+
+    private fun emojiHeader(name: String, language: String = "en") {
+        val (own, model) = emojiForm(language, refusal = "This picture is taken, pick a different one.")
+        try {
+            runBlocking { model.submit() }
+            capture(name, model)
+        } finally {
+            own.close()
+        }
+    }
+
+    /** The portal refuses an address without TLS: the problem shows at that field. */
+    private fun refused(model: ModuleFormModel): ModuleFormModel = model.also {
+        it.type("site", "http://school.example.org")
+        runBlocking { it.submit() }
+    }
+
+    @Test
     fun iphoneOnly() {
         app.fake.addFormField(
             "school", "portal_login",
