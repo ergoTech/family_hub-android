@@ -78,16 +78,16 @@
     <string name="admin_family_create">Utwórz rodzinę</string>
     <!-- Button that creates the family and shows the invite link for its owner. -->
     <string name="admin_family_create_button">Utwórz i pobierz link</string>
-    <!-- Shown above the invite link after a family was created. Placeholders: the family's name in quotes, the owner's name. -->
-    <string name="admin_family_created">Rodzina „%1$s” została utworzona. Wyślij link — %2$s zostanie jej właścicielem.</string>
+    <!-- Shown above the invite link after a family was created. Placeholders: the family's name in quotes, the owner's name. The app adds the quotes of the language: no quotes around the placeholder. -->
+    <string name="admin_family_created">Rodzina %1$s została utworzona. Wyślij link — %2$s zostanie jej właścicielem.</string>
     <!-- Row in a family's sheet: when the family was created. Short. -->
     <string name="admin_family_created_at">Utworzono</string>
     <!-- Destructive button that deletes a family with everything in it. -->
     <string name="admin_family_delete">Usuń rodzinę i wszystkie jej dane</string>
     <!-- Label of the field where the administrator types the family's name to confirm deleting it. -->
     <string name="admin_family_delete_type">Aby usunąć, wpisz nazwę: %s</string>
-    <!-- Confirmation capsule after a family was deleted. The placeholder is the family's name in quotes. -->
-    <string name="admin_family_deleted">Rodzina „%s” została usunięta</string>
+    <!-- Confirmation capsule after a family was deleted. The placeholder is the family's name in quotes. The app adds the quotes of the language: no quotes around the placeholder. -->
+    <string name="admin_family_deleted">Rodzina %s została usunięta</string>
     <!-- Label of the field with the new family's name. -->
     <string name="admin_family_name">Nazwa rodziny</string>
     <!-- Footnote shown instead of the delete button for the administrator's own family. Names the Family tab and its Delete everything row. -->
@@ -120,8 +120,8 @@
     <string name="admin_family_services_title">Włączone usługi</string>
     <!-- Part of a family's subtitle: how many services (modules) it has switched on. The placeholder is the number. Used when the number is zero. -->
     <string name="admin_family_services_zero">brak usług</string>
-    <!-- Text that goes with the invite link when it is shared. The placeholder is the family's name in quotes. -->
-    <string name="admin_family_share_text">Twoja rodzina „%s” w Family Hub jest gotowa — otwórz link, aby dołączyć.</string>
+    <!-- Text that goes with the invite link when it is shared. The placeholder is the family's name in quotes. The app adds the quotes of the language: no quotes around the placeholder. -->
+    <string name="admin_family_share_text">Twoja rodzina %s w Family Hub jest gotowa — otwórz link, aby dołączyć.</string>
     <!-- Part of a family's subtitle: when it was created. The placeholder is a date. -->
     <string name="admin_family_since">od %s</string>
     <!-- Section header: modules that were removed but whose data is still stored. -->
@@ -646,14 +646,14 @@
     <string name="connect_site_fallback">ChatGPT Site</string>
     <!-- Button on a ChatGPT Site's key, and the action of its confirmation: the key stops working. Short. -->
     <string name="connect_site_revoke">Anuluj</string>
-    <!-- Title of the confirmation before revoking a ChatGPT Site's key. The placeholder is the key's name in quotes. -->
-    <string name="connect_site_revoke_confirm">Anulować klucz „%s”?</string>
+    <!-- Title of the confirmation before revoking a ChatGPT Site's key. The placeholder is the key's name in quotes. The app adds the quotes of the language: no quotes around the placeholder. -->
+    <string name="connect_site_revoke_confirm">Anulować klucz %s?</string>
     <!-- VoiceOver label of a Site key's Revoke button. Placeholders: the key's name, the person it belongs to. -->
     <string name="connect_site_revoke_label">Anuluj klucz „%1$s” (%2$s)</string>
     <!-- Text of the confirmation before revoking a ChatGPT Site's key. -->
     <string name="connect_site_revoke_text">Site używający tego klucza natychmiast przestaje otrzymywać dane. Nowy klucz wydaje administrator huba.</string>
-    <!-- Capsule after a ChatGPT Site's key was revoked. The placeholder is the key's name in quotes. -->
-    <string name="connect_site_revoked">Anulowano klucz „%s”</string>
+    <!-- Capsule after a ChatGPT Site's key was revoked. The placeholder is the key's name in quotes. The app adds the quotes of the language: no quotes around the placeholder. -->
+    <string name="connect_site_revoked">Anulowano klucz %s</string>
     <!-- The large title of the Services tab: the family's services (modules) an assistant connects to. -->
     <string name="connect_title">Usługi</string>
     <!-- A connection's subtitle: when the assistant last used it. The placeholder is a relative time ("2 hr. ago") or a date. -->
@@ -1806,8 +1806,8 @@
     <string name="stepup_action_enable">włączyć %s</string>
     <!-- Words after "To" in the Face ID prompt ("To create a family, confirm with Face ID"). Lowercase, no full stop. -->
     <string name="stepup_action_family_create">utworzyć rodzinę</string>
-    <!-- Words after "To" in the Face ID prompt. The placeholder is the family's name in quotes. Lowercase. -->
-    <string name="stepup_action_family_delete">usunąć rodzinę „%s”</string>
+    <!-- Words after "To" in the Face ID prompt. The placeholder is the family's name in quotes. Lowercase. The app adds the quotes of the language: no quotes around the placeholder. -->
+    <string name="stepup_action_family_delete">usunąć rodzinę %s</string>
     <!-- Words after "To" in the Face ID prompt. The placeholder is the module's name in quotes. Lowercase. -->
     <string name="stepup_action_install">zainstalować %s</string>
     <!-- An action in lowercase after "To ..." in the Face ID reason: invite a person. -->

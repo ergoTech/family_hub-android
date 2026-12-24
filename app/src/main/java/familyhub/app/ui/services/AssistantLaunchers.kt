@@ -7,11 +7,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import familyhub.app.R
 import familyhub.app.model.InAppBrowser
 import familyhub.app.model.UrlOpener
 import kotlinx.coroutines.flow.combine
@@ -42,6 +44,7 @@ class CustomTabBrowser(
             tab.launchUrl(context, url.toUri())
         } catch (_: ActivityNotFoundException) {
             // No browser at all: nothing opened, nobody to wait for.
+            Toast.makeText(context, R.string.android_no_browser, Toast.LENGTH_LONG).show()
             return
         }
         awaitReturn(process, (context as? LifecycleOwner)?.lifecycle)

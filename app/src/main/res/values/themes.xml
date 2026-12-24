@@ -2,5 +2,11 @@
 <resources>
     <style name="Theme.FamilyHub" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/launch_background</item>
+        <!-- The first frames, before the app sets its bars itself (enableEdgeToEdge): the launch background reaches under
+             both bars, with dark icons on the light one. AppCompat's own status bar is grey with white icons. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">?android:attr/isLightTheme</item>
+        <item name="android:windowLightNavigationBar">?android:attr/isLightTheme</item>
     </style>
 </resources>

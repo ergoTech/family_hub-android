@@ -1,4 +1,103 @@
 {
+  "admin_family_created": {
+    "comment": "Shown above the invite link after a family was created. Placeholders: the family's name in quotes, the owner's name. The app adds the quotes of the language: no quotes around the placeholder.",
+    "upstream": {
+      "en": "%1$@ is created. Send the link — %2$@ becomes its owner.",
+      "uk": "Сім’ю «%1$@» створено. Надішліть посилання — %2$@ стане її власником.",
+      "de": "Die Familie „%1$@“ wurde erstellt. Sende den Link — %2$@ wird ihr Eigentümer.",
+      "pl": "Rodzina „%1$@” została utworzona. Wyślij link — %2$@ zostanie jej właścicielem.",
+      "es": "%1$@ está creada. Envía el enlace: %2$@ será su propietario.",
+      "fr": "%1$@ est créée. Envoyez le lien : %2$@ en devient le propriétaire.",
+      "it": "%1$@ è stata creata. Invia il link: %2$@ ne diventa il proprietario.",
+      "pt-BR": "%1$@ foi criada. Envie o link: %2$@ se torna o proprietário.",
+      "nl": "Het gezin ‘%1$@’ is aangemaakt. Stuur de link — %2$@ wordt de eigenaar.",
+      "tr": "%1$@ oluşturuldu. Bağlantıyı gönderin — %2$@ ailenin sahibi olur.",
+      "ar": "تم إنشاء %1$@. أرسل الرابط — يصبح %2$@ مالكها.",
+      "zh-Hans": "已创建“%1$@”。请发送链接——%2$@将成为所有者。",
+      "zh-Hant": "已建立「%1$@」。請傳送連結——%2$@將成為擁有者。"
+    },
+    "android": {
+      "en": "%1$@ is created. Send the link — %2$@ becomes its owner.",
+      "uk": "Сім’ю %1$@ створено. Надішліть посилання — %2$@ стане її власником.",
+      "de": "Die Familie %1$@ wurde erstellt. Sende den Link — %2$@ wird ihr Eigentümer.",
+      "pl": "Rodzina %1$@ została utworzona. Wyślij link — %2$@ zostanie jej właścicielem.",
+      "es": "%1$@ está creada. Envía el enlace: %2$@ será su propietario.",
+      "fr": "%1$@ est créée. Envoyez le lien : %2$@ en devient le propriétaire.",
+      "it": "%1$@ è stata creata. Invia il link: %2$@ ne diventa il proprietario.",
+      "pt-BR": "%1$@ foi criada. Envie o link: %2$@ se torna o proprietário.",
+      "nl": "Het gezin %1$@ is aangemaakt. Stuur de link — %2$@ wordt de eigenaar.",
+      "tr": "%1$@ oluşturuldu. Bağlantıyı gönderin — %2$@ ailenin sahibi olur.",
+      "ar": "تم إنشاء %1$@. أرسل الرابط — يصبح %2$@ مالكها.",
+      "zh-Hans": "已创建%1$@。请发送链接——%2$@将成为所有者。",
+      "zh-Hant": "已建立%1$@。請傳送連結——%2$@將成為擁有者。"
+    }
+  },
+  "admin_family_deleted": {
+    "comment": "Confirmation capsule after a family was deleted. The placeholder is the family's name in quotes. The app adds the quotes of the language: no quotes around the placeholder.",
+    "upstream": {
+      "en": "%@ deleted",
+      "uk": "Сім’ю «%@» видалено",
+      "de": "Familie „%@“ gelöscht",
+      "pl": "Rodzina „%@” została usunięta",
+      "es": "%@ eliminada",
+      "fr": "%@ supprimée",
+      "it": "%@ eliminata",
+      "pt-BR": "%@ apagada",
+      "nl": "Gezin ‘%@’ verwijderd",
+      "tr": "%@ silindi",
+      "ar": "تم حذف %@",
+      "zh-Hans": "已删除“%@”",
+      "zh-Hant": "已刪除「%@」"
+    },
+    "android": {
+      "en": "%@ deleted",
+      "uk": "Сім’ю %@ видалено",
+      "de": "Familie %@ gelöscht",
+      "pl": "Rodzina %@ została usunięta",
+      "es": "%@ eliminada",
+      "fr": "%@ supprimée",
+      "it": "%@ eliminata",
+      "pt-BR": "%@ apagada",
+      "nl": "Gezin %@ verwijderd",
+      "tr": "%@ silindi",
+      "ar": "تم حذف %@",
+      "zh-Hans": "已删除%@",
+      "zh-Hant": "已刪除%@"
+    }
+  },
+  "admin_family_share_text": {
+    "comment": "Text that goes with the invite link when it is shared. The placeholder is the family's name in quotes. The app adds the quotes of the language: no quotes around the placeholder.",
+    "upstream": {
+      "en": "Your family %@ on Family Hub is ready — open the link to join.",
+      "uk": "Ваша сім’я «%@» у Family Hub готова — відкрийте посилання, щоб приєднатися.",
+      "de": "Deine Familie „%@“ in Family Hub ist bereit — öffne den Link, um beizutreten.",
+      "pl": "Twoja rodzina „%@” w Family Hub jest gotowa — otwórz link, aby dołączyć.",
+      "es": "Tu familia %@ en Family Hub está lista: abre el enlace para unirte.",
+      "fr": "Votre famille %@ sur Family Hub est prête : ouvrez le lien pour la rejoindre.",
+      "it": "La tua famiglia %@ su Family Hub è pronta: apri il link per unirti.",
+      "pt-BR": "Sua família %@ no Family Hub está pronta: abra o link para entrar.",
+      "nl": "Je gezin ‘%@’ in Family Hub is klaar — open de link om mee te doen.",
+      "tr": "Family Hub’daki %@ aileniz hazır — katılmak için bağlantıyı açın.",
+      "ar": "عائلتك %@ على Family Hub جاهزة — افتح الرابط للانضمام.",
+      "zh-Hans": "你在 Family Hub 上的家庭“%@”已准备就绪——打开链接即可加入。",
+      "zh-Hant": "你在 Family Hub 上的家庭「%@」已準備就緒——打開連結即可加入。"
+    },
+    "android": {
+      "en": "Your family %@ on Family Hub is ready — open the link to join.",
+      "uk": "Ваша сім’я %@ у Family Hub готова — відкрийте посилання, щоб приєднатися.",
+      "de": "Deine Familie %@ in Family Hub ist bereit — öffne den Link, um beizutreten.",
+      "pl": "Twoja rodzina %@ w Family Hub jest gotowa — otwórz link, aby dołączyć.",
+      "es": "Tu familia %@ en Family Hub está lista: abre el enlace para unirte.",
+      "fr": "Votre famille %@ sur Family Hub est prête : ouvrez le lien pour la rejoindre.",
+      "it": "La tua famiglia %@ su Family Hub è pronta: apri il link per unirti.",
+      "pt-BR": "Sua família %@ no Family Hub está pronta: abra o link para entrar.",
+      "nl": "Je gezin %@ in Family Hub is klaar — open de link om mee te doen.",
+      "tr": "Family Hub’daki %@ aileniz hazır — katılmak için bağlantıyı açın.",
+      "ar": "عائلتك %@ على Family Hub جاهزة — افتح الرابط للانضمام.",
+      "zh-Hans": "你在 Family Hub 上的家庭%@已准备就绪——打开链接即可加入。",
+      "zh-Hant": "你在 Family Hub 上的家庭%@已準備就緒——打開連結即可加入。"
+    }
+  },
   "audit_action_auth_passkey_add": {
     "comment": "The log's words for the event \"auth.passkey.add\". Short. The passkey is named as Google names it on Android (Credential Manager), not as Apple does.",
     "upstream": {
@@ -690,6 +789,72 @@
       "ar": "عندما يفتح ChatGPT صفحة المركز الخاص بك، سجّل الدخول بمفتاح المرور ووافق.",
       "zh-Hans": "ChatGPT 打开你的中枢页面后，使用通行密钥登录并批准。",
       "zh-Hant": "ChatGPT 開啟你的中樞頁面後，使用密碼金鑰登入並核准。"
+    }
+  },
+  "connect_site_revoke_confirm": {
+    "comment": "Title of the confirmation before revoking a ChatGPT Site's key. The placeholder is the key's name in quotes. The app adds the quotes of the language: no quotes around the placeholder.",
+    "upstream": {
+      "en": "Revoke the key %@?",
+      "uk": "Скасувати ключ «%@»?",
+      "de": "Schlüssel „%@“ widerrufen?",
+      "pl": "Anulować klucz „%@”?",
+      "es": "¿Revocar la clave %@?",
+      "fr": "Révoquer la clé %@ ?",
+      "it": "Revocare la chiave %@?",
+      "pt-BR": "Revogar a chave %@?",
+      "nl": "Sleutel ‘%@’ intrekken?",
+      "tr": "%@ anahtarı iptal edilsin mi?",
+      "ar": "هل تريد إلغاء المفتاح %@؟",
+      "zh-Hans": "要撤销密钥“%@”吗？",
+      "zh-Hant": "要撤銷金鑰「%@」嗎？"
+    },
+    "android": {
+      "en": "Revoke the key %@?",
+      "uk": "Скасувати ключ %@?",
+      "de": "Schlüssel %@ widerrufen?",
+      "pl": "Anulować klucz %@?",
+      "es": "¿Revocar la clave %@?",
+      "fr": "Révoquer la clé %@ ?",
+      "it": "Revocare la chiave %@?",
+      "pt-BR": "Revogar a chave %@?",
+      "nl": "Sleutel %@ intrekken?",
+      "tr": "%@ anahtarı iptal edilsin mi?",
+      "ar": "هل تريد إلغاء المفتاح %@؟",
+      "zh-Hans": "要撤销密钥%@吗？",
+      "zh-Hant": "要撤銷金鑰%@嗎？"
+    }
+  },
+  "connect_site_revoked": {
+    "comment": "Capsule after a ChatGPT Site's key was revoked. The placeholder is the key's name in quotes. The app adds the quotes of the language: no quotes around the placeholder.",
+    "upstream": {
+      "en": "Key %@ revoked",
+      "uk": "Ключ «%@» скасовано",
+      "de": "Schlüssel „%@“ widerrufen",
+      "pl": "Anulowano klucz „%@”",
+      "es": "Clave %@ revocada",
+      "fr": "Clé %@ révoquée",
+      "it": "Chiave %@ revocata",
+      "pt-BR": "Chave %@ revogada",
+      "nl": "Sleutel ‘%@’ ingetrokken",
+      "tr": "%@ anahtarı iptal edildi",
+      "ar": "تم إلغاء المفتاح %@",
+      "zh-Hans": "密钥“%@”已撤销",
+      "zh-Hant": "已撤銷金鑰「%@」"
+    },
+    "android": {
+      "en": "Key %@ revoked",
+      "uk": "Ключ %@ скасовано",
+      "de": "Schlüssel %@ widerrufen",
+      "pl": "Anulowano klucz %@",
+      "es": "Clave %@ revocada",
+      "fr": "Clé %@ révoquée",
+      "it": "Chiave %@ revocata",
+      "pt-BR": "Chave %@ revogada",
+      "nl": "Sleutel %@ ingetrokken",
+      "tr": "%@ anahtarı iptal edildi",
+      "ar": "تم إلغاء المفتاح %@",
+      "zh-Hans": "密钥%@已撤销",
+      "zh-Hant": "已撤銷金鑰%@"
     }
   },
   "delete_footnote": {
@@ -3033,6 +3198,39 @@
       "ar": "ستحتاج إلى مفتاح مرور لتسجيل الدخول هناك مرة أخرى.",
       "zh-Hans": "之后需要使用通行密钥才能在那里重新登录。",
       "zh-Hant": "之後需要使用密碼金鑰才能在那裡重新登入。"
+    }
+  },
+  "stepup_action_family_delete": {
+    "comment": "Words after \"To\" in the Face ID prompt. The placeholder is the family's name in quotes. Lowercase. The app adds the quotes of the language: no quotes around the placeholder.",
+    "upstream": {
+      "en": "delete the %@ family",
+      "uk": "видалити сім’ю «%@»",
+      "de": "die Familie „%@“ zu löschen",
+      "pl": "usunąć rodzinę „%@”",
+      "es": "eliminar la familia %@",
+      "fr": "supprimer la famille %@",
+      "it": "eliminare la famiglia %@",
+      "pt-BR": "apagar a família %@",
+      "nl": "het gezin ‘%@’ te verwijderen",
+      "tr": "%@ ailesini silmek",
+      "ar": "حذف عائلة %@",
+      "zh-Hans": "删除“%@”家庭",
+      "zh-Hant": "刪除「%@」家庭"
+    },
+    "android": {
+      "en": "delete the %@ family",
+      "uk": "видалити сім’ю %@",
+      "de": "die Familie %@ zu löschen",
+      "pl": "usunąć rodzinę %@",
+      "es": "eliminar la familia %@",
+      "fr": "supprimer la famille %@",
+      "it": "eliminare la famiglia %@",
+      "pt-BR": "apagar a família %@",
+      "nl": "het gezin %@ te verwijderen",
+      "tr": "%@ ailesini silmek",
+      "ar": "حذف عائلة %@",
+      "zh-Hans": "删除%@家庭",
+      "zh-Hant": "刪除%@家庭"
     }
   },
   "stepup_action_passkey_add": {

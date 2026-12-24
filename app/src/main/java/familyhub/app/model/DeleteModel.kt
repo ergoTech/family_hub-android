@@ -29,7 +29,10 @@ sealed interface DeleteFailure {
  * observes its fields.
  */
 @Stable
-class DeleteModel(private val hub: ActiveHub, private val family: FamilyModel) {
+class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
+    /** The family the page shows; the page sets the tab's own, which a rotation makes again. */
+    var family: FamilyModel by mutableStateOf(family)
+
     /** What the owner typed in the name field. */
     var typed: String by mutableStateOf("")
 
@@ -43,8 +46,8 @@ class DeleteModel(private val hub: ActiveHub, private val family: FamilyModel) {
     /** Another refusal, or what failed on the way (the step-up's key): the page's alert says it. */
     var error: Throwable? by mutableStateOf(null)
 
-    /** Called when the family is gone (the app shows the farewell). Set by the page. */
-    var onDeleted: (suspend () -> Unit)? = null
+    /** Called when the family is gone, with the ids of its people (the app forgets their keys and shows the farewell). */
+    var onDeleted: (suspend (people: List<String>) -> Unit)? = null
 
     /** The family's name: the account's, else the person's. */
     val familyName: String get() = family.account?.name ?: hub.me?.account?.name.orEmpty()
@@ -72,9 +75,21 @@ class DeleteModel(private val hub: ActiveHub, private val family: FamilyModel) {
         failure = null
         error = null
         val confirm = typed.trim()
+        // Taken now, and once more after the answer: a page that is made again while the hub works (a rotation) may have a
+        // family that is not read yet, and the family of a slow read may come only then.
+        val people = members()
+        var gone = false
         try {
-            hub.call(stepUp = hub.text(R.string.stepup_action_delete_all)) { it.deleteAccount(confirm) }
-            onDeleted?.invoke()
+            try {
+                hub.call(stepUp = hub.text(R.string.stepup_action_delete_all)) {
+                    it.deleteAccount(confirm)
+                    gone = true
+                }
+            } catch (e: ActionDroppedException) {
+                // Another hub is in front by now: the family is gone all the same, and this device still has to forget it.
+                if (!gone) throw e
+            }
+            onDeleted?.invoke((people + members()).distinct())
         } catch (_: ActionDroppedException) {
             // Cancelled, or no longer wanted: nothing to say.
         } catch (e: CancellationException) {
@@ -92,6 +107,8 @@ class DeleteModel(private val hub: ActiveHub, private val family: FamilyModel) {
             busy = false
         }
     }
+
+    private fun members(): List<String> = family.account?.members.orEmpty().map { it.id }
 
     private companion object {
         const val NOT_DEPLOYED = "not_deployed"

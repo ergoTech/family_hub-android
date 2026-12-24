@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -24,10 +25,15 @@ import androidx.test.espresso.Espresso
 import familyhub.app.R
 import familyhub.app.model.AppModel
 import familyhub.app.model.FakeAppEnvironment
+import familyhub.app.model.SignInCoordinator
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
+import familyhub.hubkit.auth.RelyingParty
+import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.discovery.DiscoveryFetch
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -64,16 +70,22 @@ class LogSessionsAndDeleteTest {
 
     private fun text(@StringRes id: Int, vararg args: Any) = context.getString(id, *args)
 
-    private class Rig(val model: AppModel, val fake: FakeHub)
+    private class Rig(val model: AppModel, val fake: FakeHub, val env: FakeAppEnvironment)
 
     /** Noon of today: the log's newest entry, 25 minutes older, is today's, unless midnight falls within the test itself. */
     private val noon = LocalDate.now().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
 
-    private fun rig(scenario: Scenario = Scenario.Default, prepare: (FakeHub) -> Unit = {}): Rig {
+    private fun rig(
+        scenario: Scenario = Scenario.Default,
+        client: (FakeHub) -> HubApi = { it },
+        prepare: (FakeHub) -> Unit = {},
+    ): Rig {
         // A fresh step-up: the prompt is not what these cases are about.
         val fake = FakeHub(scenario, FakeHub.Conditions(), now = { noon }, stepUpFresh = true).also(prepare)
-        val env = FakeAppEnvironment(listOf(fake), language = { "en" }, words = { id, args -> context.getString(id, *args.toTypedArray()) })
-        return Rig(AppModel(env, scope), fake)
+        val env = FakeAppEnvironment(
+            listOf(fake), language = { "en" }, words = { id, args -> context.getString(id, *args.toTypedArray()) }, client = client,
+        )
+        return Rig(AppModel(env, scope), fake, env)
     }
 
     private fun open(rig: Rig): AppModel {
@@ -276,6 +288,88 @@ class LogSessionsAndDeleteTest {
         assertFalse(model.showsFarewell)
         assertAbsent(text(R.string.delete_done_title))
         assertShown(text(R.string.ios_welcome_signin))
+    }
+
+    /** Neither «Back» nor a tap on the tab leaves the page while the hub deletes the family: the farewell finds the person. */
+    @Test
+    fun theDeletePageStaysWhileTheHubWorks() {
+        val gate = CompletableDeferred<Unit>()
+        val rig = rig(
+            Scenario.LeaveOwner,
+            client = { fake ->
+                object : HubApi by fake {
+                    override suspend fun deleteAccount(confirm: String) {
+                        gate.await()
+                        fake.deleteAccount(confirm)
+                    }
+                }
+            },
+        )
+        val model = open(rig)
+        tap(text(R.string.account_delete))
+        compose.onNode(hasSetTextAction() and hasText(text(R.string.admin_family_name))).performTextReplacement("Our Family")
+        compose.waitForIdle()
+        tapButton(text(R.string.delete_button))
+
+        compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
+        Espresso.pressBackUnconditionally()
+        compose.onNodeWithText(text(R.string.tab_account)).performClick()
+        compose.waitForIdle()
+        assertShown(text(R.string.delete_title, "Our Family"))
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+        assertShown(text(R.string.delete_done_title))
+        assertNull(model.active)
+    }
+
+    /** The page tells the app whose family it was: Bella's key goes with it, and the neighbour's stays. */
+    @Test
+    fun theKeysOfTheFamilysPeopleGoWithIt() {
+        val rig = rig(Scenario.LeaveOwner)
+        val relyingParty = runBlocking { RelyingParty.of((rig.fake.discovery() as DiscoveryFetch.Document).document) }
+        runBlocking {
+            for (person in listOf("per_bella", "per_morgan")) {
+                SignInCoordinator.register(
+                    rig.fake, rig.env.authenticator(relyingParty), rig.fake.issueDeviceLink(person), null, null, reason = "Create",
+                )
+            }
+            rig.fake.signInAs("per_sam")
+            rig.fake.grantStepUp()
+        }
+        open(rig)
+        tap(text(R.string.account_delete))
+        compose.onNode(hasSetTextAction()).performTextReplacement("Our Family")
+        compose.waitForIdle()
+        tapButton(text(R.string.delete_button))
+        assertShown(text(R.string.delete_done_title))
+
+        fun has(person: String) = rig.env.keys.keys(relyingParty.id).any { it.hasUserHandle(person.encodeToByteArray()) }
+        assertFalse(has("per_bella"))
+        assertTrue(has("per_morgan"))
+    }
+
+    /** The activity is made again (a rotation): the typed name stays, and is forgotten once the page was left. */
+    @Test
+    fun whatWasTypedSurvivesARotationButNotLeavingThePage() {
+        val rig = rig()
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { FamilyHubTheme(darkTheme = false) { AppRoot(rig.model) } }
+        compose.runOnUiThread { rig.model.start() }
+        compose.waitForIdle()
+        tap(text(R.string.tab_account))
+        tap(text(R.string.account_delete))
+        compose.onNode(hasSetTextAction()).performTextReplacement(rig.model.active!!.me!!.account.name)
+        compose.waitForIdle()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        button(text(R.string.delete_button)).assertIsEnabled()
+
+        compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
+        compose.waitForIdle()
+        tap(text(R.string.account_delete))
+        button(text(R.string.delete_button)).assertIsNotEnabled()
     }
 
     @Test

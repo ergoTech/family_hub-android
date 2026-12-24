@@ -755,35 +755,34 @@ class AppModel(
     }
 
     /**
-     * The active hub's family was deleted (F12): the hub is forgotten here ([forgetHub]), and the farewell (F13) shows over
-     * everything (`AppModel.accountDeleted` of `fh:ios/FamilyHub/Model/AppModel.swift`, family-hub v1.17.1).
+     * The family of [people] was deleted on [hub] (F12): the hub is forgotten here ([forgetHub]), and the farewell (F13)
+     * shows over everything (`AppModel.accountDeleted` of `fh:ios/FamilyHub/Model/AppModel.swift`, family-hub v1.17.1). The
+     * answer may come after another hub was opened: this one is forgotten all the same, and the one in front stays there.
      */
-    suspend fun accountDeleted() {
-        active?.let { forgetHub(it, leaver = null) }
-    }
+    suspend fun accountDeleted(hub: ActiveHub, people: Collection<String>) =
+        forgetHub(hub, leavers = people + personOf(hub), farewellIsPerson = false)
 
-    /**
-     * The person deleted their own account on [hub]: as [accountDeleted], with the person's own farewell. The answer may
-     * come after another hub was opened: this one is forgotten all the same, and the one in front stays there.
-     */
-    suspend fun personLeft(hub: ActiveHub) = forgetHub(hub, leaver = hub.saved.personId ?: hub.me?.person?.id.orEmpty())
+    /** The person deleted their own account on [hub]: as [accountDeleted], with the person's own farewell. */
+    suspend fun personLeft(hub: ActiveHub) = forgetHub(hub, leavers = listOf(personOf(hub)), farewellIsPerson = true)
+
+    private fun personOf(hub: ActiveHub): String = hub.saved.personId ?: hub.me?.person?.id.orEmpty()
 
     /**
      * [hub]'s snapshots, its session, the app's own keys for it and its saved record are forgotten now. The person has no
      * account there any more: nothing is asked of the hub.
      *
-     * Only the keys of [leaver] go, the person who deleted their own account: another person who signed in on this device
-     * keeps theirs, and finds the hub on the welcome screen. When the whole family went ([leaver] null), all of them do.
+     * Only the keys of [leavers] go, the people whose accounts were deleted: another person who signed in on this device
+     * (of another family, or of the family one person left) keeps theirs, and finds the hub on the welcome screen.
      *
      * Android: the key and the record go even if the process dies half-way, in the order a launch can recover from: the
      * snapshots and the session first (no file outlives the session), the record last (a record left over is a hub that
      * shows its sign-in, never a session without a record).
      */
-    private suspend fun forgetHub(hub: ActiveHub, leaver: String?) {
+    private suspend fun forgetHub(hub: ActiveHub, leavers: Collection<String>, farewellIsPerson: Boolean) {
         // The demo's family or person went on the fake hub: nothing is left of it but the welcome.
         if (isDemo) return exitDemo()
-        // Another person signed in to the same hub while the answer was on its way: all but the leaver's keys is theirs.
-        val replaced = active?.let { it !== hub && it.saved.origin == hub.saved.origin } == true
+        // Another person signed in to the same hub while the answer was on its way: all but the leavers' keys is theirs.
+        val replaced = env.savedHubs().any { it.origin == hub.saved.origin && it.personId != null && it.personId !in leavers }
         withContext(NonCancellable) {
             try {
                 if (!replaced) HubOrigin.parse(hub.saved.origin)?.let { wipeSnapshots(it) }
@@ -792,10 +791,10 @@ class AppModel(
                     if (!replaced) env.forgetSession(hub.saved)
                 } finally {
                     try {
-                        hub.document?.let { document ->
+                        (hub.document ?: hub.lastDocument)?.let { document ->
                             withContext(env.keyContext) {
                                 val keys = env.authenticator(RelyingParty.of(document))
-                                if (leaver == null) keys.forgetKeys() else keys.forgetKeysOf(leaver)
+                                leavers.forEach(keys::forgetKeysOf)
                             }
                         }
                     } catch (_: Exception) {
@@ -807,10 +806,10 @@ class AppModel(
             }
         }
         reloadHubs()
-        if (active !== hub) return
+        if (replaced || active?.saved?.origin != hub.saved.origin) return
         closeOverlay()
         replaceActive(null)
-        farewellIsPerson = leaver != null
+        this.farewellIsPerson = farewellIsPerson
         showsFarewell = true
     }
 

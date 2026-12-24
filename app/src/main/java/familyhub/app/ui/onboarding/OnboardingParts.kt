@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
@@ -208,10 +209,24 @@ fun HubAddressLine(origin: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A hub as a row: its icon, its name, its address, a quiet [note] or a red [problem] under them (`HubRow`). */
+/**
+ * A hub as a row: its icon, its name, its address, a quiet [note] or a red [problem] under them (`HubRow`), and what stands
+ * at its end. Its tile and texts line up with those of a list item.
+ */
 @Composable
-fun HubRow(name: String, origin: String, modifier: Modifier = Modifier, note: String? = null, problem: String? = null) {
-    Row(modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+fun HubRow(
+    name: String,
+    origin: String,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    problem: String? = null,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             Modifier.size(32.dp).clip(RoundedCornerShape(7.dp)).background(FamilyHubTheme.colors.accentFill),
             contentAlignment = Alignment.Center,
@@ -225,7 +240,9 @@ fun HubRow(name: String, origin: String, modifier: Modifier = Modifier, note: St
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = readableLines(1),
+                // Cut in silence, a long address reads as another one.
+                maxLines = readableLines(2),
+                overflow = TextOverflow.Ellipsis,
             )
             note?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -239,6 +256,7 @@ fun HubRow(name: String, origin: String, modifier: Modifier = Modifier, note: St
                 )
             }
         }
+        trailing()
     }
 }
 

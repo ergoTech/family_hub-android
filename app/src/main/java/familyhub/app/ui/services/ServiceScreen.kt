@@ -2,6 +2,7 @@ package familyhub.app.ui.services
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -373,18 +374,31 @@ internal fun ConnectSection(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
         if (open) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The assistants' buttons are list rows and bring this inset themselves: everything lines up with them.
+            Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (intro != null) {
-                    Text(intro, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        intro,
+                        modifier = Modifier.padding(horizontal = ROW_INSET),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Text(
                     stringResource(R.string.connect_address),
+                    modifier = Modifier.padding(horizontal = ROW_INSET),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                CopyField(card.mcpUrl, snackbar)
+                // The copy button's own padding is the rest of the inset.
+                CopyField(card.mcpUrl, snackbar, Modifier.padding(start = ROW_INSET, end = 4.dp))
                 ConnectButtons(hub, card, connector, connects)
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    hint,
+                    modifier = Modifier.padding(horizontal = ROW_INSET),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 ConnectionsRows(hub, model, card)
             }
         }
@@ -393,16 +407,16 @@ internal fun ConnectSection(
 
 /**
  * An address to copy (IA `CopyField`): monospaced, wrapping as [breakableAddress] says, a copy button; «Copied» in the
- * snackbar.
+ * snackbar, but on Android 13 and later, which show what was copied themselves.
  */
 @Composable
-fun CopyField(value: String, snackbar: SnackbarHostState) {
+fun CopyField(value: String, snackbar: SnackbarHostState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val copied = stringResource(R.string.common_copied)
     val haptic = LocalHapticFeedback.current
     val label = stringResource(R.string.connect_address)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             breakableAddress(value),
             modifier = Modifier.weight(1f).semantics { contentDescription = value },
@@ -413,7 +427,7 @@ fun CopyField(value: String, snackbar: SnackbarHostState) {
             onClick = {
                 context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
                 haptic.copied()
-                scope.launch { snackbar.showSnackbar(copied) }
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) scope.launch { snackbar.showSnackbar(copied) }
             },
         ) {
             Icon(painterResource(R.drawable.ic_copy), contentDescription = stringResource(R.string.common_copy))
@@ -452,6 +466,7 @@ private fun ConnectionsRows(hub: ActiveHub, model: ServicesModel, card: ServiceC
     val scope = rememberCoroutineScope()
     Text(
         stringResource(R.string.connect_connections),
+        modifier = Modifier.padding(horizontal = ROW_INSET),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -459,11 +474,16 @@ private fun ConnectionsRows(hub: ActiveHub, model: ServicesModel, card: ServiceC
     when {
         list != null && list.isEmpty() -> Text(
             stringResource(R.string.connect_connections_none),
+            modifier = Modifier.padding(horizontal = ROW_INSET),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         list != null -> list.forEach { ConnectionRow(hub, model, it, card) }
-        model.connectionsError != null -> TextButton(onClick = { scope.launch { model.load(force = true) } }) {
+        model.connectionsError != null -> TextButton(
+            onClick = { scope.launch { model.load(force = true) } },
+            // The button's own padding is the rest of the inset.
+            modifier = Modifier.padding(horizontal = 4.dp),
+        ) {
             Text(stringResource(R.string.offline_retry))
         }
         else -> PlaceholderRows()
@@ -509,7 +529,11 @@ private fun ConnectionRow(hub: ActiveHub, model: ServicesModel, connection: Acco
         }
     }
     val large = isLargeText()
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        Modifier.padding(horizontal = ROW_INSET),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         AssistantTile(connection.assistant)
         Column(Modifier.weight(1f)) {
             Text(name)
@@ -571,17 +595,16 @@ private fun SetupSection(model: ServicesModel, card: ServiceCard, open: () -> Un
             headlineContent = {
                 Text(if (card.isPersonal) stringResource(R.string.connect_setup_mine, card.name) else stringResource(R.string.connect_setup))
             },
-            trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    setup.configured?.let { configured ->
-                        Text(
-                            stringResource(if (configured) R.string.connect_setup_done else R.string.connect_setup_needed),
-                            color = if (setup.warns) FamilyHubTheme.colors.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Chevron()
+            // Under the title: beside it, «Needs setup» leaves a narrow screen no room for the title in some languages.
+            supportingContent = setup.configured?.let { configured ->
+                {
+                    Text(
+                        stringResource(if (configured) R.string.connect_setup_done else R.string.connect_setup_needed),
+                        color = if (setup.warns) FamilyHubTheme.colors.warningText else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
+            trailingContent = { Chevron() },
             modifier = Modifier.clickable(role = Role.Button, onClick = open),
         )
     }
@@ -613,12 +636,8 @@ private fun AccessSection(model: ServicesModel, access: familyhub.hubkit.models.
     Section {
         AdaptiveListItem(
             headlineContent = { Text(stringResource(R.string.access_title)) },
-            trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(accessText(resources, access, model.members), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Chevron()
-                }
-            },
+            supportingContent = { Text(accessText(resources, access, model.members)) },
+            trailingContent = { Chevron() },
             modifier = Modifier.clickable(role = Role.Button, onClick = open),
         )
     }
@@ -675,6 +694,9 @@ private fun LeaveSection(model: ServicesModel, card: ServiceCard, back: () -> Un
 }
 
 private const val OPEN_ROTATION = 90f
+
+/** How far a list row's content stands from the card's edge (Material 3). */
+private val ROW_INSET = 16.dp
 
 /** Material's opacity of what cannot be used. */
 private const val DISABLED_ALPHA = 0.38f

@@ -129,8 +129,7 @@ private fun SavedHubs(model: AppModel, hub: ActiveHub, remove: (SavedHub) -> Uni
                 Row(
                     Modifier
                         .weight(1f)
-                        .selectable(selected = isActive, role = Role.RadioButton, onClick = { model.activate(saved) })
-                        .padding(start = 4.dp),
+                        .selectable(selected = isActive, role = Role.RadioButton, onClick = { model.activate(saved) }),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HubRow(

@@ -142,6 +142,10 @@ class ActiveHub internal constructor(
     /** The hub's discovery document (its name and version in S1); the snapshot's until this run has read it. */
     val document: DiscoveryDocument? get() = session?.document ?: snapshot?.document
 
+    /** The [document] of a session that ended here: where this device's keys for the hub are still found. */
+    internal var lastDocument: DiscoveryDocument? = null
+        private set
+
     /** Moves when this device's session here ends: an answer that lands after it is dropped. */
     private var epoch = 0
 
@@ -252,6 +256,7 @@ class ActiveHub internal constructor(
      * deletes the snapshot on disk ([AppModel.signOut]).
      */
     fun signedOut() {
+        lastDocument = document
         epoch++
         session = null
         snapshot = null
@@ -738,6 +743,7 @@ class ActiveHub internal constructor(
 
     /** The session here ended: forgotten on this device, and the hub's sign-in (O7) replaces the tabs. */
     private suspend fun endSession(expired: Boolean) {
+        lastDocument = document
         // The snapshot first: should the app stop between the two, no file outlives the session.
         wipeSnapshot()
         epoch++

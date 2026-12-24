@@ -64,7 +64,9 @@ fun LeaveScreen(
 ) {
     val model = remember(hub, family) { hub.kept(LEAVE_PAGE_KEY) { LeaveModel(hub, family) }.also { it.family = family } }
     model.onLeft = onLeft
-    LaunchedEffect(model, hub.refreshEpoch) { model.read(hub.refreshEpoch) }
+    LaunchedEffect(model, hub.refreshEpoch, model.busy) { model.read(hub.refreshEpoch) }
+    // The hub offers it no longer: the row is gone on the root too.
+    LaunchedEffect(model, model.isOffered) { if (!model.isOffered) back() }
     // The page stays while the hub deletes the account: its answer has to find the person here.
     LeaveContent(model, deleteEverything, back = { if (!model.busy) back() }, modifier)
 }
@@ -128,6 +130,7 @@ private fun LeaveForm(model: LeaveModel) {
             value = model.typed,
             onValueChange = { model.typed = it },
             modifier = Modifier.fillMaxWidth().padding(12.dp),
+            label = { Text(stringResource(R.string.onboarding_name_label)) },
             placeholder = { Text(model.name) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),

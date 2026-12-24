@@ -40,6 +40,9 @@ class LeaveModel(private val hub: ActiveHub, family: FamilyModel) {
     /** What the hub says about the person deleting themselves now; null when it does not offer it, or is not read yet. */
     val state: SelfDelete? get() = refused ?: family.account?.selfDelete
 
+    /** False once the account was read and the hub does not offer it (any more): the page has nothing to show. */
+    val isOffered: Boolean get() = family.account == null || state != null
+
     /** The [ActiveHub.refreshEpoch] [read] last ran for. */
     private var epoch: Int? = null
 
@@ -50,7 +53,8 @@ class LeaveModel(private val hub: ActiveHub, family: FamilyModel) {
     suspend fun read(epoch: Int) {
         if (this.epoch != null && this.epoch != epoch) refused = null
         this.epoch = epoch
-        family.loadOnce(epoch)
+        // Not while the hub deletes the account: the session may be gone before the answer is here.
+        if (!busy) family.loadOnce(epoch)
     }
 
     val familyName: String get() = family.title
@@ -107,8 +111,9 @@ class LeaveModel(private val hub: ActiveHub, family: FamilyModel) {
         }
     }
 
-    private suspend fun refuse(state: SelfDelete) {
+    /** The page explains the refusal at once; the account is read again behind it, and nothing waits for that. */
+    private fun refuse(state: SelfDelete) {
         refused = state
-        family.load()
+        hub.launch { family.load() }
     }
 }

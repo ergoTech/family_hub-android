@@ -7,7 +7,9 @@ import familyhub.fakehub.Scenario
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.SelfDelete
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,7 +89,17 @@ class LeaveModelTest {
 
     @Test
     fun aHubThatDoesNotOfferItHasNoState() {
-        assertNull(model(app(conditions = FakeHub.Conditions(selfDelete = false))).state)
+        val leave = model(app(conditions = FakeHub.Conditions(selfDelete = false)))
+        assertNull(leave.state)
+        assertFalse(leave.isOffered)
+    }
+
+    /** The page comes back after the process died, before the account is read: it waits, and does not close. */
+    @Test
+    fun anAccountThatIsNotReadYetIsNoRefusal() {
+        val leave = LeaveModel(app().hub, FamilyModel(app().hub))
+        assertNull(leave.state)
+        assertTrue(leave.isOffered)
     }
 
     @Test
@@ -183,6 +196,31 @@ class LeaveModelTest {
         assertFalse(leave.busy)
     }
 
+    /** The refusal is explained at once: neither the page nor «Back» waits for the account that is read again behind it. */
+    @Test
+    fun theRefusalDoesNotWaitForTheAccountToBeReadAgain() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        var slow = false
+        val app = app(
+            stepUpFresh = true, conditions = FakeHub.Conditions(selfDeleteRefusal = SelfDelete.LastOwner),
+            client = { fake ->
+                object : HubApi by fake {
+                    override suspend fun account(): Account {
+                        if (slow) gate.await()
+                        return fake.account()
+                    }
+                }
+            },
+        )
+        val leave = model(app)
+        slow = true
+        leave.typed = "Bella"
+        withTimeout(5_000) { leave.leave() }
+        assertEquals(SelfDelete.LastOwner, leave.state)
+        assertFalse(leave.busy)
+        gate.complete(Unit)
+    }
+
     /** Another owner joined while the page was open: it asks again when the app comes back to it, and not before. */
     @Test
     fun aRefusalIsAskedAgainWhenTheAppComesBack() = runBlocking {
@@ -264,13 +302,56 @@ class LeaveModelTest {
         assertNotNull("the other hub's session is untouched", second.viewerId())
     }
 
+    /** Sam signed in on the same hub before Bella's answer came: the record, the session and the hub are theirs. */
+    @Test
+    fun aPersonWhoSignedInMeanwhileKeepsTheHub() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val app = app(stepUpFresh = true, client = { SlowDeletion(it, gate) })
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { leave(app) }
+        assertTrue(job.isActive)
+        // As a link does before it replaces the person: this device's session of Bella ends first.
+        app.model.signOut(app.hub.saved)
+        val signedIn = SignInCoordinator.register(
+            app.fake, app.env.authenticator(relyingParty(app)), app.fake.issueDeviceLink("per_sam"), null, null, reason = "Create",
+        )
+        app.model.remember(HubOrigin.parse(app.hub.saved.origin)!!, signedIn)
+
+        gate.complete(Unit)
+        job.join()
+
+        assertEquals(listOf("per_sam"), app.env.savedHubs().map { it.personId })
+        assertEquals("their session is open", "per_sam", app.fake.viewerId())
+        assertEquals("only the leaver's key is gone", listOf("per_sam"), keyOwners(app))
+        assertFalse(app.model.showsFarewell)
+    }
+
+    /** The person looked at another hub and came back before the answer: the hub is as gone as on its own page. */
+    @Test
+    fun thePersonWhoCameBackToTheHubIsToldGoodbye() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val second = FakeHub(Scenario.Member, origin = "https://second.example.org")
+        val app = app(stepUpFresh = true, others = listOf(second), client = { if (it === second) it else SlowDeletion(it, gate) })
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { leave(app) }
+        val first = app.hub.saved
+        app.model.activate(app.model.hubs.first { it.origin == "https://second.example.org" })
+        app.model.activate(first)
+        assertTrue(job.isActive && app.model.active !== app.hub)
+
+        gate.complete(Unit)
+        job.join()
+
+        assertTrue(app.model.showsFarewell && app.model.farewellIsPerson)
+        assertNull(app.model.active)
+        assertEquals(listOf("https://second.example.org"), app.env.savedHubs().map { it.origin })
+    }
+
     @Test
     fun theSnapshotGoesWithThePersonAndWithTheFamily() = runBlocking {
         for ((scenario, person) in listOf(Scenario.LeaveMember to "per_bella", Scenario.LeaveOwner to "per_sam")) {
             val rig = SnapshotRig()
             val model = rig.launch(rig.env(FakeHub(scenario, stepUpFresh = true)))
             assertNotNull("on disk after the launch", rig.found(person))
-            if (person == "per_bella") model.personLeft(model.active!!) else model.accountDeleted()
+            if (person == "per_bella") model.personLeft(model.active!!) else model.accountDeleted(model.active!!, emptyList())
             assertNull(scenario.wire, rig.found(person))
             assertTrue(model.showsFarewell)
             rig.close()
@@ -313,7 +394,7 @@ class LeaveModelTest {
     @Test
     fun theFamilysFarewellIsNotThePersons() = runBlocking {
         val app = app(Scenario.Default)
-        app.model.accountDeleted()
+        app.model.accountDeleted(app.hub, emptyList())
         assertTrue(app.model.showsFarewell)
         assertFalse(app.model.farewellIsPerson)
     }

@@ -5,7 +5,11 @@ import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.RelyingParty
+import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.discovery.DiscoveryFetch
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -34,6 +38,14 @@ class DeleteModelTest {
         val family = FamilyModel(app.hub)
         family.load()
         return DeleteModel(app.hub, family)
+    }
+
+    /** The hub's answer to the deletion waits until [gate] is open. */
+    private class SlowDeletion(private val fake: FakeHub, private val gate: CompletableDeferred<Unit>) : HubApi by fake {
+        override suspend fun deleteAccount(confirm: String) {
+            fake.deleteAccount(confirm)
+            gate.await()
+        }
     }
 
     @Test
@@ -134,7 +146,7 @@ class DeleteModelTest {
         assertTrue("this device has a key for the hub", app.env.keys.keys(RelyingParty.of(document).id).isNotEmpty())
         val delete = model(app)
         delete.typed = "Наша семья"
-        delete.onDeleted = { app.model.accountDeleted() }
+        delete.onDeleted = { app.model.accountDeleted(app.hub, it) }
         delete.delete()
         assertTrue(app.model.showsFarewell)
         assertNull(app.model.active)
@@ -154,7 +166,7 @@ class DeleteModelTest {
         assertEquals(2, app.model.hubs.size)
         val delete = model(app)
         delete.typed = "Наша семья"
-        delete.onDeleted = { app.model.accountDeleted() }
+        delete.onDeleted = { app.model.accountDeleted(app.hub, it) }
         delete.delete()
         assertTrue(app.model.showsFarewell)
         app.model.closeFarewell()
@@ -169,11 +181,103 @@ class DeleteModelTest {
         val app = app(stepUpFresh = true, others = listOf(second))
         val delete = model(app)
         delete.typed = "Наша семья"
-        delete.onDeleted = { app.model.accountDeleted() }
+        delete.onDeleted = { app.model.accountDeleted(app.hub, it) }
         delete.delete()
         app.model.closeFarewell()
         val active = app.model.active
         app.model.closeFarewell()
         assertEquals(active, app.model.active)
+    }
+
+    /** One hub, two families, one tablet: only the keys of the deleted family's people are forgotten. */
+    @Test
+    fun aKeyOfAPersonOfAnotherFamilyStays() = runBlocking {
+        val app = app(Scenario.LeaveOwner, stepUpFresh = true)
+        val relyingParty = RelyingParty.of((app.fake.discovery() as DiscoveryFetch.Document).document)
+        for (person in listOf("per_bella", "per_morgan")) {
+            SignInCoordinator.register(
+                app.fake, app.env.authenticator(relyingParty), app.fake.issueDeviceLink(person), null, null, reason = "Create",
+            )
+        }
+        app.fake.signInAs("per_sam")
+        app.fake.grantStepUp()
+        fun has(person: String) = app.env.keys.keys(relyingParty.id).any { it.hasUserHandle(person.encodeToByteArray()) }
+        assertTrue(has("per_sam") && has("per_bella") && has("per_morgan"))
+
+        val delete = model(app)
+        delete.typed = "Our Family"
+        delete.onDeleted = { app.model.accountDeleted(app.hub, it) }
+        delete.delete()
+
+        assertTrue(app.model.showsFarewell)
+        assertFalse("the owner's and the member's are gone", has("per_sam") || has("per_bella"))
+        assertTrue("the neighbour's stays", has("per_morgan"))
+        assertEquals("the welcome offers them the hub", listOf(app.hub.saved.origin), app.env.knownHubs().map { it.string })
+    }
+
+    /** The page was made again while the hub worked, and its family is not read yet: the people are still known. */
+    @Test
+    fun thePeopleAreThoseOfTheMomentOfTheDeletion() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val app = FamilyApp.make(Scenario.LeaveOwner, stepUpFresh = true, client = { SlowDeletion(it, gate) })
+            .also { this@DeleteModelTest.app = it }
+        val delete = model(app)
+        delete.typed = "Our Family"
+        val people = delete.family.account!!.members.map { it.id }
+        var gone: List<String>? = null
+        delete.onDeleted = { gone = it }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { delete.delete() }
+        delete.family = FamilyModel(app.hub)
+
+        gate.complete(Unit)
+        job.join()
+
+        assertTrue(people.size > 1)
+        assertEquals(people, gone)
+    }
+
+    /** The name was typed before the slow read of the family came: the people of that read count too. */
+    @Test
+    fun aFamilyThatIsReadWhileTheHubWorksCounts() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val app = FamilyApp.make(Scenario.LeaveOwner, stepUpFresh = true, client = { SlowDeletion(it, gate) })
+            .also { this@DeleteModelTest.app = it }
+        val read = FamilyModel(app.hub).also { it.load() }
+        val delete = DeleteModel(app.hub, FamilyModel(app.hub))
+        delete.typed = "Our Family"
+        var gone: List<String>? = null
+        delete.onDeleted = { gone = it }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { delete.delete() }
+        delete.family = read
+
+        gate.complete(Unit)
+        job.join()
+
+        assertEquals(read.account!!.members.map { it.id }, gone)
+    }
+
+    /** The answer came after another hub was opened: this one is forgotten all the same, the other stays in front. */
+    @Test
+    fun aHubWhoseFamilyWentWhileItAnsweredIsForgottenToo() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val second = FakeHub(Scenario.Member, origin = "https://second.example.org")
+        val app = FamilyApp.make(
+            Scenario.LeaveOwner, stepUpFresh = true, others = listOf(second),
+            client = { fake -> if (fake === second) fake else SlowDeletion(fake, gate) },
+        ).also { this@DeleteModelTest.app = it }
+        val delete = model(app)
+        delete.typed = "Our Family"
+        delete.onDeleted = { app.model.accountDeleted(app.hub, it) }
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { delete.delete() }
+        assertTrue(job.isActive && delete.busy)
+        app.model.activate(app.model.hubs.first { it.origin == "https://second.example.org" })
+
+        gate.complete(Unit)
+        job.join()
+
+        assertEquals("https://second.example.org", app.model.active?.saved?.origin)
+        assertFalse("nobody is told goodbye over another hub", app.model.showsFarewell)
+        assertEquals(listOf("https://second.example.org"), app.env.savedHubs().map { it.origin })
+        assertNotNull("the other hub's session is untouched", second.viewerId())
     }
 }

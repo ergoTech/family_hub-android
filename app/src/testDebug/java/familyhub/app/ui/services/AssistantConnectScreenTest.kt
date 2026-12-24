@@ -160,6 +160,29 @@ class AssistantConnectScreenTest {
         assertEquals("https://hub.example.org/mcp/school", clipboard())
     }
 
+    private fun copyTheAddress() {
+        compose.onNodeWithContentDescription(text(R.string.common_copy)).performScrollTo().performClick()
+        repeat(30) { compose.mainClock.advanceTimeByFrame() }
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals("https://hub.example.org/mcp/school", clipboard())
+    }
+
+    /** Android 13 and later show what was copied themselves. */
+    @Test
+    fun theSystemSaysThatTheAddressWasCopied() {
+        open()
+        copyTheAddress()
+        compose.onNodeWithText(text(R.string.common_copied)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun beforeAndroid13TheAppSaysIt() {
+        open()
+        copyTheAddress()
+        assertShown(text(R.string.common_copied))
+    }
+
     @Test
     fun chatGPTsSheetShowsTheStepsAndTheAddressAndOpensNothing() {
         open()
