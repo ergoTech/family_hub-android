@@ -1,5 +1,6 @@
 package familyhub.app.ui.family
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,7 @@ import familyhub.app.ui.HapticOnce
 import familyhub.app.ui.failure
 import familyhub.app.ui.onboarding.HubRow
 import familyhub.app.ui.onboarding.errorText
+import familyhub.app.ui.services.ViewUrlOpener
 import familyhub.app.ui.warning
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
@@ -114,8 +116,8 @@ sealed interface FamilyDestination {
 
 /**
  * The Family tab's root (F1): the person, the hub, the family's people, sign-in, language and appearance, the log,
- * «Sign out», «Delete my account» while the hub offers it, and «Delete everything»
- * (`fh:ios/FamilyHub/UI/Family/FamilyTab.swift`, family-hub v1.17.1 without «About»). The shell keeps
+ * «About», «Sign out», «Delete my account» while the hub offers it, and «Delete everything»
+ * (`fh:ios/FamilyHub/UI/Family/FamilyTab.swift`, family-hub v1.17.1). The shell keeps
  * the [family] model across the tab's screens; the root reads the hub once, on a pull, and when the hub answers again.
  */
 @Composable
@@ -142,6 +144,7 @@ fun FamilyScreen(
     now: Instant,
     open: (FamilyDestination) -> Unit,
     modifier: Modifier = Modifier,
+    about: About = About.app,
 ) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -151,6 +154,7 @@ fun FamilyScreen(
     var error: Throwable? by remember { mutableStateOf(null) }
     var pulling by remember { mutableStateOf(false) }
     val revoked = stringResource(R.string.account_invite_revoked)
+    val context = LocalContext.current
     // What the page that closed said: a link revoked, a person removed.
     val flash = family.flash
     val flashText = when (flash) {
@@ -186,7 +190,14 @@ fun FamilyScreen(
             },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            FamilyList(hub, family, now, open, revoke = { revoking = it.id }, retry = { scope.launch { family.load() } })
+            FamilyList(
+                hub, family, now, open, about,
+                openLink = {
+                    if (!ViewUrlOpener(context).open(it)) Toast.makeText(context, R.string.android_no_browser, Toast.LENGTH_LONG).show()
+                },
+                revoke = { revoking = it.id },
+                retry = { scope.launch { family.load() } },
+            )
         }
     }
     if (invite != null) {
@@ -223,6 +234,8 @@ private fun FamilyList(
     family: FamilyModel,
     now: Instant,
     open: (FamilyDestination) -> Unit,
+    about: About,
+    openLink: (String) -> Unit,
     revoke: (InviteRow) -> Unit,
     retry: () -> Unit,
 ) {
@@ -286,6 +299,7 @@ private fun FamilyList(
                 stringResource(if (owner) R.string.audit_account_title else R.string.audit_mine_title),
             ) { open(FamilyDestination.Audit) }
         }
+        AboutSection(about, openLink)
         Section {
             SignOutRow(hub)
         }

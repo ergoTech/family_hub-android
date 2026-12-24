@@ -39,10 +39,13 @@ import java.time.Instant
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w360dp-h1300dp-xhdpi")
+@Config(qualifiers = "w360dp-h1600dp-xhdpi")
 class FamilyScreenshotTest {
     private val scope = MainScope()
     private val clock = Instant.parse("2026-12-12T12:00:00Z")
+
+    /** A build with both pages, and a version the next release does not change. */
+    private val about = About("1.0.0 (7)", "https://example.org/privacy/", "https://example.org/support/")
 
     @After
     fun tearDown() = scope.cancel()
@@ -72,7 +75,7 @@ class FamilyScreenshotTest {
     fun arabic() = capture("family_arabic", darkTheme = false) { _, family -> runBlocking { family.load() } }
 
     @Test
-    @Config(qualifiers = "+h2400dp", fontScale = 2f)
+    @Config(qualifiers = "+h2900dp", fontScale = 2f)
     fun largeType() = capture("family_large_type", darkTheme = false) { _, family -> runBlocking { family.load() } }
 
     /** The person's page takes the hub's colour: Bob joined second, so teal, not the colour of their id. */
@@ -125,7 +128,7 @@ class FamilyScreenshotTest {
         prepare(fake, family)
         captureRoboImage("src/testDebug/screenshots/$name.png") {
             FamilyHubTheme(darkTheme = darkTheme) {
-                Surface(Modifier.fillMaxSize()) { FamilyScreen(hub, family, now = clock, open = {}) }
+                Surface(Modifier.fillMaxSize()) { FamilyScreen(hub, family, now = clock, open = {}, about = about) }
             }
         }
     }
