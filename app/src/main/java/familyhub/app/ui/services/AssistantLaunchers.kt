@@ -19,9 +19,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * The Custom Tab over the app (`SafariBrowser` on iOS): ChatGPT's page and the browser-key step's device link. A Custom
- * Tab says nothing when it closes, so [open] waits for the app itself: it stops when the tab shows, and is resumed again
- * when the person comes back (see [awaitReturn]).
+ * The Custom Tab over the app (the system's sign-in sheet, `WebSheet`, on iOS): the browser-key step's device link. A
+ * Custom Tab says nothing when it closes, so [open] waits for the app itself: it stops when the tab shows, and is resumed
+ * again when the person comes back (see [awaitReturn]).
  *
  * @param context the activity the tab opens over.
  * @param process the app's own lifecycle, not an activity's: a rotation or a re-made activity while the tab is open

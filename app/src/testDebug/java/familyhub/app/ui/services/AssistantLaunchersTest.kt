@@ -45,12 +45,12 @@ class AssistantLaunchersTest {
     @Test
     fun theCustomTabIsAViewOfTheLinkInTheBrowser() = runBlocking {
         val job = launch(Dispatchers.Unconfined) {
-            CustomTabBrowser(application, lifecycle(Lifecycle.State.RESUMED)).open("https://chatgpt.com/plugins")
+            CustomTabBrowser(application, lifecycle(Lifecycle.State.RESUMED)).open("https://hub.example.org/")
         }
 
         val started = shadowOf(application).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, started.action)
-        assertEquals("https://chatgpt.com/plugins", started.dataString)
+        assertEquals("https://hub.example.org/", started.dataString)
         assertTrue("a Custom Tab, not a plain view", started.hasExtra(CustomTabsIntent.EXTRA_SESSION))
         // Started from a context that is not an activity's: a task of its own.
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)

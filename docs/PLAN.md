@@ -10,7 +10,7 @@
 - `gk:` — devXpro/mcp-gatekeeper **v0.10.1** (`020cb7a`), версія з `fh:go.mod:11`.
 - План писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`). Що змінилося відтоді й кого це зачіпає:
   [android/etalon-v1.16.0.md](android/etalon-v1.16.0.md).
-- Код, рядки й CI репозиторію ще звіряються з v1.11.0 і v0.9.0; їх переводить картка ERG-G05V3.
+- Рядки, вектори, іконки вкладок і CI репозиторію звірено з v1.17.1 (`bce1f7f`) і v0.11.0 (`46f9b5d`), картка ERG-G05V3.
 - Задачі цього репозиторію ці репозиторії не змінюють. Зміни сервера для Android (блокери B1–B3) — окремі задачі в
   окремих клонах, див. розділ 4.
 - Шлях без префікса в розділах 2–6 теж означає `fh:` v1.16.0.
@@ -562,8 +562,7 @@ Play Integrity standard для цього не підходить: токен р
 
 ### 6.3 Мови й ресурси
 
-- Скрипт `tools/xcstrings2android` (Python) у новому репозиторії бере `.xcstrings` з еталона (поки v1.11.0: на
-  v1.16.0 він зупиняється, див. ERG-G05V3) і пише
+- Скрипт `tools/xcstrings2android` (Python) у новому репозиторії бере `.xcstrings` з еталона і пише
   `res/values-*/strings.xml`:
   - ключі: `.` стає `_`;
   - `%@` стає `%s`, `%lld` стає `%d`, позиційні аргументи зберігаються;
@@ -648,7 +647,7 @@ Play Integrity standard для цього не підходить: токен р
 
 | Вектор | Що фіксує | Звідки |
 |---|---|---|
-| `gk:auth/testdata/app-authenticator.json` (копія в `ios/HubKit/Tests/Fixtures/`; я перевірив, що вона ідентична) | реєстрація й вхід автентифікатора, побайтово, крім підпису | gatekeeper v0.9.0; у v0.10.1 той самий файл |
+| `gk:auth/testdata/app-authenticator.json` (копія в `ios/HubKit/Tests/Fixtures/`; я перевірив, що вона ідентична) | реєстрація й вхід автентифікатора, побайтово, крім підпису | gatekeeper v0.11.0; від v0.9.0 файл не змінювався |
 | `fh:docs/snippets/push-vector.json` | ChaCha20-Poly1305: 3 випадки й 4 відмови | `fh:internal/notify/seal_test.go:41-88` |
 | `fh:docs/snippets/confirm-vector.json` | ключі, Tuple, доказ, бандл, конверт, рішення, відмови | `fh:pkg/contract/confirm/vector_test.go` |
 | `fh:pkg/contract/confirm/testdata/trust-vector.json`, `swift_trust_vector.json` | хеш запиту на пару (`trust`) і підписане схвалення | `fh:pkg/contract/confirm/trust_test.go` |
@@ -658,14 +657,13 @@ Play Integrity standard для цього не підходить: токен р
 
 **Зворотна перевірка** (Kotlin → Go) іде без змін у чужих репозиторіях. CI нового репозиторію клонує теги в
 тимчасову теку й запускає:
-- `GK_APP_AUTH_VECTOR=<наш файл> go test ./auth -run TestAppAuthenticatorVector` у gatekeeper (у CI поки v0.9.0)
+- `GK_APP_AUTH_VECTOR=<наш файл> go test ./auth -run TestAppAuthenticatorVector` у gatekeeper
   (`gk:docs/NATIVE.md`, «The test vector»);
-- `go test ./pkg/contract/sealed -run TestSwiftVector` і `./pkg/contract/confirm -run TestSwiftVector` у family-hub
-  (у CI поки v1.11.0; на v1.16.0 обидва теж проходять), підклавши наш файл замість `testdata/swift-vector.json`. Тести
-  читають саме цей шлях:
+- `go test ./pkg/contract/sealed -run TestSwiftVector` і `./pkg/contract/confirm -run TestSwiftVector` у family-hub,
+  підклавши наш файл замість `testdata/swift-vector.json`. Тести читають саме цей шлях:
   `fh:pkg/contract/sealed/swift_test.go:17`, `fh:pkg/contract/confirm/swift_test.go:41`;
-- `go test ./pkg/contract/confirm -run TestSwiftTrustVector` у family-hub v1.16.0 (окремий клон у CI), підклавши наш файл
-  замість `testdata/swift_trust_vector.json`.
+- `go test ./pkg/contract/confirm -run TestSwiftTrustVector` у family-hub, підклавши наш файл замість
+  `testdata/swift_trust_vector.json`.
 
 ---
 

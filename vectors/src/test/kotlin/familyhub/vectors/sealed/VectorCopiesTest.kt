@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * The copies in vectors/sealed/ are byte for byte the files of family-hub v1.11.0 listed in vectors/README.md: a
+ * The copies in vectors/sealed/ are byte for byte the files of family-hub v1.17.1 listed in vectors/README.md: a
  * changed copy fails here, before any test trusts it.
  */
 class VectorCopiesTest {

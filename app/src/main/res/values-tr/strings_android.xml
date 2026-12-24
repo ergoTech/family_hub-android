@@ -20,7 +20,7 @@
     <string name="android_no_browser">Bu aygıttaki hiçbir uygulama bağlantıyı açamıyor. Bir tarayıcı yükleyip yeniden deneyin.</string>
     <!-- The camera screen after the person said no once: the system can still ask again (the button «Allow camera»
          does). Without «in Settings»: that is the text after a permanent no. -->
-    <string name="android_scan_camera_ask_text">Kodu taramak için kameraya izin verin. Ya da biri size bir bağlantı gönderdiyse doğrudan ona dokunun.</string>
+    <string name="android_scan_camera_ask_text">Kodu taramak için kameraya izin verin. Biri size bağlantı gönderdiyse geri dönüp yapıştırın.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Kameraya İzin Ver</string>
     <string name="android_hub_remove_this">Bu hub\'ı kaldır</string>

@@ -8,6 +8,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AppModel
+import familyhub.app.model.ChatGPTSheetModel
 import familyhub.app.model.FakeAppEnvironment
 import familyhub.app.model.ModuleIconStore
 import familyhub.app.model.ServicesModel
@@ -81,6 +82,29 @@ class ServicesScreenshotTest {
     @Config(qualifiers = "+h2000dp", fontScale = 2f)
     fun pageLargeType() = capture("services_page_large_type", darkTheme = false) { hub, model ->
         ServiceScreen(hub, model, id = "school", openScreen = {}, home = {}, back = {})
+    }
+
+    /** ChatGPT's sheet, as a page: what the bottom sheet holds. */
+    @Test
+    fun chatGPTSheet() = captureSheet("services_chatgpt_sheet")
+
+    @Test
+    fun chatGPTSheetDark() = captureSheet("services_chatgpt_sheet_dark", darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+ar-ldrtl")
+    fun chatGPTSheetArabic() = captureSheet("services_chatgpt_sheet_arabic")
+
+    @Test
+    @Config(qualifiers = "+h1400dp", fontScale = 2f)
+    fun chatGPTSheetLargeType() = captureSheet("services_chatgpt_sheet_large_type")
+
+    private fun captureSheet(name: String, darkTheme: Boolean = false) {
+        captureRoboImage("src/testDebug/screenshots/$name.png") {
+            FamilyHubTheme(darkTheme = darkTheme) {
+                Surface { ChatGPTSteps(ChatGPTSheetModel("https://hub.example.org/mcp/school") {}, close = {}) }
+            }
+        }
     }
 
     private fun capture(

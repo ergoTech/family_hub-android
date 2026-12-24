@@ -65,6 +65,39 @@
       "zh-Hant": "密碼只會儲存在已連接到中樞的真實手機上。"
     }
   },
+  "DemoContent:Family reminders that can ring your phone: one list for everyone, one tap to mark a task done.": {
+    "comment": "What the sample family's reminders module does; German and Dutch say «iPhone» for any phone.",
+    "upstream": {
+      "en": "Family reminders that can ring your phone: one list for everyone, one tap to mark a task done.",
+      "uk": "Сімейні нагадування, які вміють дзвонити на телефон: один список для всіх, один дотик — і справу зроблено.",
+      "de": "Familienerinnerungen, die dein iPhone klingeln lassen: eine Liste für alle, ein Tipp zum Abhaken.",
+      "pl": "Przypomnienia, które mogą zadzwonić na telefon: jedna lista dla całej rodziny, jedno stuknięcie i gotowe.",
+      "es": "Recordatorios familiares que pueden sonar en tu móvil: una lista para todos y un toque para marcar hecho.",
+      "fr": "Des rappels de famille qui peuvent faire sonner votre téléphone : une liste pour tous, un geste pour cocher.",
+      "it": "Promemoria di famiglia che possono far squillare il telefono: una lista per tutti, un tocco per spuntare.",
+      "pt-BR": "Lembretes da família que podem tocar no seu celular: uma lista para todos e um toque para concluir.",
+      "nl": "Gezinsherinneringen die je iPhone laten overgaan: één lijst voor iedereen, één tik om af te vinken.",
+      "tr": "Telefonunuzu çaldırabilen aile hatırlatıcıları: herkes için tek liste, görevi bitirmek için tek dokunuş.",
+      "ar": "تذكيرات العائلة التي يمكن أن ترنّ على هاتفك: قائمة واحدة للجميع، ونقرة واحدة لإنهاء المهمة.",
+      "zh-Hans": "能让手机响铃的家庭提醒：全家共用一份清单，轻点一下即可标记完成。",
+      "zh-Hant": "能讓手機響鈴的家庭提醒：全家共用一份清單，輕點一下即可標示完成。"
+    },
+    "android": {
+      "en": "Family reminders that can ring your phone: one list for everyone, one tap to mark a task done.",
+      "uk": "Сімейні нагадування, які вміють дзвонити на телефон: один список для всіх, один дотик — і справу зроблено.",
+      "de": "Familienerinnerungen, die dein Smartphone klingeln lassen: eine Liste für alle, ein Tipp zum Abhaken.",
+      "pl": "Przypomnienia, które mogą zadzwonić na telefon: jedna lista dla całej rodziny, jedno stuknięcie i gotowe.",
+      "es": "Recordatorios familiares que pueden sonar en tu móvil: una lista para todos y un toque para marcar hecho.",
+      "fr": "Des rappels de famille qui peuvent faire sonner votre téléphone : une liste pour tous, un geste pour cocher.",
+      "it": "Promemoria di famiglia che possono far squillare il telefono: una lista per tutti, un tocco per spuntare.",
+      "pt-BR": "Lembretes da família que podem tocar no seu celular: uma lista para todos e um toque para concluir.",
+      "nl": "Gezinsherinneringen die je telefoon laten overgaan: één lijst voor iedereen, één tik om af te vinken.",
+      "tr": "Telefonunuzu çaldırabilen aile hatırlatıcıları: herkes için tek liste, görevi bitirmek için tek dokunuş.",
+      "ar": "تذكيرات العائلة التي يمكن أن ترنّ على هاتفك: قائمة واحدة للجميع، ونقرة واحدة لإنهاء المهمة.",
+      "zh-Hans": "能让手机响铃的家庭提醒：全家共用一份清单，轻点一下即可标记完成。",
+      "zh-Hant": "能讓手機響鈴的家庭提醒：全家共用一份清單，輕點一下即可標示完成。"
+    }
+  },
   "DemoContent:Show on iPhone": {
     "comment": "A button of the demo's password page; a phone, not an iPhone.",
     "upstream": {

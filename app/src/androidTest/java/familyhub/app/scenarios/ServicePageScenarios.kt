@@ -8,7 +8,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import familyhub.app.DebugLaunch
 import familyhub.app.R
 import kotlinx.coroutines.runBlocking
@@ -130,11 +134,36 @@ class ServicePageScenarios : AppScenario() {
         assertEquals("nothing reached the hub", emptyList<String>(), hub.receivedAccessChanges())
     }
 
-    // Connect to an assistant
+    // Connect to an assistant (`fh:ios/FamilyHubUITests/ChatGPTSheetUITests.swift`, family-hub v1.17.1)
+
+    @Test
+    fun chatGPTsSheetShowsTheStepsAndTheAddressAndOpensNothing() {
+        open()
+        tap(text(R.string.ios_services_connect_title))
+        tap(text(R.string.connect_chatgpt))
+
+        shown(text(R.string.connect_chatgpt_sheet_step1), "the sheet shows")
+        shown(text(R.string.connect_chatgpt_sheet_lead))
+        shown(text(R.string.connect_chatgpt_sheet_step2))
+        shown(text(R.string.connect_chatgpt_sheet_step3))
+        shown(hasContentDescription(text(R.string.connect_address)) and hasStateDescription("https://hub.example.org/mcp/school"))
+        shown(button(text(R.string.connect_chatgpt_sheet_share)))
+        assertInFront()
+
+        // Copy confirms in place.
+        tap(button(text(R.string.common_copy)))
+        shown(button(text(R.string.common_copied)))
+
+        // The Setup row of the page behind says «Done» too.
+        tap(hasTextExactly(text(R.string.common_done)) and hasClickAction())
+        waitUntilGone(hasText(text(R.string.connect_chatgpt_sheet_step1)), "the sheet closed")
+        assertInFront()
+        shown(claude, "back on the connect section")
+    }
 
     /**
-     * The first half of `ChatGPTSheetUITests.testTheBrowserKeyStepComesFirstThenTheSheet`: the step's button opens the
-     * hub in the browser, which a fake hub has no page for.
+     * The first half of `testTheBrowserKeyStepComesFirstThenTheSheet`: the step's button opens the hub in the browser,
+     * which a fake hub has no page for.
      */
     @Test
     fun aPersonWithOnlyTheAppsKeyIsOfferedAKeyForTheBrowserFirst() {

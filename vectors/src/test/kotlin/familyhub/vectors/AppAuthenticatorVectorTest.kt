@@ -33,7 +33,7 @@ import java.util.UUID
 
 /**
  * The app-authenticator test vector (`gk:docs/NATIVE.md`, "The app authenticator" and "The test vector"; mcp-gatekeeper
- * v0.9.0): a registration and an assertion that [WebAuthnWire] builds from the fixed inputs of the gatekeeper's file,
+ * v0.11.0): a registration and an assertion that [WebAuthnWire] builds from the fixed inputs of the gatekeeper's file,
  * signed with a software P-256 key from JCA (the Keystore key is a later task).
  *
  * - `vectors/app-authenticator.json` is the gatekeeper's own vector, copied verbatim (`vectors/SOURCES.md`). Ours, laid

@@ -1,5 +1,7 @@
 package familyhub.app.model
 
+import familyhub.app.R
+import familyhub.fakehub.DemoWords
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.auth.PasskeyError
@@ -8,6 +10,10 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.AccountModule
 import familyhub.hubkit.models.Passkey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -21,9 +27,9 @@ import java.net.URI
 import java.time.Instant
 
 /**
- * C4: the assistants' links, the copy, the Custom Tab and the system opener, and the browser-key step. The cases of
- * `AssistantConnectTests` (`fh:ios/FamilyHubTests/Services/AssistantConnectTests.swift`, family-hub v1.11.0), with the
- * browser as a recording fake.
+ * C4: the assistants' links, ChatGPT's sheet, Claude's hand-off to the system, and the browser-key step in a Custom Tab.
+ * The cases of `AssistantConnectTests` (`fh:ios/FamilyHubTests/Services/AssistantConnectTests.swift`, family-hub
+ * v1.17.1), with the browser as a recording fake.
  */
 class AssistantConnectTest {
     private var app: FamilyApp? = null
@@ -77,6 +83,12 @@ class AssistantConnectTest {
     ) {
         val copied = mutableListOf<String>()
         var refreshes = 0
+
+        /** The person goes to another app, or to the computer, and comes back. */
+        suspend fun leaveAndReturn() {
+            connector.leftApp()
+            connector.becameActive()
+        }
     }
 
     /** [appKeyOnly]: the viewer keeps only the app's own key. */
@@ -128,8 +140,6 @@ class AssistantConnectTest {
                 "&connectorName=School%20diary&connectorUrl=https%3A%2F%2Fhub.example.org%2Fmcp%2Fschool",
             AssistantLinks.claude("School diary", schoolUrl),
         )
-        assertEquals("https://chatgpt.com/plugins", AssistantConnector.url(AssistantKind.ChatGPT, card))
-        assertEquals(claudeLink, AssistantConnector.url(AssistantKind.Claude, card))
     }
 
     // The browser-key step's rule
@@ -143,24 +153,91 @@ class AssistantConnectTest {
         assertFalse(BrowserKeyStep.applies(deviceLinks = false, passkeys = listOf(appKey)))
     }
 
-    // Connecting
+    // ChatGPT's sheet
 
     @Test
-    fun chatGPTCopiesTheAddressSaysSoAndOpensItsPage() = runBlocking {
+    fun chatGPTShowsItsSheetWithTheAddressAndOpensNothing() = runBlocking {
         val r = rig()
         r.connector.connect(AssistantKind.ChatGPT, card)
-        assertEquals(listOf(schoolUrl), r.copied)
-        assertEquals(AssistantFlash.Copied("ChatGPT"), r.connector.flash)
-        assertEquals(listOf("https://chatgpt.com/plugins"), r.browser.opened)
+        assertEquals(schoolUrl, r.connector.chatGPTSheet?.address)
         assertNull(r.connector.pending)
+        // No link of any kind, and the tap itself copies nothing.
+        assertTrue(r.opener.opened.isEmpty())
+        assertTrue(r.browser.opened.isEmpty())
+        assertTrue(r.copied.isEmpty())
+        assertFalse(r.connector.handedOff)
     }
+
+    @Test
+    fun theSheetsCopyButtonCopiesTheAddressAndConfirms() = runBlocking {
+        val r = rig()
+        r.connector.connect(AssistantKind.ChatGPT, card)
+        val sheet = r.connector.chatGPTSheet!!
+        assertFalse(sheet.copied)
+        assertEquals(0, sheet.copies)
+        sheet.copyAddress()
+        assertEquals(listOf(schoolUrl), r.copied)
+        assertTrue(sheet.copied)
+        assertEquals(1, sheet.copies)
+        sheet.resetCopied()
+        assertFalse(sheet.copied)
+        sheet.copyAddress()
+        assertEquals(2, r.copied.size)
+        assertEquals(2, sheet.copies)
+    }
+
+    @Test
+    fun anOpenSheetCopiesThroughTheScreenThereIs() = runBlocking {
+        val r = rig()
+        r.connector.connect(AssistantKind.ChatGPT, card)
+        val sheet = r.connector.chatGPTSheet!!
+        // The activity is made again under the open sheet: the new screen sets its own clipboard.
+        val later = mutableListOf<String>()
+        r.connector.copy = { later += it }
+        sheet.copyAddress()
+        assertTrue(r.copied.isEmpty())
+        assertEquals(listOf(schoolUrl), later)
+    }
+
+    @Test
+    fun closingTheSheetOpensTheConnectSectionAndReadsTheConnections() = runBlocking {
+        val r = rig()
+        r.connector.connect(AssistantKind.ChatGPT, card)
+        assertEquals(0, r.connector.returns)
+        assertEquals(0, r.refreshes)
+        r.connector.chatGPTSheetClosed()
+        assertNull(r.connector.chatGPTSheet)
+        assertEquals(1, r.connector.returns)
+        assertEquals(1, r.refreshes)
+        // The activity is made again (a rotation): the person has gone nowhere yet.
+        r.connector.becameActive()
+        assertEquals(1, r.refreshes)
+        // They add the connector on a computer and come back: read once more, then not again.
+        r.leaveAndReturn()
+        r.leaveAndReturn()
+        assertEquals(2, r.refreshes)
+        assertEquals(2, r.connector.returns)
+    }
+
+    @Test
+    fun aSheetClosedTwiceIsClosedOnce() = runBlocking {
+        val r = rig()
+        r.connector.connect(AssistantKind.ChatGPT, card)
+        r.connector.chatGPTSheetClosed()
+        // «Done» and a swipe at once: the second one finds no sheet.
+        r.connector.chatGPTSheetClosed()
+        assertEquals(1, r.connector.returns)
+        assertEquals(1, r.refreshes)
+    }
+
+    // Claude
 
     @Test
     fun claudeCopiesSilently() = runBlocking {
         val r = rig()
         r.connector.connect(AssistantKind.Claude, card)
         assertEquals(listOf(schoolUrl), r.copied)
-        assertNull(r.connector.flash)
+        assertNull(r.connector.chatGPTSheet)
         assertTrue(r.browser.opened.isEmpty())
     }
 
@@ -177,18 +254,20 @@ class AssistantConnectTest {
     fun chatGPTNeverUsesTheSystemOpener() = runBlocking {
         val r = rig()
         r.connector.connect(AssistantKind.ChatGPT, card)
-        assertEquals(listOf("https://chatgpt.com/plugins"), r.browser.opened)
+        r.connector.chatGPTSheetClosed()
+        r.connector.connect(AssistantKind.ChatGPT, card)
         assertTrue(r.opener.opened.isEmpty())
+        assertTrue(r.browser.opened.isEmpty())
     }
 
     @Test
     fun returningFromClaudeRefreshesOnce() = runBlocking {
         val r = rig()
-        r.connector.becameActive()
+        r.leaveAndReturn()
         assertEquals(0, r.refreshes)
         r.connector.connect(AssistantKind.Claude, card)
-        r.connector.becameActive()
-        r.connector.becameActive()
+        r.leaveAndReturn()
+        r.leaveAndReturn()
         assertEquals(1, r.refreshes)
     }
 
@@ -196,21 +275,16 @@ class AssistantConnectTest {
     fun comingBackFromAnAssistantIsCountedForTheConnectSection() = runBlocking {
         val r = rig()
         assertEquals(0, r.connector.returns)
-        r.connector.becameActive()
+        r.leaveAndReturn()
         assertEquals("the app was resumed without an assistant's page opened", 0, r.connector.returns)
         r.connector.connect(AssistantKind.Claude, card)
-        r.connector.becameActive()
+        r.leaveAndReturn()
         assertEquals(1, r.connector.returns)
         r.connector.connect(AssistantKind.ChatGPT, card)
-        assertEquals("the Custom Tab closed", 2, r.connector.returns)
-    }
-
-    @Test
-    fun returningAfterChatGPTDoesNotRefresh() = runBlocking {
-        val r = rig()
-        r.connector.connect(AssistantKind.ChatGPT, card)
-        r.connector.becameActive()
-        assertEquals(0, r.refreshes)
+        r.leaveAndReturn()
+        assertEquals("the sheet is still open", 1, r.connector.returns)
+        r.connector.chatGPTSheetClosed()
+        assertEquals("ChatGPT's sheet closed", 2, r.connector.returns)
     }
 
     @Test
@@ -219,9 +293,34 @@ class AssistantConnectTest {
         r.opener.takes = false
         r.connector.connect(AssistantKind.Claude, card)
         assertFalse(r.connector.handedOff)
-        r.connector.becameActive()
+        r.leaveAndReturn()
         assertEquals(0, r.refreshes)
         assertEquals(0, r.connector.returns)
+    }
+
+    // The demo
+
+    /** ChatGPT's sheet shows (nothing leaves the device); Claude is explained: its link would lead to a made-up hub. */
+    @Test
+    fun theDemoShowsChatGPTsSheetAndExplainsClaude() = runBlocking {
+        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        val outside = AppModel(FakeAppEnvironment(emptyList(), language = { "en" }), scope)
+        outside.enterDemo(DemoWords())
+        val demo = outside.demo!!
+        val connector = AssistantConnector(demo.active!!)
+        val opener = RecordingOpener().also { connector.opener = it }
+        val copied = mutableListOf<String>()
+        connector.copy = { copied += it }
+
+        connector.connect(AssistantKind.ChatGPT, card)
+        assertEquals(schoolUrl, connector.chatGPTSheet?.address)
+        assertNull(demo.demoNote)
+
+        connector.connect(AssistantKind.Claude, card)
+        assertEquals(R.string.demo_cant_claude, demo.demoNote)
+        assertTrue(opener.opened.isEmpty())
+        assertTrue("nothing is copied", copied.isEmpty())
+        scope.cancel()
     }
 
     @Test
@@ -231,6 +330,9 @@ class AssistantConnectTest {
         assertNull(r.connector.pending)
         assertTrue(r.browser.opened.isEmpty())
         assertEquals(1, r.opener.opened.size)
+        r.connector.connect(AssistantKind.ChatGPT, card)
+        assertNull(r.connector.pending)
+        assertNotNull(r.connector.chatGPTSheet)
     }
 
     @Test
@@ -271,36 +373,47 @@ class AssistantConnectTest {
     }
 
     @Test
-    fun theBrowserKeyStepComesFirstThenChatGPTOpensInTheCustomTab() = runBlocking {
+    fun theKeyIsSavedInTheCustomTabThenChatGPTsSheetShows() = runBlocking {
         val r = rig(appKeyOnly = true)
         r.browser.onOpen = { r.keys.saved = true }
         r.connector.connect(AssistantKind.ChatGPT, card)
+        assertEquals(AssistantKind.ChatGPT, r.connector.pending?.assistant)
+        assertNull("the key step comes first", r.connector.chatGPTSheet)
         r.connector.addBrowserKey()
-        assertEquals(2, r.browser.opened.size)
+        // The device link opened in the browser, nothing else.
+        assertEquals(1, r.browser.opened.size)
         assertTrue(r.browser.opened[0].contains("/join#t="))
-        assertEquals("https://chatgpt.com/plugins", r.browser.opened[1])
+        assertNull(r.connector.pending)
+        assertEquals(schoolUrl, r.connector.chatGPTSheet?.address)
         assertTrue(r.opener.opened.isEmpty())
     }
 
     @Test
-    fun chatGPTsPageIsNotASecret() = runBlocking {
-        val r = rig()
+    fun closingTheBrowserWithoutAKeyShowsNoSheet() = runBlocking {
+        val r = rig(appKeyOnly = true)
         r.connector.connect(AssistantKind.ChatGPT, card)
-        assertTrue(r.browser.sensitive.isEmpty())
+        r.connector.addBrowserKey()
+        assertEquals(1, r.browser.opened.size)
+        assertNull(r.connector.pending)
+        assertNull(r.connector.chatGPTSheet)
+        assertNull("leaving is the person's own choice", r.connector.error)
+        assertTrue("the unused link is withdrawn", r.app.fake.deviceLinks().isEmpty())
     }
 
     @Test
     fun aScreenThatTookOverKeepsWhatItSetWhenTheOldOneIsGone() = runBlocking {
-        val r = rig()
+        val r = rig(appKeyOnly = true)
         val newer = RecordingBrowser()
         // The new screen sets its own before the old one's dispose runs.
         r.connector.browser = newer
         r.connector.detach(r.browser)
         r.connector.connect(AssistantKind.ChatGPT, card)
-        assertEquals(listOf("https://chatgpt.com/plugins"), newer.opened)
+        r.connector.addBrowserKey()
+        assertEquals(1, newer.opened.size)
         // The screen that is on screen going away leaves nothing behind.
         r.connector.detach(newer)
         r.connector.connect(AssistantKind.ChatGPT, card)
+        r.connector.addBrowserKey()
         assertEquals(1, newer.opened.size)
     }
 
@@ -350,12 +463,10 @@ class AssistantConnectTest {
     fun aFailedReadOfThePasskeysSaysNoAndTheConnectionGoesOn() = runBlocking {
         val made = FamilyApp.make(Scenario.Default, stepUpFresh = true, client = { Unreadable(it) }).also { app = it }
         val connector = AssistantConnector(made.hub)
-        val browser = RecordingBrowser()
-        connector.browser = browser
         assertFalse(BrowserKeyStep.isNeeded(made.hub))
         connector.connect(AssistantKind.ChatGPT, card)
         assertNull(connector.pending)
-        assertEquals(listOf("https://chatgpt.com/plugins"), browser.opened)
+        assertNotNull(connector.chatGPTSheet)
     }
 
     /** A hub whose passkeys cannot be read. */

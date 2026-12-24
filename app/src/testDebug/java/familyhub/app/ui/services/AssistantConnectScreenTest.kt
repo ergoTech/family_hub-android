@@ -5,9 +5,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -21,6 +25,9 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
+import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.models.Passkey
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -36,9 +43,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * C4 on the service page, through the whole app on a `FakeHub`: the two Connect buttons and the hint, the address copied,
- * the link each button opens, and the browser-key step for a person who has only the app's own key. The iPhone app's UI
- * tests have no such case: these are Android's own.
+ * C4 on the service page, through the whole app on a `FakeHub`: the two Connect buttons and the hint, ChatGPT's sheet,
+ * Claude's link and the address copied with it, and the browser-key step for a person who has only the app's own key.
+ * ChatGPT's sheet follows `ChatGPTSheetUITests` (`fh:ios/FamilyHubUITests/`, family-hub v1.17.1).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h1800dp-xhdpi")
@@ -55,7 +62,7 @@ class AssistantConnectScreenTest {
     private fun text(@StringRes id: Int, vararg args: Any) = context.getString(id, *args)
 
     /** Opens the school diary's page with its connect section open. */
-    private fun open(appKeyOnly: Boolean = false) {
+    private fun open(appKeyOnly: Boolean = false, client: (FakeHub) -> HubApi = { it }) {
         val fake = FakeHub(Scenario.Default, FakeHub.Conditions(), stepUpFresh = true)
         if (appKeyOnly) {
             runBlocking {
@@ -63,7 +70,7 @@ class AssistantConnectScreenTest {
                 fake.deletePasskey("pk_mac")
             }
         }
-        val model = AppModel(FakeAppEnvironment(listOf(fake), language = { "en" }), scope)
+        val model = AppModel(FakeAppEnvironment(listOf(fake), language = { "en" }, client = client), scope)
         compose.setContent { FamilyHubTheme(darkTheme = false) { AppRoot(model) } }
         compose.runOnUiThread { model.start() }
         compose.waitForIdle()
@@ -99,6 +106,16 @@ class AssistantConnectScreenTest {
     private fun assertShown(label: String) {
         settleUntil(label)
         compose.onNodeWithText(label).assertExists()
+    }
+
+    private fun assertGone(label: String) {
+        val end = System.currentTimeMillis() + 5_000
+        while (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()) {
+            if (System.currentTimeMillis() > end) throw AssertionError("\"$label\" is still there")
+            compose.mainClock.advanceTimeByFrame()
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(20)
+        }
     }
 
     private fun clipboard(): String? =
@@ -144,16 +161,81 @@ class AssistantConnectScreenTest {
     }
 
     @Test
-    fun chatGPTCopiesTheAddressSaysSoAndOpensItsPageInACustomTab() {
+    fun chatGPTsSheetShowsTheStepsAndTheAddressAndOpensNothing() {
         open()
 
         tap(text(R.string.connect_chatgpt))
 
-        val started = startedActivity()
-        assertNotNull(started)
-        assertEquals("https://chatgpt.com/plugins", started!!.dataString)
-        assertEquals("https://hub.example.org/mcp/school", clipboard())
-        assertShown(text(R.string.connect_copied, "ChatGPT"))
+        assertShown(text(R.string.connect_chatgpt_sheet_lead))
+        assertShown(text(R.string.connect_chatgpt_sheet_step1))
+        assertShown(text(R.string.connect_chatgpt_sheet_step2))
+        assertShown(text(R.string.connect_chatgpt_sheet_step3))
+        // TalkBack reads the address as it is, without the invisible marks that let it wrap.
+        compose.onNode(hasContentDescription(text(R.string.connect_address)) and hasStateDescription(ADDRESS)).assertExists()
+        assertNull("nothing is copied by the tap", clipboard())
+        assertNull("nothing opened", shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).nextStartedActivity)
+
+        // The Setup row of the page behind says «Done» too.
+        compose.onNode(hasTextExactly(text(R.string.common_done)) and hasClickAction()).performClick()
+
+        assertGone(text(R.string.connect_chatgpt_sheet_step1))
+        // Back on the page, with its connect section open.
+        assertShown(text(R.string.connect_claude))
+    }
+
+    @Test
+    fun chatGPTsSheetCopiesAndSharesTheAddressAsItIs() {
+        open()
+        tap(text(R.string.connect_chatgpt))
+
+        tap(text(R.string.common_copy))
+
+        assertShown(text(R.string.common_copied))
+        assertEquals(ADDRESS, clipboard())
+
+        tap(text(R.string.connect_chatgpt_sheet_share))
+
+        val chooser = startedActivity()!!
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val send = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals(Intent.ACTION_SEND, send.action)
+        assertEquals("text/plain", send.type)
+        assertEquals(ADDRESS, send.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    /** The hub is still asked about the browser's key when the person goes back: the sheet does not show up later. */
+    @Test
+    fun aSheetWhosePageWasLeftDoesNotOpenOnTheNextVisit() {
+        val gate = CompletableDeferred<Unit>()
+        var asked = 0
+        open { hub ->
+            object : HubApi by hub {
+                override suspend fun passkeys(): List<Passkey> {
+                    asked++
+                    gate.await()
+                    return hub.passkeys()
+                }
+            }
+        }
+        tap(text(R.string.connect_chatgpt))
+        assertEquals(1, asked)
+        compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
+        compose.waitForIdle()
+        gate.complete(Unit)
+        compose.waitForIdle()
+
+        tap("Школьный дневник")
+        assertShown(text(R.string.ios_services_connect_title))
+        assertGone(text(R.string.connect_chatgpt_sheet_title))
+        assertGone(text(R.string.connect_chatgpt_sheet_step1))
+    }
+
+    @Test
+    fun anAddressWrapsAfterAnySlashButTheLast() {
+        val shown = breakableAddress(ADDRESS)
+        assertEquals("the address itself is untouched", ADDRESS, shown.filter { it.code < 128 })
+        assertEquals("https:/|/|hub.example.org/|mcp/+school", shown.replace(ZERO_WIDTH_SPACE, "|").replace(WORD_JOINER, "+"))
+        assertEquals("no slash", breakableAddress("no slash"))
     }
 
     @Test
@@ -183,5 +265,9 @@ class AssistantConnectScreenTest {
         val started = startedActivity()
         assertNotNull(started)
         assertEquals(true, started!!.dataString!!.startsWith("https://hub.example.org/join#t="))
+    }
+
+    private companion object {
+        const val ADDRESS = "https://hub.example.org/mcp/school"
     }
 }

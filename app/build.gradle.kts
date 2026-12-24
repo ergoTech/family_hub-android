@@ -121,7 +121,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
-    // Custom Tabs: ChatGPT's page and the browser-key step's device link open in the browser, over the app (C4).
+    // Custom Tabs: the browser-key step's device link opens in the browser, over the app (C4).
     implementation(libs.androidx.browser)
     // The QR scanner (O2): CameraX for the preview and frames, ML Kit's bundled model (no Play services download).
     implementation(libs.androidx.camera.camera2)

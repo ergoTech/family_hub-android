@@ -20,7 +20,7 @@
     <string name="android_no_browser">Nessuna app su questo dispositivo può aprire il link. Installa un browser e riprova.</string>
     <!-- The camera screen after the person said no once: the system can still ask again (the button «Allow camera»
          does). Without «in Settings»: that is the text after a permanent no. -->
-    <string name="android_scan_camera_ask_text">Consenti l’accesso alla fotocamera per scansionare il codice. Oppure tocca il link se qualcuno te l’ha inviato.</string>
+    <string name="android_scan_camera_ask_text">Consenti l’accesso alla fotocamera per scansionare il codice. Se qualcuno ti ha inviato un link, torna indietro e incollalo.</string>
     <!-- Button: asks the system for the camera permission again. Short. -->
     <string name="android_scan_allow_camera">Consenti fotocamera</string>
     <string name="android_hub_remove_this">Rimuovi questo hub</string>

@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * `PeoplePalette` of `:hubkit` equals the contract's (`fh:docs/snippets/people-palette.json`, family-hub v1.16.0): the
+ * `PeoplePalette` of `:hubkit` equals the contract's (`fh:docs/snippets/people-palette.json`, family-hub v1.17.1): the
  * colours, the family order and the id cases. The copy is pinned by its SHA-256 in `SOURCES.md`.
  */
 class PeoplePaletteVectorTest {
