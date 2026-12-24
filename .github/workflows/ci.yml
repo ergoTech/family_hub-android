@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         # check runs the unit tests, lint and any verification task a module attaches to it.
-        # assembleDebugAndroidTest compiles the on-device tests, which need an emulator to run.
+        # assembleDebugAndroidTest compiles the on-device tests of every module; the job ui-tests runs those of :app.
         # bundleRelease is the only one that runs R8; unsigned here, the upload key is not in CI.
         task: [assembleDebug, check, assembleDebugAndroidTest, bundleRelease]
     steps:
@@ -84,6 +84,44 @@ jobs:
         with:
           name: screenshot-diffs-${{ matrix.task }}
           path: '**/build/outputs/roborazzi/'
+          if-no-files-found: ignore
+
+  # The UI scenarios (app/src/androidTest) on the emulator Gradle makes itself: a Pixel 6 with API 34 (testOptions in
+  # app/build.gradle.kts). Gradle downloads the system image, starts the emulator and stops it.
+  ui-tests:
+    name: UI scenarios (API 34)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install the Android platform for compileSdk
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1"'
+      # The runner has /dev/kvm but its user may not open it; without KVM the emulator does not start.
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+      # The runner has no GPU: the emulator draws in software.
+      - run: ./gradlew :app:api34DebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+      # cancelled(): a job that ran into its timeout.
+      - name: Upload the report and the device's log
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-scenarios
+          path: |
+            app/build/reports/androidTests/managedDevice/
+            app/build/outputs/androidTest-results/managedDevice/
           if-no-files-found: ignore
 
   # Reference clones used by later tasks to compare behavior with the iPhone app and server.

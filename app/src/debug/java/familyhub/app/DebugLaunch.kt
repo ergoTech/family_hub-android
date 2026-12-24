@@ -12,8 +12,11 @@ import familyhub.hubkit.android.KeystoreSnapshotStore
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
+import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.snapshot.SnapshotStore
+import familyhub.hubkit.tabs.FormField
 import kotlinx.coroutines.delay
 import java.time.Duration
 
@@ -37,8 +40,16 @@ import java.time.Duration
  * - `fakeBreak offline|unreachable`, with `fakeBreakAfter <seconds>` (default 4) and `fakeHealAfter <seconds>` (default
  *   never): the hub (or the network) goes after the tabs showed, and later comes back; the banners of G2 and G3.
  * - `fakeLatency <seconds>`: every fake answer waits (loading states).
- * - `fakeLongForms YES`: the school module's setup gets six more text fields ("Extra 1" to "Extra 6"), so the setup page is
- *   taller than the screen with the keyboard up (keyboard-safe layout checks, [addLongForms]).
+ * - `fakeLongForms YES`: the school module's setup and its "Portal login" form get six more text fields each ("Extra 1" to
+ *   "Extra 6"), so both are taller than the screen with the keyboard up (keyboard-safe layout checks, [addLongForms]).
+ * - `fakeTabPins all|empty|none`: the fake hub's tab pins: `all` (the default) pins every module's tab at first; `empty`
+ *   is a hub with pins where nothing is pinned yet; `none` is an older hub without pins.
+ * - `fakeConfirm banner`: the fake hub says `confirm`, and the school module's "Send the message?" waits in the banner.
+ *   `fakeConfirm login`: a request that only a device with confirmation keys may approve waits there instead (iOS opens
+ *   its sheet as from a tapped push; this app has no pushes yet, so the banner opens it). Its other kinds join with the
+ *   pushes and this device's confirmation keys.
+ * - `fakeFresh YES`: the snapshots of the last `fakeHub` launch are deleted first, so the app starts as on its first
+ *   launch.
  * - `screen family|hub|admin`: opens that tab once the hub has answered (`hub` opens the Family tab, whose hub row leads
  *   to S1; iOS opens S1 itself).
  *
@@ -57,11 +68,17 @@ object DebugLaunch {
     const val EXTRA_SCREEN = "screen"
     const val EXTRA_LATENCY = "fakeLatency"
     const val EXTRA_LONG_FORMS = "fakeLongForms"
+    const val EXTRA_TAB_PINS = "fakeTabPins"
+    const val EXTRA_CONFIRM = "fakeConfirm"
+    const val EXTRA_FRESH = "fakeFresh"
     const val EXTRA_BREAK = "fakeBreak"
     const val EXTRA_BREAK_AFTER = "fakeBreakAfter"
     const val EXTRA_HEAL_AFTER = "fakeHealAfter"
 
     const val SECOND_ORIGIN = "https://demo.example.net"
+
+    /** The request `fakeConfirm` leaves waiting. */
+    const val CONFIRM_ID = "cf_debug"
 
     private const val TAG = "DebugLaunch"
     private const val CALLS_TAG = "FakeHubCalls"
@@ -84,14 +101,20 @@ object DebugLaunch {
             Log.w(TAG, "scenario '$name' is not ported yet: running 'default'")
             Scenario.Default
         }
+        if (intent.getStringExtra(EXTRA_FRESH) == "YES") snapshots?.deleteAll()
+        val confirm = intent.getStringExtra(EXTRA_CONFIRM)
         val hub = FakeHub(
             scenario = scenario,
-            conditions = conditions(intent.getStringExtra(EXTRA_STATE)),
+            conditions = conditions(intent.getStringExtra(EXTRA_STATE)).copy(
+                tabPins = tabPins(intent.getStringExtra(EXTRA_TAB_PINS)),
+                confirm = confirm != null,
+            ),
             latency = latency(intent.getStringExtra(EXTRA_LATENCY)),
             // The iOS launch starts with a fresh step-up.
             stepUpFresh = true,
         )
         if (intent.getStringExtra(EXTRA_LONG_FORMS) == "YES") addLongForms(hub)
+        if (confirm != null) addConfirm(hub, confirm)
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(
             hubs = listOfNotNull(hub, second),
@@ -108,9 +131,34 @@ object DebugLaunch {
         return AppLaunch(env, tab(intent.getStringExtra(EXTRA_SCREEN)), breakLater(intent, hub, env))
     }
 
-    /** `fakeLongForms`: six more text fields on the school module's setup (`addLongForms` of the iOS launch). */
+    /**
+     * `fakeLongForms`: six more text fields on the school module's setup and on its "Portal login" form (`addLongForms` of
+     * the iOS launch).
+     */
     fun addLongForms(hub: FakeHub) {
-        for (n in 1..LONG_FORM_EXTRAS) hub.addSetupField("school", "extra$n", mapOf("en" to "Extra $n"))
+        for (n in 1..LONG_FORM_EXTRAS) {
+            val label = mapOf("en" to "Extra $n")
+            hub.addSetupField("school", "extra$n", label)
+            hub.addFormField("school", "portal_login", FormField("extra$n", LocalizedText(label), SetupFieldType.Text))
+        }
+    }
+
+    /** `fakeConfirm`: a request of the school module waits for the person. */
+    private fun addConfirm(hub: FakeHub, kind: String) {
+        if (hub.viewerId() == null) {
+            Log.w(TAG, "fakeConfirm '$kind': nobody is signed in to ask: ignored")
+            return
+        }
+        when (kind) {
+            "banner" -> hub.addConfirm(CONFIRM_ID, "Send the message?", lines = listOf("To: Bella's teacher"))
+            "login" -> hub.addConfirm(
+                CONFIRM_ID, "Log in to example.com?",
+                lines = listOf("Site: https://login.example.com"),
+                requires = "device",
+                receiver = "Mac (Paseo)" to "YWKM KTLR HZN7 PWC2",
+            )
+            else -> Log.w(TAG, "fakeConfirm '$kind' is not ported yet: ignored")
+        }
     }
 
     /**
@@ -148,6 +196,16 @@ object DebugLaunch {
         else -> {
             Log.w(TAG, "fakeState '$state' is not ported yet: ignored")
             FakeHub.Conditions()
+        }
+    }
+
+    private fun tabPins(pins: String?): FakeHub.TabPinMode = when (pins) {
+        null, "all" -> FakeHub.TabPinMode.StartsOn
+        "empty" -> FakeHub.TabPinMode.StartsOff
+        "none" -> FakeHub.TabPinMode.Unsupported
+        else -> {
+            Log.w(TAG, "fakeTabPins '$pins' is not all, empty or none: ignored")
+            FakeHub.TabPinMode.StartsOn
         }
     }
 
