@@ -133,6 +133,8 @@ class FakeHub(
     private val now: () -> Instant = Instant::now,
     stepUpFresh: Boolean = false,
     demo: DemoWords = DemoWords(),
+    /** What tokens and ids are made from; a screenshot test seeds it, so the QR code of a link is the same on every run. */
+    private val random: java.util.Random = SecureRandom(),
 ) : HubApi, PushPublicApi {
     /** The global states (`fh:ios/design/IA.md` §8) as switches. */
     data class Conditions(
@@ -701,8 +703,6 @@ class FakeHub(
         val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
         return prefix + "_" + (1..ID_LENGTH).map { alphabet[random.nextInt(alphabet.length)] }.joinToString("")
     }
-
-    private val random = SecureRandom()
 
     private val InviteKind.wire: WireInviteKind
         get() = when (this) {

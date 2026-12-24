@@ -1,9 +1,9 @@
 package familyhub.app.ui.family
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -21,6 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -41,13 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
@@ -225,11 +229,13 @@ fun auditWords(action: String): String = AuditModel.words(action)?.let { stringR
 private fun EntryRow(model: AuditModel, entry: AuditEntry, locale: Locale, open: (AuditEntry) -> Unit) {
     val look = AuditModel.look(entry.action)
     val who = model.who(entry) ?: stringResource(R.string.audit_system)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     ListItem(
         headlineContent = { Text(auditWords(entry.action)) },
         supportingContent = {
             Text(
-                AppFormat.join(who, AppFormat.time(entry.at, locale), entry.target),
+                factsLine(rtl, who, AppFormat.time(entry.at, locale), entry.target),
+                style = if (rtl) LocalTextStyle.current.copy(textDirection = TextDirection.Rtl) else LocalTextStyle.current,
                 maxLines = readableLines(1),
                 overflow = TextOverflow.Ellipsis,
             )
@@ -241,17 +247,34 @@ private fun EntryRow(model: AuditModel, entry: AuditEntry, locale: Locale, open:
     )
 }
 
+/**
+ * [AppFormat.join] of a row's facts. Right to left the name and the target are isolated, or a Latin or Cyrillic name takes
+ * the half-day mark away from its time and turns the line around. The time stays bare: it is written in the interface
+ * language, and isolated Android draws its mark on the wrong side.
+ */
+private fun factsLine(rtl: Boolean, who: String, time: String, target: String?): String {
+    fun isolated(part: String?) =
+        if (rtl) part?.takeIf { it.isNotEmpty() }?.let { "$FIRST_STRONG_ISOLATE$it$POP_ISOLATE" } else part
+    return AppFormat.join(isolated(who), time, isolated(target))
+}
+
+private const val FIRST_STRONG_ISOLATE = '\u2068'
+private const val POP_ISOLATE = '\u2069'
+
 /** An entry in full (a sheet): who, when, target, address, the event's name and its details. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuditEntrySheet(entry: AuditEntry, who: String, locale: Locale, dismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-                Text(auditWords(entry.action), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 80.dp))
-                TextButton(onClick = dismiss, modifier = Modifier.align(Alignment.TopEnd)) {
-                    Text(stringResource(R.string.common_close))
-                }
+            // Side by side by their own widths: «Close» grows with the font and must not lie over the title.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                Text(
+                    auditWords(entry.action),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                TextButton(onClick = dismiss) { Text(stringResource(R.string.common_close)) }
             }
             Field(stringResource(R.string.audit_who), who)
             Field(stringResource(R.string.audit_when), AppFormat.dateTime(entry.at, locale))
@@ -275,7 +298,8 @@ fun AuditEntrySheet(entry: AuditEntry, who: String, locale: Locale, dismiss: () 
 /** A label with its value under it; the value may be selected and copied. */
 @Composable
 private fun Field(label: String, value: String, mono: Boolean = false, monoLabel: Boolean = false) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp)) {
+    // The label and its value are one element for a screen reader.
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 24.dp, vertical = 6.dp)) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,

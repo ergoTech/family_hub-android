@@ -29,21 +29,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.AdminStore
 import familyhub.app.model.AllowEntry
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.BarTitle
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.PageBack
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
+import familyhub.app.ui.leftToRight
 import kotlinx.coroutines.launch
 
 /**
@@ -67,7 +71,7 @@ fun AllowlistContent(store: AdminStore, back: () -> Unit, modifier: Modifier = M
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.allowlist_title)) },
+                title = { BarTitle(stringResource(R.string.allowlist_title)) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -112,7 +116,7 @@ fun AllowlistContent(store: AdminStore, back: () -> Unit, modifier: Modifier = M
 @Composable
 private fun EmptyAllowlist() {
     Column(
-        Modifier.fillMaxWidth().padding(32.dp),
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -129,11 +133,18 @@ private fun EmptyAllowlist() {
 /** A repository: its name, the branches it may be installed from, and a warning for «any repository of an owner». */
 @Composable
 private fun AllowRow(entry: AllowEntry) {
+    // A repository reads left to right in every language, and still lines up with the row's other words.
+    val start = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
     Column(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(entry.repo, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace))
+        Text(
+            entry.repo,
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace).leftToRight(),
+            textAlign = start,
+        )
         if (entry.refs.isEmpty()) {
             Text(
                 stringResource(R.string.allowlist_default_ref),
@@ -153,7 +164,7 @@ private fun AllowRow(entry: AllowEntry) {
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = CHIP_ALPHA), RoundedCornerShape(5.dp))
                             .padding(horizontal = 6.dp),
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace).leftToRight(),
                     )
                 }
             }
@@ -174,9 +185,10 @@ private const val CHIP_ALPHA = 0.08f
 @Composable
 private fun Footer(modifier: Modifier = Modifier, textAlign: TextAlign? = null) {
     // The text holds the server's command, which the person copies from here.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     SelectionContainer(modifier) {
         Text(
-            codeSpans(stringResource(R.string.allowlist_footer_refs)),
+            codeSpans(stringResource(R.string.allowlist_footer_refs), rtl),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = textAlign,

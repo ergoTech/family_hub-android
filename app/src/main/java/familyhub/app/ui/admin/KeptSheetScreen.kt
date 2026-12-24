@@ -28,11 +28,13 @@ import familyhub.app.model.AdminStore
 import familyhub.app.model.JobKind
 import familyhub.app.model.KeptSheetModel
 import familyhub.app.model.quoted
+import familyhub.app.ui.HapticOnce
 import familyhub.app.ui.family.AppLanguage
 import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.PageBack
 import familyhub.app.ui.family.PageScaffold
 import familyhub.app.ui.onboarding.PrimaryButton
+import familyhub.app.ui.warning
 
 /** The key under which A4's model for [moduleId] survives a rotation ([ActiveHub.kept]). */
 fun keptSheetKey(moduleId: String) = "admin-kept:$moduleId"
@@ -53,6 +55,8 @@ fun KeptSheetScreen(hub: ActiveHub, store: AdminStore, moduleId: String, install
     DisposableEffect(model) { onDispose { model.leave() } }
     PageBack(close)
     val job = model.job
+    // The data is gone: the warning of the iOS app's «erased» capsule, once per job.
+    if (job != null && model.succeeded) HapticOnce(job.id) { warning() }
     PageScaffold(
         title = stringResource(R.string.admin_kept_wipe_title, name),
         back = close,
