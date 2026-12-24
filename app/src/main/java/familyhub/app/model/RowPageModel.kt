@@ -137,7 +137,7 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
         } catch (e: Exception) {
             tell(e)
             // The row may have changed or gone.
-            if (e is HubError && e.code == HubErrorCode.ActionRefused) load()
+            if (e is HubError && e.code == HubErrorCode.ActionRefused) readAgain()
         } finally {
             running = null
         }
@@ -146,6 +146,9 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
     private fun tell(e: Throwable) {
         if (left) list.error = e else error = e
     }
+
+    /** After a refusal: the page, which tells whether the row is gone; once the page was left, the tab itself. */
+    private suspend fun readAgain() = if (left) list.load(force = true) else load()
 
     override fun close() {
         left = true
@@ -171,7 +174,7 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
             is ModuleFormModel.Outcome.Gone -> {
                 if (openForm === form) closeForm()
                 tell(outcome.error)
-                load()
+                readAgain()
             }
             ModuleFormModel.Outcome.Stays -> Unit
         }

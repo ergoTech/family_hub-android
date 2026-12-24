@@ -163,6 +163,22 @@ class RowPageModelTest {
     }
 
     @Test
+    fun aRefusalAfterThePageWasLeftReadsTheTabAgain() = runBlocking {
+        val model = page()
+        val snooze = model.action("snooze")
+        val gate = CompletableDeferred<Unit>()
+        api.gate = gate
+        val action = launch { model.choose(snooze) }
+        while (model.running == null) yield()
+        app!!.fake.tabAction("school", "en", TabActionRequest("today", "t1", "done"))
+        model.close()
+        gate.complete(Unit)
+        action.join()
+        assertEquals("This is no longer there: reload the tab.", (list.error as HubError).refusal)
+        assertNull(list.screen!!.row("today", "t1"))
+    }
+
+    @Test
     fun aRowWithoutAPageIsGoneAtOnce() {
         val model = page(row = "t3")
         assertTrue(model.gone && model.page == null && model.loadError == null)

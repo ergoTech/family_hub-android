@@ -21,6 +21,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 class FakeHubDemoTest {
@@ -127,17 +129,20 @@ class FakeHubDemoTest {
         val hub = demo()
         val add = TabActionRequest.document("add")
         val offered = hub.form("reminders", "task", "en", add).fields.associate { it.key to it.value.orEmpty() } + ("title" to "New one")
-        assertTrue(offered.getValue("when"), offered.getValue("when").startsWith("2026-12-24T09:00:00"))
+        // The demo's days are the machine's: noon in UTC is already the next one east of UTC+12.
+        val tomorrow = now.atZone(ZoneId.systemDefault()).toLocalDate().plusDays(1)
+        assertTrue(offered.getValue("when"), offered.getValue("when").startsWith("${tomorrow}T09:00:00"))
         hub.submitForm("reminders", "task", "en", FormRequest(offered, add))
         hub.tabAction("reminders", "en", TabActionRequest("today", "t3", "done"))
         val sections = hub.submitForm("reminders", "task", "en", FormRequest(offered, add)).document!!.sections
         val ids = sections.flatMap { s -> s.rows.map { it.id } }
         assertEquals(ids.toString(), ids.size, ids.toSet().size)
         val added = sections.first { it.id == "later" }.rows.filter { it.title == "New one" }
-        assertEquals(listOf("Thu, 24 Dec, 09:00", "Thu, 24 Dec, 09:00"), added.map { it.detail })
+        val day = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH).format(tomorrow)
+        assertEquals(listOf("$day, 09:00", "$day, 09:00"), added.map { it.detail })
         // One of today stays with today's.
-        val today = offered + ("when" to "2026-12-23T12:30:00Z")
-        val saved = hub.submitForm("reminders", "task", "en", FormRequest(today, add)).document!!
+        val soon = offered + ("when" to "2026-12-23T12:30:00Z")
+        val saved = hub.submitForm("reminders", "task", "en", FormRequest(soon, add)).document!!
         assertTrue(saved.sections.first { it.id == "today" }.rows.any { it.title == "New one" })
     }
 
