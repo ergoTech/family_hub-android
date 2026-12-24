@@ -4,12 +4,36 @@
 
 **Еталон.** Обидва репозиторії публічні, лише для читання. Клонуйте їх у тимчасову теку на тегах і нічого туди не
 пушіть:
-- `fh:` — devXpro/family-hub **v1.16.0** (`dccaee4`): `git clone --depth 1 --branch v1.16.0 https://github.com/devXpro/family-hub`.
-- `gk:` — devXpro/mcp-gatekeeper **v0.10.1** (`020cb7a`): `git clone --depth 1 --branch v0.10.1 https://github.com/devXpro/mcp-gatekeeper`.
+- `fh:` — devXpro/family-hub **v1.17.1** (`bce1f7f`): `git clone --depth 1 --branch v1.17.1 https://github.com/devXpro/family-hub`.
+- `gk:` — devXpro/mcp-gatekeeper **v0.11.0** (`46f9b5d`): `git clone --depth 1 --branch v0.11.0 https://github.com/devXpro/mcp-gatekeeper`.
 
-Картки писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`). Змерджені картки (E0–E2, T3.1–T3.3, T4.1, T5.1, T5.3, T6.1, T7.1,
-T7.2, T8.1) зроблено за тими версіями: версії й номери рядків у них не змінено. T3.4, T3.5 і T3.7 у роботі, їхні брифи
-теж за v1.11.0. Що змінилося і які картки заведено: [android/etalon-v1.16.0.md](android/etalon-v1.16.0.md).
+Картки E0–E9 писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`), частину доповнено за v1.16.0; версії й номери рядків у
+них не змінено. Що змінилося відтоді: [android/etalon-v1.16.0.md](android/etalon-v1.16.0.md),
+[android/etalon-v1.17.1.md](android/etalon-v1.17.1.md) (там же про v1.18.0).
+
+**Стан на 2026-12-24.** Етапи E0–E6 змерджено, як і картки E7–E8 з позначкою «можна до виправлень сервера». Готово й чекає
+мержу, саме в такому порядку (кожна гілка стоїть на попередніх):
+
+| PR | Що | Картка |
+|---|---|---|
+| [#127](https://github.com/ergoTech/family_hub-android/pull/127) | Три нестабільні тести | — |
+| [#128](https://github.com/ergoTech/family_hub-android/pull/128) | Еталон v1.17.1 і gatekeeper v0.11.0, цей план | ERG-G05V3, [#99](https://github.com/ergoTech/family_hub-android/issues/99) |
+| [#130](https://github.com/ergoTech/family_hub-android/pull/130) | «Delete my account» | [#103](https://github.com/ergoTech/family_hub-android/issues/103) |
+| [#131](https://github.com/ergoTech/family_hub-android/pull/131) | «All in one» | T10.1 |
+| [#129](https://github.com/ergoTech/family_hub-android/pull/129) | Вкладки модулів за контрактом v1.17.1 | T10.2 |
+| [#132](https://github.com/ergoTech/family_hub-android/pull/132) | «Про застосунок» | [#107](https://github.com/ergoTech/family_hub-android/issues/107), без двох адрес |
+| [#133](https://github.com/ergoTech/family_hub-android/pull/133) | Дрібні виправлення, безпечніше видалення | — |
+| [#134](https://github.com/ergoTech/family_hub-android/pull/134) | Англійські дані фейкового хаба | T10.3 |
+
+Лишилося:
+
+| Що | Картки | Чого чекає |
+|---|---|---|
+| Можна робити зараз | T10.4–T10.8, T9.1, T9.2 | — |
+| Чекає на сервер | T7.3–T7.6 | B1 |
+| | T8.3–T8.5 | B2 |
+| | T9.3 | B3 |
+| Лише власник | оплата GitHub Actions, дві адреси для #107, остаточний `fh.applicationId`, ключ підпису, Play Console, ML Kit чи ZXing у сканері | — |
 
 **Що спершу прочитати агентові.**
 - `AGENTS.md` у корені репозиторію.
@@ -35,6 +59,7 @@ T7.2, T8.1) зроблено за тими версіями: версії й н�
 | E7 | 58 | B1 |
 | E8 | 42 | B2 |
 | E9 | 16 | B3 |
+| E10 | не оцінено | — |
 
 Картки з позначкою «можна до виправлень сервера» в E7–E9 не залежать від блокера.
 
@@ -802,3 +827,72 @@ T7.2, T8.1) зроблено за тими версіями: версії й н�
 - **Критерії.** Хаб із виправленням B3 приймає обмін з Android-атестацією, а підроблений пакет відхиляє.
 - **Залежності:** T9.2, **B3** (PR прийнято 12.12.2026; потрібні реліз gatekeeper, реліз хаба й оновлений хаб). **Етап:** E9.
   **Оцінка:** 8 год.
+
+---
+
+## E10. Еталон після v1.16.0
+
+Картки, яких не було в E0–E9: еталон отримав ці функції вже після плану.
+
+### T10.1 «All in one»: один конектор на всі служби
+- **Бриф.**
+  - `GET` і `PUT /api/account/bundle` (`fh:docs/CONTRACT.md`, «The bundle»; `fh:internal/admin/bundle.go`).
+  - Рядок під списком служб, коли їх щонайменше дві; сторінка з перемикачем кожної служби, позначка «new», зауваження про
+    служби, підключені ще й окремо; адреса, ChatGPT (з кроком про назву) і Claude; підключення конектора.
+  - Порт `fh:ios/FamilyHub/UI/Services/BundleView.swift`, `ServicesModel.swift`, `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubBundle.swift`.
+- **Критерії.**
+  - Перемикач міняється лише після відповіді хаба; додати службу — зі step-up, прибрати — без нього.
+  - Служба, прибрана на іншому пристрої, не повертається після зміни на цьому.
+  - Хаб без маршруту (до v1.17.0) рядка не має.
+- **Залежності:** ERG-G05V3. **Етап:** E10.
+
+### T10.2 Вкладки модулів: сторінки рядків і розділів, люди, значки
+- **Бриф.**
+  - `fh:docs/CONTRACT.md`, «Tabs»: `lead`, `people`, `page`, `tap`, `preview`, `icon` дії; `GET …/modules/{id}/tab/page`, 404
+    `gone`; discovery `tab_pages`.
+  - Порт `fh:ios/FamilyHub/UI/ModuleTabs/` (`RowPageView.swift`, `SectionPageView.swift`, `TabLeadViews.swift`, `PeopleViews.swift`).
+- **Критерії.** Перенесено кейси `TabRedesignTests`, `TabPolishTests`, `TabRedesignAppTests`, `TabPolishAppTests`; сторінки
+  переживають поворот і смерть процесу; `AccessibilityTest` без зауважень.
+- **Залежності:** ERG-G05V3. **Етап:** E10.
+
+### T10.3 FakeHub без російських слів
+- **Бриф.** Дані мок-хаба (`FakeHubSeed.kt`, `FakeCatalog.kt`) перенесено з вебмоків еталона російською, і вони
+  потрапляють у release-збірку. Російської в застосунку немає (рішення власника 15.12.2026): замінити на англійські, оновити
+  тести й знімки.
+- **Критерії.** У `:fakehub` і тестах немає російських слів, крім випадків, де перевіряється саме кирилиця.
+- **Залежності:** T10.1, T10.2 (торкається майже кожного екранного тесту). **Етап:** E10.
+
+### T10.4 Перехід на v1.18.0 і нові елементи вкладок
+- **Бриф.** Рядки, іконки, вектори й CI на v1.18.0 і gatekeeper v0.12.0. Вкладки: картка уваги, пошук у розділі, дії `copy` і
+  `url`, блоки `qr` і `steps`, моноширинні факти, іконки типів файлів (`fh:docs/CONTRACT.md`, «Tabs»; `fh:pkg/contract/tab.go`).
+- **Критерії.** Job `reference` зелений на новому тегу; перенесено кейси `fh:pkg/contract/tab_elements_test.go`, які
+  стосуються клієнта.
+- **Залежності:** T10.2. **Етап:** E10.
+
+### T10.5 Живий перегляд сеансу модуля
+- **Бриф.** `fh:docs/CONTRACT.md`, «Live sessions»; `fh:ios/HubKit/Sources/HubKit/Live/`. Екран на весь дисплей: кадри з
+  WebSocket, перегляд і керування, масштаб, кінець сеансу з причиною, «Dark screen». Відкривається з дії вкладки, а з пушу —
+  після E7.
+- **Критерії.** Перенесено кейси Swift-тестів `Live`; сеанс працює на справжньому хабі з тестовим модулем.
+- **Залежності:** T10.4. **Етап:** E10.
+
+### T10.6 Тунелі
+- **Бриф.** «Family internet» власника й «Hub tunnel» адміністратора: `fh:docs/DESIGN.md` 8.12, `fh:docs/SECURITY.md`
+  («Tunnels»), `fh:ios/HubKit/Sources/HubKit/Models/TunnelModels.swift`. Профіль — файлом або QR, ключі назад не читаються.
+- **Критерії.** Перенесено кейси Swift-тестів тунелів; профіль не потрапляє в логи, буфер і знімок.
+- **Залежності:** T10.4. **Етап:** E10.
+
+### T10.7 Сеанси модуля з робітниками
+- **Бриф.** Розділ на сторінці модуля в адмінці: хто й відколи, утримати, зупинити, межа кількості
+  (`fh:ios/HubKit/Sources/HubKit/Models/WorkerModels.swift`).
+- **Критерії.** Перенесено кейси Swift-тестів; зупинка й зміна межі — зі step-up.
+- **Залежності:** T10.4. **Етап:** E10.
+
+### T10.8 Сканер QR у формі модуля
+- **Бриф.** Поле з `scan: qr` (`fh:docs/CONTRACT.md`, «Scan and pins»; `fh:docs/DESIGN.md` 8.9;
+  `fh:ios/FamilyHub/UI/ModuleTabs/ScanFormView.swift`): кнопка сканера в полі. Форма, де таке поле єдине й обов'язкове,
+  відкривається одразу на камері, а розпізнаний код надсилається сам. Сканер той самий, що на онбордингу; рядки
+  `ios_tabs_field_scan_*` уже є. `pins: receiver` — разом із T8.4.
+- **Критерії.** Без дозволу на камеру і з TalkBack форма відкривається на полі; відмова модуля показується над камерою, і
+  сканування триває.
+- **Залежності:** T10.2. **Етап:** E10.
