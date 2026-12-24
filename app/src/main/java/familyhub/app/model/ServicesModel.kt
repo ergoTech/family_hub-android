@@ -270,11 +270,18 @@ class ServicesModel(
     suspend fun load(force: Boolean = false) {
         val at = loadedAt
         if (!force && at != null && now() - at < FRESH_MS && account != null) {
-            // Leaving the screen ended its reads: what they did not get to is read now. The bundle is the slow one, since
-            // the hub asks every service about it.
+            // Leaving the screen ended its reads: those it cut short are made now. The bundle is the slow one, since the hub
+            // asks every service about it. A read that failed is not repeated here, or an answer that never comes would be
+            // asked for each time the connection recovers.
             coroutineScope {
-                if (connections == null) launch { loadConnections() }
-                if (bundle == null) launch { loadBundle() }
+                if (connections == null && connectionsError == null) launch { loadConnections() }
+                if (bundle == null && bundleError == null) launch { loadBundle() }
+                if (ownServices.any { it !in ownSetup }) {
+                    launch {
+                        loadOwnSetups()
+                        loadDetails()
+                    }
+                }
             }
             return
         }
@@ -352,11 +359,14 @@ class ServicesModel(
         error = e
     }
 
+    /** The switched-on personal services: whether each is set up is the viewer's own state. */
+    private val ownServices: List<String>
+        get() = account?.modules.orEmpty().filter { it.isPersonal && it.enabled }.map { it.id }
+
     /** The viewer's own setup of every switched-on personal service (the web's `useOwnSetup`), read side by side. */
     private suspend fun loadOwnSetups() {
-        val personal = account?.modules.orEmpty().filter { it.isPersonal && it.enabled }.map { it.id }
         val reads = coroutineScope {
-            personal.map { id ->
+            ownServices.map { id ->
                 async {
                     id to try {
                         Result.success(hub.call { it.setup(id) })

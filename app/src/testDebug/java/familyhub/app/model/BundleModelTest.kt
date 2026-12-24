@@ -41,10 +41,13 @@ class BundleModelTest {
     /** The fake hub, whose bundle's reads and writes a test may hold or fail. */
     private class Gated(private val hub: FakeHub) : HubApi by hub {
         var holdRead: CompletableDeferred<Unit>? = null
+        var holdConnections: CompletableDeferred<Unit>? = null
         var holdWrite: CompletableDeferred<Unit>? = null
         var failRead: HubError? = null
+        var failConnections: HubError? = null
         var failWrite: HubError? = null
         var reads = 0
+        var connectionReads = 0
         var writes = 0
 
         /** Other names of services: id to name. */
@@ -56,7 +59,12 @@ class BundleModelTest {
         override suspend fun account(): Account =
             hub.account().let { a -> a.copy(modules = a.modules.map { m -> names[m.id]?.let { m.copy(name = it) } ?: m }) }
 
-        override suspend fun connections(): List<AccountConnection> = hub.connections().map(connected)
+        override suspend fun connections(): List<AccountConnection> {
+            connectionReads++
+            failConnections?.let { throw it }
+            holdConnections?.await()
+            return hub.connections().map(connected)
+        }
 
         override suspend fun bundle(): BundleCard {
             reads++
@@ -115,22 +123,44 @@ class BundleModelTest {
         assertEquals(listOf("school", "photos"), rig.model.bundleModules.map { it.id })
     }
 
-    /** The person opened a service before the slow answer came: the screen's reads ended with it. */
+    /** The person opened a service before the slow answers came: the screen's reads ended with it. */
     @Test
     fun aReadThatTheScreenCutShortIsMadeOnTheNextVisit() = runBlocking {
         val gate = CompletableDeferred<Unit>()
-        val made = FamilyApp.make(stepUpFresh = true, client = { Gated(it).also { g -> g.holdRead = gate } })
+        val made = FamilyApp.make(
+            stepUpFresh = true,
+            client = {
+                Gated(it).also { g ->
+                    g.holdRead = gate
+                    g.holdConnections = gate
+                }
+            },
+        )
         app = made
         val model = ServicesModel(made.hub)
         val visit = launch(start = CoroutineStart.UNDISPATCHED) { model.load() }
         while (model.account == null) yield()
         assertNull(model.bundle)
+        assertNull(model.connections)
         visit.cancelAndJoin()
 
         gate.complete(Unit)
         model.load()
 
         assertNotNull("the services are fresh, the card is still read", model.bundle)
+        assertNotNull(model.connections)
+    }
+
+    /** An answer that never gets through is not asked for again by every recovery of the connection. */
+    @Test
+    fun aReadThatFailedIsNotRepeatedWhileTheServicesAreFresh() = runBlocking {
+        val rig = ready {
+            it.failRead = HubError(HubErrorCode.Internal, 500, "no")
+            it.failConnections = it.failRead
+        }
+        repeat(2) { rig.model.load() }
+        assertEquals("the bundle", 1, rig.api.reads)
+        assertEquals("the connections", 1, rig.api.connectionReads)
     }
 
     /** The hub was updated while the app ran: its discovery is another one, so its bundle is asked about again. */
