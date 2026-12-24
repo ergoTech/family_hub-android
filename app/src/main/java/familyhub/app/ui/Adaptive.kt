@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -133,6 +134,14 @@ fun DialogText(text: String) {
  * reads left to right.
  */
 fun TextStyle.ownDirection(): TextStyle = copy(textDirection = TextDirection.Content)
+
+/**
+ * The side a row of the app starts from, for a text next to its tile that follows its [ownDirection]: from its own side,
+ * two lines of English in an Arabic app would stand away from the tile.
+ */
+@Composable
+@ReadOnlyComposable
+fun rowStart(): TextAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
 
 /**
  * For what a machine reads, such as a chat id, a token or a repository pattern: right to left would move a leading «-»

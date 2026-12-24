@@ -57,6 +57,7 @@ import familyhub.app.ui.family.Chevron
 import familyhub.app.ui.isLargeText
 import familyhub.app.ui.ownDirection
 import familyhub.app.ui.readableLines
+import familyhub.app.ui.rowStart
 import kotlinx.coroutines.launch
 
 // The rows of a module's tab and of a section's own page (`fh:docs/CONTRACT.md`, "Tabs"; `TabRowView` of
@@ -247,6 +248,7 @@ private fun RowContent(row: TabScreen.Row, column: LeadColumn?, modifier: Modifi
         Column(texts, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 row.title,
+                textAlign = rowStart(),
                 style = MaterialTheme.typography.bodyLarge.ownDirection(),
                 color = if (row.isCallToAction) MaterialTheme.colorScheme.primary else Color.Unspecified,
                 maxLines = readableLines(ROW_LINES),
@@ -283,6 +285,7 @@ private fun RowMeta(row: TabScreen.Row) {
             if (hasText) {
                 Text(
                     metaText(row.detail, row.subtitle),
+                    textAlign = rowStart(),
                     style = MaterialTheme.typography.bodyMedium.ownDirection(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = readableLines(ROW_LINES),

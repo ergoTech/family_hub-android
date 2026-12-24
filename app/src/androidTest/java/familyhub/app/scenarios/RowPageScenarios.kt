@@ -32,7 +32,10 @@ class RowPageScenarios : AppScenario() {
         assertEquals("looking sends nothing", emptyList<TabActionRequest>(), hub.receivedTabActions())
 
         tap(hasTestTag("pageAction.snooze"))
+        shown("Snoozed", "the module's words")
         shown("snoozed", "the page is read again with its new badge")
+        // They stand over the end of the page for a while, where the next button is.
+        waitUntilGone(hasText("Snoozed"), "the module's words leave")
 
         tap(hasTestTag("pageAction.delete"))
         shown("Delete this task?")

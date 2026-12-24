@@ -51,6 +51,7 @@ import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
 import familyhub.app.ui.isLargeText
 import familyhub.app.ui.ownDirection
+import familyhub.app.ui.rowStart
 import familyhub.hubkit.tabs.TabBlock
 import familyhub.hubkit.tabs.TabFact
 import familyhub.hubkit.tabs.TabLimits
@@ -142,11 +143,17 @@ private fun PageHeader(page: TabPage, row: String) {
                         heading()
                         testTag = "page.title"
                     },
+                    textAlign = rowStart(),
                     style = MaterialTheme.typography.headlineSmall.ownDirection(),
                 )
             }
             page.subtitle?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium.ownDirection(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    it,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = rowStart(),
+                    style = MaterialTheme.typography.bodyMedium.ownDirection(),
+                )
             }
             page.badge?.let { TabBadgeView(TabScreen.Badge(it.text, it.tone)) }
         }
