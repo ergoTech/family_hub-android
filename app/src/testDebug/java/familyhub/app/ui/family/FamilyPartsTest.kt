@@ -29,6 +29,7 @@ class FamilyPartsTest {
     fun initialsAreTheFirstLettersOfTheFirstTwoWords() {
         assertEquals("A", initials("Alice"))
         assertEquals("AR", initials("alice rivera"))
+        assertEquals("other letters have capitals too", "ОК", initials("оля коваль"))
         assertEquals("MA", initials("  Mary  Ann Smith "))
         assertEquals("?", initials("   "))
         assertEquals("?", initials(""))

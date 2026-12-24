@@ -187,6 +187,7 @@ class ModuleModelsTest {
         assertEquals("Email", l.text("fr"))
         assertEquals("Пошта", LocalizedText(mapOf("uk" to "Пошта")).text("fr"))
         assertEquals("Posta", LocalizedText(mapOf("pl" to "Poczta", "it" to "Posta")).text("en"))
+        assertEquals("no language is preferred", "E-Mail", LocalizedText(mapOf("ru" to "x", "de" to "E-Mail")).text("fr"))
         assertEquals("Login", LocalizedText.plain("Login").text("uk"))
         assertEquals("", LocalizedText(emptyMap()).text("en"))
     }
