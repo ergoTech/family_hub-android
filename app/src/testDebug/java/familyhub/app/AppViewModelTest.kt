@@ -29,6 +29,20 @@ class AppViewModelTest {
 
     private fun idleFor(duration: Duration) = shadowOf(Looper.getMainLooper()).idleFor(duration)
 
+    /**
+     * Until the hub has answered, or there is none. The debug launch keeps snapshots, and a hub waits for its own: that is
+     * read on another thread, which an idle main looper says nothing about.
+     */
+    private fun settle(activity: MainActivity) {
+        val deadline = System.nanoTime() + SETTLE_LIMIT.toNanos()
+        idle()
+        while (activity.app.model.active?.state.let { it == HubState.Starting || it == HubState.Connecting }) {
+            check(System.nanoTime() < deadline) { "the hub is still ${activity.app.model.active?.state}" }
+            Thread.sleep(5)
+            idle()
+        }
+    }
+
     @Test
     fun withoutAScreenTheAppOpensOnTheLeftmostTab() {
         val vm = AppViewModel(AppLaunch(FakeAppEnvironment(FakeHub(Scenario.Default))), SavedStateHandle())
@@ -84,12 +98,12 @@ class AppViewModelTest {
         val saved = Bundle()
         Robolectric.buildActivity(MainActivity::class.java, Intent(intent)).use { controller ->
             val first = controller.setup().get()
-            idle()
+            settle(first)
             before(first)
             controller.pause().stop().saveInstanceState(saved)
         }
         val again = Robolectric.buildActivity(MainActivity::class.java, Intent(intent)).setup(saved).get()
-        idle()
+        settle(again)
         return again
     }
 
@@ -126,5 +140,9 @@ class AppViewModelTest {
         )
         assertEquals(ui, SavedUiBundle.read(SavedUiBundle.write(ui)))
         assertEquals(SavedUi(), SavedUiBundle.read(Bundle()))
+    }
+
+    private companion object {
+        val SETTLE_LIMIT: Duration = Duration.ofSeconds(10)
     }
 }

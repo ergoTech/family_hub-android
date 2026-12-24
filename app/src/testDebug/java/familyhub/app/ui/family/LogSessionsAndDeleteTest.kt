@@ -42,6 +42,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * F8, F11, F12 and F13 through the whole app on a `FakeHub`: signing out of a session, the log with its pages and its
@@ -64,9 +66,12 @@ class LogSessionsAndDeleteTest {
 
     private class Rig(val model: AppModel, val fake: FakeHub)
 
+    /** Noon of today: the log's newest entry, 25 minutes older, is today's, unless midnight falls within the test itself. */
+    private val noon = LocalDate.now().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant()
+
     private fun rig(scenario: Scenario = Scenario.Default, prepare: (FakeHub) -> Unit = {}): Rig {
         // A fresh step-up: the prompt is not what these cases are about.
-        val fake = FakeHub(scenario, FakeHub.Conditions(), stepUpFresh = true).also(prepare)
+        val fake = FakeHub(scenario, FakeHub.Conditions(), now = { noon }, stepUpFresh = true).also(prepare)
         val env = FakeAppEnvironment(listOf(fake), language = { "en" }, words = { id, args -> context.getString(id, *args.toTypedArray()) })
         return Rig(AppModel(env, scope), fake)
     }
