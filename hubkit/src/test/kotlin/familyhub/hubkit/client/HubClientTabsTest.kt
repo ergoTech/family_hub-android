@@ -101,21 +101,54 @@ class HubClientTabsTest {
         assertEquals("xn--exmple-4nf.com", LinkHost.ascii(lookalike.url!!))
     }
 
-    /** A newer hub's keys (v1.16.0: `people`, `page`, `lead`, `tap`, `preview`, an action's `icon`) draw as before. */
+    /** What a hub newer than v1.17.1 may say: keys, a symbol, an icon and a tone this app does not know. */
     @Test
     fun aNewerHubsExtraKeysAreIgnored() = runBlocking {
         hub.enqueue(
             json(
                 200,
-                """{"version":1,"sections":[{"id":"s","title":"S","preview":{"x":1},"rows":[
-                    {"id":"r","title":"Row","people":[{"name":"A"}],"page":{"title":"P"},"lead":{"emoji":"x"},"tap":"page",
-                     "actions":[{"id":"a","title":"A","icon":"spaceship"}]}]}]}""",
+                """{"version":1,"attention":{"x":1},"sections":[{"id":"s","title":"S","search":true,"rows":[
+                    {"id":"r","title":"Row","live":{"until":"x"},"lead":{"symbol":"spaceship","tone":"glowing"},
+                     "actions":[{"id":"a","title":"A","icon":"spaceship","copy":"text"}]}]}]}""",
             ),
         )
         val doc = client().tab("notes", "en")
         val row = doc.sections.single().rows.single()
         assertEquals("Row", row.title)
+        assertNull(row.lead?.drawable)
         assertEquals(listOf("a"), row.actions.map { it.id })
+    }
+
+    @Test
+    fun aRowsPageIsAskedByItsIdsInTheAppsLanguage() = runBlocking {
+        hub.enqueue(json(200, """{"version":1,"title":"Check","blocks":[{"type":"chart"}],"edit":{"id":"e","title":"Edit","form":"f"}}"""))
+        val page = client().tabPage("notes", "uk", "to:day", "n.1")
+        assertRequest("GET", "/api/account/modules/notes/tab/page", write = false)
+        val url = hub.last.url
+        assertEquals(listOf("uk", "to:day", "n.1"), listOf("lang", "section", "row").map(url::queryParameter))
+        assertEquals("Check", page.title)
+        assertFalse(page.blocks.single().isDrawable)
+        assertEquals("f", page.edit?.form)
+    }
+
+    @Test
+    fun aGoneRowsPageIsToldFromTheHubsOtherFailures() = runBlocking {
+        val cases = listOf(
+            Triple(404, """{"error":"gone","message":"This task is gone."}""", HubErrorCode.Gone),
+            Triple(404, """{"error":"not_found","message":"no such tab"}""", HubErrorCode.NotFound),
+            Triple(502, """{"error":"upstream","module":"notes","reason":"tab"}""", HubErrorCode.Upstream),
+            Triple(403, """{"error":"module_off","message":"off"}""", HubErrorCode.ModuleOff),
+        )
+        for ((status, body, code) in cases) {
+            hub.enqueue(json(status, body))
+            try {
+                client().tabPage("notes", "en", "s", "r")
+                fail("$code should throw")
+            } catch (e: HubError) {
+                assertEquals(code, e.code)
+                assertEquals("$code", status == 404, e.isGone)
+            }
+        }
     }
 
     /** A `confirm` of the answer to an action (an in-place confirmation, a later task) is not read: the toast shows. */

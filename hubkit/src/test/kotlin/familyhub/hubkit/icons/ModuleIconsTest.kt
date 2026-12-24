@@ -48,6 +48,7 @@ import familyhub.hubkit.tabs.ModuleForm
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPage
 import familyhub.hubkit.tabs.TabPin
 import org.junit.Test
 
@@ -96,6 +97,7 @@ class ModuleIconsTest {
         override suspend fun setTabPin(moduleId: String, pinned: Boolean) = error("not used")
         override suspend fun tabPins(): List<TabPin> = error("not used")
         override suspend fun tab(moduleId: String, language: String): TabDocument = error("not used")
+        override suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage = error("not used")
         override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult =
             error("not used")
         override suspend fun createInvite(name: String): CreatedLink = error("not used")

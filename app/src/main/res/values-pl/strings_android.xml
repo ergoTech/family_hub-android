@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">Odrzucić zmiany?</string>
     <string name="android_form_discard">Odrzuć</string>
     <string name="android_form_keep_editing">Edytuj dalej</string>
+    <string name="android_search_clear">Wyczyść wyszukiwanie</string>
 </resources>

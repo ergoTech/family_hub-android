@@ -19,7 +19,7 @@ import kotlinx.coroutines.delay
  * while visible; an action asks its `confirm` first, then the module answers with the document as it is now and perhaps
  * a toast, or refuses it with a sentence the person reads. An action with a form opens that form ([ModuleFormModel]);
  * the document's own actions are the header's buttons, sent with no section and no row
- * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabModel.swift`, family-hub v1.11.0). Read and changed on the main thread;
+ * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabModel.swift`, family-hub v1.17.1). Read and changed on the main thread;
  * Compose observes its fields.
  *
  * The iOS model starts from the hub's snapshot; this app's snapshot keeps no tab documents yet, so a tab starts empty
@@ -33,7 +33,7 @@ class ModuleTabModel(
     val moduleId: String,
     label: String,
     val hub: ActiveHub,
-    private val language: String = hub.language(),
+    val language: String = hub.language(),
     private val now: () -> Long = System::currentTimeMillis,
     private val afterConfirmation: List<Long> = AFTER_CONFIRMATION_MS,
 ) {
@@ -94,7 +94,7 @@ class ModuleTabModel(
     data class PendingLink(val host: String, val url: String)
 
     /** What the screen draws; null while there is no document. */
-    val screen: TabScreen? get() = document?.let { TabScreen.of(it, label) }
+    val screen: TabScreen? get() = document?.let { TabScreen.of(it, label, pages = hub.document?.tabPages == true) }
 
     /** Seconds until the next read while the tab is on screen; 0: none. */
     val refreshAfter: Int get() = document?.refreshAfter ?: 0
@@ -272,9 +272,9 @@ class ModuleTabModel(
 
     /**
      * The module's answer to an action or a form: its document replaces the old one (without one, the tab is read
-     * again), and its toast is shown.
+     * again), and its toast is shown, unless the row's page that asked says it itself ([announce] off).
      */
-    private suspend fun apply(result: TabActionResult) {
+    internal suspend fun apply(result: TabActionResult, announce: Boolean = true) {
         val fresh = result.document
         version++
         if (fresh != null) {
@@ -284,19 +284,30 @@ class ModuleTabModel(
         } else {
             load(force = true)
         }
-        result.toast?.let { flash = it }
+        if (announce) announce(result.toast)
     }
 
-    /** The flash [shown] was drawn: it is not drawn twice. */
-    fun consumeFlash(shown: String) {
-        if (flash == shown) flash = null
+    /** Shows [toast], the module's own words, on whichever screen of the tab is in front. */
+    internal fun announce(toast: String?) {
+        if (toast != null) flash = toast
+    }
+
+    /** Takes the flash to draw it: false when it was taken already (two screens are on during a transition). */
+    fun consumeFlash(shown: String): Boolean {
+        if (flash != shown) return false
+        flash = null
+        return true
     }
 
     // Forms
 
     private fun open(form: String, title: String, opener: TabActionRequest) {
-        openForm = ModuleFormModel(moduleId, form, opener, title, hub, language)
+        openForm = makeForm(form, title, opener)
     }
+
+    /** A form of the module for the action that names it, not shown yet (a row's page shows its own). */
+    internal fun makeForm(form: String, title: String, opener: TabActionRequest) =
+        ModuleFormModel(moduleId, form, opener, title, hub, language)
 
     /** The form closed without an answer. */
     fun closeForm() {

@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">Änderungen verwerfen?</string>
     <string name="android_form_discard">Verwerfen</string>
     <string name="android_form_keep_editing">Weiter bearbeiten</string>
+    <string name="android_search_clear">Suche löschen</string>
 </resources>

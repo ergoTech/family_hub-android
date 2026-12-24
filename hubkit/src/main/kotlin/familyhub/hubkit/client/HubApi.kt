@@ -41,6 +41,7 @@ import familyhub.hubkit.tabs.ModuleForm
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabPage
 import familyhub.hubkit.tabs.TabPin
 
 /**
@@ -267,6 +268,12 @@ interface HubApi {
      * `action_refused` (422): [HubError.refusal] is the module's sentence.
      */
     suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult
+
+    /**
+     * `GET /api/account/modules/{id}/tab/page?lang=&section=&row=`: the page of a row that says `page` (hubs whose
+     * discovery says `tab_pages`). A row that is gone for the person is `gone` (404): [HubError.isGone].
+     */
+    suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage
 
     /**
      * `GET /api/account/modules/{id}/forms/{form}?lang=&section=&row=&action=`: the form [opener] opens, with the

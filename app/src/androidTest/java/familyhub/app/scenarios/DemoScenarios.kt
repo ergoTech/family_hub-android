@@ -13,8 +13,8 @@ import org.junit.Test
 /**
  * «Try the demo» from the welcome screen of an app with no hub: the strip that says so is over every tab, each tab has
  * the sample family's content, and leaving shows the welcome again with no saved hub
- * (`fh:ios/FamilyHubUITests/DemoUITests.swift`, family-hub v1.17.1). The demo's row pages, forms and refusals are not in
- * this app yet, and its second parent is still Sam, whom v1.17.1 calls Bob: the catalogue's own words name Sam.
+ * (`fh:ios/FamilyHubUITests/DemoUITests.swift`, family-hub v1.17.1). The demo's second parent is still Sam, whom v1.17.1
+ * calls Bob: the catalogue's own words name Sam.
  */
 class DemoScenarios : AppScenario() {
     private val badge get() = hasText(text(R.string.demo_badge_label))

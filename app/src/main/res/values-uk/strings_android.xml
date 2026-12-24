@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">Відкинути зміни?</string>
     <string name="android_form_discard">Відкинути</string>
     <string name="android_form_keep_editing">Редагувати далі</string>
+    <string name="android_search_clear">Очистити пошук</string>
 </resources>

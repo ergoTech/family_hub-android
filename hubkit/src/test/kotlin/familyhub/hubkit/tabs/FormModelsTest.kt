@@ -113,7 +113,7 @@ class FormModelsTest {
         assertEquals("One emoji.", form.fields[0].help?.text("en"))
         assertNull("a help this app cannot read is none", form.fields[1].help)
         assertEquals(listOf(FormOption("a", "A", emoji = "🅰️"), FormOption("b", "B")), form.fields[2].options)
-        assertEquals(listOf(FormOption("p1", "Alice", initial = "A", me = true)), form.fields[3].options)
+        assertEquals(listOf(FormOption("p1", "Alice", initial = "A", me = true, color = 3)), form.fields[3].options)
     }
 
     @Test

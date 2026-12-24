@@ -53,7 +53,6 @@ import familyhub.app.R
 import familyhub.app.model.ModuleFormModel
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.CappedText
-import familyhub.app.ui.family.AvatarTile
 import familyhub.app.ui.isLargeText
 import familyhub.app.ui.ownDirection
 import familyhub.app.ui.services.FieldRow
@@ -300,7 +299,7 @@ private fun PeopleInput(form: ModuleFormModel, field: FormField) {
                 onClick = { form.toggle(option.id, field) },
                 label = { Text(option.label, style = LocalTextStyle.current.ownDirection()) },
                 modifier = Modifier.semantics { testTag = "people.${field.key}.${option.id}" },
-                leadingIcon = { AvatarTile(option.id, option.initial ?: option.label, colorIndex = null, size = 24.dp) },
+                leadingIcon = { PersonCircle(option.displayInitial, option.colorIndex, 24.dp) },
                 trailingIcon = if (on) {
                     { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
                 } else {

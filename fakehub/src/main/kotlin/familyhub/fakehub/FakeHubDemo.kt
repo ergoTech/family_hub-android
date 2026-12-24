@@ -11,11 +11,16 @@ import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupScope
 import familyhub.hubkit.models.SetupStep
 import familyhub.hubkit.push.NotifyKind
+import familyhub.hubkit.tabs.FormDatetime
 import familyhub.hubkit.tabs.ModuleTab
 import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabBadge
+import familyhub.hubkit.tabs.TabBlock
 import familyhub.hubkit.tabs.TabEmpty
+import familyhub.hubkit.tabs.TabFact
+import familyhub.hubkit.tabs.TabLead
+import familyhub.hubkit.tabs.TabPage
 import familyhub.hubkit.tabs.TabRow
 import familyhub.hubkit.tabs.TabSection
 import familyhub.hubkit.tabs.TabTone
@@ -34,11 +39,11 @@ import java.util.Locale
 data class DemoWords(val translate: (String) -> String = { it }, val locale: Locale = Locale.ENGLISH)
 
 /**
- * The demo scenario ([Scenario.Demo], `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubDemo.swift`, family-hub v1.16.0): a
+ * The demo scenario ([Scenario.Demo], `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubDemo.swift`, family-hub v1.17.1): a
  * made-up family and its modules, everything invented (`example.com` addresses), times relative to the hub's clock.
  *
- * Not ported: the module forms (the document actions that open one, a login's "Edit" and "Show", pairing a computer),
- * the pages of rows, monograms and status symbols of rows, section previews, and the people of a reminder.
+ * Not ported: the module forms other than a reminder's (the diary's and the vault's document actions, a login's "Edit"
+ * and "Show", pairing a computer).
  */
 internal class DemoData(private val words: DemoWords, private val zone: ZoneId = ZoneId.systemDefault()) {
     private fun tr(english: String): String = words.translate(english)
@@ -301,44 +306,54 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
         "passwords" to tab("Passwords", "key"),
     )
 
-    private class Task(
-        val id: String,
-        val emoji: String,
-        val title: String,
-        val day: Int,
-        val hour: Int,
-        val minute: Int,
-        val snoozed: Boolean = false,
-        val page: Boolean = true,
+    /** The family of the reminders: the people of "Our Family" in the order they joined, the viewer first. */
+    private val tasks = FakeTasks(
+        listOf(
+            FakeTasks.Person("alice", tr("You"), initial = "A", me = true), FakeTasks.Person("sam", "Sam"),
+            FakeTasks.Person("bella", "Bella"), FakeTasks.Person("riley", "Riley"), FakeTasks.Person("dana", "Dana"),
+        ),
+        ::tr,
+        newAt = { now -> stamp(day(now, 1, 9)) },
+        dayOf = { at, now ->
+            FormDatetime.parse(at)?.atZone(zone)?.takeIf { it.toLocalDate() != now.atZone(zone).toLocalDate() }?.let(::dayLabel)
+        },
     )
 
-    /** The family's reminders, as rows of today and of later days. */
-    private fun reminderSections(now: Instant): List<TabSection> {
-        val tasks = listOf(
-            Task("t1", "👧", tr("Check Bella's homework"), 0, 18, 30),
-            Task("t2", "🗑️", tr("Take out the trash"), 0, 19, 0, snoozed = true),
-            Task("t3", "🪴", tr("Water the plants"), 0, 20, 30, page = false),
-            Task("t4", "🎟️", tr("Book the tickets for the school trip"), 3, 19, 0),
-            Task("t5", "🎂", tr("Order the cake for Riley's party"), 8, 10, 0),
-        )
-        fun rows(later: Boolean) = tasks.filter { (it.day != 0) == later }.map { task ->
-            val at = day(now, task.day, task.hour, task.minute)
-            val time = format("HH:mm", at)
-            val done = TabAction(id = "done", title = tr("Done"))
-            val delete = TabAction(
-                id = "delete", title = tr("Delete"), style = TabActionStyle.Destructive, confirm = tr("Delete this task?"),
-            )
-            TabRow(
-                id = task.id, title = task.title,
-                detail = if (later) "${format("EEE, d MMM", at)}, $time" else time,
-                emoji = task.emoji,
-                badge = if (task.snoozed) TabBadge(tr("snoozed"), TabTone.Warning) else null,
-                actions = if (task.page) listOf(done, delete) else listOf(done),
+    private fun stamp(at: ZonedDateTime): String = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssxxx", Locale.ROOT).format(at)
+
+    private fun dayLabel(at: ZonedDateTime): String = format("EEE, d MMM", at)
+
+    /** The family's reminders at [now]: the clock times are today's, the later ones a few days on. */
+    private fun reminders(now: Instant): List<MTask> {
+        fun task(
+            id: String, emoji: String, title: String, text: String = "", day: Int = 0, hour: Int, minute: Int = 0,
+            people: List<String> = emptyList(), alert: String = "none", repeat: String = "none", snoozed: Boolean = false,
+            page: Boolean = true,
+        ): MTask {
+            val at = day(now, day, hour, minute)
+            return MTask(
+                id, emoji, tr(title), if (text.isEmpty()) "" else tr(text),
+                at = stamp(at),
+                day = if (day == 0) null else dayLabel(at),
+                people = people, alert = alert, repeat = repeat, snoozed = snoozed, page = page,
             )
         }
         return listOf(
-            TabSection(id = "today", title = tr("Today"), rows = rows(later = false)),
-            TabSection(id = "later", title = tr("Later"), rows = rows(later = true)),
+            task(
+                "t1", "👧", "Check Bella's homework",
+                "See whether Bella finished her maths homework and packed her bag for tomorrow. If not, sit down together for 20 minutes.",
+                hour = 18, minute = 30, people = listOf("alice", "bella"), alert = "call",
+            ),
+            task("t2", "🗑️", "Take out the trash", hour = 19, people = listOf("alice"), repeat = "weekly", snoozed = true),
+            task("t3", "🪴", "Water the plants", hour = 20, minute = 30, page = false),
+            task(
+                "t4", "🎟️", "Book the tickets for the school trip", "Two adults and one child. The sale ends on Friday.",
+                day = 3, hour = 19, people = listOf("sam", "dana"), alert = "call",
+            ),
+            task(
+                "t5", "🎂", "Order the cake for Riley's party", "Chocolate, for twelve guests.",
+                day = 8, hour = 10, people = listOf("alice", "sam", "bella", "dana"),
+            ),
         )
     }
 
@@ -358,7 +373,6 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
         ) = TabRow(id, title, subtitle = subtitle, detail = detail, emoji = emoji, badge = badge, actions = actions)
         fun badge(text: String, tone: TabTone) = TabBadge(text, tone)
         return when (module) {
-            "reminders" -> reminderSections(now)
             "school" -> listOf(
                 TabSection(
                     id = "today", title = tr("Today"),
@@ -533,50 +547,107 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
         }
     }
 
-    /** The vault's tab: the paired computer, the saved logins (`.example` addresses) and what assistants did. */
-    private fun passwordSections(): List<TabSection> {
-        val logins = listOf(
-            Triple("l1", "greenmarket.example", "shop.greenmarket.example"),
-            Triple("l2", "library.example", null),
-            Triple("l3", "cinema.example", "tickets.cinema.example"),
-            Triple("l4", "schoolportal.example", null),
-            Triple("l5", "bank.example", "online.bank.example"),
-            Triple("l6", "power.example", "account.power.example"),
-            Triple("l7", "kidsclub.example", null),
-            Triple("l8", "travel.example", "my.travel.example"),
-        )
-        val deleteLogin = TabAction(
+    /** A saved login of the demo: the site's name (an `.example` address, never translated) and its sign-in address. */
+    private class Login(val id: String, val site: String, val address: String? = null)
+
+    private val logins = listOf(
+        Login("l1", "greenmarket.example", "shop.greenmarket.example"), Login("l2", "library.example"),
+        Login("l3", "cinema.example", "tickets.cinema.example"), Login("l4", "schoolportal.example"),
+        Login("l5", "bank.example", "online.bank.example"), Login("l6", "power.example", "account.power.example"),
+        Login("l7", "kidsclub.example"), Login("l8", "travel.example", "my.travel.example"),
+    )
+
+    private val Login.lead get() = TabLead.monogram(site.take(1), key = site)
+
+    private val loginActions = listOf(
+        TabAction(
             id = "delete", title = tr("Delete login"), style = TabActionStyle.Destructive, confirm = tr("Delete this login?"),
-        )
-        val computerActions = listOf(
-            TabAction(
-                id = "reset", title = tr("Forget login choices"),
-                confirm = tr("Forget the login choices of %@? It asks you to pick each login again.", COMPUTER),
-            ),
-            TabAction(
-                id = "delete", title = tr("Disconnect"), style = TabActionStyle.Destructive,
-                confirm = tr("Disconnect this computer?"),
-            ),
-        )
-        fun activity(id: String, site: String, ago: String, what: String) =
-            TabRow(id = id, title = site, subtitle = what, detail = ago)
+            icon = "trash",
+        ),
+    )
+
+    private val computerActions = listOf(
+        TabAction(
+            id = "reset", title = tr("Forget login choices"),
+            confirm = tr("Forget the login choices of %@? It asks you to pick each login again.", COMPUTER), icon = "reset",
+        ),
+        TabAction(
+            id = "delete", title = tr("Disconnect"), style = TabActionStyle.Destructive,
+            confirm = tr("Disconnect this computer?"), icon = "disconnect",
+        ),
+    )
+
+    /**
+     * The vault's tab: the paired computer and the row that pairs another, the saved logins (monograms, folded by a
+     * preview) and what assistants did (status symbols). «Connect a computer» is refused in words: on the iPhone it opens
+     * a form for a device's keys, which the demo has none of.
+     */
+    private fun passwordSections(): List<TabSection> {
+        fun activity(id: String, status: String, tone: TabTone, site: String, ago: String, what: String) =
+            TabRow(id = id, title = site, subtitle = tr(what), detail = tr(ago), lead = TabLead.symbol(status, tone))
+        val connect = TabAction(id = "pair", title = tr("Connect a computer"), icon = "link")
         return listOf(
             TabSection(
                 id = "connections", title = tr("Connections"),
-                rows = listOf(TabRow(id = "c1", title = COMPUTER, badge = TabBadge(tr("online"), TabTone.Success), actions = computerActions)),
-            ),
-            TabSection(
-                id = "logins", title = tr("Logins"),
-                rows = logins.map { (id, site, address) -> TabRow(id = id, title = site, subtitle = address, actions = listOf(deleteLogin)) },
-            ),
-            TabSection(
-                id = "activity", title = tr("Activity"), footer = tr("In the last 24 hours."),
                 rows = listOf(
-                    activity("a1", "greenmarket.example", tr("16 min ago"), tr("signed in · Claude")),
-                    activity("a2", "greenmarket.example", tr("20 min ago"), tr("timed out · Claude")),
-                    activity("a3", "library.example", tr("33 min ago"), tr("signed in · ChatGPT")),
-                    activity("a4", "bank.example", tr("2 h ago"), tr("refused · Claude")),
-                    activity("a5", "cinema.example", tr("5 h ago"), tr("signed in · Claude")),
+                    TabRow(
+                        id = "c1", title = COMPUTER, badge = TabBadge(tr("online"), TabTone.Success), actions = computerActions,
+                        page = true, lead = TabLead.symbol("laptop"),
+                    ),
+                    TabRow(
+                        id = "pair", title = connect.title, actions = listOf(connect),
+                        lead = TabLead.symbol("link", TabTone.Accent), tap = connect.id,
+                    ),
+                ),
+            ),
+            TabSection(
+                id = "logins", title = tr("Logins"), preview = 4,
+                rows = logins.map {
+                    TabRow(id = it.id, title = it.site, subtitle = it.address, actions = loginActions, page = true, lead = it.lead)
+                },
+            ),
+            TabSection(
+                id = "activity", title = tr("Activity"), footer = tr("In the last 24 hours."), preview = 3,
+                rows = listOf(
+                    activity("a1", "done", TabTone.Success, "greenmarket.example", "16 min ago", "signed in · Claude"),
+                    activity("a2", "skipped", TabTone.Neutral, "greenmarket.example", "20 min ago", "timed out · Claude"),
+                    activity("a3", "done", TabTone.Success, "library.example", "33 min ago", "signed in · ChatGPT"),
+                    activity("a4", "failed", TabTone.Danger, "bank.example", "2 h ago", "refused · Claude"),
+                    activity("a5", "done", TabTone.Success, "cinema.example", "5 h ago", "signed in · Claude"),
+                ),
+            ),
+        )
+    }
+
+    /** The page of the vault's computer or of a login; null for any other row. */
+    private fun passwordPage(section: String, row: String, now: Instant): TabPage? {
+        if (section == "connections" && row == "c1") {
+            return TabPage(
+                title = COMPUTER, badge = TabBadge(tr("online"), TabTone.Success), actions = computerActions,
+                lead = TabLead.symbol("laptop"),
+                blocks = listOf(
+                    TabBlock(
+                        "facts",
+                        facts = listOf(
+                            TabFact(tr("Connected"), format("d MMM", day(now, -4))),
+                            TabFact(tr("Works through"), tr("Browser extension")),
+                            TabFact(tr("Last sign-in"), "${tr("16 min ago")} · greenmarket.example"),
+                        ),
+                    ),
+                ),
+            )
+        }
+        val login = logins.firstOrNull { it.id == row && section == "logins" } ?: return null
+        val used = login.id == "l1"
+        return TabPage(
+            title = login.site, subtitle = login.address, actions = loginActions, lead = login.lead,
+            blocks = listOf(
+                TabBlock(
+                    "facts",
+                    facts = listOf(
+                        TabFact(tr("Last sign-in"), if (used) "${tr("16 min ago")} · Claude" else tr("Not used yet")),
+                        TabFact(tr("Assistants use it next"), tr(if (used) "Yes" else "No")),
+                    ),
                 ),
             ),
         )
@@ -591,7 +662,7 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
             notify = listOf("reminders", "car").associateWith { listOf(NotifyKind.ALERT, NotifyKind.CALL) } +
                 listOf("school", "photos", "notes", "bank", "chats", "kindergarten", "pets", "weather", "shopping", "passwords")
                     .associateWith { listOf(NotifyKind.ALERT) },
-            // Every document action of the iOS demo opens a form.
+            // The other document actions of the iOS demo open forms this one does not have; the reminders' «+» is [FakeTasks]'s.
             docActions = emptyMap(),
             tabEmpty = TabEmpty(title = tr("All caught up"), text = tr("Nothing new right now.")),
             words = FakeCatalog.Words(
@@ -606,6 +677,8 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
             pinnedByDefault = setOf("reminders", "school"),
             generic = ::generic,
             tabSections = ::sections,
+            tabPage = { module, section, row, now -> if (module == "passwords") passwordPage(section, row, now) else null },
+            tasks = tasks,
         )
     }
 
@@ -731,7 +804,7 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
                 MAudit("a00000000000000000000002", ago(d(40)), null, null, "admin.setup-link"),
             ),
             allowlist = known.keys.map { "$it@main,stable" },
-            push = PushState.seed(now),
+            push = PushState.seed(now).copy(tasks = reminders(now), tasksModule = "reminders"),
         )
     }
 

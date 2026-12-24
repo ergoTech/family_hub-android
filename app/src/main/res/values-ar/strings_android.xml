@@ -39,4 +39,5 @@
     <string name="android_form_discard_title">هل تريد تجاهل التغييرات؟</string>
     <string name="android_form_discard">تجاهل</string>
     <string name="android_form_keep_editing">متابعة التحرير</string>
+    <string name="android_search_clear">مسح البحث</string>
 </resources>
