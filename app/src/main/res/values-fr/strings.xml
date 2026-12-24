@@ -77,7 +77,7 @@
     <string name="admin_family_create">Créer une famille</string>
     <!-- Button that creates the family and shows the invite link for its owner. -->
     <string name="admin_family_create_button">Créer et obtenir le lien</string>
-    <!-- Shown above the invite link after a family was created. Placeholders: the family's name in quotes, the owner's name. -->
+    <!-- Shown above the invite link after a family was created. Placeholders: the family's name in quotes, the owner's name. The app adds the quotes of the language: no quotes around the placeholder. -->
     <string name="admin_family_created">%1$s est créée. Envoyez le lien\u00a0: %2$s en devient le propriétaire.</string>
     <!-- Row in a family's sheet: when the family was created. Short. -->
     <string name="admin_family_created_at">Créée</string>
@@ -85,7 +85,7 @@
     <string name="admin_family_delete">Supprimer la famille et toutes ses données</string>
     <!-- Label of the field where the administrator types the family's name to confirm deleting it. -->
     <string name="admin_family_delete_type">Pour la supprimer, saisissez son nom\u00a0: %s</string>
-    <!-- Confirmation capsule after a family was deleted. The placeholder is the family's name in quotes. -->
+    <!-- Confirmation capsule after a family was deleted. The placeholder is the family's name in quotes. The app adds the quotes of the language: no quotes around the placeholder. -->
     <string name="admin_family_deleted">%s supprimée</string>
     <!-- Label of the field with the new family's name. -->
     <string name="admin_family_name">Nom de la famille</string>
@@ -117,7 +117,7 @@
     <string name="admin_family_services_title">Services activés</string>
     <!-- Part of a family's subtitle: how many services (modules) it has switched on. The placeholder is the number. Used when the number is zero. -->
     <string name="admin_family_services_zero">aucun service</string>
-    <!-- Text that goes with the invite link when it is shared. The placeholder is the family's name in quotes. -->
+    <!-- Text that goes with the invite link when it is shared. The placeholder is the family's name in quotes. The app adds the quotes of the language: no quotes around the placeholder. -->
     <string name="admin_family_share_text">Votre famille %s sur Family Hub est prête\u00a0: ouvrez le lien pour la rejoindre.</string>
     <!-- Part of a family's subtitle: when it was created. The placeholder is a date. -->
     <string name="admin_family_since">depuis le %s</string>
@@ -640,13 +640,13 @@
     <string name="connect_site_fallback">ChatGPT Site</string>
     <!-- Button on a ChatGPT Site's key, and the action of its confirmation: the key stops working. Short. -->
     <string name="connect_site_revoke">Révoquer</string>
-    <!-- Title of the confirmation before revoking a ChatGPT Site's key. The placeholder is the key's name in quotes. -->
+    <!-- Title of the confirmation before revoking a ChatGPT Site's key. The placeholder is the key's name in quotes. The app adds the quotes of the language: no quotes around the placeholder. -->
     <string name="connect_site_revoke_confirm">Révoquer la clé %s\u00a0?</string>
     <!-- VoiceOver label of a Site key's Revoke button. Placeholders: the key's name, the person it belongs to. -->
     <string name="connect_site_revoke_label">Révoquer la clé %1$s (%2$s)</string>
     <!-- Text of the confirmation before revoking a ChatGPT Site's key. -->
     <string name="connect_site_revoke_text">Le Site qui utilise cette clé cesse immédiatement de recevoir des données. L’administrateur du hub peut fournir une nouvelle clé.</string>
-    <!-- Capsule after a ChatGPT Site's key was revoked. The placeholder is the key's name in quotes. -->
+    <!-- Capsule after a ChatGPT Site's key was revoked. The placeholder is the key's name in quotes. The app adds the quotes of the language: no quotes around the placeholder. -->
     <string name="connect_site_revoked">Clé %s révoquée</string>
     <!-- The large title of the Services tab: the family's services (modules) an assistant connects to. -->
     <string name="connect_title">Services</string>
@@ -1799,7 +1799,7 @@
     <string name="stepup_action_enable">activer %s</string>
     <!-- Words after "To" in the Face ID prompt ("To create a family, confirm with Face ID"). Lowercase, no full stop. -->
     <string name="stepup_action_family_create">créer une famille</string>
-    <!-- Words after "To" in the Face ID prompt. The placeholder is the family's name in quotes. Lowercase. -->
+    <!-- Words after "To" in the Face ID prompt. The placeholder is the family's name in quotes. Lowercase. The app adds the quotes of the language: no quotes around the placeholder. -->
     <string name="stepup_action_family_delete">supprimer la famille %s</string>
     <!-- Words after "To" in the Face ID prompt. The placeholder is the module's name in quotes. Lowercase. -->
     <string name="stepup_action_install">installer %s</string>

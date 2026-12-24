@@ -259,6 +259,7 @@ private fun FamilyList(
                 name = hub.document?.name ?: hub.saved.name,
                 origin = hub.saved.origin,
                 modifier = Modifier.clickable(role = Role.Button) { open(FamilyDestination.Hub) },
+                trailing = { Chevron() },
             )
         }
         PeopleSection(hub, family, now, locale, open, revoke, retry)

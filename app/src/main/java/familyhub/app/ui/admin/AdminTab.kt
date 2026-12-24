@@ -199,17 +199,22 @@ private fun FamiliesSection(store: AdminStore, locale: java.util.Locale, open: (
                     supportingContent = { Text(facts(account, locale)) },
                     modifier = Modifier.clickable(role = Role.Button) { open(AdminDestination.Family(account.id)) },
                     leadingContent = { IconTile(R.drawable.ic_tab_family, TilePalette.color(account.id).color(), size = 40.dp) },
+                    trailingContent = { Trailing(null, chevron = true) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
             }
             error != null -> CompactError(error, retry)
             else -> PlaceholderRows()
         }
-        TileRow(R.drawable.ic_add, TileColor.Blue.color(), stringResource(R.string.admin_family_create), chevron = false) {
-            open(AdminDestination.CreateFamily)
-        }
+        AddRow(stringResource(R.string.admin_family_create)) { open(AdminDestination.CreateFamily) }
     }
 }
+
+/** The last row of a section that adds one to it: as «Invite to the family» on the Family tab. */
+@Composable
+private fun AddRow(title: String, onClick: () -> Unit) = TileRow(
+    R.drawable.ic_add, TileColor.Blue.color(), title, titleColor = MaterialTheme.colorScheme.primary, chevron = false, onClick = onClick,
+)
 
 /** «n people · n services · since {date}». */
 @Composable
@@ -232,10 +237,7 @@ private fun ModulesSection(store: AdminStore, open: (AdminDestination) -> Unit, 
                 modules.forEach { module ->
                     ModuleRow(module, store.alerts(module.id), onClick = { open(AdminDestination.Module(module.id)) })
                 }
-                TileRow(
-                    R.drawable.ic_add, MaterialTheme.colorScheme.primary, stringResource(R.string.admin_modules_install),
-                    titleColor = MaterialTheme.colorScheme.primary, chevron = false,
-                ) { open(AdminDestination.Install) }
+                AddRow(stringResource(R.string.admin_modules_install)) { open(AdminDestination.Install) }
             }
             error != null -> CompactError(error, retry)
             else -> PlaceholderRows()
@@ -324,6 +326,7 @@ private fun KeptSection(store: AdminStore, open: (AdminDestination) -> Unit) {
                 },
                 modifier = Modifier.clickable(role = Role.Button) { open(AdminDestination.Kept(kept.id)) },
                 leadingContent = { IconTile(R.drawable.ic_tab_module, TilePalette.color(kept.id).color(), size = 40.dp) },
+                trailingContent = { Trailing(null, chevron = true) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
         }

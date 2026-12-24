@@ -17,7 +17,7 @@ import java.util.Locale
  * `fh:ios/FamilyHub/UI/Services/ServicesFormat.swift`, family-hub v1.11.0).
  */
 object ServicesFormat {
-    /** A name in the language's quotation marks: «ёлочки», “curly” (the web's `quote`). */
+    /** A name in the language's quotation marks: “School” in English, «School» in Ukrainian (the web's `quote`). */
     fun quote(text: String, language: String): String {
         val data = LocaleData.getInstance(ULocale.forLanguageTag(language))
         val open = data.getDelimiter(LocaleData.QUOTATION_START).ifEmpty { "“" }

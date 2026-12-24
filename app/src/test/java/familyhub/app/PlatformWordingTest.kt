@@ -195,6 +195,36 @@ class PlatformWordingTest {
         assertEquals("Polish strings without «klucz dostępu»", emptyList<String>(), missing.sorted())
     }
 
+    /**
+     * The strings the app fills with a name in the language's own quotes (`quoted`, `ServicesFormat.quote`). A translation
+     * with quotes of its own around that name showed them twice: «Сім’ю ««Коваленки»» створено».
+     */
+    private val quotedByTheApp = listOf(
+        "admin_family_created", "admin_family_deleted", "admin_family_share_text", "admin_kept_wipe_title", "admin_kept_wiped",
+        "connect_revoke_confirm", "connect_site_revoke_confirm", "connect_site_revoked", "deploy_job_installed",
+        "deploy_job_installing", "deploy_job_updated", "deploy_job_updating", "deploy_update_title", "ios_bundle_chatgpt_step2",
+        "ios_bundle_duplicates", "ios_bundle_header", "ios_bundle_name_line", "module_failed_title", "module_remove_text",
+        "module_removed", "module_rollback_confirm", "module_start_confirm", "module_stop_confirm", "secrets_text",
+        "setup_reset_confirm", "setup_reset_done", "setup_signout_confirm", "setup_signout_done", "stepup_action_access",
+        "stepup_action_bundle_add", "stepup_action_family_delete", "stepup_action_install", "stepup_action_remove",
+        "stepup_action_rollback", "stepup_action_secrets", "stepup_action_start", "stepup_action_stop", "stepup_action_unwatch",
+        "stepup_action_update", "stepup_action_visibility", "stepup_action_watch", "stepup_action_wipe",
+    )
+
+    private val quotedPlaceholder = Regex("[«“”„‟\"「『‘‚'][\\s\\u00A0\\u202F]?%(?:\\d\\$)?s[\\s\\u00A0\\u202F]?[»“”\"」』’‘']")
+
+    @Test
+    fun noTranslationQuotesANameTheAppQuotes() {
+        assertEquals("«%1\$s»", quotedPlaceholder.find("Сім’ю «%1\$s» створено.")?.value)
+        val found = folders.filter { folder -> "admin_family_created" in texts(folder) }.flatMap { folder ->
+            quotedByTheApp.mapNotNull { name ->
+                val text = unescape(texts(folder).getValue(name).single())
+                quotedPlaceholder.find(text)?.let { "${folder.name}: $name says $text" }
+            }
+        }
+        assertTrue("${found.size} names would be in quotes twice:\n${found.joinToString("\n")}", found.isEmpty())
+    }
+
     @Test
     fun thePasskeyCheckSeesApplesWord() {
         // Caught: every case and capital, and a page name inside the app.

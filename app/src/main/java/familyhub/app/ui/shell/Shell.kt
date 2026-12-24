@@ -68,6 +68,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.AuditScope
 import familyhub.app.model.CreateFamilyModel
+import familyhub.app.model.DeleteModel
 import familyhub.app.model.DeployStart
 import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
@@ -102,6 +103,7 @@ import familyhub.app.ui.admin.ownerRecoveryKey
 import familyhub.app.ui.blockTouches
 import familyhub.app.ui.family.AppearanceScreen
 import familyhub.app.ui.family.AuditScreen
+import familyhub.app.ui.family.DELETE_PAGE_KEY
 import familyhub.app.ui.family.DEVICE_LINK_PAGE_KEY
 import familyhub.app.ui.family.DeleteScreen
 import familyhub.app.ui.family.DeviceLinkScreen
@@ -571,9 +573,13 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                         pop(hub, stack)
                                         stack += TabRoute.Delete
                                     },
-                                    back = { pop(hub, stack) },
+                                    back = { popIfTop(hub, stack, route) },
                                 )
-                                TabRoute.Delete -> DeleteScreen(hub, family, onDeleted = model::accountDeleted, back = { pop(hub, stack) })
+                                TabRoute.Delete -> DeleteScreen(
+                                    hub, family,
+                                    onDeleted = { model.accountDeleted(hub, family.account?.members.orEmpty().map { it.id }) },
+                                    back = { popIfTop(hub, stack, route) },
+                                )
                                 is TabRoute.Soon -> SoonScreen(route.page, back = { pop(hub, stack) })
                                 is TabRoute.Deploy -> DeployScreen(
                                     hub, admin, DeployStart(module = route.module),
@@ -636,12 +642,13 @@ fun Shell(model: AppModel, hub: ActiveHub) {
 
 /**
  * Back to the tab's root, unless the page on top is locked, as the iOS sheet covers the tab bar: the new family's one-time
- * link (A2) must not go with a tap on the tab, nor «Delete my account» while the hub works on it.
+ * link (A2) must not go with a tap on the tab, nor «Delete my account» and «Delete everything» while the hub works on it.
  */
 private fun popToRoot(hub: ActiveHub, admin: AdminStore, stack: SnapshotStateList<TabRoute>) {
     val locked = when (stack.lastOrNull()) {
         TabRoute.CreateFamily -> hub.kept(CREATE_FAMILY_PAGE_KEY) { CreateFamilyModel(hub, admin) }.locked
         TabRoute.Leave -> (hub.keptOrNull(LEAVE_PAGE_KEY) as? LeaveModel)?.busy == true
+        TabRoute.Delete -> (hub.keptOrNull(DELETE_PAGE_KEY) as? DeleteModel)?.busy == true
         else -> false
     }
     if (!locked) stack.drop(hub, 1)
@@ -676,6 +683,7 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             TabRoute.Passkeys -> hub.forget(PASSKEYS_PAGE_KEY)
             TabRoute.DeviceLink -> hub.forget(DEVICE_LINK_PAGE_KEY)
             TabRoute.Leave -> hub.forget(LEAVE_PAGE_KEY)
+            TabRoute.Delete -> hub.forget(DELETE_PAGE_KEY)
             is TabRoute.Deploy -> hub.forget(deployPageKey(route.module))
             is TabRoute.AdminModule -> hub.forget(modulePageKey(route.id))
             is TabRoute.ModuleScreen -> hub.forget(moduleTabKey(route.id, pushed = true))

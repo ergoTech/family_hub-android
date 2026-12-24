@@ -29,7 +29,10 @@ sealed interface DeleteFailure {
  * observes its fields.
  */
 @Stable
-class DeleteModel(private val hub: ActiveHub, private val family: FamilyModel) {
+class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
+    /** The family the page shows; the page sets the tab's own, which a rotation makes again. */
+    var family: FamilyModel by mutableStateOf(family)
+
     /** What the owner typed in the name field. */
     var typed: String by mutableStateOf("")
 
@@ -72,8 +75,17 @@ class DeleteModel(private val hub: ActiveHub, private val family: FamilyModel) {
         failure = null
         error = null
         val confirm = typed.trim()
+        var gone = false
         try {
-            hub.call(stepUp = hub.text(R.string.stepup_action_delete_all)) { it.deleteAccount(confirm) }
+            try {
+                hub.call(stepUp = hub.text(R.string.stepup_action_delete_all)) {
+                    it.deleteAccount(confirm)
+                    gone = true
+                }
+            } catch (e: ActionDroppedException) {
+                // Another hub is in front by now: the family is gone all the same, and this device still has to forget it.
+                if (!gone) throw e
+            }
             onDeleted?.invoke()
         } catch (_: ActionDroppedException) {
             // Cancelled, or no longer wanted: nothing to say.

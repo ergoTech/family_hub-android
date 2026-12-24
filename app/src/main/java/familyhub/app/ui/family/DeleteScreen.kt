@@ -44,6 +44,9 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.BarTitle
 import familyhub.hubkit.icons.TilePalette
 
+/** The key under which the page's model survives a rotation: what was typed, and a module's failure. */
+const val DELETE_PAGE_KEY = "delete"
+
 /**
  * F12 «Delete everything»: what goes, the name to type, and the destructive button (`DeleteView` of
  * `fh:ios/FamilyHub/UI/Family/DeleteView.swift`, family-hub v1.11.0). Only an owner has it; anyone else sees the
@@ -59,11 +62,12 @@ fun DeleteScreen(
     back: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val model = remember(hub, family) { DeleteModel(hub, family) }
+    val model = remember(hub, family) { hub.kept(DELETE_PAGE_KEY) { DeleteModel(hub, family) }.also { it.family = family } }
     model.onDeleted = onDeleted
     // The family's name is the account's: read it when the people were not read yet (the page opened from a saved state).
-    LaunchedEffect(model) { if (family.account == null) family.load() }
-    DeleteContent(hub, model, back, modifier)
+    LaunchedEffect(model) { if (family.account == null && !model.busy) family.load() }
+    // The page stays while the hub deletes the family: its answer has to find the person here.
+    DeleteContent(hub, model, back = { if (!model.busy) back() }, modifier)
 }
 
 /** F12 drawn from [model]; a test or a preview holds the model in the state it wants. */
@@ -151,6 +155,7 @@ private fun DeleteForm(hub: ActiveHub, model: DeleteModel, modifier: Modifier) {
                 value = model.typed,
                 onValueChange = { model.typed = it },
                 modifier = Modifier.fillMaxWidth().padding(12.dp),
+                label = { Text(stringResource(R.string.admin_family_name)) },
                 placeholder = { Text(name) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),

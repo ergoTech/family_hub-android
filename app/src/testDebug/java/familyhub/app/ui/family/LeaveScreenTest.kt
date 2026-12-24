@@ -25,11 +25,14 @@ import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.SelfDelete
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -88,8 +91,9 @@ class LeaveScreenTest {
 
     private val button get() = compose.onNode(hasText(text(R.string.leave_button)) and hasClickAction())
 
+    /** The field has a name of its own: a screen reader says what to type in it. */
     private fun type(name: String) {
-        compose.onNode(hasSetTextAction()).performTextReplacement(name)
+        compose.onNode(hasSetTextAction() and hasText(text(R.string.onboarding_name_label))).performTextReplacement(name)
         compose.waitForIdle()
     }
 
@@ -205,6 +209,98 @@ class LeaveScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.leave_done_title)).assertExists()
         assertNull(model.active)
+    }
+
+    private fun comeBack(model: AppModel) {
+        compose.runOnUiThread { runBlocking { model.active!!.sceneBecameActive() } }
+        compose.waitForIdle()
+    }
+
+    /** Another owner joined while the app was away: the page asks the hub again instead of keeping its refusal. */
+    @Test
+    fun aRefusalIsAskedAgainWhenTheAppComesBack() {
+        val model = open(Scenario.LeaveMember, FakeHub.Conditions(selfDeleteRefusal = SelfDelete.LastOwner))
+        openPage()
+        type("Bella")
+        button.performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.leave_last_owner, "Our Family")).assertExists()
+
+        comeBack(model)
+
+        compose.onNodeWithText(text(R.string.leave_headline, "Our Family")).assertExists()
+        button.assertIsEnabled()
+    }
+
+    /** The hub may have deleted the person's session already: a read would end in its sign-in, over the farewell to come. */
+    @Test
+    fun nothingIsReadWhileTheHubWorks() {
+        val gate = CompletableDeferred<Unit>()
+        var reads = 0
+        val model = open(Scenario.LeaveMember) { fake ->
+            object : HubApi by fake {
+                override suspend fun account(): Account {
+                    reads++
+                    return fake.account()
+                }
+
+                override suspend fun deleteMe(confirm: String) {
+                    gate.await()
+                    fake.deleteMe(confirm)
+                }
+            }
+        }
+        openPage()
+        type("Bella")
+        button.performScrollTo().performClick()
+        compose.waitForIdle()
+        val before = reads
+
+        comeBack(model)
+        assertEquals(before, reads)
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.leave_done_title)).assertExists()
+    }
+
+    /** The refusal comes after the app was left and opened again: it is this visit's answer, and stays. */
+    @Test
+    fun aRefusalThatComesAfterTheAppIsBackStays() {
+        val gate = CompletableDeferred<Unit>()
+        val model = open(Scenario.LeaveMember, FakeHub.Conditions(selfDeleteRefusal = SelfDelete.LastOwner)) { fake ->
+            object : HubApi by fake {
+                override suspend fun deleteMe(confirm: String) {
+                    gate.await()
+                    fake.deleteMe(confirm)
+                }
+            }
+        }
+        openPage()
+        type("Bella")
+        button.performScrollTo().performClick()
+        compose.waitForIdle()
+        comeBack(model)
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(R.string.leave_last_owner, "Our Family")).assertExists()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    /** The hub stopped offering it while the page was open: back to the root, where the row is gone too. */
+    @Test
+    fun thePageClosesWhenTheHubOffersItNoLonger() {
+        lateinit var hub: FakeHub
+        val model = open(Scenario.LeaveMember) { fake -> fake.also { hub = it } }
+        openPage()
+        hub.setConditions(FakeHub.Conditions(selfDelete = false))
+
+        comeBack(model)
+
+        compose.onNodeWithText(text(R.string.account_logout)).assertExists()
+        compose.onNodeWithText(text(R.string.leave_row)).assertDoesNotExist()
     }
 
     @Test

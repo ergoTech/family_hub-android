@@ -9,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ApplicationProvider
+import familyhub.app.R
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -22,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
 
 /**
  * C4's Android side: what the Custom Tab and the system opener start, and when the Custom Tab counts as closed (the app
@@ -56,6 +58,16 @@ class AssistantLaunchersTest {
         assertTrue(started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         assertTrue("the tab is open: the call waits for the person", job.isActive)
         job.cancel()
+    }
+
+    @Test
+    fun aDeviceWithoutABrowserSaysSoAndNobodyIsWaitedFor() = runBlocking {
+        shadowOf(application).checkActivities(true)
+        val job = launch(Dispatchers.Unconfined) {
+            CustomTabBrowser(application, lifecycle(Lifecycle.State.RESUMED)).open("https://hub.example.org/")
+        }
+        assertTrue(job.isCompleted)
+        assertEquals(application.getString(R.string.android_no_browser), ShadowToast.getTextOfLatestToast())
     }
 
     @Test
