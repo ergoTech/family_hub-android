@@ -265,6 +265,14 @@ internal data class MGrant(
     val lastUsedAt: Instant? = null,
 )
 
+/** A person's "all in one" card as they saved it (`MBundleChoice` of `FakeHubSeed.swift`). */
+internal data class MBundleChoice(
+    /** The ids ticked in. */
+    val ticked: List<String>,
+    /** The ids the card held then: a service on the card now that is not among them is new. */
+    val seen: List<String>,
+)
+
 internal data class MPasskey(
     val id: String,
     val person: String,
@@ -318,6 +326,10 @@ internal data class State(
     val grants: List<MGrant> = emptyList(),
     /** The people's own setups of person-scoped modules. */
     val personal: List<MPersonal> = emptyList(),
+    /** Each person's saved "all in one" card, by person id; a person who never saved has none. */
+    val bundleChoices: Map<String, MBundleChoice> = emptyMap(),
+    /** Every write of the "all in one" card that was saved, oldest first: the ticked ids joined by ",". */
+    val bundleWrites: List<String> = emptyList(),
     /** "<person> <module>" → whether the person pinned the module's tab; a pin never set follows `TabPinMode`. */
     val pins: Map<String, Boolean> = emptyMap(),
     /** The access-restored notices waiting for their person (a recovery link was redeemed), by the person's id. */

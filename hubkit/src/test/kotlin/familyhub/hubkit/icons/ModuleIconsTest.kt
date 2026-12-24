@@ -12,6 +12,7 @@ import familyhub.hubkit.models.AdminAccountCreated
 import familyhub.hubkit.models.AdminModule
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
+import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.DeviceLink
@@ -105,6 +106,8 @@ class ModuleIconsTest {
         override suspend fun deleteOwnerRecovery(personId: String) = error("not used")
         override suspend fun connections(): List<AccountConnection> = error("not used")
         override suspend fun revokeConnection(id: String) = error("not used")
+        override suspend fun bundle(): BundleCard = error("not used")
+        override suspend fun setBundle(modules: List<String>): BundleCard = error("not used")
         override suspend fun passkeys(): List<Passkey> = error("not used")
         override suspend fun passkeyBegin(): WebAuthnOptions = error("not used")
         override suspend fun passkeyFinish(credential: ByteArray, name: String?): Passkey = error("not used")

@@ -20,6 +20,8 @@ import familyhub.hubkit.models.AdminModule
 import familyhub.hubkit.models.AdminOwner
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
+import familyhub.hubkit.models.BundleCard
+import familyhub.hubkit.models.BundleModule
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.DeviceLink
@@ -179,6 +181,9 @@ class FakeHub(
         val selfDelete: Boolean = true,
         /** `DELETE /api/me` answers this refusal whatever the account said (another owner left meanwhile). */
         val selfDeleteRefusal: SelfDelete? = null,
+
+        /** The hub offers the "all in one" connector; off, it is an older hub: both of its routes answer `404`. */
+        val bundle: Boolean = true,
     )
 
     /** What the hub does about the per-person pins of module tabs (`FakeHub.TabPinMode` on iOS). */
@@ -1250,6 +1255,107 @@ class FakeHub(
             db = db.copy(grants = db.grants - grant)
             audit("oauth.grant.revoke", account = v.account, target = grant.module)
         }
+    }
+
+    // The "all in one" connector (`FakeHubBundle.swift`), by the hub's rules (`fh:internal/bundle/selection.go`)
+
+    /** A service the person may have in their bundle: on and open to them. [configured]: its setup is finished. */
+    private class BundleCandidate(val module: MModule, val configured: Boolean)
+
+    private fun bundleCandidates(v: MPerson): List<BundleCandidate> = visible(v.account)
+        .filter { switchOf(v.account, it.id).enabled && reachable(v, it) }
+        .map { m ->
+            val personal = m.manifest.setupScope == SetupScope.Person
+            BundleCandidate(m, if (personal) connected(v, m.id) else configured(m, switchOf(v.account, m.id)))
+        }
+        .sortedBy { it.module.id }
+
+    /**
+     * The person's card. A service whose setup is not finished shows only when they ticked it before; a card that was
+     * never saved has everything on it ticked; what came after the last save is new and unticked.
+     */
+    private fun bundleCard(v: MPerson): BundleCard {
+        val choice = db.bundleChoices[v.id]
+        val rows = bundleCandidates(v).mapNotNull { c ->
+            val id = c.module.id
+            val ticked = choice?.ticked?.contains(id) ?: c.configured
+            if (!ticked && !c.configured) return@mapNotNull null
+            BundleModule(
+                id = id,
+                name = c.module.manifest.name,
+                selected = ticked,
+                new = choice != null && id !in choice.seen,
+                needsSetup = choice != null && ticked && !c.configured,
+            )
+        }
+        return BundleCard(BundleCard.FALLBACK_NAME, "$origin/mcp/${BundleCard.RESOURCE_ID}", saved = choice != null, modules = rows)
+    }
+
+    override suspend fun bundle(): BundleCard {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (!conditions.bundle) throw fail(404, "not_found", "no such route")
+            bundleCard(v)
+        }
+    }
+
+    override suspend fun setBundle(modules: List<String>): BundleCard {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (!conditions.bundle) throw fail(404, "not_found", "no such route")
+            val card = bundleCard(v)
+            val shown = card.modules.map { it.id }
+            if (!shown.containsAll(modules)) throw fail(400, "invalid", "not a service you can put in the bundle")
+            val added = (modules - card.selectedIds.toSet()).distinct().sorted()
+            val removed = card.selectedIds - modules.toSet()
+            // Only a change that adds a service asks for a fresh step-up.
+            if (added.isNotEmpty()) viewer(stepUp = true)
+            // A tick of a service that is not on the card now stays, and it is not new when it comes back.
+            val kept = db.bundleChoices[v.id]?.ticked.orEmpty() - shown.toSet()
+            db = db.copy(
+                bundleChoices = db.bundleChoices + (v.id to MBundleChoice(modules.distinct() + kept, shown + kept)),
+                bundleWrites = db.bundleWrites + modules.joinToString(","),
+            )
+            if (added.isNotEmpty() || removed.isNotEmpty()) {
+                val detail = buildMap {
+                    if (added.isNotEmpty()) put("added", added.joinToString(","))
+                    if (removed.isNotEmpty()) put("removed", removed.joinToString(","))
+                }
+                audit("bundle.update", account = v.account, target = v.id, detail = detail)
+            }
+            bundleCard(v)
+        }
+    }
+
+    /** Every write of the "all in one" card the hub saved so far, oldest first: the ticked ids joined by ",". */
+    fun receivedBundleWrites(): List<String> = synchronized(lock) { db.bundleWrites }
+
+    /** Sets what the viewer saved on their "all in one" card: the [ticked] ids, and the [new] ones they have not seen yet. */
+    fun saveBundle(ticked: List<String>, new: List<String> = emptyList()) = synchronized(lock) {
+        val v = viewer()
+        val seen = bundleCandidates(v).map { it.module.id } - new.toSet()
+        db = db.copy(bundleChoices = db.bundleChoices + (v.id to MBundleChoice(ticked, seen)))
+    }
+
+    /**
+     * Connects [assistant] ("chatgpt", "claude") to a module, or to the bundle ([BundleCard.RESOURCE_ID]), for a person
+     * of the viewer's family; the viewer when null.
+     */
+    fun addConnection(module: String, assistant: String, person: String? = null) = synchronized(lock) {
+        val v = viewer()
+        val grant = MGrant(
+            newId("grt"), v.account, person ?: v.id, module, assistant, if (assistant == "claude") "Claude" else "ChatGPT",
+            createdAt = now().minus(Duration.ofDays(1)), lastUsedAt = now().minus(Duration.ofHours(3)),
+        )
+        db = db.copy(grants = db.grants + grant)
+    }
+
+    /** Ends the viewer's connections to single services; the one to the bundle stays. */
+    fun removeSeparateConnections() = synchronized(lock) {
+        val v = viewer()
+        db = db.copy(grants = db.grants.filterNot { it.person == v.id && it.module != BundleCard.RESOURCE_ID })
     }
 
     private fun visible(account: String): List<MModule> =

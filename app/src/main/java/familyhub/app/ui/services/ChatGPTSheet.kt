@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -100,7 +102,13 @@ internal fun ChatGPTSteps(sheet: ChatGPTSheetModel, close: () -> Unit) {
                 )
             }
             Step(1, stringResource(R.string.connect_chatgpt_sheet_step1))
-            Step(2, stringResource(R.string.connect_chatgpt_sheet_step2)) { AddressBox(sheet) }
+            val name = sheet.name
+            if (name == null) {
+                Step(2, stringResource(R.string.connect_chatgpt_sheet_step2)) { AddressBox(sheet) }
+            } else {
+                val language = LocalConfiguration.current.locales[0].toLanguageTag()
+                Step(2, stringResource(R.string.ios_bundle_chatgpt_step2, ServicesFormat.quote(name, language))) { AddressBox(sheet) }
+            }
             Step(3, stringResource(R.string.connect_chatgpt_sheet_step3))
         }
         PrimaryButton(title = stringResource(R.string.common_done), onClick = close, modifier = Modifier.padding(bottom = 12.dp))
@@ -134,14 +142,17 @@ private fun Step(number: Int, text: String, extra: @Composable () -> Unit = {}) 
     }
 }
 
-/** The address under the second step: monospaced, left to right whatever the language, with Copy and Share. */
+/**
+ * The address under the second step: monospaced, left to right whatever the language, with Copy and Share. Over it the
+ * connector's name with a copy button of its own, when ChatGPT has to be told one.
+ */
 @Composable
 private fun AddressBox(sheet: ChatGPTSheetModel) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val label = stringResource(R.string.connect_address)
     LaunchedEffect(sheet.copies) {
-        if (sheet.copied) {
+        if (sheet.copied != null) {
             delay(COPIED_MS)
             sheet.resetCopied()
         }
@@ -150,6 +161,14 @@ private fun AddressBox(sheet: ChatGPTSheetModel) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(FamilyHubTheme.colors.surface3).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        sheet.name?.let { name ->
+            NameRow(name, copied = sheet.copied == name) {
+                sheet.copy(name)
+                haptic.copied()
+            }
+            HorizontalDivider()
+            FieldCaption(label)
+        }
         Text(
             breakableAddress(sheet.address),
             // Not selectable: the text on screen holds the invisible break marks, Copy gives the address itself.
@@ -164,20 +183,21 @@ private fun AddressBox(sheet: ChatGPTSheetModel) {
         val shares = LocalDemo.current == null
         // The default grey is a step too close to the box's background to read.
         val colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+        val done = sheet.copied == sheet.address
         val copy = stringResource(R.string.common_copy)
         val copied = stringResource(R.string.common_copied)
         val share = stringResource(R.string.connect_chatgpt_sheet_share)
         val buttons: @Composable (Modifier) -> Unit = { modifier ->
             OutlinedButton(
                 onClick = {
-                    sheet.copyAddress()
+                    sheet.copy(sheet.address)
                     haptic.copied()
                 },
                 // «Copied» is said when it replaces «Copy», which TalkBack does not see; «Copy» coming back is not.
-                modifier = modifier.semantics { if (sheet.copied) liveRegion = LiveRegionMode.Polite },
+                modifier = modifier.semantics { if (done) liveRegion = LiveRegionMode.Polite },
                 colors = colors,
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-            ) { ButtonLabel(if (sheet.copied) R.drawable.ic_check else R.drawable.ic_copy, if (sheet.copied) copied else copy) }
+            ) { ButtonLabel(if (done) R.drawable.ic_check else R.drawable.ic_copy, if (done) copied else copy) }
             if (shares) {
                 OutlinedButton(
                     onClick = { share(context, sheet.address) },
@@ -197,6 +217,34 @@ private fun AddressBox(sheet: ChatGPTSheetModel) {
             }
         }
     }
+}
+
+/** The connector's name, to type or paste into ChatGPT's «Name», with its copy button. */
+@Composable
+private fun NameRow(name: String, copied: Boolean, copy: () -> Unit) {
+    val caption = stringResource(R.string.ios_bundle_chatgpt_name)
+    // The address has a «Copy» of its own: TalkBack hears which of the two this is.
+    val label = if (copied) stringResource(R.string.common_copied) else stringResource(R.string.common_copy) + ", " + caption
+    Column {
+        FieldCaption(caption)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.leftToRight(),
+                fontFamily = FontFamily.Monospace,
+            )
+            IconButton(onClick = copy, modifier = Modifier.semantics { if (copied) liveRegion = LiveRegionMode.Polite }) {
+                Icon(painterResource(if (copied) R.drawable.ic_check else R.drawable.ic_copy), contentDescription = label)
+            }
+        }
+    }
+}
+
+/** What a value in the box is; not in the grey of other captions, which is a step too close to the box's background. */
+@Composable
+private fun FieldCaption(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall)
 }
 
 /** Whether each of [labels] fits on one line of a [ButtonLabel] in a button this wide. */

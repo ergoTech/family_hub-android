@@ -57,6 +57,10 @@ class ServicesTabTest {
 
     private fun text(@StringRes id: Int, vararg args: Any) = context.getString(id, *args)
 
+    /** The list's first line, for a person with the "all in one" connector under it. */
+    private val listIntro: String
+        get() = text(R.string.ios_bundle_intro, text(R.string.ios_bundle_title).replace(' ', Typography.nbsp))
+
     /** Opens the app on [scenario], on the Services tab. The step-up is fresh, so a write needs no prompt. */
     private fun open(scenario: Scenario = Scenario.Default, conditions: FakeHub.Conditions = FakeHub.Conditions()): Pair<AppModel, FakeHub> {
         val fake = FakeHub(scenario, conditions, stepUpFresh = true)
@@ -110,7 +114,7 @@ class ServicesTabTest {
     fun anOwnerSeesEveryServiceWithItsStatus() {
         open()
 
-        assertShown(text(R.string.connect_intro))
+        assertShown(listIntro)
         assertShown("Школьный дневник")
         assertShown("Фотоальбом")
         assertEquals(2, compose.onAllNodesWithText(text(R.string.service_ok)).fetchSemanticsNodes().size)
@@ -311,7 +315,7 @@ class ServicesTabTest {
         assertAbsent("Блокнот")
         // Back on the list, not on a «not found» page.
         assertAbsent(text(R.string.notfound_title))
-        assertShown(text(R.string.connect_intro))
+        assertShown(listIntro)
     }
 
     @Test
@@ -322,6 +326,6 @@ class ServicesTabTest {
         compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
         compose.waitForIdle()
 
-        assertShown(text(R.string.connect_intro))
+        assertShown(listIntro)
     }
 }

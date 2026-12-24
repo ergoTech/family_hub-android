@@ -84,6 +84,26 @@ class ServicesScreenshotTest {
         ServiceScreen(hub, model, id = "school", openScreen = {}, home = {}, back = {})
     }
 
+    /** The demo's card: a new service, one that needs its setup, and two services that are also connected on their own. */
+    @Test
+    @Config(qualifiers = "+h1300dp")
+    fun bundle() = captureBundle("services_bundle")
+
+    @Test
+    @Config(qualifiers = "+h1300dp")
+    fun bundleDark() = captureBundle("services_bundle_dark", darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+ar-ldrtl-h1300dp")
+    fun bundleArabic() = captureBundle("services_bundle_arabic")
+
+    @Test
+    @Config(qualifiers = "+h2200dp", fontScale = 2f)
+    fun bundleLargeType() = captureBundle("services_bundle_large_type")
+
+    private fun captureBundle(name: String, darkTheme: Boolean = false) =
+        capture(name, darkTheme, Scenario.Demo) { hub, model -> BundleScreen(hub, model, back = {}) }
+
     /** ChatGPT's sheet, as a page: what the bottom sheet holds. */
     @Test
     fun chatGPTSheet() = captureSheet("services_chatgpt_sheet")
@@ -99,10 +119,24 @@ class ServicesScreenshotTest {
     @Config(qualifiers = "+h1400dp", fontScale = 2f)
     fun chatGPTSheetLargeType() = captureSheet("services_chatgpt_sheet_large_type")
 
-    private fun captureSheet(name: String, darkTheme: Boolean = false) {
+    /** The "all in one" connector's sheet: ChatGPT has to be told its name. */
+    @Test
+    fun chatGPTSheetBundle() = captureSheet("services_chatgpt_sheet_bundle", sheet = bundleSheet)
+
+    @Test
+    @Config(qualifiers = "+h1600dp", fontScale = 2f)
+    fun chatGPTSheetBundleLargeType() = captureSheet("services_chatgpt_sheet_bundle_large_type", sheet = bundleSheet)
+
+    private val bundleSheet = ChatGPTSheetModel("https://hub.example.org/mcp/all", name = "Family Hub") {}
+
+    private fun captureSheet(
+        name: String,
+        darkTheme: Boolean = false,
+        sheet: ChatGPTSheetModel = ChatGPTSheetModel("https://hub.example.org/mcp/school") {},
+    ) {
         captureRoboImage("src/testDebug/screenshots/$name.png") {
             FamilyHubTheme(darkTheme = darkTheme) {
-                Surface { ChatGPTSteps(ChatGPTSheetModel("https://hub.example.org/mcp/school") {}, close = {}) }
+                Surface { ChatGPTSteps(sheet, close = {}) }
             }
         }
     }

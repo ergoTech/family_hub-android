@@ -700,6 +700,8 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
                 MGrant("grt_alice_school", FAM, "per_alice", "school", "chatgpt", "ChatGPT", ago(d(6)), ago(h(26))),
                 MGrant("grt_sam_reminders", FAM, "per_sam", "reminders", "chatgpt", "ChatGPT", ago(d(2)), ago(h(5))),
             ),
+            // Alice saved her "all in one" card before the weather module came: it is on the card, new and unticked.
+            bundleChoices = mapOf("per_alice" to MBundleChoice(ticked = ON_CARD, seen = ON_CARD)),
             passkeys = listOf(
                 MPasskey("pk_phone", "per_alice", "Pixel", ago(d(40)), ago(m(20))),
                 MPasskey("pk_mac", "per_alice", "MacBook", ago(d(38)), ago(d(2))),
@@ -738,6 +740,11 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
         const val HILL = "acc_hilltop"
         const val RIVER = "acc_riverside"
         const val APP = "Family Hub AI"
+
+        /** What Alice ticked on her "all in one" card. */
+        val ON_CARD = listOf(
+            "bank", "car", "chats", "kindergarten", "notes", "passwords", "pets", "photos", "reminders", "school", "shopping",
+        )
 
         /** The computer the demo family's assistants sign in through. */
         const val COMPUTER = "alice-macbook"
