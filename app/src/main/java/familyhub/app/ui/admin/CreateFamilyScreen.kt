@@ -35,6 +35,7 @@ import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.OneTimeLinkView
 import familyhub.app.ui.family.PageBack
 import familyhub.app.ui.family.PageScaffold
+import familyhub.app.ui.isLargeText
 import familyhub.app.ui.onboarding.PrimaryButton
 import familyhub.hubkit.models.AdminAccountCreated
 import kotlinx.coroutines.delay
@@ -75,7 +76,11 @@ private fun NamesStep(model: CreateFamilyModel, back: () -> Unit) {
             onValueChange = model::editName,
             modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
             label = { Text(stringResource(R.string.admin_family_name)) },
-            placeholder = { Text(stringResource(R.string.onboarding_family_placeholder)) },
+            // The page opens with this field focused; at the large sizes the example takes two lines, over which the cursor
+            // of a one-line field is drawn, so the label stands alone there.
+            placeholder = if (isLargeText()) null else {
+                { Text(stringResource(R.string.onboarding_family_placeholder)) }
+            },
             singleLine = true,
             isError = model.nameMissing,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),

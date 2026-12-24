@@ -366,12 +366,22 @@ private fun NotAllowed(model: DeployModel) {
     }
 }
 
-/** [text] with what stands between backticks in a monospace face, without the backticks. */
-internal fun codeSpans(text: String): AnnotatedString = buildAnnotatedString {
+/**
+ * [text] with what stands between backticks in a monospace face, without the backticks. In a right-to-left paragraph a
+ * left-to-right mark follows each code part, so the «>» a command ends with stays at its end; the mark is outside the part.
+ */
+internal fun codeSpans(text: String, rtl: Boolean = false): AnnotatedString = buildAnnotatedString {
     text.split('`').forEachIndexed { i, part ->
-        if (i % 2 == 0) append(part) else withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(part) }
+        if (i % 2 == 0) {
+            append(part)
+        } else {
+            withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(part) }
+            if (rtl) append(LEFT_TO_RIGHT_MARK)
+        }
     }
 }
+
+private const val LEFT_TO_RIGHT_MARK = '\u200E'
 
 // The plan
 

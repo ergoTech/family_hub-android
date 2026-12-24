@@ -143,7 +143,7 @@ class ModuleFormScenarios : AppScenario() {
         waitFor("the keyboard is up") { keyboard() != null }
 
         // The eye keeps the keyboard: the password shows as text, still focused.
-        tap(hasContentDescription(text(R.string.common_show)))
+        tap(hasContentDescription("${text(R.string.common_show)}, Password"))
         shown(field("password")).assertTextContains("hunter2").assertIsFocused()
         assertNotNull("the keyboard stays up", keyboard())
         shown(submit).assertIsEnabled()

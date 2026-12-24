@@ -18,7 +18,8 @@ jobs:
       matrix:
         # check runs the unit tests, lint and any verification task a module attaches to it.
         # assembleDebugAndroidTest compiles the on-device tests of every module; the job ui-tests runs those of :app.
-        task: [assembleDebug, check, assembleDebugAndroidTest]
+        # bundleRelease is the only one that runs R8; unsigned here, the upload key is not in CI.
+        task: [assembleDebug, check, assembleDebugAndroidTest, bundleRelease]
     steps:
       - uses: actions/checkout@v7
         with:

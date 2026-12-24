@@ -6,8 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
@@ -23,9 +22,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -35,6 +34,7 @@ import familyhub.app.model.ActiveHub
 import familyhub.app.model.AdminStore
 import familyhub.app.model.FamilySheetModel
 import familyhub.app.model.RecoveryModel
+import familyhub.app.ui.AdaptiveListItem
 import familyhub.app.ui.AppFormat
 import familyhub.app.ui.family.AppLanguage
 import familyhub.app.ui.family.AvatarTile
@@ -46,6 +46,8 @@ import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.RecoveryContent
 import familyhub.app.ui.family.Section
 import familyhub.app.ui.family.semanticsLabel
+import familyhub.app.ui.ownDirection
+import familyhub.app.ui.warning
 import familyhub.hubkit.models.AdminAccount
 import familyhub.hubkit.models.AdminOwner
 import familyhub.hubkit.models.PersonRef
@@ -87,11 +89,13 @@ fun FamilySheetScreen(
     val shown = account ?: last
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val revokedWords = stringResource(R.string.recovery_revoked)
     val flash = store.flash
     LaunchedEffect(flash) {
         if (flash == AdminStore.Flash.RecoveryRevoked) {
             store.consumeFlash(flash)
+            haptic.warning()
             // Not in this effect: consuming the flash changes its key, which would cancel the snackbar at once.
             scope.launch { snackbar.showSnackbar(revokedWords) }
         }
@@ -165,12 +169,11 @@ private fun count(value: Int, locale: Locale): String = NumberFormat.getIntegerI
 
 @Composable
 private fun Fact(title: String, value: String) {
-    ListItem(
+    AdaptiveListItem(
         headlineContent = { Text(title) },
         trailingContent = {
             Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
@@ -182,8 +185,8 @@ private fun OwnerRow(owner: AdminOwner, locale: Locale, open: () -> Unit, revoke
     } else {
         stringResource(R.string.recovery_until, AppFormat.relative(live.expiresAt, Instant.now(), locale))
     }
-    ListItem(
-        headlineContent = { Text(owner.name) },
+    AdaptiveListItem(
+        headlineContent = { Text(owner.name, style = LocalTextStyle.current.ownDirection()) },
         supportingContent = { Text(words) },
         modifier = Modifier.clickable(
             role = Role.Button,
@@ -199,7 +202,6 @@ private fun OwnerRow(owner: AdminOwner, locale: Locale, open: () -> Unit, revoke
                 }
             }
         },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 

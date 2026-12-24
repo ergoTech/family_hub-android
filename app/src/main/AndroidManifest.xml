@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- The QR scanner (O2). The only permission the app asks for. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -58,6 +59,14 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
+
+        <!-- ML Kit (the QR scanner) uploads its usage to Google through the datatransport library, which finds where to
+             send in this service's metadata. Without the service the library drops each event: the app queues and uploads
+             none, and scanning does not change. ML Kit's other report, its calls to Google Play services, stays
+             (docs/RELEASE.md, "Data safety"). -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
     </application>
 
 </manifest>
