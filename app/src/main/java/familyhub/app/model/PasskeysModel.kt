@@ -163,7 +163,7 @@ class PasskeysModel(private val hub: ActiveHub) {
                 PasskeyError.CANCELLED -> null
                 PasskeyError.ALREADY_REGISTERED -> R.string.passkeys_exists
                 // Android only: no screen lock, so the system's prompt cannot run.
-                PasskeyError.USER_VERIFICATION_UNAVAILABLE -> R.string.android_no_screen_lock
+                PasskeyError.NO_SCREEN_LOCK -> R.string.android_no_screen_lock
                 else -> R.string.stepup_failed
             }
         } catch (e: Exception) {

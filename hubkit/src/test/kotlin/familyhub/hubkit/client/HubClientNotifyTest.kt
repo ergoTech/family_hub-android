@@ -1,7 +1,12 @@
 package familyhub.hubkit.client
 
+import familyhub.hubkit.confirm.DeviceKeysWire
+import familyhub.hubkit.models.DeviceKeysInfo
+import familyhub.hubkit.models.DeviceRegistration
 import familyhub.hubkit.models.NotifyModule
+import familyhub.hubkit.models.PushDevice
 import familyhub.hubkit.push.NotifyKind
+import familyhub.hubkit.push.PushDeviceEntry
 import familyhub.hubkit.testing.TestHub
 import familyhub.hubkit.testing.TestHub.Companion.json
 import familyhub.hubkit.testing.TestHub.Companion.noContent
@@ -28,14 +33,18 @@ class HubClientNotifyTest {
     private fun client() = hub.client(signedIn = true)
 
     @Test
-    fun theSettingsAreReadWithTheirSwitchesAndTheDevicesAreLeftOut() = runBlocking {
+    fun theSettingsAreReadWithTheirSwitchesAndTheDevices() = runBlocking {
         hub.enqueue(
             json(
                 200,
                 """{"push":true,"modules":[
                     {"id":"school","name":"School","kinds":["alert","call"],"alert":false,"call":true},
                     {"id":"bank","name":"Bank","kinds":["alert","confirm"],"alert":true,"confirm":false}
-                   ],"devices":[{"id":"d1","not":"read"}]}""",
+                   ],"devices":[
+                    {"id":"d1","platform":"ios","name":"iPhone","ring":true,"alerts":true,
+                     "keys":{"sign":"B3DF 6SAX B3X2 OPHT","agree":"H3CZ ZIXI XBQF BK27","set_at":"2026-12-10T09:00:00.000Z"}},
+                    {"id":"d2","platform":"toaster","name":"Toaster"}
+                   ]}""",
             ),
         )
         val settings = client().notifySettings()
@@ -50,6 +59,67 @@ class HubClientNotifyTest {
             ),
             settings.modules,
         )
+        assertEquals(
+            listOf(
+                PushDevice("d1", "ios", "iPhone", DeviceKeysInfo("B3DF 6SAX B3X2 OPHT", "H3CZ ZIXI XBQF BK27")),
+                PushDevice("d2", "toaster", "Toaster"),
+            ),
+            settings.devices,
+        )
+    }
+
+    /** `fh:docs/PUSH.md`, "Android": the body the hub takes from an Android phone, key for key. */
+    @Test
+    fun anAndroidPhoneRegistersWithItsKeysAndNoneOfApplesTokens() = runBlocking {
+        val entry = PushDeviceEntry("dAlice-Android-0001", HubOrigin.parse("https://hub.example.org")!!, ByteArray(32) { 1 })
+        hub.enqueue(json(201, """{"device":{"id":"dAlice-Android-0001","platform":"android","name":"Android phone"},"secret":"sec"}"""))
+        val answer = client().registerDevice(
+            entry.deviceId,
+            DeviceRegistration(entry, "org.example.app", DeviceKeysWire("s", "a", "p"), confirmFeatures = emptyList(), lang = "uk"),
+        )
+        assertEquals("sec", answer.secret)
+        assertEquals("the secret is never printed", "DeviceRegistered(dAlice-Android-0001, secret: <redacted>)", answer.toString())
+        assertEquals("PUT", hub.last.method)
+        assertEquals("/api/me/devices/dAlice-Android-0001", hub.last.url.encodedPath)
+        assertEquals(
+            """{"bundle":"org.example.app","confirm_features":[],"env":"production","keys":{"agree":"a","proof":"p","sign":"s"},""" +
+                """"lang":"uk","name":"Android phone","platform":"android",""" +
+                """"seal_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="}""",
+            hub.last.body!!.utf8(),
+        )
+    }
+
+    @Test
+    fun aRegistrationLeavesOutWhatItDoesNotSay() = runBlocking {
+        hub.enqueue(json(200, """{"device":{"id":"dAlice-Android-0001","platform":"android","name":"Android phone"}}"""))
+        val answer = client().registerDevice("dAlice-Android-0001", DeviceRegistration("org.example.app", ByteArray(32), lang = "not a tag"))
+        assertNull(answer.secret)
+        val body = hub.last.body!!.utf8()
+        for (key in listOf("keys", "confirm_features", "lang", "voip_token", "alert_token", "fcm_token")) {
+            assertFalse(key, body.contains("\"$key\""))
+        }
+        assertEquals("pt-BR", DeviceRegistration.languageTag("pt-BR"))
+        assertNull(DeviceRegistration.languageTag("x"))
+    }
+
+    @Test
+    fun theHubsRefusalsOfADeviceHaveTheirCodes() {
+        val codes = mapOf(
+            "device_taken" to HubErrorCode.DeviceTaken, "too_many_devices" to HubErrorCode.TooManyDevices,
+            "push_off" to HubErrorCode.PushOff,
+        )
+        for ((wire, code) in codes) {
+            hub.enqueue(json(409, """{"error":"$wire","message":"no"}"""))
+            assertEquals(code, hubError { client().registerDevice("dAlice-Android-0001", DeviceRegistration("b.b", ByteArray(32))) }.code)
+        }
+    }
+
+    @Test
+    fun aDeviceIsDeletedByItsId() = runBlocking {
+        hub.enqueue(noContent())
+        client().deleteDevice("dAlice-Android-0001")
+        assertEquals("DELETE", hub.last.method)
+        assertEquals("/api/me/devices/dAlice-Android-0001", hub.last.url.encodedPath)
     }
 
     @Test

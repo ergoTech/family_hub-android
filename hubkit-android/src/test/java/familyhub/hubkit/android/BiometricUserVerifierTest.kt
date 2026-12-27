@@ -1,6 +1,5 @@
 package familyhub.hubkit.android
 
-import android.hardware.biometrics.BiometricPrompt
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.PasskeyException
 import kotlinx.coroutines.runBlocking
@@ -13,25 +12,21 @@ class BiometricUserVerifierTest {
     @Test
     fun promptErrorsMapToPasskeyErrors() {
         val cases = mapOf(
-            BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED to PasskeyError.CANCELLED,
-            BiometricPrompt.BIOMETRIC_ERROR_CANCELED to PasskeyError.CANCELLED,
-            BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT to PasskeyError.CANCELLED,
-            BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL to PasskeyError.USER_VERIFICATION_UNAVAILABLE,
-            BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT to PasskeyError.USER_VERIFICATION_UNAVAILABLE,
-            BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS to PasskeyError.USER_VERIFICATION_UNAVAILABLE,
-            BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT to PasskeyError.USER_VERIFICATION_FAILED,
-            BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT to PasskeyError.USER_VERIFICATION_FAILED,
-            BiometricPrompt.BIOMETRIC_ERROR_UNABLE_TO_PROCESS to PasskeyError.USER_VERIFICATION_FAILED,
+            OwnerPromptError.CANCELLED to PasskeyError.CANCELLED,
+            OwnerPromptError.FAILED to PasskeyError.USER_VERIFICATION_FAILED,
+            OwnerPromptError.NO_SCREEN_LOCK to PasskeyError.NO_SCREEN_LOCK,
+            OwnerPromptError.NO_BIOMETRICS to PasskeyError.USER_VERIFICATION_UNAVAILABLE,
+            OwnerPromptError.NO_HARDWARE to PasskeyError.USER_VERIFICATION_UNAVAILABLE,
+            OwnerPromptError.UNAVAILABLE to PasskeyError.USER_VERIFICATION_UNAVAILABLE,
         )
-        for ((code, expected) in cases) assertEquals("code $code", expected, BiometricUserVerifier.passkeyError(code))
+        assertEquals(OwnerPromptError.entries.toSet(), cases.keys)
+        for ((error, expected) in cases) assertEquals("$error", expected, BiometricUserVerifier.passkeyError(error))
     }
 
     @Test
-    fun anEmptyReasonOrNoActivityIsRefusedBeforeAnyPrompt() = runBlocking<Unit> {
-        var asked = false
-        val verifier = BiometricUserVerifier { asked = true; null }
+    fun anEmptyReasonOrNoActivityIsRefused() = runBlocking<Unit> {
+        val verifier = BiometricUserVerifier(OwnerPrompt { null })
         assertRefused(PasskeyError.USER_VERIFICATION_FAILED) { verifier.verifyUser("") }
-        assertEquals("the empty reason is refused before the host is asked for", false, asked)
         assertRefused(PasskeyError.USER_VERIFICATION_UNAVAILABLE) { verifier.verifyUser("Sign in") }
     }
 

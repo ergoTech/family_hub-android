@@ -378,6 +378,9 @@ API-шляхи наведено за `ios/HubKit/Sources/HubKit/Client/HubClient
 
 ### B2. Ключі пристрою
 
+**Знято** у family-hub v1.22.0 (https://github.com/devXpro/family-hub/pull/14): хаб приймає `keys` від `android`-пристрою, якщо
+`FH_APP_BUNDLES` називає `android:<applicationId>`. Нижче — стан v1.16.0.
+
 **Що заблоковано.**
 - Підтвердження `requires: device`.
 - Бандли й конверти для отримувача (Vault і схожі).
@@ -601,7 +604,7 @@ Play Integrity standard для цього не підходить: токен р
 |---|---|---|
 | **Ключ входу** (автентифікатор), один на (RP ID, user handle) | програмний P-256 у iCloud Keychain з `WhenUnlocked`; Face ID або код-пароль перед кожним підписом (`KeychainAppKeyStore.swift:14-20`; `UserVerifier.swift:14-31`) | P-256 у AndroidKeyStore, `PURPOSE_SIGN`, `DIGEST_SHA256`, `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG or AUTH_DEVICE_CREDENTIAL)`. Підпис робиться через `BiometricPrompt` з `CryptoObject(Signature)`. StrongBox — якщо є (`FEATURE_STRONGBOX_KEYSTORE`); інакше TEE. **Реєстрація приватного ключа не вимагає**: `fmt: none` не має підпису. Тому UV при реєстрації чесно підтверджуємо окремим BiometricPrompt без `CryptoObject`. `SHA256withECDSA` віддає DER, а go-webauthn вимагає мінімальний DER (`gk:docs/NATIVE.md`, «Assertion»); перевіряємо вектором |
 | **sign** (ключ пристрою) | Secure Enclave, `biometryCurrentSet` (`DeviceKeys.swift:208-217`) | Keystore P-256, `AUTH_BIOMETRIC_STRONG`, тайм-аут 0, `setInvalidatedByBiometricEnrollment(true)`. Підпис перекодовуємо з DER у сирі r‖s (64 байти) |
-| **agree** (ключ пристрою) | Secure Enclave, той самий Face ID | Keystore `PURPOSE_AGREE_KEY` (API 31+), `AUTH_BIOMETRIC_STRONG` з **коротким тайм-аутом** (кілька секунд): `CryptoObject(KeyAgreement)` працює лише з Android 16 QPR2 (https://developer.android.com/reference/androidx/biometric/BiometricPrompt.CryptoObject). Отже, як і на iOS, один BiometricPrompt (через sign) відмикає обидва ключі |
+| **agree** (ключ пристрою) | Secure Enclave, той самий Face ID | Keystore `PURPOSE_AGREE_KEY` (API 31+), `AUTH_BIOMETRIC_STRONG` з **коротким тайм-аутом** (кілька секунд): `CryptoObject(KeyAgreement)` працює лише з Android 16 QPR2 (https://developer.android.com/reference/androidx/biometric/BiometricPrompt.CryptoObject). Отже, як і на iOS, один BiometricPrompt (через sign) відмикає обидва ключі, але `sign` дає на нього один підпис. Про втрату після нової біометрії каже лише `sign` (`KeystoreDeviceKeys.isLost`) |
 | **bundle** (ключ пристрою) | Secure Enclave без біометрії | Keystore P-256 без автентифікації |
 | Сесія, seal-ключ пушу, вміст знімка | сесія й seal-ключ: Keychain `ThisDeviceOnly`; знімок: файл із `FileProtectionType.complete` | AES-256-GCM-ключ Keystore шифрує файли в `noBackupFilesDir`. Для сесії й знімка `setUnlockedDeviceRequired(true)` лише на Android 11 (API 30) і від Android 15 (API 35); на Android 12–14 (API 31–34) без нього, бо там Keystore розуміє «розблоковано» не так, як екран блокування, і робочий ключ виглядав би зламаним (`KeystoreSessionKey.requiresUnlockedDevice`). Для seal-ключа ні на жодній версії, бо FCM-сервіс мусить читати його на заблокованому екрані |
 | Імена файлів знімка | HMAC-SHA256 з випадковою сіллю встановлення, сіль у Keychain (`SnapshotSalt`) | HMAC-SHA256 з неекспортованим ключем Keystore `fh.snapshot.names.v1` (`KeystoreSnapshotNames`); файлу із сіллю немає. Розблокування ключ не вимагає: ім'я потрібне, щоб стерти файл і на заблокованому пристрої. **Рішення користувача, 15.12.2026** |

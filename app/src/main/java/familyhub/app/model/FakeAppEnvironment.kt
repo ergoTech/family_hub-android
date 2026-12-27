@@ -50,6 +50,8 @@ class FakeAppEnvironment(
     override val snapshots: SnapshotStore? = null,
     /** Where their work runs; tests run it where it is called. */
     override val snapshotContext: CoroutineContext = Dispatchers.IO,
+    /** This phone's keys for confirmations; none by default, and never in the demo. */
+    override val phone: PhoneDevice? = null,
     /** The hubs' clients: the fake hub itself, unless the debug launch wraps it. */
     private val client: (FakeHub) -> HubApi = { it },
 ) : AppEnvironment {

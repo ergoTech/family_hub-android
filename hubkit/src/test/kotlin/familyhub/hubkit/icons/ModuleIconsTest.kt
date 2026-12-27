@@ -16,6 +16,8 @@ import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.DeviceLink
+import familyhub.hubkit.models.DeviceRegistered
+import familyhub.hubkit.models.DeviceRegistration
 import familyhub.hubkit.models.DeployRequest
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.KeptModule
@@ -92,6 +94,8 @@ class ModuleIconsTest {
         override suspend fun account(): Account = error("not used")
         override suspend fun notifySettings(): NotifySettings = error("not used")
         override suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean) = error("not used")
+        override suspend fun registerDevice(deviceId: String, registration: DeviceRegistration): DeviceRegistered = error("not used")
+        override suspend fun deleteDevice(deviceId: String) = error("not used")
         override suspend fun deleteInvite(id: String) = error("not used")
         override suspend fun acknowledgeRecoveryNotice() = error("not used")
         override suspend fun setTabPin(moduleId: String, pinned: Boolean) = error("not used")

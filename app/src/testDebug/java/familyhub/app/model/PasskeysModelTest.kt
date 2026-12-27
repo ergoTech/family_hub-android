@@ -136,7 +136,7 @@ class PasskeysModelTest {
     fun aPhoneWithoutAScreenLockSaysSo() = runBlocking {
         val app = app(stepUpFresh = true)
         app.forgetDeviceKey()
-        app.env.verifier.failure = PasskeyError.USER_VERIFICATION_UNAVAILABLE
+        app.env.verifier.failure = PasskeyError.NO_SCREEN_LOCK
         val model = model(app)
         assertFalse(model.add())
         assertEquals(R.string.android_no_screen_lock, model.message)

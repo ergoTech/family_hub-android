@@ -6,40 +6,6 @@ import familyhub.hubkit.links.UrlParts
 import kotlinx.serialization.SerializationException
 import java.time.Instant
 
-/**
- * What opening a push and the device's own updates need of the device entry the app made for one person on one hub
- * (`fh:docs/PUSH.md`, "Devices" and "The device's own updates"). Refuses a malformed device id or a seal key of another
- * size.
- */
-class PushDeviceEntry(
-    /** `^[A-Za-z0-9_-]{16,64}$`, random per hub: the `r` of its pushes. */
-    val deviceId: String,
-    /** The hub. */
-    val origin: HubOrigin,
-    /** 32 random bytes: the key of the device's sealed payloads. Never log it. */
-    val sealKey: ByteArray,
-    /** The device's secret from its registration; null until then. Never log it. */
-    val secret: String? = null,
-) {
-    init {
-        require(isDeviceId(deviceId)) { "a malformed device id" }
-        require(sealKey.size == PushSeal.KEY_BYTES) { "the seal key is not ${PushSeal.KEY_BYTES} bytes" }
-    }
-
-    /** The same entry with the secret the hub's registration answered (or none). */
-    fun withSecret(secret: String?): PushDeviceEntry = PushDeviceEntry(deviceId, origin, sealKey, secret)
-
-    /** Never prints the key or the secret. */
-    override fun toString(): String =
-        "PushDeviceEntry($deviceId, $origin, ${if (secret == null) "not registered" else "registered"})"
-
-    companion object {
-        /** Whether [text] is a device id the hub takes. */
-        fun isDeviceId(text: String): Boolean =
-            text.length in 16..64 && text.encodeToByteArray().all(LinkAscii::isBase64Url)
-    }
-}
-
 /** Where the app finds its device entries when a push arrives. */
 fun interface PushKeyStore {
     /**

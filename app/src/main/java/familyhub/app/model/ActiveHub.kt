@@ -240,6 +240,7 @@ class ActiveHub internal constructor(
                     state = HubState.Ready
                     beginSnapshot()
                     showRecoveryNoticeSoon()
+                    refreshPhoneSoon()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: HubCallException) {
@@ -367,6 +368,19 @@ class ActiveHub internal constructor(
     /** Shows the notice without holding the caller up: the first read must not wait for the person. */
     private fun showRecoveryNoticeSoon() {
         if (me?.recoveryNotice != null) model.launch { showRecoveryNotice() }
+    }
+
+    /**
+     * This phone's device keys go to the hub again now that the session answered, as an iPhone's do at every launch: the
+     * hub may have dropped the device. Not through [call]: nobody asked for it, so it never shows a prompt.
+     */
+    private fun refreshPhoneSoon() {
+        val phone = model.env.phone ?: return
+        val session = session?.takeIf { it.document?.confirm == true } ?: return
+        val api = session.api ?: return
+        val origin = HubOrigin.parse(saved.origin) ?: return
+        val person = me?.person?.id ?: return
+        model.launch { phone.refresh(api, origin, person) }
     }
 
     // Models that outlive their screens (a rotation)
@@ -681,7 +695,7 @@ class ActiveHub internal constructor(
                 // Android only: the Keystore dropped the key with the screen lock.
                 PasskeyError.KEY_LOST -> model.alert(R.string.error_title, R.string.android_key_lost)
                 // Android only: no screen lock, so the system's prompt cannot run.
-                PasskeyError.USER_VERIFICATION_UNAVAILABLE -> model.alert(R.string.error_title, R.string.android_no_screen_lock)
+                PasskeyError.NO_SCREEN_LOCK -> model.alert(R.string.error_title, R.string.android_no_screen_lock)
                 else -> model.alert(R.string.error_title, R.string.stepup_failed)
             }
             StepUpOutcome.Dropped
@@ -731,6 +745,7 @@ class ActiveHub internal constructor(
             apply(session.shell())
             state = HubState.Ready
             showRecoveryNoticeSoon()
+            refreshPhoneSoon()
             true
         } catch (e: CancellationException) {
             throw e
@@ -813,6 +828,7 @@ class ActiveHub internal constructor(
             needsRevalidation = false
             apply(info)
             showRecoveryNoticeSoon()
+            refreshPhoneSoon()
         } catch (_: ActionDroppedException) {
             // The hub is blocked, or the session is gone: [verify] showed it.
         } catch (e: CancellationException) {
