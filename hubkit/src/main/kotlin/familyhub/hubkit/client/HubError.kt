@@ -63,6 +63,9 @@ sealed interface HubErrorCode {
     /** 400: a field is wrong, or a ceremony expired. */
     data object Invalid : HubErrorCode { override val wire = "invalid" }
 
+    /** 400 from the app connect exchange: the hub wants proof that the app is genuine, and got none it accepts. */
+    data object AttestationInvalid : HubErrorCode { override val wire = "attestation_invalid" }
+
     /** 429: wait. */
     data object RateLimited : HubErrorCode { override val wire = "rate_limited" }
 
@@ -87,7 +90,7 @@ sealed interface HubErrorCode {
     companion object {
         private val known: Map<String, HubErrorCode> = listOf(
             NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, FormRefused, NotFound, Gone, Conflict, LastOwner,
-            Superadmin, Decided, Expired, DeviceRequired, Invalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
+            Superadmin, Decided, Expired, DeviceRequired, Invalid, AttestationInvalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
         ).associateBy { it.wire }
 
         /** Reads the hub's `error` field. */
@@ -98,7 +101,7 @@ sealed interface HubErrorCode {
 /**
  * A failed hub request (`fh:ios/HubKit/Sources/HubKit/Client/HubError.swift`). [code] decides what the app does; the
  * English [message] is for logs, never for the screen. The codes of the contract the app does not meet yet
- * (`app_connect`, the device API) join [HubErrorCode] with the calls that return them.
+ * (the device API) join [HubErrorCode] with the calls that return them.
  *
  * @param status the HTTP status, 0 when no answer came.
  * @param module the module that failed, on `upstream`.

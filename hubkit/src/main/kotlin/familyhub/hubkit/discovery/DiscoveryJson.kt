@@ -86,6 +86,7 @@ internal object DiscoveryJson {
             "recovery" to JsonPrimitive(g.recovery),
             "app_connect" to JsonPrimitive(g.appConnect),
             "app_attest" to JsonPrimitive(g.appAttest),
+            "android_key_attestation" to JsonPrimitive(g.androidKeyAttestation),
         ),
     )
 
@@ -117,6 +118,7 @@ internal object DiscoveryJson {
         recovery = o.flag("recovery"),
         appConnect = o.flag("app_connect"),
         appAttest = o.flag("app_attest"),
+        androidKeyAttestation = o.flag("android_key_attestation"),
     )
 
     private fun appLinks(o: JsonObject) = DiscoveryDocument.AppLinks(

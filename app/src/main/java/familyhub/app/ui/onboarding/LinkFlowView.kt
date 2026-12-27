@@ -91,9 +91,13 @@ fun LinkFlowView(onboarding: Onboarding, step: OnboardingStep.Link) {
     }
 }
 
-/** The problems a retry can change (`LinkFlowView.retryable`, without app connect's). */
+/**
+ * The problems a retry can change (`LinkFlowView.retryable`). Android: app connect that did not finish is one too, since
+ * the flow knows whether the link was used and opens the right page ([LinkFlow]).
+ */
 private fun retryable(problem: LinkProblem): Boolean = when (problem) {
     is LinkProblem.Offline, is LinkProblem.RateLimited, is LinkProblem.Failed -> true
+    LinkProblem.StartAgain, LinkProblem.NoScreenLock -> true
     is LinkProblem.Verdict -> problem.verdict is DiscoveryVerdict.HubTooOld
     else -> false
 }

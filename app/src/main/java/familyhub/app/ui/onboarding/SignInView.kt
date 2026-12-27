@@ -14,8 +14,8 @@ import familyhub.app.model.SignInFlow.Phase
 import familyhub.app.theme.FamilyHubTheme
 
 /**
- * O7: sign in to a hub with this device's key (`fh:ios/FamilyHub/UI/Onboarding/SignInView.swift`, family-hub v1.11.0),
- * without iOS's «Sign in through the hub's website» (app connect, PLAN B3).
+ * O7: sign in to a hub with this device's key, or through the hub's own website when there is none here and the hub
+ * offers app connect (`fh:ios/FamilyHub/UI/Onboarding/SignInView.swift`, family-hub `5cd19c2`).
  *
  * @param otherHub picks another saved hub, in the active hub's sign-in; null hides «Another hub».
  * @param removeHub asks to remove the active hub from this device; null hides «Remove this hub».
@@ -42,24 +42,40 @@ private fun Ready(flow: SignInFlow, otherHub: (() -> Unit)?, removeHub: (() -> U
     OnboardingPage(
         content = {
             HaloIcon(size = 72.dp, icon = R.drawable.ic_hub)
-            OnboardingHeading(flow.title ?: stringResource(R.string.app_name), stringResource(R.string.login_subtitle_passkey))
+            OnboardingHeading(
+                flow.title ?: stringResource(R.string.app_name),
+                stringResource(if (flow.usesSite) R.string.ios_login_site_text else R.string.login_subtitle_passkey),
+            )
             HubAddressLine(flow.origin.string)
         },
         buttons = {
-            Text(
-                footnoteText(footnote),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (footnote.isError) FamilyHubTheme.colors.dangerText else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            // The plain footnote is about this device's key: nothing to say where the website signs in.
+            if (!flow.usesSite || footnote != Footnote.Normal) {
+                Text(
+                    footnoteText(footnote),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (footnote.isError) FamilyHubTheme.colors.dangerText else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
             if (footnote == Footnote.NoScreenLock) ScreenLockButton()
-            PrimaryButton(
-                title = stringResource(if (flow.busy) R.string.login_waiting else R.string.login_button),
-                onClick = { flow.signIn(reason) },
-                icon = R.drawable.ic_lock,
-                enabled = !flow.rateLimit.isBlocked,
-                busy = flow.busy,
-            )
+            if (flow.usesSite) {
+                PrimaryButton(
+                    title = stringResource(R.string.ios_login_site),
+                    onClick = flow::connectThroughSite,
+                    icon = R.drawable.ic_globe,
+                    enabled = !flow.rateLimit.isBlocked,
+                    busy = flow.busy,
+                )
+            } else {
+                PrimaryButton(
+                    title = stringResource(if (flow.busy) R.string.login_waiting else R.string.login_button),
+                    onClick = { flow.signIn(reason) },
+                    icon = R.drawable.ic_lock,
+                    enabled = !flow.rateLimit.isBlocked,
+                    busy = flow.busy,
+                )
+            }
             if (otherHub != null) OtherHubButton(otherHub)
             if (removeHub != null) RemoveHubButton(removeHub)
         },
@@ -87,9 +103,11 @@ private fun footnoteText(footnote: Footnote): String = when (footnote) {
     Footnote.Cancelled -> stringResource(R.string.login_cancelled)
     Footnote.Failed -> stringResource(R.string.login_failed)
     Footnote.Ended -> stringResource(R.string.login_ended)
-    Footnote.NoKey -> stringResource(R.string.ios_login_no_key)
+    Footnote.NoKey, Footnote.SiteLeft -> stringResource(R.string.ios_login_no_key)
     Footnote.KeyLost -> stringResource(R.string.android_key_lost)
     Footnote.NoScreenLock -> stringResource(R.string.android_no_screen_lock)
+    Footnote.StartAgain -> stringResource(R.string.ios_connect_start_again)
+    Footnote.CannotAttest -> stringResource(R.string.android_connect_cannot_attest)
     Footnote.RateLimited -> stringResource(R.string.error_rate_limited)
     is Footnote.Error -> errorText(footnote.code)
 }

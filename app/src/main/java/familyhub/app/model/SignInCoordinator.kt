@@ -1,6 +1,7 @@
 package familyhub.app.model
 
 import familyhub.hubkit.auth.AppAuthenticator
+import familyhub.hubkit.auth.AppConnectToken
 import familyhub.hubkit.auth.AppKey
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.PasskeyException
@@ -55,6 +56,22 @@ object SignInCoordinator {
     ): SignedIn {
         val options = api.registerBegin(token, name, accountName)
         val registration = withContext(keys) { authenticator.register(options, reason) }
+        return finish(authenticator, registration.key, keys, ::isRefusal) { api.registerFinish(registration.credential) }
+    }
+
+    /**
+     * Redeems the device link app connect made ([grant]): `register/begin`, a key **without a prompt**,
+     * `register/finish`. This is the one registration that skips the owner's prompt, and only the exchange's answer
+     * reaches it.
+     */
+    suspend fun register(
+        api: HubApi,
+        authenticator: AppAuthenticator,
+        grant: AppConnectToken,
+        keys: CoroutineContext = EmptyCoroutineContext,
+    ): SignedIn {
+        val options = api.registerBegin(grant.token, name = null, accountName = null)
+        val registration = withContext(keys) { authenticator.register(options, grant) }
         return finish(authenticator, registration.key, keys, ::isRefusal) { api.registerFinish(registration.credential) }
     }
 

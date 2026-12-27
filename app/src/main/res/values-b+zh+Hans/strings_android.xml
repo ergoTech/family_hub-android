@@ -40,4 +40,7 @@
     <string name="android_form_discard">放弃</string>
     <string name="android_form_keep_editing">继续编辑</string>
     <string name="android_search_clear">清除搜索</string>
+    <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
+         signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
+    <string name="android_connect_cannot_attest">此中枢未接受这台设备上的 App。请改用链接连接：中枢网站上的设备链接（“家庭”→“通行密钥”→“连接设备”）、邀请链接或恢复链接。</string>
 </resources>

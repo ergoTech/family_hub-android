@@ -1,5 +1,8 @@
 package familyhub.fakehub
 
+import familyhub.hubkit.auth.AppConnectExchangeAnswer
+import familyhub.hubkit.auth.AppConnectPkce
+import familyhub.hubkit.auth.AppConnectToken
 import familyhub.hubkit.auth.WebAuthnWire
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
@@ -101,6 +104,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
@@ -153,8 +157,10 @@ class FakeHub(
         val appConnect: Boolean = false,
         /** Discovery says `app_attest: true`: App Connect needs an Apple attestation an Android app cannot make. */
         val appAttest: Boolean = false,
+        /** Discovery says `android_key_attestation: true`: App Connect needs an Android Key Attestation. */
+        val androidKeyAttestation: Boolean = false,
         /**
-         * The sign-in routes (`/api/auth/token`, `register/begin` and `/finish`, `login/begin` and `/finish`) answer `429 rate_limited`, with
+         * The sign-in routes (`/api/auth/token`, `app-connect/token`, `register/begin` and `/finish`, `login/begin` and `/finish`) answer `429 rate_limited`, with
          * `Retry-After: <retryAfter>` when that is set.
          */
         val rateLimited: Boolean = false,
@@ -234,6 +240,9 @@ class FakeHub(
     private val lock = Any()
     private var conditions = conditions
     private var db: State
+
+    /** The approvals of app connect's page that wait for their exchange. */
+    private var grants: List<AppConnectGrant> = emptyList()
 
     init {
         val t = now()
@@ -362,6 +371,7 @@ class FakeHub(
             recovery = !conditions.recoveryOff,
             appConnect = conditions.appConnect,
             appAttest = conditions.appAttest,
+            androidKeyAttestation = conditions.androidKeyAttestation,
         )
         return DiscoveryFetch.Document(
             DiscoveryDocument(
@@ -470,6 +480,78 @@ class FakeHub(
                 InviteKind.Owner -> TokenInfo(inv.kind.wire, inv.name, accountName, coOwner = hasOwner(inv.account))
                 InviteKind.Member, InviteKind.Setup -> TokenInfo(inv.kind.wire, inv.name, accountName)
             }
+        }
+    }
+
+    // App connect (`gk:docs/NATIVE.md`, "App connect")
+
+    /** The grant behind a code (`POST /api/me/app-connect` on the real hub): one use, [GRANT_LIFETIME]. */
+    private data class AppConnectGrant(
+        val id: String,
+        val code: String,
+        val challenge: String,
+        val person: String,
+        val expiresAt: Instant,
+        val used: Boolean = false,
+    )
+
+    /**
+     * What the page does after [personId] approved: makes the grant for [challenge] (43 base64url characters) and
+     * answers its code. Not a [HubApi] call: the app never makes it.
+     */
+    fun issueAppConnectGrant(challenge: String, personId: String): String = synchronized(lock) {
+        if (!AppConnectPkce.isBase64Url(challenge, 43..43)) throw fail(400, "invalid", "bad challenge")
+        val person = db.people.firstOrNull { it.id == personId } ?: throw fail(404, "not_found", "no such person")
+        val t = now()
+        if (grants.count { it.person == personId && !it.used && it.expiresAt > t } >= MAX_GRANTS) {
+            throw fail(409, "conflict", "too many pending connections")
+        }
+        val grant = AppConnectGrant(newId("grt"), newToken(), challenge, personId, t.plus(GRANT_LIFETIME))
+        grants = grants + grant
+        audit("auth.app-connect.approve", account = person.account, target = person.id, detail = mapOf("grant" to grant.id))
+        grant.code
+    }
+
+    /**
+     * What the page navigates to after the person approved ([code]) or cancelled (null): the app's callback, with the
+     * page's own origin as `iss`, percent-encoded as `encodeURIComponent` does.
+     */
+    fun appConnectCallback(scheme: String, state: String, code: String?): String {
+        val outcome = if (code != null) "code=$code" else "error=cancelled"
+        return "$scheme://connect?$outcome&state=$state&iss=${URLEncoder.encode(origin, "UTF-8")}"
+    }
+
+    /**
+     * `POST /api/auth/app-connect/token`. A hub that wants an attestation refuses the call before it looks at the code:
+     * the app sends none.
+     */
+    @OptIn(AppConnectExchangeAnswer::class)
+    override suspend fun exchangeAppConnect(code: String, verifier: String): AppConnectToken {
+        gate()
+        return synchronized(lock) {
+            authGate()
+            if (!conditions.appConnect) throw fail(404, "not_found", "not found")
+            if (conditions.appAttest || conditions.androidKeyAttestation) {
+                throw fail(400, "attestation_invalid", "the app could not prove it is a genuine copy of an app this server accepts")
+            }
+            val t = now()
+            // A wrong verifier does not use the grant up.
+            val grant = grants.firstOrNull { it.code == code && !it.used && it.expiresAt > t }
+                ?.takeIf { it.challenge == AppConnectPkce.challenge(verifier) } ?: throw fail(404, "not_found", "not found")
+            val person = db.people.firstOrNull { it.id == grant.person } ?: throw fail(404, "not_found", "not found")
+            grants = grants.map { if (it.id == grant.id) it.copy(used = true) else it }
+            val invite = MInvite(
+                id = newId("inv"), token = newToken(), kind = InviteKind.Device, account = person.account, name = person.name,
+                createdAt = t, expiresAt = t.plus(GRANT_LINK_LIFETIME), personId = person.id, createdBy = person.id,
+            )
+            db = db.copy(invites = db.invites + invite)
+            audit(
+                "auth.app-connect.exchange",
+                account = person.account,
+                target = person.id,
+                detail = mapOf("grant" to grant.id, "invite" to invite.id),
+            )
+            AppConnectToken(invite.token, invite.expiresAt)
         }
     }
 
@@ -2972,6 +3054,13 @@ class FakeHub(
 
         /** A device or recovery link's lifetime. */
         private val LINK_LIFETIME: Duration = Duration.ofHours(24)
+
+        /** App connect (NATIVE.md): how long an approval waits for its exchange, and the exchange's device link for its use. */
+        private val GRANT_LIFETIME: Duration = Duration.ofMinutes(2)
+        private val GRANT_LINK_LIFETIME: Duration = Duration.ofMinutes(10)
+
+        /** The live approvals one person may have. */
+        private const val MAX_GRANTS = 5
 
         /** Device links that may wait at once (`gk:docs/NATIVE.md`, "Device links"). */
         private const val MAX_DEVICE_LINKS = 5

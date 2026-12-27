@@ -54,4 +54,7 @@
     <!-- A section's own page of a module's screen: what a screen reader says for the cross that empties the search field.
          Short. -->
     <string name="android_search_clear">Clear search</string>
+    <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
+         signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
+    <string name="android_connect_cannot_attest">This hub didn\'t accept the app on this device. Connect with a link instead: a device link from the hub\'s website (Family → Passkeys → Connect a device), an invite or a recovery link.</string>
 </resources>

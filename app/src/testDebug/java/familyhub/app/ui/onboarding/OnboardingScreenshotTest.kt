@@ -8,6 +8,8 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import familyhub.app.model.AppModel
 import familyhub.app.model.FakeAppEnvironment
+import familyhub.app.model.FakeWebSheet
+import familyhub.app.model.OnboardingStep
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
@@ -23,7 +25,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** O1 and O1a, in both themes. */
+/** O1 and O1a, in both themes, and O7 through the hub's website. */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -72,15 +74,45 @@ class OnboardingScreenshotTest {
     fun welcomeLargeType() =
         capture("onboarding_welcome_large_type", darkTheme = false, known = listOf("https://home.example.org"))
 
+    @Test
+    fun signInThroughTheSiteLight() = capture("onboarding_signin_site_light", darkTheme = false, conditions = appConnect) { model ->
+        model.rootOnboarding.signIn(HubOrigin.parse(FakeHub.DEFAULT_ORIGIN)!!)
+    }
+
+    /** Back from the website without connecting: how else to connect this device, not an error. */
+    @Test
+    fun signInSiteLeftLight() = capture("onboarding_signin_site_left_light", darkTheme = false, conditions = appConnect, behavior = FakeWebSheet.Behavior.Close) { model ->
+        model.rootOnboarding.signIn(HubOrigin.parse(FakeHub.DEFAULT_ORIGIN)!!)
+        shadowOf(Looper.getMainLooper()).idle()
+        (model.rootOnboarding.path.last() as OnboardingStep.SignIn).flow.connectThroughSite()
+    }
+
+    /** The longest footnote of the screen, over the button. */
+    @Test
+    fun signInTheHubRefusedDark() = capture("onboarding_signin_not_accepted_dark", darkTheme = true, conditions = appConnect) { model ->
+        model.rootOnboarding.signIn(HubOrigin.parse(FakeHub.DEFAULT_ORIGIN)!!)
+        shadowOf(Looper.getMainLooper()).idle()
+        hub.update { it.copy(androidKeyAttestation = true) }
+        (model.rootOnboarding.path.last() as OnboardingStep.SignIn).flow.connectThroughSite()
+    }
+
+    private val appConnect = FakeHub.Conditions(appConnect = true)
+
+    private lateinit var hub: FakeHub
+
     private fun capture(
         name: String,
         darkTheme: Boolean,
         known: List<String> = emptyList(),
         lost: Set<String> = emptySet(),
+        conditions: FakeHub.Conditions = FakeHub.Conditions(),
+        behavior: FakeWebSheet.Behavior = FakeWebSheet.Behavior.Approve,
         open: (AppModel) -> Unit = {},
     ) {
+        hub = FakeHub(Scenario.SignedOut, conditions)
         val env = FakeAppEnvironment(
-            listOf(FakeHub(Scenario.SignedOut)),
+            listOf(hub),
+            webSheet = FakeWebSheet(listOf(hub), behavior),
             known = known.map { HubOrigin.parse(it)!! },
             lost = lost.map { HubOrigin.parse(it)!! }.toSet(),
         )

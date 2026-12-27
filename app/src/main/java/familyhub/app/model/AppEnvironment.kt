@@ -69,6 +69,9 @@ interface AppEnvironment {
      */
     val keyContext: CoroutineContext get() = EmptyCoroutineContext
 
+    /** The browser over the app, where app connect opens a hub's page (`AppEnvironment.webSheet` on iOS). */
+    val webSheet: WebSheet get() = WebSheet.None
+
     /** Saves the hub at [origin] for the person who signed in there, replacing its record (`SavedHubs.save`). */
     suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn)
 

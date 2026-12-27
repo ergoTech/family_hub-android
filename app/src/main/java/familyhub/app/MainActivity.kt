@@ -127,8 +127,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * `familyhub://open?…` (a hub's page) and a link another app shared as text (Chrome's «Share»). The token of a
-     * `familyhub://` link is never read: the scheme can be claimed by any app. Nothing of the intent is logged.
+     * `familyhub://open?…` (a hub's page), `familyhub://connect?…` (its answer to app connect) and a link another app
+     * shared as text (Chrome's «Share»). The token of a `familyhub://` link is never read: the scheme can be claimed by
+     * any app. Nothing of the intent is logged.
      */
     private fun handleLink(intent: Intent) {
         // The app brought back from the recents list gets its old launch intent again: not a new link.

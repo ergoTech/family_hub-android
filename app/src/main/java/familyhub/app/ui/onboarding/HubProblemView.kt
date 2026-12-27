@@ -51,7 +51,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Why a link or a hub cannot go on, full screen (O3's states, G3, G4, G4b, G4c): `HubProblemView` of
- * `fh:ios/FamilyHub/UI/Onboarding/LinkFlowView.swift:248-398` (family-hub v1.11.0), without app connect's problems.
+ * `fh:ios/FamilyHub/UI/Onboarding/LinkFlowView.swift:248-398` (family-hub v1.11.0, app connect's from `5cd19c2`).
  *
  * The "hub offline" screen also tries again by itself, 2, 5 and 10 s after it appeared, then every 30 s
  * ([RetrySchedule], which the connection banner's loop uses too: [familyhub.app.model.HubConnection]). The network's
@@ -163,6 +163,7 @@ fun HubProblemView(
             if (problem is LinkProblem.Verdict && problem.verdict is DiscoveryVerdict.NotAllowed) {
                 PrimaryButton(title = stringResource(R.string.ios_hub_open_web), onClick = { openInBrowser(context, origin) })
             }
+            if (problem == LinkProblem.NoScreenLock) ScreenLockButton()
             if (retry != null) {
                 PrimaryButton(title = stringResource(R.string.offline_retry), onClick = retry, enabled = retryEnabled)
             }
@@ -195,6 +196,7 @@ private fun title(problem: LinkProblem): String = stringResource(
         is LinkProblem.Dead -> R.string.onboarding_invalid
         is LinkProblem.RateLimited, is LinkProblem.Failed -> R.string.error_title
         LinkProblem.WebOnly -> R.string.ios_link_setup_title
+        LinkProblem.StartAgain, LinkProblem.CannotAttest, LinkProblem.NoScreenLock -> R.string.ios_connect_failed_title
     },
 )
 
@@ -223,6 +225,9 @@ private fun text(problem: LinkProblem, origin: String): String = when (problem) 
     is LinkProblem.RateLimited -> stringResource(R.string.error_rate_limited)
     LinkProblem.WebOnly -> stringResource(R.string.ios_link_setup_text)
     is LinkProblem.Failed -> errorText(problem.error.code)
+    LinkProblem.StartAgain -> stringResource(R.string.ios_connect_start_again)
+    LinkProblem.CannotAttest -> stringResource(R.string.android_connect_cannot_attest)
+    LinkProblem.NoScreenLock -> stringResource(R.string.android_no_screen_lock)
 }
 
 @DrawableRes
@@ -236,7 +241,8 @@ private fun symbol(problem: LinkProblem): Int = when (problem) {
 
 @Composable
 private fun tint(problem: LinkProblem): Color = when (problem) {
-    is LinkProblem.Dead, is LinkProblem.RateLimited, is LinkProblem.Failed, is LinkProblem.NotHub, LinkProblem.Mismatch ->
+    is LinkProblem.Dead, is LinkProblem.RateLimited, is LinkProblem.Failed, is LinkProblem.NotHub, LinkProblem.Mismatch,
+    LinkProblem.StartAgain, LinkProblem.CannotAttest, LinkProblem.NoScreenLock ->
         FamilyHubTheme.colors.warningText
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }

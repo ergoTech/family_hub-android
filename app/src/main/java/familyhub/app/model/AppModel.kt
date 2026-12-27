@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import familyhub.app.R
 import familyhub.fakehub.DemoWords
+import familyhub.hubkit.auth.AppConnectCallback
 import familyhub.hubkit.auth.AppKey
 import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubOrigin
@@ -39,7 +40,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** The app's URL scheme: `familyhub://open?…`. The manifest's intent filter names the same one. */
+/** The app's URL scheme: `familyhub://open?…` and `familyhub://connect?…`. The manifest's intent filters name the same one. */
 const val APP_SCHEME = "familyhub"
 
 /** What the scanner did with a code it read. */
@@ -552,19 +553,45 @@ class AppModel(
     }
 
     /**
-     * A link the system handed over (`onOpenURL`): `familyhub://open?…` only. A token link enters the app from its own
+     * A link the system handed over (`onOpenURL`): `familyhub://open?…`, or a hub's page answering app connect
+     * (`familyhub://connect?…`), which goes to the attempt that waits for it. A token link enters the app from its own
      * scanner, the paste button or the share sheet only: an `https` link handed to the app is refused (the app has no
      * App Links).
      */
     fun openAppLink(text: String) {
         // As on iOS: the demo ignores the system's links.
         if (demo != null) return
+        if (text.startsWith("$APP_SCHEME://connect", ignoreCase = true)) return receiveConnect(text)
         val link = try {
             HubLink.parse(text, APP_SCHEME)
         } catch (_: HubLink.ParseException) {
             return
         }
         if (link is HubLink.Open) open(link)
+    }
+
+    /**
+     * The answer of app connect's page: checked by the attempt that waits for it. An approval nobody waits for is never
+     * used: the system ended the app's process while the tab was open, and the attempt's verifier went with it. The
+     * person is told to start again, on the sign-in on screen or in an alert.
+     */
+    private fun receiveConnect(callback: String) {
+        if (callback.length > MAX_LINK_LENGTH || env.webSheet.receive(callback)) return
+        val parsed = try {
+            AppConnectCallback.parse(callback, APP_SCHEME)
+        } catch (_: AppConnectCallback.ParseException) {
+            return
+        }
+        if (parsed.callback !is AppConnectCallback.Approved) return
+        val step = onboarding?.steps?.lastOrNull()
+        val hub = active
+        when {
+            step is OnboardingStep.SignIn -> step.flow.connectLost()
+            // A link's flow on screen tells its own state.
+            step is OnboardingStep.Link -> Unit
+            step == null && hub?.state is HubState.SignedOut -> signInFlow(hub).connectLost()
+            else -> alert(R.string.ios_connect_failed_title, R.string.ios_connect_start_again)
+        }
     }
 
     /**

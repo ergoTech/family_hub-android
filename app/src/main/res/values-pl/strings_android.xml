@@ -40,4 +40,7 @@
     <string name="android_form_discard">Odrzuć</string>
     <string name="android_form_keep_editing">Edytuj dalej</string>
     <string name="android_search_clear">Wyczyść wyszukiwanie</string>
+    <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
+         signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
+    <string name="android_connect_cannot_attest">Ten hub nie zaakceptował aplikacji na tym urządzeniu. Połącz się za pomocą linku: linku do urządzenia ze strony huba (Rodzina → Klucze → Połącz urządzenie), zaproszenia albo linku przywracania.</string>
 </resources>

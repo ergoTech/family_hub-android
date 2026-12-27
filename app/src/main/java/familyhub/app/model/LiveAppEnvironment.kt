@@ -3,6 +3,7 @@ package familyhub.app.model
 import android.app.Activity
 import android.content.Context
 import familyhub.app.BuildConfig
+import familyhub.app.ui.services.CustomTabBrowser
 import familyhub.hubkit.android.AndroidClient
 import familyhub.hubkit.android.AndroidIcons
 import familyhub.hubkit.android.BiometricUserVerifier
@@ -117,6 +118,9 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
 
     /** The prompt moves itself to the UI thread ([BiometricUserVerifier]); the Keystore calls stay off it. */
     override val keyContext: CoroutineContext = Dispatchers.IO
+
+    /** The Custom Tab over the activity in front, the one the prompt shows over too. */
+    override val webSheet: WebSheet = CustomTabSheet { promptHost?.let { CustomTabBrowser(it) } }
 
     override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = hubs.save(
         StoredHub(
