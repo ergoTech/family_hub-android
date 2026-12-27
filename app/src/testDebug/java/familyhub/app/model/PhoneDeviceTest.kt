@@ -298,7 +298,8 @@ class PhoneDeviceTest {
         page().second.enable().join()
         hangs = true
         model.remove(hub.saved).join()
-        assertNull("the sign-out reached the hub", fake.viewerId())
+        // The alert that the session may stay open there comes when `logout` was never answered.
+        assertNull("the sign-out reached the hub", model.dialog)
         assertEquals(0, software.count)
     }
 

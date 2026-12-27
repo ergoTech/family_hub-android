@@ -31,7 +31,8 @@ import kotlin.coroutines.CoroutineContext
  * confirmations on there.
  *
  * The requests of a device go one after another, a deletion last: a put that lands after the deletion would leave the hub
- * with a device this phone forgot.
+ * with a device this phone forgot. That can still happen when the put hangs longer than [forget] waits: the person then
+ * deletes the device on the web.
  *
  * @param keyring null on Android 11, whose Keystore cannot hold the keys.
  * @param availability what keeps this phone from making keys now, null when nothing does; asks nobody.
