@@ -47,6 +47,9 @@ class PhonePushTest {
     private val software = SoftwareDeviceKeys()
     private var token: String? = "fcm-token-of-this-phone:0001"
     private var firebase = true
+
+    /** How often Google was asked for the token. */
+    private var tokensAsked = 0
     private var language = "uk"
 
     /** What reached the hubs, in order: the calls' names. */
@@ -59,12 +62,16 @@ class PhonePushTest {
     /** Set: a registration waits for it on its way back. */
     private var gate: CompletableDeferred<Unit>? = null
 
+    /** Set: a registration waits for it before it reaches the hub. */
+    private var before: CompletableDeferred<Unit>? = null
+
     /** A session of a hub no screen has open can be read. */
     private var sessionReadable = true
 
     private inner class Api(private val fake: FakeHub) : HubApi by fake {
         override suspend fun registerDevice(deviceId: String, registration: DeviceRegistration): DeviceRegistered {
             calls += "put"
+            before?.await()
             failures.removeFirstOrNull()?.let { throw it }
             sent += registration
             return fake.registerDevice(deviceId, registration).also { gate?.await() }
@@ -118,7 +125,7 @@ class PhonePushTest {
             language = { language },
             tokens = object : PushTokens {
                 override val available get() = firebase
-                override suspend fun token() = token
+                override suspend fun token() = token.also { tokensAsked++ }
             },
             reach = { origin, person ->
                 calls += "reach"
@@ -358,6 +365,87 @@ class PhonePushTest {
         token = "fcm-token-of-this-phone:0002"
         phone.refresh(hub.at, entry().personId!!).join()
         assertEquals(listOf("reach", "token"), calls)
+        assertEquals(token, hub.fcmToken(entry().deviceId))
+    }
+
+    /** The only hub's session ended, and a new token never got there. */
+    @Test
+    fun aLaunchThatEndsInTheSignInStillTellsTheHubTheNewToken() {
+        process()
+        launch()
+        process()
+        token = "fcm-token-of-this-phone:0002"
+        sessionReadable = false
+        val env = object : AppEnvironment by FakeAppEnvironment(listOf(hub), phone = phone) {
+            override val connector = object : HubConnector {
+                override suspend fun connect(hub: SavedHub) = Connection.SignedOut
+            }
+        }
+        runBlocking { AppModel(env, scope).start().join() }
+        assertEquals(token, hub.fcmToken(entry().deviceId))
+    }
+
+    /** A hub that takes no token is no reason to ask Google for one, whatever keys this phone has there. */
+    @Test
+    fun aHubWithoutFcmAsksGoogleForNoToken() = runBlocking {
+        hub.setConditions(FakeHub.Conditions(confirm = true))
+        process()
+        phone.makeKeys(hub.at, hub.viewerId()!!, "Turn on")
+        phone.refresh(hub.at, hub.viewerId()!!).join()
+        assertEquals("the keys went", listOf("reach", "put"), calls)
+        phone.refresh(hub.at, hub.viewerId()!!).join()
+        process()
+        sessionReadable = false
+        phone.refresh(hub.at, hub.viewerId()!!).join()
+        assertEquals(0, tokensAsked)
+    }
+
+    /** The first put of this process is on its way with the old token while both come, in either order. */
+    @Test
+    fun aNewTokenAndAHubSwitchDuringAPutLoseNothing() = runBlocking {
+        for (tokenFirst in listOf(true, false)) {
+            token = "fcm-token-of-this-phone:0001"
+            process()
+            val held = CompletableDeferred<Unit>().also { gate = it }
+            val loop = phone.refresh(target())
+            token = "fcm-token-of-this-phone:0002"
+            val steps = listOf<suspend () -> Unit>({ phone.tokenChanged() }, { phone.refresh(hub.at, hub.viewerId()!!).join() })
+            val waiting = (if (tokenFirst) steps else steps.reversed()).map { async(Dispatchers.Unconfined) { it() } }
+            gate = null
+            held.complete(Unit)
+            loop.join()
+            waiting.forEach { it.await() }
+            assertEquals("token first: $tokenFirst", token, hub.fcmToken(entry().deviceId))
+        }
+    }
+
+    /** A put fails while a new token already waits: the newer word goes at once, and the put is still owed. */
+    @Test
+    fun aFailedPutIsStillOwedWhenAnotherWordWaits() = runBlocking {
+        process(retryDelays = listOf(1.hours, 1.hours))
+        phone.refresh(target()).join()
+        language = "pl"
+        val held = CompletableDeferred<Unit>().also { before = it }
+        failures += HubError.unreachable()
+        val loop = phone.refresh(target())
+        val change = async(Dispatchers.Unconfined) { phone.tokenChanged() }
+        before = null
+        held.complete(Unit)
+        withTimeout(5_000) { loop.join() }
+        change.await()
+        assertEquals("pl", hub.lang(entry().deviceId))
+    }
+
+    /** Given up on after its retries: the next switch of hubs tells it, not only the next launch. */
+    @Test
+    fun aTokenGivenUpOnGoesWithTheNextHubSwitch() = runBlocking {
+        process()
+        phone.refresh(target()).join()
+        token = "fcm-token-of-this-phone:0002"
+        repeat(4) { failures += HubError.unreachable() }
+        phone.tokenChanged()
+        assertNotEquals(token, hub.fcmToken(entry().deviceId))
+        phone.refresh(hub.at, hub.viewerId()!!).join()
         assertEquals(token, hub.fcmToken(entry().deviceId))
     }
 

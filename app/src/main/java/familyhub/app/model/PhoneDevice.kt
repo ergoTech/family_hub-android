@@ -60,9 +60,9 @@ interface PushTokens {
  * The phone is on a hub that says `fcm` once Google gave it a token; on any other only once the person turned
  * confirmations on there, without a token, as such a hub would ignore one.
  *
- * One loop per person and hub, and one request at a time: a word that comes while another is sent waits, and replaces
+ * One loop per person and hub, and one request at a time: a word that comes while another is sent waits, together with
  * one that waits already. A word that fails for the network or the hub's own trouble is sent again after each of
- * [retryDelays], unless a newer one came; then it is left until the next launch or token. A deletion takes the same turn:
+ * [retryDelays], or with a newer word that comes; then it is left until the next launch or token. A deletion takes the same turn:
  * a put that lands after it would leave the hub with a device this phone forgot.
  *
  * One per process ([familyhub.app.push.AppPushes]): a new token may arrive with no screen of the app open.
@@ -106,16 +106,25 @@ class PhoneDevice(
     /** One person on one hub: this phone is one device there. */
     private data class Place(val origin: HubOrigin, val personId: String)
 
-    private sealed interface Word {
-        /**
-         * Register (again) with the session of [target], or with the one [reach] finds.
-         *
-         * @param always also when the hub got the same since the process started: it may have dropped the device.
-         */
-        class Put(val target: Target?, val always: Boolean) : Word
-
-        /** Send the new push token. */
-        data object Token : Word
+    /**
+     * What is owed to a place. Two words make one that owes what both did ([plus]): nothing that waits is ever dropped for
+     * another word. Whether some of it is done already is decided only when it is sent.
+     */
+    private class Word(
+        /** Register (again): with the session of [target], or with the one [reach] finds. */
+        val put: Boolean = false,
+        val target: Target? = null,
+        /** The put goes also when the hub got the same since the process started: it may have dropped the device. */
+        val always: Boolean = false,
+        /** Google gave a new push token. */
+        val token: Boolean = false,
+    ) {
+        /** This word, and an [older] one that was not sent. */
+        operator fun plus(older: Word?): Word = if (older == null) {
+            this
+        } else {
+            Word(put || older.put, target ?: older.target, always || older.always, token || older.token)
+        }
     }
 
     /** What a hub got last from this process. */
@@ -226,12 +235,12 @@ class PhoneDevice(
      */
     fun refresh(target: Target, always: Boolean = true): Job {
         synchronized(kept) { targets[target.origin] = target }
-        return say(Place(target.origin, target.personId), Word.Put(target, always))
+        return say(Place(target.origin, target.personId), Word(put = true, target = target, always = always))
     }
 
     /** [refresh] of a saved hub that is not open: [reach] finds its session. Once per process. */
     fun refresh(origin: HubOrigin, personId: String): Job =
-        say(Place(origin, personId), Word.Put(target = null, always = false))
+        say(Place(origin, personId), Word(put = true))
 
     /**
      * Google gave this phone a new token (`onNewToken`): each hub gets it at once, with the device's own secret, so no
@@ -247,7 +256,7 @@ class PhoneDevice(
                 emptyList()
             }
         }
-        all.mapNotNull { entry -> entry.personId?.let { say(Place(entry.origin, it), Word.Token) } }.joinAll()
+        all.mapNotNull { entry -> entry.personId?.let { say(Place(entry.origin, it), Word(token = true)) } }.joinAll()
     }
 
     /**
@@ -287,17 +296,10 @@ class PhoneDevice(
 
     /** @return the loop that sends the word. */
     private fun say(place: Place, word: Word): Job = synchronized(kept) {
-        words[place] = word.over(words[place])
+        words[place] = word + words[place]
         wakes.remove(place)?.complete(Unit) // a waiting retry goes at once, with the newer word
         loops[place] ?: scope.launch(work, start = CoroutineStart.LAZY) { run(place) }.also { loops[place] = it }
     }.also { it.start() }
-
-    /** This word in place of one that waits: a put carries the new token too, and keeps what the other put was for. */
-    private fun Word.over(waiting: Word?): Word = when {
-        waiting !is Word.Put -> this
-        this is Word.Put -> Word.Put(target ?: waiting.target, always || waiting.always)
-        else -> waiting
-    }
 
     private suspend fun run(place: Place) {
         var failures = 0
@@ -321,10 +323,11 @@ class PhoneDevice(
                 } catch (e: Exception) {
                     if (!CallRetry.isRetryable(e) || failures >= retryDelays.size) continue
                     val wake = synchronized(kept) {
-                        // The hub was left meanwhile, or a newer word came: that one goes now.
-                        if (current[place] !== word || words[place] != null) return@synchronized null
-                        words[place] = word
-                        CompletableDeferred<Unit>().also { wakes[place] = it }
+                        if (current[place] !== word) return@synchronized null // the hub was left meanwhile
+                        // With a newer word that waits already it goes now.
+                        val newer = words[place]
+                        words[place] = newer?.plus(word) ?: word
+                        if (newer == null) CompletableDeferred<Unit>().also { wakes[place] = it } else null
                     } ?: continue
                     withTimeoutOrNull(retryDelays[failures++]) { wake.await() }
                     synchronized(kept) { if (wakes[place] === wake) wakes -= place }
@@ -337,22 +340,23 @@ class PhoneDevice(
     }
 
     private suspend fun send(place: Place, word: Word) {
-        when (word) {
-            is Word.Put -> {
-                // This process put the phone there already: only a token that changed since is news.
-                if (!word.always && word.target == null && synchronized(kept) { sent[place] } != null) return sendToken(place)
-                val target = word.target ?: target(place) ?: return
-                if (target.api == null) return sendToken(place, target)
-                val entry = entry(place, word, target) ?: return
-                try {
-                    put(place, target, entry, word.always, keysMayWait = true)
-                } catch (e: HubError) {
-                    if (e.code != HubErrorCode.DeviceTaken || !target.fcm) throw e
-                    // The id is another person's there; [put] forgot it. Once more with a new one, never in a circle.
-                    entry(place, word, target)?.let { put(place, target, it, keysMayWait = true) }
-                }
-            }
-            Word.Token -> sendToken(place)
+        if (!word.put) return sendToken(place)
+        val before = synchronized(kept) { sent[place] }
+        if (word.target == null && !word.always && before != null) {
+            // This process put the phone there: only a token is news, to a hub that took one or may take one now.
+            if (word.token || before.token != null) sendToken(place)
+            return
+        }
+        val target = word.target ?: target(place) ?: return
+        if (target.api == null) return sendToken(place, target)
+        // The put carries the token of its moment: a new one needs nothing more.
+        val entry = entry(place, word, target) ?: return
+        try {
+            put(place, target, entry, word.always, keysMayWait = true)
+        } catch (e: HubError) {
+            if (e.code != HubErrorCode.DeviceTaken || !target.fcm) throw e
+            // The id is another person's there; [put] forgot it. Once more with a new one, never in a circle.
+            entry(place, word, target)?.let { put(place, target, it, keysMayWait = true) }
         }
     }
 
@@ -373,6 +377,8 @@ class PhoneDevice(
             ?: reach(place.origin, place.personId)
 
     private suspend fun sendToken(place: Place, known: Target? = null) {
+        // Before Google is asked for a token this hub would not take.
+        if (known != null && !known.fcm) return
         val entry = entries.entry(place.origin, place.personId) ?: return
         val token = token() ?: return
         if (synchronized(kept) { sent[place] }?.token == token) return

@@ -14,7 +14,6 @@ import familyhub.hubkit.push.PushOpener
 import familyhub.hubkit.push.PushPayload
 import familyhub.hubkit.push.PushSeal
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -127,11 +126,17 @@ class PushInboxTest {
     @Test
     fun whatThisVersionCannotReadIsStillSaid() {
         receive(payload(PushKind.ALERT).copy(title = "A new mark", url = "http://hub.example.org"))
-        inbox { throw PushKeyStoreException("locked") }.receive(sealed(payload(PushKind.ALERT)))
-        val one = shown.single()
-        assertEquals(listOf(text(R.string.app_name), text(R.string.android_push_unreadable), null), words(one))
-        assertNull("nothing of it is shown", one.extras.getCharSequence(Notification.EXTRA_INFO_TEXT))
+        assertEquals(unreadable, words(shown.single()))
     }
+
+    @Test
+    fun aPushThatComesWhileTheKeysCannotBeReadIsStillSaid() {
+        inbox { throw PushKeyStoreException("locked") }.receive(sealed(payload(PushKind.ALERT)))
+        assertEquals(unreadable, words(shown.single()))
+    }
+
+    /** The app's own words, and nothing of the push. */
+    private val unreadable get() = listOf(text(R.string.app_name), text(R.string.android_push_unreadable), null)
 
     @Test
     fun aTapOpensTheApp() {

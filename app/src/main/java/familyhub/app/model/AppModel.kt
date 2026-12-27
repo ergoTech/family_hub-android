@@ -243,13 +243,18 @@ class AppModel(
     /** The reads of the open confirmations while the shell is in front. */
     private var watchingConfirms: Job? = null
 
-    /** Starts the active hub, then puts this phone on the other saved hubs too (`AppModel.start` on iOS). */
+    /**
+     * Starts the active hub, then puts this phone on the other saved hubs too (`AppModel.start` on iOS); on the active one as
+     * well when its tabs did not open: a hub whose session ended may still wait for a new push token.
+     */
     fun start(): Job = scope.launch {
         active?.connect()
         env.phone?.let { phone ->
             for (hub in hubs) {
                 val origin = HubOrigin.parse(hub.origin)
-                if (origin != null && hub.personId != null && hub.origin != active?.saved?.origin) phone.refresh(origin, hub.personId)
+                // The open one put the phone there itself.
+                val isOpen = active?.let { it.saved.origin == hub.origin && it.state == HubState.Ready } == true
+                if (origin != null && hub.personId != null && !isOpen) phone.refresh(origin, hub.personId)
             }
         }
     }
