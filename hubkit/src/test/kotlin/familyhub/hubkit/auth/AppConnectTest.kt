@@ -17,7 +17,7 @@ import java.time.Instant
 
 /**
  * App connect: PKCE, the page's URLs, the callback. `AppConnectTests` of
- * `fh:ios/HubKit/Tests/HubKitTests/AppConnect/AppConnectTests.swift` (family-hub `5cd19c2`), case by case, without
+ * `fh:ios/HubKit/Tests/HubKitTests/AppConnect/AppConnectTests.swift` (family-hub `8b0179f`), case by case, without
  * `aRandomSourceFailureIsAnError` (`SecureRandom` does not fail) and `anOpenLinkHasNoTokenSoNoJoinURL` (here the type says it:
  * the page takes a `HubLink.Join`).
  */

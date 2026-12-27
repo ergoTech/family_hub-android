@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 /**
  * O7: sign in to a hub, from O1a (the typed address), O1 «Your hubs», or as the signed-out state
  * of the active hub (G5). Ported from `SignInFlow` of `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0,
- * app connect from `5cd19c2`); main thread only.
+ * app connect from `8b0179f`); main thread only.
  *
  * A hub whose key this device holds signs in with the owner's prompt («Sign in»). A hub with app connect that this app
  * can use, and no key here, signs in through its own page in a Custom Tab («Sign in through the hub's website»,

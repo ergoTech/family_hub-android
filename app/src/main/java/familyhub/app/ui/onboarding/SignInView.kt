@@ -15,7 +15,7 @@ import familyhub.app.theme.FamilyHubTheme
 
 /**
  * O7: sign in to a hub with this device's key, or through the hub's own website when there is none here and the hub
- * offers app connect (`fh:ios/FamilyHub/UI/Onboarding/SignInView.swift`, family-hub `5cd19c2`).
+ * offers app connect (`fh:ios/FamilyHub/UI/Onboarding/SignInView.swift`, family-hub `8b0179f`).
  *
  * @param otherHub picks another saved hub, in the active hub's sign-in; null hides «Another hub».
  * @param removeHub asks to remove the active hub from this device; null hides «Remove this hub».

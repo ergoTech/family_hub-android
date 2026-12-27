@@ -14,7 +14,7 @@ import java.time.Instant
 
 /**
  * `POST /api/auth/app-connect/token` (`gk:docs/NATIVE.md` v0.13.0, "App connect"; the `HubClient` cases of
- * `fh:ios/HubKit/Tests/HubKitTests/AppConnect/AppConnectFlowTests.swift`, family-hub `5cd19c2`).
+ * `fh:ios/HubKit/Tests/HubKitTests/AppConnect/AppConnectFlowTests.swift`, family-hub `8b0179f`).
  */
 class HubClientAppConnectTest {
     private val hub = TestHub()

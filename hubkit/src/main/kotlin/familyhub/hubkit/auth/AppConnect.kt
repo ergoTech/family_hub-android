@@ -14,7 +14,7 @@ import java.time.Instant
  * App connect: the app opens the hub's own web page in a Custom Tab, the person signs in there with their own passkey,
  * and a one-time code comes back through the app's URL scheme (OAuth for native apps, RFC 8252, with PKCE, RFC 7636).
  * The code is worthless without the verifier that only this app run holds (`gk:docs/NATIVE.md` v0.13.0, "App connect").
- * Ported from `fh:ios/HubKit/Sources/HubKit/Auth/AppConnect.swift` (family-hub `5cd19c2`).
+ * Ported from `fh:ios/HubKit/Sources/HubKit/Auth/AppConnect.swift` (family-hub `8b0179f`).
  *
  * The steps, as the app runs them:
  * 1. [AppConnectPkce.make]: a verifier, its challenge and a state.

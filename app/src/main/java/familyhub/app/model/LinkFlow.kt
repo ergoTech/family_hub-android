@@ -24,7 +24,7 @@ import kotlinx.coroutines.Job
 /**
  * A one-time link's flow (IA O3–O6): discovery, `POST /api/auth/token`, then the steps of an invite, a device link or a
  * recovery link, the passkey, done. The hub is saved only when the passkey step succeeded. Ported from `LinkFlow` of
- * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0, app connect from `5cd19c2`); main thread only.
+ * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0, app connect from `8b0179f`); main thread only.
  *
  * A hub with app connect that this app can use takes the link on its own page instead ([AppConnectFlow]): the page
  * redeems it and asks to connect the app, and this flow only waits behind the tab.

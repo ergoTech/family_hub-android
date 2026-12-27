@@ -20,7 +20,7 @@ import familyhub.hubkit.models.SignedIn
  * App connect (`gk:docs/NATIVE.md` v0.13.0, "App connect"): the hub's own page in a Custom Tab, the person's passkey
  * there, a one-time code back through the callback, exchanged with this run's PKCE verifier for a device link, which the
  * app redeems with a key of its own (no prompt of its own for that one registration). Then the hub is saved, as after a
- * device link. Ported from `fh:ios/FamilyHub/Model/AppConnectFlow.swift` (family-hub `5cd19c2`); main thread only.
+ * device link. Ported from `fh:ios/FamilyHub/Model/AppConnectFlow.swift` (family-hub `8b0179f`); main thread only.
  *
  * Only for a hub whose exchange wants no attestation ([DiscoveryDocument.Gatekeeper.appConnectAvailable]). The Android
  * Key Attestation (T9.3) is made in [redeem], between the callback and the exchange.

@@ -51,7 +51,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Why a link or a hub cannot go on, full screen (O3's states, G3, G4, G4b, G4c): `HubProblemView` of
- * `fh:ios/FamilyHub/UI/Onboarding/LinkFlowView.swift:248-398` (family-hub v1.11.0, app connect's from `5cd19c2`).
+ * `fh:ios/FamilyHub/UI/Onboarding/LinkFlowView.swift:248-398` (family-hub v1.11.0, app connect's from `8b0179f`).
  *
  * The "hub offline" screen also tries again by itself, 2, 5 and 10 s after it appeared, then every 30 s
  * ([RetrySchedule], which the connection banner's loop uses too: [familyhub.app.model.HubConnection]). The network's

@@ -12,7 +12,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.Instant
 
-/** App connect on the fake hub (the `FakeHub` cases of `AppConnectFlowTests.swift`, family-hub `5cd19c2`). */
+/** App connect on the fake hub (the `FakeHub` cases of `AppConnectFlowTests.swift`, family-hub `8b0179f`). */
 class FakeHubAppConnectTest {
     private var now = Instant.ofEpochSecond(1_800_000_000)
     private val pkce = AppConnectPkce.make()

@@ -14,7 +14,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Why a link or a hub cannot go on (O3's states, G3, G4–G4c): `LinkProblem` of
- * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0, app connect's from `5cd19c2`), without `attestFailed`:
+ * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0, app connect's from `8b0179f`), without `attestFailed`:
  * the app asks no attestation service (T9.3).
  */
 sealed interface LinkProblem {

@@ -34,7 +34,7 @@ import org.robolectric.Shadows.shadowOf
 
 /**
  * App connect from its entry points: O7's button and a scanned link. `AppConnectTests` of
- * `fh:ios/FamilyHubTests/AppConnectTests.swift` (family-hub `5cd19c2`), whose address screen and `familyhub://open` cases are
+ * `fh:ios/FamilyHubTests/AppConnectTests.swift` (family-hub `8b0179f`), whose address screen and `familyhub://open` cases are
  * in `OnboardingTest`. The app authenticator is the real one, its keys in memory and its prompts counted.
  */
 @RunWith(RobolectricTestRunner::class)

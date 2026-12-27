@@ -4,7 +4,7 @@
 
 **Еталон.** Обидва репозиторії публічні, лише для читання. Клонуйте їх у тимчасову теку на тегах і нічого туди не
 пушіть:
-- `fh:` — devXpro/family-hub **v1.22.0** (`4f73185`): `git clone --depth 1 --branch v1.22.0 https://github.com/devXpro/family-hub`.
+- `fh:` — devXpro/family-hub **v1.22.0** (`56c8df2`): `git clone --depth 1 --branch v1.22.0 https://github.com/devXpro/family-hub`.
 - `gk:` — devXpro/mcp-gatekeeper **v0.12.1** (`ea77424`): `git clone --depth 1 --branch v0.12.1 https://github.com/devXpro/mcp-gatekeeper`.
 
 Картки E0–E9 писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`), частину доповнено за v1.16.0; версії й номери рядків у

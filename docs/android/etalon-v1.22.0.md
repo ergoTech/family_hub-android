@@ -4,7 +4,7 @@
 
 | Репозиторій | Було | Стало |
 |---|---|---|
-| `fh:` devXpro/family-hub | v1.17.1 (`bce1f7f`), iPhone-додаток 1.1.0 | v1.22.0 (`4f73185`), iPhone-додаток 1.4.0 |
+| `fh:` devXpro/family-hub | v1.17.1 (`bce1f7f`), iPhone-додаток 1.1.0 | v1.22.0 (`56c8df2`), iPhone-додаток 1.4.0 |
 | `gk:` devXpro/mcp-gatekeeper | v0.11.0 (`46f9b5d`) | v0.12.1 (`ea77424`), версія з `fh:go.mod` |
 
 ## Висновок
