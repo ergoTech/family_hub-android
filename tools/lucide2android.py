@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Regenerates the module tab icons: app/src/main/res/drawable/ic_lucide_<name>.xml.
+"""Regenerates the module tab icons: app/src/main/res/drawable/ic_lucide_<name>.xml (a `-` of the name is a `_` there).
 
 Usage: tools/lucide2android.py <family-hub clone> <lucide-react package dir>
 
-Every name of the contract's `docs/snippets/tab-icons.json` (family-hub v1.17.1) gets the lucide icon its `lucide`
+Every name of the contract's `docs/snippets/tab-icons.json` (family-hub v1.22.0) gets the lucide icon its `lucide`
 column names, drawn by lucide-react 1.73.0 (the version of the hub's web app, `web/package.json`; ISC licence). A
 lucide icon is a set of strokes on a 24x24 grid; it becomes a VectorDrawable with `strokeColor` black (the app tints
 it), 2 wide, round caps and joins. Needs Node (reads the package's ES modules) and Python 3, nothing else. The package's
@@ -90,7 +90,7 @@ def main() -> None:
             '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="24dp"\n    android:height="24dp"\n'
             '    android:viewportWidth="24"\n    android:viewportHeight="24">\n' + paths + "</vector>\n"
         )
-        (OUT / f"ic_lucide_{name}.xml").write_text(text)
+        (OUT / f"ic_lucide_{name.replace('-', '_')}.xml").write_text(text)
     print(f"wrote {len(nodes)} icons to {OUT}")
 
 

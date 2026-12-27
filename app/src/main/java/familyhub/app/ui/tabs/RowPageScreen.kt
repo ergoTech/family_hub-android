@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 
 /**
  * A row's own page (`fh:docs/CONTRACT.md`, "Row pages"; `fh:ios/FamilyHub/UI/ModuleTabs/RowPageView.swift`, family-hub
- * v1.17.1): a header with a tile, the buttons of the row's actions, the module's cards, and each destructive action on a
+ * v1.22.0): a header with a tile, the buttons of the row's actions, the module's cards, and each destructive action on a
  * row of its own at the bottom; "Edit" is in the bar. It closes itself when the row is gone.
  */
 @Composable
@@ -71,7 +71,11 @@ internal fun RowPageScreen(hub: ActiveHub, model: RowPageModel, back: () -> Unit
     LaunchedEffect(model, hub.refreshEpoch, hub.confirms.closedCount) { model.load() }
     LaunchedEffect(model.gone) { if (model.gone) back() }
     // The words of an action that took the row away, or that answers while this screen leaves, are for the one under it.
-    if (!model.gone && !model.left) ModuleTabFlash(model.list, snackbar)
+    if (!model.gone && !model.left) {
+        ModuleTabFlash(model.list, snackbar)
+        // A link or a live screen of the page's action is the tab's: this page shows it.
+        ModuleTabLinks(model.list, snackbar)
+    }
     val page = model.page
     ModuleScaffold(
         title = "", back = back, snackbar = snackbar, modifier = modifier,
@@ -89,7 +93,7 @@ internal fun RowPageScreen(hub: ActiveHub, model: RowPageModel, back: () -> Unit
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                 val error = model.loadError
                 when {
-                    page != null -> RowPageContent(page, model)
+                    page != null -> RowPageContent(page, model, snackbar)
                     error != null -> CompactError(error, retry = { scope.launch { model.load(byHand = true) } })
                     else -> PlaceholderRows()
                 }
@@ -111,7 +115,7 @@ internal fun RowPageScreen(hub: ActiveHub, model: RowPageModel, back: () -> Unit
 }
 
 @Composable
-private fun RowPageContent(page: TabPage, model: RowPageModel) {
+private fun RowPageContent(page: TabPage, model: RowPageModel, snackbar: SnackbarHostState) {
     val (destructive, plain) = page.actions.map { TabScreen.Action(it) }.partition { it.isDestructive }
     PageHeader(page, model.row)
     if (plain.isNotEmpty()) {
@@ -120,7 +124,7 @@ private fun RowPageContent(page: TabPage, model: RowPageModel) {
         }
     }
     page.blocks.take(TabLimits.MAX_BLOCKS).filter { it.isDrawable }.forEach { block ->
-        Section(header = block.title) { BlockContent(block) }
+        Section(header = block.title) { BlockContent(block, snackbar) }
     }
     destructive.forEach { action -> Section(Modifier.padding(top = 12.dp)) { DangerRow(action, model) } }
 }
@@ -220,7 +224,7 @@ private fun DangerRow(action: TabScreen.Action, model: RowPageModel) {
 }
 
 @Composable
-private fun BlockContent(block: TabBlock) {
+private fun BlockContent(block: TabBlock, snackbar: SnackbarHostState) {
     when (block.kind) {
         TabBlock.Kind.Text -> SelectionContainer(Modifier.padding(16.dp)) {
             Text(block.text.orEmpty(), style = MaterialTheme.typography.bodyLarge.ownDirection())
@@ -231,11 +235,16 @@ private fun BlockContent(block: TabBlock) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) { block.people.take(TabLimits.MAX_PEOPLE).forEach { LargePersonChip(it) } }
+        TabBlock.Kind.Qr -> QrBlock(block.text.orEmpty(), block.caption, snackbar)
+        TabBlock.Kind.Steps -> StepsBlock(block.shownSteps)
         null -> Unit
     }
 }
 
-/** A fact: the value at the end of the label's line, or under the label when both do not fit and at the large sizes. */
+/**
+ * A fact: the value at the end of the label's line, or under the label when both do not fit and at the large sizes. A key
+ * or a code is always under its label, in the monospaced face and selectable.
+ */
 @Composable
 private fun FactRow(fact: TabFact) {
     val label = @Composable { Text(fact.label, style = MaterialTheme.typography.bodyLarge.ownDirection()) }
@@ -243,7 +252,12 @@ private fun FactRow(fact: TabFact) {
         Text(fact.value, style = MaterialTheme.typography.bodyLarge.ownDirection(), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     val modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(horizontal = 16.dp, vertical = 10.dp)
-    if (isLargeText()) {
+    if (fact.mono) {
+        Column(modifier) {
+            label()
+            SelectionContainer { CodeText(fact.value, MaterialTheme.typography.bodyLarge, MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    } else if (isLargeText()) {
         Column(modifier) {
             label()
             value()

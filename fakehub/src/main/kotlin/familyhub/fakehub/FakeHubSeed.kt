@@ -456,6 +456,8 @@ internal data class PushState(
     val tabs: Map<String, List<TabSection>> = emptyMap(),
     /** A module's document actions, when a test set them; otherwise [FakeData.docActions]. */
     val docActions: Map<String, List<TabAction>> = emptyMap(),
+    /** The browser sample ([FakeElements]), when a module's tab is it. */
+    val elements: MElements? = null,
     /** Every tab action that reached the hub, oldest first, the refused ones too. */
     val tabActions: List<TabActionRequest> = emptyList(),
     /** Every form that reached the hub, oldest first, the refused ones too. */

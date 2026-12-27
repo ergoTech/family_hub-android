@@ -38,8 +38,8 @@ import familyhub.hubkit.tabs.TabLead
 import familyhub.hubkit.tabs.TabTone
 
 // The leading slot of a module's rows and the tile of a row's page (`fh:docs/CONTRACT.md`, "Leads";
-// `fh:ios/FamilyHub/UI/ModuleTabs/TabLeadViews.swift`, family-hub v1.17.1): an emoji or an object symbol on a neutral
-// tile, a monogram on a tile of its palette colour, or a status symbol bare and filled. All of it is decoration: the row's
+// `fh:ios/FamilyHub/UI/ModuleTabs/TabLeadViews.swift`, family-hub v1.22.0): an emoji or an object symbol on a neutral
+// tile (a file type in its own colour), a monogram on a tile of its palette colour, or a status symbol bare and filled. All of it is decoration: the row's
 // title names it, so a screen reader gets none of it.
 
 /** The most a tile, a circle or a symbol grows with the text: beyond it the words need the room. */
@@ -111,16 +111,18 @@ internal fun LeadTile(lead: TabLead.Drawable, rowId: String, side: Dp, onTile: B
         is TabLead.Drawable.Symbol -> when {
             lead.status && onTile -> Tile(side, neutral) { StatusSymbol(lead.name, lead.tone.color(), side * 0.6f) }
             lead.status -> StatusSymbol(lead.name, lead.tone.color(), side * 0.77f)
-            else -> Tile(side, neutral) {
-                Icon(
-                    painterResource(TabIconRes.orNeutral(lead.name)),
-                    contentDescription = null,
-                    modifier = Modifier.size(side * 0.6f),
-                    tint = lead.tone.color(),
-                )
-            }
+            else -> SymbolTile(lead.name, lead.tone.color(), side)
+        }
+        is TabLead.Drawable.Tinted -> {
+            val tint = if (FamilyHubTheme.colors.isDark) lead.tint.dark else lead.tint.light
+            SymbolTile(lead.name, Color(0xFF000000 or tint.toLong()), side)
         }
     }
+}
+
+@Composable
+private fun SymbolTile(name: String, color: Color, side: Dp) = Tile(side, FamilyHubTheme.colors.surface3) {
+    Icon(painterResource(TabIconRes.orNeutral(name)), contentDescription = null, modifier = Modifier.size(side * 0.6f), tint = color)
 }
 
 @Composable
@@ -143,9 +145,9 @@ private fun TileText(text: String, size: Dp, color: Color = Color.Unspecified) {
  * `fh:web/src/components/ui/lead.tsx`), as the tab icons themselves are outlines.
  */
 @Composable
-private fun StatusSymbol(name: String, color: Color, side: Dp) {
+internal fun StatusSymbol(name: String, color: Color, side: Dp) {
     val shape = remember(name) { STATUS_SHAPES[name]?.let { PathParser().parsePathString(it).toPath() } }
-    val glyph = remember(name) { PathParser().parsePathString(STATUS_GLYPHS.getValue(name)).toPath() }
+    val glyph = remember(name) { PathParser().parsePathString(STATUS_GLYPHS[name] ?: DANGER_GLYPH).toPath() }
     Canvas(
         Modifier.size(side).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.clearAndSetSemantics { },
     ) {
@@ -171,6 +173,10 @@ private const val GRID = 24f
 private val STATUS_SHAPES = mapOf(
     "attention" to "M12 2.6c.65 0 1.3.35 1.65 1l8.05 14.2c.75 1.3-.2 2.9-1.65 2.9H3.95c-1.45 0-2.4-1.6-1.65-2.9L10.35 3.6c.35-.65 1-1 1.65-1z",
 )
+
+/** The sign of an attention card in the danger tone, a circle with an exclamation mark: not an icon a module can name. */
+internal const val DANGER_SIGN = "danger"
+private const val DANGER_GLYPH = "M12 7v6M12 16.8v.1"
 
 /** What is cut out of the shape, for every name of `TabIcons.statusNames`. */
 internal val STATUS_GLYPHS = mapOf(

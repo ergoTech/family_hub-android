@@ -42,4 +42,6 @@
     <string name="android_form_discard">Abandonner</string>
     <string name="android_form_keep_editing">Continuer la saisie</string>
     <string name="android_search_clear">Effacer la recherche</string>
+    <string name="android_live_web_title">Ouvrir l’écran dans le navigateur\u00a0?</string>
+    <string name="android_live_web_text">Cette application ne peut pas encore afficher l’écran en direct. Il s’ouvre sur le site web du hub, %s, où vous devrez peut-être vous connecter.</string>
 </resources>

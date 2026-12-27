@@ -42,4 +42,6 @@
     <string name="android_form_discard">Odrzuć</string>
     <string name="android_form_keep_editing">Edytuj dalej</string>
     <string name="android_search_clear">Wyczyść wyszukiwanie</string>
+    <string name="android_live_web_title">Otworzyć ekran w przeglądarce?</string>
+    <string name="android_live_web_text">Ta aplikacja nie pokazuje jeszcze ekranu na żywo. Otworzy się on na stronie huba: %s. Może być konieczne zalogowanie się tam.</string>
 </resources>

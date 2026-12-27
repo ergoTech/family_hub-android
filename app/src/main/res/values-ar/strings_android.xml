@@ -42,4 +42,6 @@
     <string name="android_form_discard">تجاهل</string>
     <string name="android_form_keep_editing">متابعة التحرير</string>
     <string name="android_search_clear">مسح البحث</string>
+    <string name="android_live_web_title">هل تريد فتح الشاشة في المتصفح؟</string>
+    <string name="android_live_web_text">لا يستطيع هذا التطبيق عرض الشاشة المباشرة بعد. ستُفتح على موقع المركز، %s، وقد تحتاج إلى تسجيل الدخول هناك.</string>
 </resources>

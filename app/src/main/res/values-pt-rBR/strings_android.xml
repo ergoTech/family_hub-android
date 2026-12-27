@@ -42,4 +42,6 @@
     <string name="android_form_discard">Descartar</string>
     <string name="android_form_keep_editing">Continuar editando</string>
     <string name="android_search_clear">Limpar busca</string>
+    <string name="android_live_web_title">Abrir a tela no navegador?</string>
+    <string name="android_live_web_text">Este app ainda não mostra a tela ao vivo. Ela abre no site do hub, %s, onde talvez você precise entrar.</string>
 </resources>

@@ -24,7 +24,7 @@ import java.io.File
 
 /**
  * Confirmations that pair a receiver (docs/CONTRACT.md "Pairing a receiver"): Go's vector (`trust-vector.json`) and the
- * iPhone app's (`swift_trust_vector.json`), both of family-hub v1.17.1.
+ * iPhone app's (`swift_trust_vector.json`), both of family-hub v1.22.0.
  *
  * [writesTheVectorForGo] writes a pairing hashed by this app to `vectors/build/vectors-out/`; Go's
  * `TestSwiftTrustVector` checks that file in the place of the iPhone app's (the CI job `reference`).

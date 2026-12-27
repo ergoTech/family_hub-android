@@ -242,6 +242,12 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
         database = "mongo",
     )
 
+    private val browser = manifest(
+        "browser", "Browser", "A web browser for your assistants. When a site needs you, they hand it over.", "1.5.0",
+        listOf(tool("browser_files", "Your downloaded files"), tool("browser_navigate", "Open an address", "write")),
+        volume = true,
+    )
+
     /** Every module of the demo; the recipes and the school portal are not deployed: "Add a module" installs them. */
     private val known: Map<String, Manifest> = mapOf(
         "reminders-module" to reminders,
@@ -258,6 +264,7 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
         "car-module" to car,
         "shopping-list-module" to shopping,
         "passwords-module" to passwords,
+        "browser-module" to browser,
     ).mapKeys { repo(it.key) }
 
     private fun repo(name: String) = "github.com/example/$name"
@@ -279,6 +286,7 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
             tags("pets-module", "pets", "0.2.0", "0.1.0"),
             tags("shopping-list-module", "shopping", "1.0.0"),
             tags("passwords-module", "passwords", "1.0.0"),
+            tags("browser-module", "browser", "1.5.0"),
         )
     }
 
@@ -304,7 +312,11 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
         "weather" to tab("Weather", "bolt"),
         "shopping" to tab("Shopping list", "cart"),
         "passwords" to tab("Passwords", "key"),
+        "browser" to elements.tab,
     )
+
+    /** The browser: Android's own addition, as the iPhone's demo shows none of its elements. */
+    private val elements = FakeElements(::tr, clock = { now, ago -> format("HH:mm", now.minus(Duration.ofMinutes(ago)).atZone(zone)) })
 
     /** The family of the reminders: the people of "Our Family" in the order they joined, the viewer first. */
     private val tasks = FakeTasks(
@@ -660,7 +672,7 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
             releases = releases(),
             tabs = tabs(),
             notify = listOf("reminders", "car").associateWith { listOf(NotifyKind.ALERT, NotifyKind.CALL) } +
-                listOf("school", "photos", "notes", "bank", "chats", "kindergarten", "pets", "weather", "shopping", "passwords")
+                listOf("school", "photos", "notes", "bank", "chats", "kindergarten", "pets", "weather", "shopping", "passwords", "browser")
                     .associateWith { listOf(NotifyKind.ALERT) },
             // The other document actions of the iOS demo open forms this one does not have; the reminders' «+» is [FakeTasks]'s.
             docActions = emptyMap(),
@@ -679,6 +691,7 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
             tabSections = ::sections,
             tabPage = { module, section, row, now -> if (module == "passwords") passwordPage(section, row, now) else null },
             tasks = tasks,
+            elements = elements,
         )
     }
 
@@ -759,12 +772,13 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
                 module(weather, "weather-module", "1.0.3", "1.0.2", 13),
                 module(shopping, "shopping-list-module", "1.0.0", null, 3),
                 module(passwords, "passwords-module", "1.0.0", null, 1),
+                module(browser, "browser-module", "1.5.0", null, 1),
             ),
             switches = listOf(
                 on("reminders"), on("school", set = true),
                 on("photos", set = true, access = ModuleAccess.selected(listOf("per_sam"))),
                 on("notes"), on("bank", set = true), on("chats"), on("kindergarten", set = true), on("car"), on("pets"),
-                on("weather"), on("shopping"), on("passwords"),
+                on("weather"), on("shopping"), on("passwords"), on("browser"),
                 on("reminders", account = HILL), on("school", account = HILL, set = true),
             ),
             personal = listOf(MPersonal(FAM, "per_sam", "notes", set = mapOf("login" to true), configured = true)),
@@ -804,7 +818,9 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
                 MAudit("a00000000000000000000002", ago(d(40)), null, null, "admin.setup-link"),
             ),
             allowlist = known.keys.map { "$it@main,stable" },
-            push = PushState.seed(now).copy(tasks = reminders(now), tasksModule = "reminders"),
+            push = PushState.seed(now).copy(
+                tasks = reminders(now), tasksModule = "reminders", elements = elements.start("browser", FakeHub.ElementsSample.Handoff),
+            ),
         )
     }
 
@@ -816,7 +832,8 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
 
         /** What Alice ticked on her "all in one" card. */
         val ON_CARD = listOf(
-            "bank", "car", "chats", "kindergarten", "notes", "passwords", "pets", "photos", "reminders", "school", "shopping",
+            "bank", "browser", "car", "chats", "kindergarten", "notes", "passwords", "pets", "photos", "reminders", "school",
+            "shopping",
         )
 
         /** The computer the demo family's assistants sign in through. */

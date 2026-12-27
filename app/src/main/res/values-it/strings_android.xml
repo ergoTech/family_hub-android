@@ -42,4 +42,6 @@
     <string name="android_form_discard">Annulla modifiche</string>
     <string name="android_form_keep_editing">Continua a modificare</string>
     <string name="android_search_clear">Cancella ricerca</string>
+    <string name="android_live_web_title">Aprire lo schermo nel browser?</string>
+    <string name="android_live_web_text">Questa app non può ancora mostrare lo schermo dal vivo. Si apre sul sito web dell’hub, %s, dove potresti dover effettuare l’accesso.</string>
 </resources>

@@ -44,6 +44,8 @@ import java.time.Duration
  *   "Extra 6"), so both are taller than the screen with the keyboard up (keyboard-safe layout checks, [addLongForms]).
  * - `fakePeople YES`: the school module's tab is the people-and-pages sample: rows with people and pages of their own, and a
  *   "+" with a form of the newer field types ([FakeHub.offerPeoplePages]).
+ * - `fakeElements handoff|running|empty`: the school module's tab is the browser sample, with the tab elements of family-hub
+ *   v1.18.0 ([FakeHub.offerTabElements]): the assistant waits for the person, only runs, or never ran.
  * - `fakeTabPins all|empty|none`: the fake hub's tab pins: `all` (the default) pins every module's tab at first; `empty`
  *   is a hub with pins where nothing is pinned yet; `none` is an older hub without pins.
  * - `fakeConfirm banner`: the fake hub says `confirm`, and the school module's "Send the message?" waits in the banner.
@@ -71,6 +73,7 @@ object DebugLaunch {
     const val EXTRA_LATENCY = "fakeLatency"
     const val EXTRA_LONG_FORMS = "fakeLongForms"
     const val EXTRA_PEOPLE = "fakePeople"
+    const val EXTRA_ELEMENTS = "fakeElements"
     const val EXTRA_TAB_PINS = "fakeTabPins"
     const val EXTRA_CONFIRM = "fakeConfirm"
     const val EXTRA_FRESH = "fakeFresh"
@@ -118,6 +121,7 @@ object DebugLaunch {
         )
         if (intent.getStringExtra(EXTRA_LONG_FORMS) == "YES") addLongForms(hub)
         if (intent.getStringExtra(EXTRA_PEOPLE) == "YES") hub.offerPeoplePages()
+        intent.getStringExtra(EXTRA_ELEMENTS)?.let { addElements(hub, it) }
         if (confirm != null) addConfirm(hub, confirm)
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(
@@ -145,6 +149,12 @@ object DebugLaunch {
             hub.addSetupField("school", "extra$n", label)
             hub.addFormField("school", "portal_login", FormField("extra$n", LocalizedText(label), SetupFieldType.Text))
         }
+    }
+
+    /** `fakeElements`: the browser sample on the school module's tab. */
+    private fun addElements(hub: FakeHub, name: String) {
+        val sample = FakeHub.ElementsSample.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        if (sample == null) Log.w(TAG, "fakeElements '$name' is not handoff, running or empty: ignored") else hub.offerTabElements(sample)
     }
 
     /** `fakeConfirm`: a request of the school module waits for the person. */

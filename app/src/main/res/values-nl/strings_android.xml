@@ -42,4 +42,6 @@
     <string name="android_form_discard">Verwerpen</string>
     <string name="android_form_keep_editing">Doorgaan met bewerken</string>
     <string name="android_search_clear">Zoekopdracht wissen</string>
+    <string name="android_live_web_title">Het scherm in de browser openen?</string>
+    <string name="android_live_web_text">Deze app kan het livescherm nog niet tonen. Het wordt geopend op de website van de hub, %s. Misschien moet je daar inloggen.</string>
 </resources>

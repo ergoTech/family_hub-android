@@ -17,7 +17,7 @@ import org.w3c.dom.Element
  */
 class PlatformWordingTest {
     /**
-     * Keys that keep their iOS words because they can never show on Android. None of them may be used by the app's
+     * Keys that keep their iOS words because they do not show on Android. None of them may be used by the app's
      * code: that is checked below.
      */
     private val exceptions = mapOf(
@@ -28,6 +28,9 @@ class PlatformWordingTest {
         "login_subtitle_touchid" to "iOS picks it by biometry type; Android shows login_subtitle_passkey",
         "onboarding_passkey_title_faceid" to "iOS picks it by biometry type; Android shows onboarding_passkey_title_passkey",
         "onboarding_passkey_title_touchid" to "iOS picks it by biometry type; Android shows onboarding_passkey_title_passkey",
+        "confirm_done_rules" to MINT,
+        "confirm_mint_header" to MINT,
+        "confirm_mint_made" to MINT,
         "ios_onboarding_passkey_text_app" to "the iCloud Keychain; Android shows android_passkey_text_app",
     )
 
@@ -152,16 +155,34 @@ class PlatformWordingTest {
     @Test
     fun noWordOfTheDemoNamesAnIosThing() {
         val files = resources.listFiles { folder -> folder.isDirectory && folder.name.startsWith("raw") }.orEmpty()
-            .map { File(it, "demo_content.json") }
+            .flatMap { listOf(File(it, "demo_content.json"), File(it, "demo_browser.json")) }
             .filter { it.isFile }
             .sorted()
-        assertEquals("a file for each language of the strings", folders.size, files.size)
+        assertEquals("both files for each language of the strings", 2 * folders.size, files.size)
         val found = files.flatMap { file ->
             Json.parseToJsonElement(file.readText()).jsonObject.values.map { it.jsonPrimitive.content }
                 .filter { everywhere.containsMatchIn(it) }
                 .map { "${file.parentFile.name}: $it" }
         }
         assertTrue("${found.size} words name an iOS thing:\n${found.joinToString("\n")}", found.isEmpty())
+    }
+
+    /** The words of the demo's browser, which this app writes itself, are all in every language but English. */
+    @Test
+    fun theDemosOwnWordsAreInEveryLanguage() {
+        fun words(folder: String) =
+            Json.parseToJsonElement(File(resources, "$folder/demo_browser.json").readText()).jsonObject.mapValues { it.value.jsonPrimitive.content }
+        val raws = folders.map { it.name.replace("values", "raw") }.filter { it != "raw" }
+        val keys = words("raw-uk").keys
+        for (folder in raws) {
+            val own = words(folder)
+            assertEquals(folder, keys, own.keys)
+            for ((english, shown) in own) {
+                assertEquals("$folder: $english", english.contains("%@"), shown.contains("%@"))
+                assertTrue("$folder: $english", shown.isNotBlank())
+            }
+        }
+        assertTrue("English is the key itself", keys.containsAll(words("raw").keys))
     }
 
     @Test
@@ -292,5 +313,9 @@ class PlatformWordingTest {
         assertEquals(emptyList<String>(), iosWords("values-uk", "Відкрити Налаштування"))
         assertEquals(emptyList<String>(), iosWords("values", "Update Family Hub in Google Play. Watched modules."))
         assertEquals(emptyList<String>(), iosWords("values", "Passwords are stored only on a real phone."))
+    }
+
+    private companion object {
+        const val MINT = "a password the phone makes for a site: no such confirmation here yet (T8.4), which gives it Android's words"
     }
 }
