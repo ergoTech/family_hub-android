@@ -28,6 +28,7 @@
     <string name="android_hub_remove_failed_text">Хаб не підтвердив вихід, тож сеанс цього пристрою може лишатися відкритим там, доки не закінчиться. Хаб однаково вилучено з цього пристрою. Щоб завершити сеанс зараз, відкрийте «Де ви ввійшли» на іншому пристрої.</string>
     <string name="android_notify_later">Сповіщення й дзвінки на Android з’являться пізніше. Поки що відкривайте застосунок, щоб побачити підтвердження.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
+    <string name="android_push_unreadable">Нове сповіщення</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">Підтвердьте на iPhone в застосунку Family Hub.</string>

@@ -56,8 +56,10 @@ class FakeAppEnvironment(
     override val webSheet: WebSheet = WebSheet.None,
     /** The system's key attestation of the fake device, which `FakeHub` accepts. */
     override val attester: AppAttester = FakeAppAttester(),
-    /** This phone's keys for confirmations; none by default, and never in the demo. */
+    /** This phone as a device of the hubs; none by default, and never in the demo. */
     override val phone: PhoneDevice? = null,
+    /** The permission to show notifications; never asked for by default, nor in the demo. */
+    override val notifications: NotificationPermission? = null,
     /** The hubs' clients: the fake hub itself, unless the debug launch wraps it. */
     private val client: (FakeHub) -> HubApi = { it },
 ) : AppEnvironment {

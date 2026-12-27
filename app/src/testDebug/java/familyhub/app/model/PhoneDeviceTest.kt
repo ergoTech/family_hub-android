@@ -84,6 +84,7 @@ class PhoneDeviceTest {
             bundle = "org.example.familyhub",
             language = { "uk" },
             availability = { unavailable },
+            scope = scope,
             work = Dispatchers.Unconfined,
         )
         env = FakeAppEnvironment(listOf(fake), language = { "uk" }, phone = phone, client = { Api(it) })
@@ -101,6 +102,8 @@ class PhoneDeviceTest {
         page.load()
         page to page.confirmKeys!!
     }
+
+    private fun target(api: HubApi) = PhoneDevice.Target(origin, person, api, confirm = true, fcm = false)
 
     /** The person's devices on the hub, without those of the scenario. */
     private fun onHub() = runBlocking { fake.notifySettings() }.devices.filter { it.id !in seeded }
@@ -270,7 +273,7 @@ class PhoneDeviceTest {
         start()
         phone.makeKeys(origin, person, "Turn on")
         val held = CompletableDeferred<Unit>().also { gate = it }
-        val put = scope.async { phone.register(Api(fake), origin, person) }
+        val put = scope.async { phone.register(target(Api(fake))) }
         val forget = scope.async { phone.forget(origin, Api(fake)) }
         assertTrue("forgotten at once", entries.entries().isEmpty())
         held.complete(Unit)
@@ -322,7 +325,7 @@ class PhoneDeviceTest {
                 throw HubError(HubErrorCode.DeviceTaken, 409)
         }
         try {
-            phone.register(taken, origin, person)
+            phone.register(target(taken))
             fail("registered")
         } catch (e: HubError) {
             assertEquals(HubErrorCode.DeviceTaken, e.code)

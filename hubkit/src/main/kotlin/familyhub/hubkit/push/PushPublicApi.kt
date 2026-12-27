@@ -17,6 +17,12 @@ interface PushPublicApi {
      */
     suspend fun updateTokens(entry: PushDeviceEntry, voipToken: String?, alertToken: String?)
 
+    /**
+     * The same route for an Android phone: its new `fcm_token`, which FCM hands the app in the background
+     * (`fh:docs/PUSH.md`, "Android"). Apple's tokens are refused there.
+     */
+    suspend fun updateFcmToken(entry: PushDeviceEntry, fcmToken: String)
+
     /** `DELETE /api/notify/public/v1/devices/{device}` with `Authorization: Device <secret>`. */
     suspend fun deleteDevice(entry: PushDeviceEntry)
 

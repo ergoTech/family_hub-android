@@ -28,8 +28,8 @@ import kotlin.coroutines.EmptyCoroutineContext
  * `FakeAppEnvironment`, on `FakeHub`s.
  *
  * Only the part the shell and the onboarding need exists yet: the saved hubs, the hubs this device holds a sign-in key
- * for, a way to reach a hub ([ApiHubConnector], over a [HubAccess]), and the sign-in keys. Pushes join it with the tasks
- * that build them.
+ * for, a way to reach a hub ([ApiHubConnector], over a [HubAccess]), the sign-in keys, and this phone as a device of the
+ * hubs.
  */
 interface AppEnvironment {
     /** The hubs saved on this device, the most recently used first (`SavedHubs`). */
@@ -112,11 +112,11 @@ interface AppEnvironment {
     /** Where module icons are kept (`IconCache.defaultDirectory` on iOS); null keeps them in memory only. */
     val icons: IconCache? get() = null
 
-    /**
-     * This phone as a device of the hubs, with its keys for confirmations; null: the app offers none (the demo, and a
-     * release until the confirmation sheet can answer with the keys).
-     */
+    /** This phone as a device of the hubs, for their pushes and confirmations; null: it is on none (the demo). */
     val phone: PhoneDevice? get() = null
+
+    /** The system's permission to show notifications; null where the app never asks for it (the demo, most tests). */
+    val notifications: NotificationPermission? get() = null
 
     /** Now, by the device's clock: a snapshot past its person's access term or the session's end is not shown. */
     fun now(): Instant = Instant.now()
@@ -129,6 +129,15 @@ interface AppEnvironment {
      * itself (the step-up's, the sign-in again's), which no screen is there to resolve.
      */
     fun text(@StringRes id: Int, vararg args: Any): String
+}
+
+/** The system's permission to show notifications (`POST_NOTIFICATIONS`, Android 13 and newer), asked for once. */
+interface NotificationPermission {
+    /** The app never asked, and the system has not allowed it already. */
+    val canAsk: Boolean
+
+    /** The person answered the question: it is not asked again. */
+    fun asked()
 }
 
 /** Reaches a hub: discovery, then this device's session for the saved person. */

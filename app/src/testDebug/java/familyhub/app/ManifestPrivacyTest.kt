@@ -3,6 +3,7 @@ package familyhub.app
 import android.content.Context
 import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +31,20 @@ class ManifestPrivacyTest {
         assertEquals(emptyList<String>(), backends)
     }
 
+    /** Firebase Messaging: no analytics, no delivery metrics, and no token before a hub takes one. */
+    @Test
+    fun firebaseCollectsNothing() {
+        val app = context.packageManager.getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+        val switches = listOf(
+            "firebase_analytics_collection_enabled", "delivery_metrics_exported_to_big_query_enabled",
+            "firebase_messaging_auto_init_enabled",
+        )
+        for (name in switches) {
+            assertTrue(name, app.metaData.containsKey(name))
+            assertFalse(name, app.metaData.getBoolean(name, true))
+        }
+    }
+
     @Test
     fun theAppAsksForNoOtherPermissions() {
         val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
@@ -39,7 +54,11 @@ class ManifestPrivacyTest {
                 "android.permission.ACCESS_NETWORK_STATE",
                 "android.permission.CAMERA",
                 "android.permission.INTERNET",
+                "android.permission.POST_NOTIFICATIONS",
                 "android.permission.USE_BIOMETRIC",
+                // Firebase Messaging's: it takes a push from Google Play services and stays awake while it does.
+                "android.permission.WAKE_LOCK",
+                "com.google.android.c2dm.permission.RECEIVE",
                 "${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
             ),
             info.requestedPermissions.orEmpty().toSet(),

@@ -8,12 +8,16 @@ import familyhub.hubkit.confirm.DeviceKeyring
 import familyhub.hubkit.confirm.DeviceKeysWire
 import familyhub.hubkit.confirm.InMemoryDeviceKeyStore
 import familyhub.hubkit.confirm.SoftwareDeviceKeys
+import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.DeviceRegistration
+import familyhub.hubkit.push.NotifyKind
 import familyhub.hubkit.push.PushDeviceEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The registration of an Android phone with FakeHub, by the rules of `fh:docs/PUSH.md`, "Device keys" and "Android". */
@@ -94,5 +98,55 @@ class FakeHubDeviceTest {
         hub.deleteDevice(entry.deviceId)
         assertNull(listed())
         assertEquals(HubErrorCode.NotFound, refusal { runBlocking { hub.deleteDevice(entry.deviceId) } })
+    }
+
+    private val token = "fcm-token-of-this-phone:0001"
+
+    private fun putToken(token: String = this.token) =
+        runBlocking { hub.registerDevice(entry.deviceId, DeviceRegistration(entry, "org.example.app", lang = "uk", fcmToken = token)) }
+
+    @Test
+    fun aHubThatSaysFcmPushesAlertsAndCallsToThePhone() {
+        hub.setConditions(FakeHub.Conditions(fcm = true))
+        assertTrue(runBlocking { hub.discovery() }.let { (it as DiscoveryFetch.Document).document.fcm })
+        assertTrue(putToken().device.alerts)
+        assertEquals("uk", hub.lang(entry.deviceId))
+        assertEquals(FakeHub.NotifyOutcome.Delivered(1), hub.notify("school", NotifyKind.ALERT, "A new mark"))
+        assertEquals(FakeHub.NotifyOutcome.Delivered(1), hub.notify("school", NotifyKind.CALL, "Class starts"))
+        assertEquals(listOf(entry.deviceId, entry.deviceId), hub.sentPushes().map { it.device })
+    }
+
+    @Test
+    fun aHubWithoutFcmIgnoresTheToken() {
+        assertFalse(putToken().device.alerts)
+        assertNull(hub.fcmToken(entry.deviceId))
+        for (off in listOf(FakeHub.Conditions(fcm = true, android = false), FakeHub.Conditions(fcm = true, pushOff = true))) {
+            hub.setConditions(off)
+            assertFalse(runBlocking { hub.discovery() }.let { (it as DiscoveryFetch.Document).document.fcm })
+        }
+    }
+
+    @Test
+    fun theDevicesSecretChangesItsTokenUntilFcmRefusesTheOldOne() {
+        hub.setConditions(FakeHub.Conditions(fcm = true))
+        val mine = entry.withSecret(putToken().secret)
+        runBlocking { hub.updateFcmToken(mine, "fcm-token-of-this-phone:0002") }
+        assertEquals("fcm-token-of-this-phone:0002", hub.fcmToken(entry.deviceId))
+        assertEquals(HubErrorCode.Invalid, refusal { runBlocking { hub.updateFcmToken(mine, "no") } })
+
+        hub.dropUnregistered(entry.deviceId)
+        assertNull(listed())
+        assertEquals(HubErrorCode.NotFound, refusal { runBlocking { hub.updateFcmToken(mine, token) } })
+        assertNotNull("a new device, with a new secret", putToken().secret)
+    }
+
+    @Test
+    fun aReinstallOnTheSamePhoneTakesThePlaceOfTheOldDevice() {
+        hub.setConditions(FakeHub.Conditions(fcm = true))
+        putToken()
+        val again = PushDeviceEntry.make(origin, hub.viewerId()!!)
+        runBlocking { hub.registerDevice(again.deviceId, DeviceRegistration(again, "org.example.app", fcmToken = token)) }
+        assertNull(listed())
+        assertEquals(token, hub.fcmToken(again.deviceId))
     }
 }

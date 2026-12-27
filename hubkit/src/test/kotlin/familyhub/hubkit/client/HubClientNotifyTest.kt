@@ -61,7 +61,7 @@ class HubClientNotifyTest {
         )
         assertEquals(
             listOf(
-                PushDevice("d1", "ios", "iPhone", DeviceKeysInfo("B3DF 6SAX B3X2 OPHT", "H3CZ ZIXI XBQF BK27")),
+                PushDevice("d1", "ios", "iPhone", DeviceKeysInfo("B3DF 6SAX B3X2 OPHT", "H3CZ ZIXI XBQF BK27"), alerts = true),
                 PushDevice("d2", "toaster", "Toaster"),
             ),
             settings.devices,
@@ -100,6 +100,21 @@ class HubClientNotifyTest {
         }
         assertEquals("pt-BR", DeviceRegistration.languageTag("pt-BR"))
         assertNull(DeviceRegistration.languageTag("x"))
+    }
+
+    /** `fh:docs/PUSH.md`, "Android": an FCM token goes as it came; one the hub would refuse stays here. */
+    @Test
+    fun anAndroidPhoneRegistersWithItsPushToken() = runBlocking {
+        val token = "fQ1:APA91b-" + "Ab_9".repeat(35)
+        hub.enqueue(json(201, """{"device":{"id":"dAlice-Android-0001","platform":"android","name":"Android phone","alerts":true},"secret":"sec"}"""))
+        val answer = client().registerDevice("dAlice-Android-0001", DeviceRegistration("org.example.app", ByteArray(32), fcmToken = token))
+        assertTrue(answer.device.alerts)
+        assertTrue(hub.last.body!!.utf8().contains(""""fcm_token":"$token""""))
+
+        for (refused in listOf("", "short", "a".repeat(1025), "with a space and more")) {
+            assertNull(refused, DeviceRegistration.pushToken(refused))
+        }
+        assertEquals("a".repeat(1024), DeviceRegistration.pushToken("a".repeat(1024)))
     }
 
     @Test

@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.ByteArrayOutputStream
 import java.util.Properties
@@ -6,6 +7,7 @@ import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.google.services)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
 }
@@ -107,6 +109,12 @@ android {
     }
 }
 
+// Firebase's settings (app/google-services.json) are never in git. Without the file the app builds all the same: there is
+// no Firebase app in it, so the phone has no push token and registers without one.
+googleServices {
+    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE
+}
+
 roborazzi {
     // The golden screenshots are committed, so they live next to the tests, not under build/.
     outputDir.set(layout.projectDirectory.dir("src/testDebug/screenshots"))
@@ -200,6 +208,10 @@ dependencies {
     implementation(project(":hubkit-android"))
     // In release too: the demo of the welcome screen runs the app on a fake hub in memory.
     implementation(project(":fakehub"))
+
+    // Pushes: Cloud Messaging only, no Analytics and no other product of Firebase.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

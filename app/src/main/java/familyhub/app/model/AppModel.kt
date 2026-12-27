@@ -243,8 +243,39 @@ class AppModel(
     /** The reads of the open confirmations while the shell is in front. */
     private var watchingConfirms: Job? = null
 
-    /** Starts the active hub. */
-    fun start(): Job = scope.launch { active?.connect() }
+    /** Starts the active hub, then puts this phone on the other saved hubs too (`AppModel.start` on iOS). */
+    fun start(): Job = scope.launch {
+        active?.connect()
+        env.phone?.let { phone ->
+            for (hub in hubs) {
+                val origin = HubOrigin.parse(hub.origin)
+                if (origin != null && hub.personId != null && hub.origin != active?.saved?.origin) phone.refresh(origin, hub.personId)
+            }
+        }
+    }
+
+    /** The system's question whether the app may show notifications is due: the screen asks it ([notificationsAsked]). */
+    var asksNotifications: Boolean by mutableStateOf(false)
+        private set
+
+    /**
+     * Asks once in the app's life, when the first hub that can push to this phone is open: not on a phone that gets no
+     * token, where a yes would bring nothing.
+     */
+    internal suspend fun askAboutNotifications(phone: PhoneDevice) {
+        val permission = env.notifications ?: return
+        if (permission.canAsk && phone.hasToken() && permission.canAsk) asksNotifications = true
+    }
+
+    /** The question is on screen: a screen made again meanwhile does not ask it twice. */
+    fun notificationsAsking() {
+        asksNotifications = false
+    }
+
+    /** The person answered, whatever they said. */
+    fun notificationsAsked() {
+        env.notifications?.asked()
+    }
 
     /** Runs [block] in the app's scope, on the main thread: the flows' network calls and ceremonies. */
     internal fun launch(block: suspend () -> Unit): Job = scope.launch { block() }
@@ -532,8 +563,8 @@ class AppModel(
                     origin?.let { wipeSnapshots(it) }
                 } finally {
                     env.forgetSession(hub)
-                    // Without an answer from the hub: at least this device's keys go.
-                    origin?.let { env.phone?.forget(it, tellHub = false) }
+                    // Without a session: the hub is asked with the device's own secret, and nobody waits for it.
+                    origin?.let { env.phone?.forget(it) }
                 }
             }
         }

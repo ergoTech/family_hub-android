@@ -190,6 +190,11 @@ class FakeHub(
         val confirm: Boolean = false,
         /** The hub's `FH_APP_BUNDLES` names this app (`android:<applicationId>`): off, it takes no Android device. */
         val android: Boolean = true,
+        /**
+         * The relay of the hub's Android pushes serves this app: discovery says `fcm` (with [android] and pushes on), and
+         * the hub takes a phone's `fcm_token`. Off, it ignores one without a word.
+         */
+        val fcm: Boolean = false,
         /** New device keys need a fresh step-up, as from a session of another passkey than the device's. */
         val keysNeedStepUp: Boolean = false,
         /** Discovery says `recovery: false`: the hub does not restore access, so the app offers no recovery. */
@@ -216,7 +221,10 @@ class FakeHub(
 
         /** The hub offers the "all in one" connector; off, it is an older hub: both of its routes answer `404`. */
         val bundle: Boolean = true,
-    )
+    ) {
+        /** Discovery's `fcm`: a hub that names the app, with a relay that serves it. */
+        internal val takesFcm: Boolean get() = !pushOff && android && fcm
+    }
 
     /** What the hub does about the per-person pins of module tabs (`FakeHub.TabPinMode` on iOS). */
     enum class TabPinMode {
@@ -407,6 +415,7 @@ class FakeHub(
                 tabPages = conditions.tabPages,
                 formFields = if (conditions.tabPages) listOf("textarea", "emoji", "choice", "people") else emptyList(),
                 live = conditions.live,
+                fcm = conditions.takesFcm,
             ),
         )
     }
@@ -2740,8 +2749,7 @@ class FakeHub(
     /**
      * Puts a device of [person] (the viewer when null) on the hub as its registration would
      * (`PUT /api/me/devices/{device}`), and answers [entry] with the secret the hub made for it. A token another device
-     * holds moves to this one, as the hub's registration does. Not a [HubApi] call: the app's own [registerDevice]
-     * sends no push token yet.
+     * holds moves to this one, as the hub's registration does. Not a [HubApi] call: the app's own is [registerDevice].
      *
      * @param bundle the app id the pushes are sealed for.
      * @param voipToken the token calls go to; null: the device never rings.
@@ -2825,7 +2833,8 @@ class FakeHub(
 
     private fun deviceInfo(d: MDevice): PushDevice {
         fun fingerprint(key: String) = ConfirmFormat.fingerprint(ConfirmFormat.decodeKey(key))
-        return PushDevice(d.id, d.platform, d.name, d.keys?.let { DeviceKeysInfo(fingerprint(it.sign), fingerprint(it.agree)) })
+        val keys = d.keys?.let { DeviceKeysInfo(fingerprint(it.sign), fingerprint(it.agree)) }
+        return PushDevice(d.id, d.platform, d.name, keys, alerts = d.takesAlerts)
     }
 
     /** The hub's check of a registration's `keys` (Go's `confirm.DeviceKeys.Check`). */
@@ -2857,6 +2866,7 @@ class FakeHub(
             if (kept == null && db.push.devices.count { it.person == v.id } >= MAX_DEVICES) {
                 throw fail(409, "too_many_devices", "$MAX_DEVICES devices at most")
             }
+            val fcmToken = registration.fcmToken?.takeIf { conditions.takesFcm }
             val keys = registration.keys?.takeIf { conditions.confirm }
             keys?.let { checkKeys(it, deviceId) }
             if (keys != null && conditions.keysNeedStepUp && (keys.sign != kept?.keys?.sign || keys.agree != kept.keys.agree)) {
@@ -2868,6 +2878,7 @@ class FakeHub(
                     keys = keys ?: kept.keys,
                     confirmFeatures = registration.confirmFeatures ?: kept.confirmFeatures,
                     lang = registration.lang ?: kept.lang,
+                    fcmToken = fcmToken ?: kept.fcmToken,
                 )
                 putDevice(next)
                 DeviceRegistered(deviceInfo(next))
@@ -2877,7 +2888,7 @@ class FakeHub(
                     id = deviceId, person = v.id, bundle = registration.bundle, voipToken = null, alertToken = null,
                     sealKey = registration.sealKey.copyOf(), name = DeviceRegistration.DEVICE_NAME, ring = true,
                     secretHash = sha256(secret), createdAt = now(), lastUsedAt = null, keys = keys,
-                    confirmFeatures = registration.confirmFeatures.orEmpty(), lang = registration.lang,
+                    confirmFeatures = registration.confirmFeatures.orEmpty(), lang = registration.lang, fcmToken = fcmToken,
                 )
                 putDevice(made)
                 DeviceRegistered(deviceInfo(made), secret)
@@ -2902,6 +2913,22 @@ class FakeHub(
     /** The tokens the hub keeps for a device, voip first; null for an unknown id. */
     fun tokens(ofDevice: String): Pair<String?, String?>? = synchronized(lock) {
         db.push.devices.firstOrNull { it.id == ofDevice }?.let { it.voipToken to it.alertToken }
+    }
+
+    /** The FCM token the hub keeps for an Android phone; null for none and for an unknown id. */
+    fun fcmToken(ofDevice: String): String? = synchronized(lock) {
+        db.push.devices.firstOrNull { it.id == ofDevice }?.fcmToken
+    }
+
+    /** The language a device registered; null for none and for an unknown id. */
+    fun lang(ofDevice: String): String? = synchronized(lock) { db.push.devices.firstOrNull { it.id == ofDevice }?.lang }
+
+    /**
+     * FCM answered `UNREGISTERED` for the device's token: the hub drops the device with its keys and its secret
+     * (`fh:docs/PUSH.md`, "FCM's answers").
+     */
+    fun dropUnregistered(device: String) = synchronized(lock) {
+        db = db.copy(push = db.push.copy(devices = db.push.devices.filter { it.id != device }))
     }
 
     /** The hub clears a device's alert token, as the real one does after the relay's `410`. */
@@ -2999,7 +3026,7 @@ class FakeHub(
         val on = if (kind == NotifyKind.ALERT) switch?.alert ?: true else switch?.call ?: true
         if (!on) return@synchronized NotifyOutcome.Off
         val targets = db.push.devices.filter { d ->
-            d.person == p.id && if (kind == NotifyKind.CALL) d.ring && d.voipToken != null else d.alertToken != null
+            d.person == p.id && if (kind == NotifyKind.CALL) d.ring && d.takesCalls else d.takesAlerts
         }
         val base = PushPayload(
             hub = origin, kind = if (kind == NotifyKind.CALL) PushKind.CALL else PushKind.ALERT, id = newId("ntf"),
@@ -3048,14 +3075,17 @@ class FakeHub(
     private fun putDevice(d: MDevice) {
         val tokens = setOfNotNull(d.voipToken, d.alertToken)
         fun held(t: String?) = t != null && t in tokens
+        // An FCM token is only ever matched against another one.
+        fun heldFcm(o: MDevice) = o.fcmToken != null && o.fcmToken == d.fcmToken
         val devices = db.push.devices.mapNotNull { o ->
             when {
                 o.id == d.id -> d
-                !held(o.voipToken) && !held(o.alertToken) -> o
+                !held(o.voipToken) && !held(o.alertToken) && !heldFcm(o) -> o
                 o.person == d.person -> null
                 else -> o.copy(
                     voipToken = o.voipToken.takeUnless(::held),
                     alertToken = o.alertToken.takeUnless(::held),
+                    fcmToken = o.fcmToken.takeUnless { heldFcm(o) },
                 )
             }
         }
@@ -3098,6 +3128,17 @@ class FakeHub(
                     lastUsedAt = now(),
                 ),
             )
+        }
+    }
+
+    override suspend fun updateFcmToken(entry: PushDeviceEntry, fcmToken: String) {
+        gate()
+        synchronized(lock) {
+            val d = ownDevice(entry)
+            if (d.platform != DeviceRegistration.PLATFORM || DeviceRegistration.pushToken(fcmToken) == null) {
+                throw fail(400, "invalid", "fcm_token must be an FCM registration token")
+            }
+            putDevice(d.copy(fcmToken = fcmToken, lastUsedAt = now()))
         }
     }
 

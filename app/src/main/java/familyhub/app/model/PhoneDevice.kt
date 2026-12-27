@@ -10,34 +10,71 @@ import familyhub.hubkit.confirm.DeviceKeyRecord
 import familyhub.hubkit.confirm.DeviceKeyring
 import familyhub.hubkit.models.DeviceRegistration
 import familyhub.hubkit.models.PushDevice
+import familyhub.hubkit.push.CallRetry
 import familyhub.hubkit.push.PushDeviceEntry
 import familyhub.hubkit.push.PushEntryStore
 import familyhub.hubkit.push.PushKeyStoreException
 import familyhub.hubkit.push.PushPublicApi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** Where this phone's push token comes from: Firebase Cloud Messaging in the app, a made-up one in tests. */
+interface PushTokens {
+    /** The build has a Firebase app to ask at all. Asks nobody. */
+    val available: Boolean
+
+    /**
+     * The phone's token now; null when Google gives none (no Google Play services, no network). When there is one later,
+     * the messaging service says so ([PhoneDevice.tokenChanged]). Never log it.
+     */
+    suspend fun token(): String?
+
+    /** A phone or a build without pushes. */
+    object None : PushTokens {
+        override val available = false
+        override suspend fun token(): String? = null
+    }
+}
 
 /**
  * This phone as a device of the hubs (`fh:docs/PUSH.md`, "Devices" and "Android"): its entry per person and hub, the
- * device keys that prove a confirmation came from it, and its registration there. The parts of `PushRegistrar` and
- * `ConfirmCenter` (`fh:ios/Shared/PushRegistrar.swift`, `fh:ios/FamilyHub/Confirm/ConfirmCenter.swift`, family-hub
- * v1.22.0) that need no push: this phone has no FCM token yet, so it is on a hub only once the person turned
- * confirmations on there.
+ * push token its hubs send to, the device keys that prove a confirmation came from it, and its registration there. The
+ * parts of `PushRegistrar` and `ConfirmCenter` (`fh:ios/Shared/PushRegistrar.swift`,
+ * `fh:ios/FamilyHub/Confirm/ConfirmCenter.swift`, family-hub v1.23.0) that an Android phone has.
  *
- * The requests of a device go one after another, a deletion last: a put that lands after the deletion would leave the hub
- * with a device this phone forgot. That can still happen when the put hangs longer than [forget] waits: the person then
- * deletes the device on the web.
+ * The phone is on a hub that says `fcm` once Google gave it a token; on any other only once the person turned
+ * confirmations on there, without a token, as such a hub would ignore one.
  *
- * @param keyring null on Android 11, whose Keystore cannot hold the keys.
+ * One loop per person and hub, and one request at a time: a word that comes while another is sent waits, and replaces
+ * one that waits already. A word that fails for the network or the hub's own trouble is sent again after each of
+ * [retryDelays], unless a newer one came; then it is left until the next launch or token. A deletion takes the same turn:
+ * a put that lands after it would leave the hub with a device this phone forgot.
+ *
+ * One per process ([familyhub.app.push.AppPushes]): a new token may arrive with no screen of the app open.
+ *
+ * @param keyring null where the app makes no device keys, and on Android 11, whose Keystore cannot hold them.
+ * @param offersKeys the app has the section that turns confirmations on. It then says on Android 11 that it cannot.
  * @param availability what keeps this phone from making keys now, null when nothing does; asks nobody.
  * @param bundle the applicationId, as the hub's `FH_APP_BUNDLES` names it.
- * @param language the app's language, a BCP 47 tag.
+ * @param language the app's language, a BCP 47 tag: the hub writes its own alerts in it.
+ * @param reach a hub that no screen has open, after a fresh discovery, with the person's session if this phone can read it
+ *   now; null for a hub the app cannot use.
+ * @param scope where the loops run: the process's, so that leaving a screen stops none.
  * @param work where the stores and the Keystore run: they block their caller.
  */
 class PhoneDevice(
@@ -46,14 +83,60 @@ class PhoneDevice(
     private val publicApi: PushPublicApi,
     private val bundle: String,
     private val language: () -> String,
+    private val tokens: PushTokens = PushTokens.None,
+    private val reach: suspend (HubOrigin, String) -> Target? = { _, _ -> null },
+    val offersKeys: Boolean = true,
     private val availability: () -> DeviceKeyError? = { null },
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val work: CoroutineContext = Dispatchers.IO,
+    private val retryDelays: List<Duration> = RETRY_DELAYS,
 ) {
-    /** One request of this device at a time. */
-    private val turn = Mutex()
+    /** A hub to register with, and the client of the person's session there. */
+    class Target(
+        val origin: HubOrigin,
+        val personId: String,
+        /** Null where this phone has no session, or cannot read it now: only the device's own secret works there. */
+        val api: HubApi?,
+        /** The hub takes device keys (discovery's `confirm`): they are sent only then. */
+        val confirm: Boolean,
+        /** The hub takes this app's push token (discovery's `fcm`): it is sent only then. */
+        val fcm: Boolean,
+    )
 
-    /** What an answer writes and what [forget] deletes: an answer never brings a forgotten entry back. */
+    /** One person on one hub: this phone is one device there. */
+    private data class Place(val origin: HubOrigin, val personId: String)
+
+    private sealed interface Word {
+        /**
+         * Register (again) with the session of [target], or with the one [reach] finds.
+         *
+         * @param always also when the hub got the same since the process started: it may have dropped the device.
+         */
+        class Put(val target: Target?, val always: Boolean) : Word
+
+        /** Send the new push token. */
+        data object Token : Word
+    }
+
+    /** What a hub got last from this process. */
+    private data class Sent(val token: String?, val lang: String?, val signKey: String?)
+
+    /**
+     * Guards the fields below, and the entries where two may write them: what an answer writes and what [forget] deletes
+     * go one after the other, so an answer never brings a forgotten entry back.
+     */
     private val kept = Any()
+    private val words = HashMap<Place, Word>()
+
+    /** The word each loop is sending; none is being sent for a place that was left. */
+    private val current = HashMap<Place, Word>()
+    private val loops = HashMap<Place, Job>()
+
+    /** Ends the wait before the next try of a loop. */
+    private val wakes = HashMap<Place, CompletableDeferred<Unit>>()
+    private val targets = HashMap<HubOrigin, Target>()
+    private val sent = HashMap<Place, Sent>()
+    private val turns = HashMap<Place, Mutex>()
 
     /** This phone's keys on a hub, as far as this phone knows. */
     sealed interface Keys {
@@ -79,6 +162,18 @@ class PhoneDevice(
         }
     }
 
+    /** This phone's device id on a hub; null when it has no entry there. */
+    suspend fun deviceId(origin: HubOrigin, personId: String): String? = withContext(work) {
+        try {
+            entries.entry(origin, personId)?.deviceId
+        } catch (_: PushKeyStoreException) {
+            null
+        }
+    }
+
+    /** Whether Google gives this phone a push token now, so that a hub that says `fcm` can reach it. */
+    suspend fun hasToken(): Boolean = token() != null
+
     /**
      * Makes new keys for the person on the hub at [origin] and proves them with one prompt titled [reason]; the keys it
      * had are gone then. The hub gets them with [register].
@@ -91,7 +186,7 @@ class PhoneDevice(
             // Before the keys are made: a phone without a fingerprint gets the words for that, not a failure.
             availability()?.let { throw DeviceKeyException(it) }
             val entry = try {
-                entries.entry(origin, personId) ?: PushDeviceEntry.make(origin, personId).also(entries::save)
+                synchronized(kept) { entryOrNew(Place(origin, personId)) }
             } catch (e: PushKeyStoreException) {
                 throw DeviceKeyException(DeviceKeyError.KEY_STORE, e)
             }
@@ -112,65 +207,256 @@ class PhoneDevice(
     }
 
     /**
-     * Puts this phone on the hub with its keys (`PUT /api/me/devices/{device}`), or again: the hub may have dropped it.
-     * Null when it has no working keys there: nothing is sent.
-     *
-     * No kind of confirmation beyond the plain ones is offered (`confirm_features` is empty): the hub would send this
-     * phone requests it cannot answer.
+     * Puts this phone on the hub now (`PUT /api/me/devices/{device}`) for a caller who waits for the answer: with its keys
+     * and its token, as far as the hub takes them. Null when there is neither: nothing is sent. Not tried again.
      */
-    suspend fun register(api: HubApi, origin: HubOrigin, personId: String): PushDevice? = turn.withLock {
-        withContext(work) {
-            val record = record(origin, personId)?.takeIf { keyring?.provider?.isLost(it) == false }
-            val entry = record?.let { entries.entry(it.deviceId) } ?: return@withContext null
-            val registration = DeviceRegistration(
-                entry = entry, bundle = bundle, keys = record.wire, confirmFeatures = emptyList(), lang = language(),
-            )
-            val answer = try {
-                api.registerDevice(entry.deviceId, registration)
-            } catch (e: HubError) {
-                // The id is another person's there, and the proof names it: the next keys get a new one.
-                if (e.code == HubErrorCode.DeviceTaken) forgetHere(entry)
-                throw e
-            }
-            answer.secret?.let { secret ->
-                synchronized(kept) { if (entries.entry(entry.deviceId) != null) entries.save(entry.withSecret(secret)) }
-            }
-            answer.device
+    suspend fun register(target: Target): PushDevice? {
+        val place = Place(target.origin, target.personId)
+        return turn(place).withLock {
+            withContext(work) { entries.entry(place.origin, place.personId)?.let { put(place, target, it) } }
         }
     }
 
-    /** [register] once a session of the hub answers: at a launch and after signing in. A failure waits for the next one. */
-    suspend fun refresh(api: HubApi, origin: HubOrigin, personId: String) {
-        try {
-            register(api, origin, personId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // The hub does not answer or refuses: the page of the notifications says what it has.
+    /**
+     * A session of the hub answered: this phone is put there (again), as at every launch and sign-in. The hub drops the
+     * device, its keys and all, when Google refused an old token; this put brings it back. Not waited for, and nobody is
+     * asked anything.
+     *
+     * @param always false: only when the hub has not got this token, language and keys since the process started.
+     */
+    fun refresh(target: Target, always: Boolean = true): Job {
+        synchronized(kept) { targets[target.origin] = target }
+        return say(Place(target.origin, target.personId), Word.Put(target, always))
+    }
+
+    /** [refresh] of a saved hub that is not open: [reach] finds its session. Once per process. */
+    fun refresh(origin: HubOrigin, personId: String): Job =
+        say(Place(origin, personId), Word.Put(target = null, always = false))
+
+    /**
+     * Google gave this phone a new token (`onNewToken`): each hub gets it at once, with the device's own secret, so no
+     * session is needed. A hub that no longer knows the device (`404`) gets the whole registration, with the session if this
+     * phone can read it now, else at the next launch. Returns when every hub was told or given up on; the telling goes on
+     * without a caller who stops waiting.
+     */
+    suspend fun tokenChanged() {
+        val all = withContext(work) {
+            try {
+                entries.entries()
+            } catch (_: PushKeyStoreException) {
+                emptyList()
+            }
         }
+        all.mapNotNull { entry -> entry.personId?.let { say(Place(entry.origin, it), Word.Token) } }.joinAll()
     }
 
     /**
      * This device leaves the hub at [origin] (signing out, removing it, another person): its keys and entry there are
      * forgotten here at once, whatever becomes of the rest, and the hub is asked to delete the device, with the session
-     * ([api]) or the device's own secret, for [TELL_HUB_MS] at most. With [tellHub] off nothing is asked: the person's account is gone there.
+     * ([api]) or the device's own secret. The request goes on without the caller, who waits only while the session is
+     * needed for it, and for [TELL_HUB_MS] at most. With [tellHub] off nothing is asked: the person's account is gone there.
      *
      * @param personId only this person's; null: whoever signed in there.
      */
     suspend fun forget(origin: HubOrigin, api: HubApi? = null, personId: String? = null, tellHub: Boolean = true) {
         // Not behind the request that may be on its way, nor stopped by the caller's time running out.
         val forgotten = withContext(NonCancellable + work) {
-            try {
-                entries.entries().filter { it.origin == origin && (personId == null || it.personId == personId) }
-                    .onEach(::forgetHere)
-            } catch (_: PushKeyStoreException) {
-                emptyList()
+            synchronized(kept) {
+                fun left(place: Place) = place.origin == origin && (personId == null || place.personId == personId)
+                targets[origin]?.let { if (left(Place(origin, it.personId))) targets -= origin }
+                words.keys.removeAll(::left)
+                current.keys.removeAll(::left)
+                sent.keys.removeAll(::left)
+                wakes.filterKeys(::left).values.forEach { it.complete(Unit) }
+                try {
+                    entries.entries().filter { e -> e.personId?.let { left(Place(e.origin, it)) } == true }.onEach(::forgetHere)
+                } catch (_: PushKeyStoreException) {
+                    emptyList()
+                }
             }
         }
         if (!tellHub || forgotten.isEmpty()) return
+        val told = forgotten.map { entry ->
+            scope.launch(work) { turn(Place(origin, entry.personId.orEmpty())).withLock { deleteThere(entry, api) } }
+        }
         // A hub that hangs must not take the time of the sign-out that comes next.
-        withTimeoutOrNull(TELL_HUB_MS) { turn.withLock { forgotten.forEach { deleteThere(it, api) } } }
+        if (api != null) withTimeoutOrNull(TELL_HUB_MS) { told.joinAll() }
     }
+
+    // The loops
+
+    /** @return the loop that sends the word. */
+    private fun say(place: Place, word: Word): Job = synchronized(kept) {
+        words[place] = word.over(words[place])
+        wakes.remove(place)?.complete(Unit) // a waiting retry goes at once, with the newer word
+        loops[place] ?: scope.launch(work, start = CoroutineStart.LAZY) { run(place) }.also { loops[place] = it }
+    }.also { it.start() }
+
+    /** This word in place of one that waits: a put carries the new token too, and keeps what the other put was for. */
+    private fun Word.over(waiting: Word?): Word = when {
+        waiting !is Word.Put -> this
+        this is Word.Put -> Word.Put(target ?: waiting.target, always || waiting.always)
+        else -> waiting
+    }
+
+    private suspend fun run(place: Place) {
+        var failures = 0
+        try {
+            while (true) {
+                val word = synchronized(kept) {
+                    val next = words.remove(place)
+                    if (next == null) {
+                        loops -= place
+                        current -= place
+                    } else {
+                        current[place] = next
+                    }
+                    next
+                } ?: return
+                try {
+                    turn(place).withLock { send(place, word) }
+                    failures = 0
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (!CallRetry.isRetryable(e) || failures >= retryDelays.size) continue
+                    val wake = synchronized(kept) {
+                        // The hub was left meanwhile, or a newer word came: that one goes now.
+                        if (current[place] !== word || words[place] != null) return@synchronized null
+                        words[place] = word
+                        CompletableDeferred<Unit>().also { wakes[place] = it }
+                    } ?: continue
+                    withTimeoutOrNull(retryDelays[failures++]) { wake.await() }
+                    synchronized(kept) { if (wakes[place] === wake) wakes -= place }
+                }
+            }
+        } catch (e: CancellationException) {
+            synchronized(kept) { loops -= place }
+            throw e
+        }
+    }
+
+    private suspend fun send(place: Place, word: Word) {
+        when (word) {
+            is Word.Put -> {
+                // This process put the phone there already: only a token that changed since is news.
+                if (!word.always && word.target == null && synchronized(kept) { sent[place] } != null) return sendToken(place)
+                val target = word.target ?: target(place) ?: return
+                if (target.api == null) return sendToken(place, target)
+                val entry = entry(place, word, target) ?: return
+                try {
+                    put(place, target, entry, word.always, keysMayWait = true)
+                } catch (e: HubError) {
+                    if (e.code != HubErrorCode.DeviceTaken || !target.fcm) throw e
+                    // The id is another person's there; [put] forgot it. Once more with a new one, never in a circle.
+                    entry(place, word, target)?.let { put(place, target, it, keysMayWait = true) }
+                }
+            }
+            Word.Token -> sendToken(place)
+        }
+    }
+
+    /** This phone's entry on the hub, made now where the hub takes the token; null where there is nothing to register. */
+    private fun entry(place: Place, word: Word, target: Target): PushDeviceEntry? = synchronized(kept) {
+        entries.entry(place.origin, place.personId)?.let { return it }
+        // Not for a hub that was left while its discovery was read.
+        if (!target.fcm || !tokens.available || current[place] !== word) null else entryOrNew(place)
+    }
+
+    /** Under [kept]: two callers never make two entries of one place. */
+    private fun entryOrNew(place: Place): PushDeviceEntry =
+        entries.entry(place.origin, place.personId) ?: PushDeviceEntry.make(place.origin, place.personId).also(entries::save)
+
+    /** The session of the place: the open one, else [reach]'s. */
+    private suspend fun target(place: Place): Target? =
+        synchronized(kept) { targets[place.origin] }?.takeIf { it.personId == place.personId }
+            ?: reach(place.origin, place.personId)
+
+    private suspend fun sendToken(place: Place, known: Target? = null) {
+        val entry = entries.entry(place.origin, place.personId) ?: return
+        val token = token() ?: return
+        if (synchronized(kept) { sent[place] }?.token == token) return
+        // Only to a hub that says it takes one: a fresh discovery when no screen has the hub open.
+        val target = (known ?: target(place))?.takeIf { it.fcm } ?: return
+        if (entry.secret != null) {
+            try {
+                publicApi.updateFcmToken(entry, token)
+                synchronized(kept) {
+                    if (entries.entry(entry.deviceId) != null) sent[place] = (sent[place] ?: Sent(null, null, null)).copy(token = token)
+                }
+                return
+            } catch (e: HubError) {
+                if (e.code != HubErrorCode.NotFound) throw e
+            }
+            // The hub dropped the device: its secret is worth nothing, and only a session can register it again.
+            synchronized(kept) {
+                sent -= place
+                if (entries.entry(entry.deviceId) == null) return
+                entries.save(entry.withSecret(null))
+            }
+        }
+        put(place, target, entry.withSecret(null), keysMayWait = true)
+    }
+
+    /**
+     * The registration itself, in the turn of its place. Null when the hub takes nothing this phone has, or has it all
+     * (unless [always]).
+     *
+     * No kind of confirmation beyond the plain ones is offered (`confirm_features` is empty): the hub would send this
+     * phone requests it cannot answer.
+     *
+     * @param keysMayWait keys the hub takes only after a step-up do not hold the token back: the phone is put without them,
+     *   and the person sends them from the page. Otherwise the refusal is the caller's.
+     */
+    private suspend fun put(
+        place: Place,
+        target: Target,
+        entry: PushDeviceEntry,
+        always: Boolean = true,
+        keysMayWait: Boolean = false,
+    ): PushDevice? {
+        val api = target.api ?: return null
+        val record = if (target.confirm) record(entry)?.takeIf { keyring?.provider?.isLost(it) == false } else null
+        val token = if (target.fcm) token() else null
+        if (record == null && token == null) return null
+        val lang = language()
+        val now = Sent(token, lang, record?.wire?.sign)
+        if (!always && synchronized(kept) { sent[place] } == now) return null
+        fun registration(withKeys: Boolean) = DeviceRegistration(
+            entry = entry,
+            bundle = bundle,
+            keys = record?.wire.takeIf { withKeys },
+            confirmFeatures = emptyList<String>().takeIf { record != null && withKeys },
+            lang = lang,
+            fcmToken = token,
+        )
+        val answer = try {
+            try {
+                api.registerDevice(entry.deviceId, registration(withKeys = true))
+            } catch (e: HubError) {
+                if (e.code != HubErrorCode.StepUpRequired || !keysMayWait || record == null || token == null) throw e
+                api.registerDevice(entry.deviceId, registration(withKeys = false))
+            }
+        } catch (e: HubError) {
+            // The id is another person's there, and the proof names it: the next keys get a new one.
+            if (e.code == HubErrorCode.DeviceTaken) forgetHere(entry)
+            throw e
+        }
+        val left = synchronized(kept) {
+            if (entries.entry(entry.deviceId) == null) return@synchronized true
+            answer.secret?.let { entries.save(entry.withSecret(it)) }
+            sent[place] = now
+            false
+        }
+        // The hub was left while it answered, and only this answer has the secret of the device it made.
+        if (left && answer.secret != null) attempt { publicApi.deleteDevice(entry.withSecret(answer.secret)) }
+        return answer.device
+    }
+
+    /** One the hub would refuse is none. */
+    private suspend fun token(): String? = if (tokens.available) tokens.token()?.let(DeviceRegistration::pushToken) else null
+
+    private fun turn(place: Place): Mutex = synchronized(kept) { turns.getOrPut(place, ::Mutex) }
 
     private suspend fun deleteThere(entry: PushDeviceEntry, api: HubApi?) {
         // One that never got its secret may be there all the same: its answer was lost.
@@ -178,12 +464,14 @@ class PhoneDevice(
         if (entry.secret != null) attempt { publicApi.deleteDevice(entry) }
     }
 
-    /** Whether the hub took it, or had no such device. */
+    /** Whether the hub took it, or had no such device. No other failure stops what comes next, nor the process. */
     private suspend fun attempt(request: suspend () -> Unit): Boolean = try {
         request()
         true
-    } catch (e: HubError) {
-        e.code == HubErrorCode.NotFound
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        (e as? HubError)?.code == HubErrorCode.NotFound
     }
 
     /** The keys first: an entry left behind is found again and forgotten later, its keys would not be. */
@@ -200,15 +488,22 @@ class PhoneDevice(
 
     /** The person's proven keys on a hub. A store that cannot be read now shows none, as on iOS (`try?`). */
     private fun record(origin: HubOrigin, personId: String): DeviceKeyRecord? = try {
-        entries.entry(origin, personId)?.let { keyring?.record(it.deviceId, origin) }
+        entries.entry(origin, personId)?.let(::record)
     } catch (_: PushKeyStoreException) {
         null
+    }
+
+    private fun record(entry: PushDeviceEntry): DeviceKeyRecord? = try {
+        keyring?.record(entry.deviceId, entry.origin)
     } catch (_: DeviceKeyException) {
         null
     }
 
-    private companion object {
+    companion object {
+        /** The waits before a failed word is sent again (`PushRegistrar.retryDelays`). */
+        val RETRY_DELAYS: List<Duration> = listOf(5.seconds, 20.seconds, 60.seconds)
+
         /** How long [forget] waits for the hub: well inside what removing a hub has for all of its sign-out. */
-        const val TELL_HUB_MS = 4_000L
+        private const val TELL_HUB_MS = 4_000L
     }
 }

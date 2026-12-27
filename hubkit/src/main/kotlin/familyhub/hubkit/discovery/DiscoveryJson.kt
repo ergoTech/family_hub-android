@@ -72,6 +72,7 @@ internal object DiscoveryJson {
             put("tab_pages", JsonPrimitive(d.tabPages))
             put("form_fields", JsonArray(d.formFields.map(::JsonPrimitive)))
             put("live", JsonPrimitive(d.live))
+            put("fcm", JsonPrimitive(d.fcm))
         },
     )
 
@@ -106,6 +107,7 @@ internal object DiscoveryJson {
             tabPages = o.flag("tab_pages"),
             formFields = o.stringsOrEmpty("form_fields"),
             live = o.flag("live"),
+            fcm = o.flag("fcm"),
         )
     }
 

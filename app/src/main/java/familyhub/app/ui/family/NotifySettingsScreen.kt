@@ -48,9 +48,9 @@ const val NOTIFY_PAGE_KEY = "notify"
 
 /**
  * Family → «Notifications and calls» (`fh:ios/FamilyHub/UI/Family/NotifySettingsView.swift`, family-hub v1.11.0), as
- * far as an Android phone without pushes can have it: a note that notifications and calls come later, this phone's
- * confirmation keys, and the switches of the services that notify. The devices part (this phone, ring, tests) comes with
- * the pushes (`docs/PLAN.md`, B1).
+ * far as the Android app has it: a note that notifications and calls come later while the hub cannot push to this phone,
+ * this phone's confirmation keys, and the switches of the services that notify. The devices part (this phone, ring,
+ * tests) comes with T7.6.
  */
 @Composable
 fun NotifySettingsScreen(hub: ActiveHub, back: () -> Unit, modifier: Modifier = Modifier) {
@@ -106,7 +106,7 @@ fun NotifySettingsContent(model: NotifySettingsModel, back: () -> Unit, modifier
                         )
                     }
                     settings != null -> {
-                        Section { LaterNote() }
+                        if (!model.phoneGetsPushes) Section { LaterNote() }
                         model.confirmKeys?.let { ConfirmKeysSection(it) }
                         Services(model, settings.modules, scope)
                     }
@@ -119,7 +119,7 @@ fun NotifySettingsContent(model: NotifySettingsModel, back: () -> Unit, modifier
     model.error?.let { ErrorDialog(it, dismiss = model::dismissError) }
 }
 
-/** What an Android phone cannot do yet, said plainly (`docs/PLAN.md`, B1). */
+/** What this phone cannot get from this hub, said plainly. */
 @Composable
 private fun LaterNote() {
     Text(

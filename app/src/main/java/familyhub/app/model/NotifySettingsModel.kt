@@ -6,8 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.app.R
 import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.models.NotifyModule
 import familyhub.hubkit.models.NotifySettings
+import familyhub.hubkit.models.PushDevice
 import familyhub.hubkit.push.NotifyKind
 import kotlinx.coroutines.CancellationException
 
@@ -17,8 +19,8 @@ import kotlinx.coroutines.CancellationException
  * per kind they declare. Switches are optimistic: one flips at once and flips back when the hub says no. Read and
  * changed on the main thread; Compose observes its fields.
  *
- * Android takes no pushes yet (`docs/PLAN.md`, B1): this page holds the switches and this phone's confirmation keys
- * ([confirmKeys]), and the devices part of the iPhone page (this phone, ring, tests) is not here. The switches route needs no app session
+ * This page holds the switches and this phone's confirmation keys ([confirmKeys]); the devices part of the iPhone page
+ * (this phone, ring, tests) is not here yet (T7.6). The switches route needs no app session
  * (`fh:internal/notify/switches.go`), so it works for an Android session as it is.
  */
 @Stable
@@ -40,7 +42,11 @@ class NotifySettingsModel(private val hub: ActiveHub) {
 
     /** «Confirmations»: this phone's keys on a hub that takes them; null where the app offers none. */
     val confirmKeys: ConfirmKeysModel? =
-        hub.model.env.phone?.takeIf { hub.document?.confirm == true }?.let { ConfirmKeysModel(hub, it) }
+        hub.model.env.phone?.takeIf { it.offersKeys && hub.document?.confirm == true }?.let { ConfirmKeysModel(hub, it) }
+
+    /** The hub has this phone's push token, so its notifications come here. */
+    var phoneGetsPushes: Boolean by mutableStateOf(false)
+        private set
 
     /** A switch of one kind of one module. */
     private data class Key(val moduleId: String, val kind: NotifyKind)
@@ -85,6 +91,7 @@ class NotifySettingsModel(private val hub: ActiveHub) {
                         confirmed.clear()
                         loadError = null
                         toldRevalidation = false
+                        phoneGetsPushes = getsPushes(fresh.devices)
                         confirmKeys?.show(fresh.devices)
                         return
                     }
@@ -151,6 +158,13 @@ class NotifySettingsModel(private val hub: ActiveHub) {
             needsReload = false
             load()
         }
+    }
+
+    private suspend fun getsPushes(devices: List<PushDevice>): Boolean {
+        val origin = HubOrigin.parse(hub.saved.origin) ?: return false
+        val person = hub.me?.person?.id ?: return false
+        val id = hub.model.env.phone?.deviceId(origin, person) ?: return false
+        return devices.any { it.id == id && it.alerts }
     }
 
     private fun show(key: Key, on: Boolean) {

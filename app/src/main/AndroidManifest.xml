@@ -2,8 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The QR scanner (O2). The only permission the app asks for. -->
+    <!-- The QR scanner (O2). -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The hubs' pushes (Android 13 and newer asks the person): asked once, when the first hub that can push is open. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- androidx.biometric brings the permission of Android 9 and older; this app starts at 11 and uses USE_BIOMETRIC. -->
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
     <!-- Without these Play takes the permission as "needs a camera" and hides the app from devices without one; the
@@ -62,6 +64,20 @@
             </intent-filter>
         </activity>
 
+        <!-- The hubs' pushes. Not exported: Firebase's own receiver takes them from Google Play services. -->
+        <service
+            android:name=".push.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- No token is asked for before a hub takes one (FirebaseTokens turns this on), and Firebase measures nothing: no
+             analytics, and no delivery metrics exported to BigQuery. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <meta-data android:name="delivery_metrics_exported_to_big_query_enabled" android:value="false" />
+
         <!-- Below API 33 AppCompat keeps the chosen app language itself. -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
@@ -72,7 +88,8 @@
                 android:value="true" />
         </service>
 
-        <!-- ML Kit (the QR scanner) uploads its usage to Google through the datatransport library, which finds where to
+        <!-- ML Kit (the QR scanner) uploads its usage to Google through the datatransport library (Firebase Messaging brings
+             the same one), which finds where to
              send in this service's metadata. Without the service the library drops each event: the app queues and uploads
              none, and scanning does not change. ML Kit's other report, its calls to Google Play services, stays
              (docs/RELEASE.md, "Data safety"). -->
