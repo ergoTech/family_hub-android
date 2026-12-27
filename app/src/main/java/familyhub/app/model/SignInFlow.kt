@@ -111,9 +111,12 @@ class SignInFlow internal constructor(
     /** O7's title: the hub's name from discovery. */
     val title: String? get() = document?.name
 
-    /** Discovery; once ready, nothing. */
+    /**
+     * Discovery; once ready, nothing. The active hub's screen calls it again when it is made again (a rotation): what runs
+     * goes on, and an approval that waits for the network stays for [retry].
+     */
     fun start() {
-        if (phase == Phase.Ready) return
+        if (phase == Phase.Ready || job?.isActive == true || connect?.canResume == true) return
         launchJob { check(quiet = false) }
     }
 

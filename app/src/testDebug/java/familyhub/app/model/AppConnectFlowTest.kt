@@ -15,6 +15,7 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.models.InviteKind
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.models.TokenInfo
 import familyhub.hubkit.models.WebAuthnOptions
@@ -293,6 +294,36 @@ class AppConnectFlowTest {
 
         assertEquals(1, sheet.opened.size)
         assertEquals("the code is exchanged once", 1, calls.count { it == "exchange" })
+        assertEquals(HubState.Ready, model.active?.state)
+    }
+
+    /** Android: back from `/connect-app` with the link used up: not a silent close, but how to make another link. */
+    @Test
+    fun leavingThePageAfterTheLinkWasUsedNamesTheWayToAnother() {
+        val flow = openLink(hub.issueDeviceLink("per_alice"))
+        failures["exchange"] = HubError(HubErrorCode.NotFound, 404)
+        flow.confirm()
+        sheet.behavior = Behavior.Close
+        flow.retry()
+        idle()
+
+        assertTrue(sheet.opened.last().startsWith("https://family.example.com/connect-app#c="))
+        assertEquals(LinkFlow.Phase.Problem(LinkProblem.Dead(InviteKind.Device)), flow.phase)
+    }
+
+    /** A rotation starts the active hub's sign-in again: the approval that waits for the network is not lost. */
+    @Test
+    fun startingAgainKeepsAnApprovalThatWaitsForTheNetwork() {
+        failures["exchange"] = HubError.offline()
+        val flow = connect()
+        flow.start()
+        idle()
+        assertTrue("${flow.phase}", flow.phase is SignInFlow.Phase.Problem)
+
+        failures.clear()
+        flow.retry()
+        idle()
+        assertEquals(1, sheet.opened.size)
         assertEquals(HubState.Ready, model.active?.state)
     }
 

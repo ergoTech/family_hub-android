@@ -215,9 +215,15 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
     private suspend fun connectThroughSite(document: DiscoveryDocument, api: HubApi) {
         phase = Phase.Checking
         val connect = AppConnectFlow(origin, document, api, model).also { this.connect = it }
-        val outcome = connect.run(joining = link.takeUnless { linkUsed })
+        val used = linkUsed
+        val outcome = connect.run(joining = link.takeUnless { used })
         if (connect.approved) linkUsed = true
-        finish(outcome)
+        if (used && outcome == AppConnectFlow.Outcome.Dropped) {
+            // Nothing is left to go back to: the link is used, and the words name how to make another.
+            problem(LinkProblem.Dead(InviteKind.Device))
+        } else {
+            finish(outcome)
+        }
     }
 
     private fun finish(outcome: AppConnectFlow.Outcome) {
