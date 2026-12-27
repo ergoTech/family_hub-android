@@ -49,6 +49,7 @@
 | B1, пуші | Знято у v1.22.0 ([family-hub #15](https://github.com/devXpro/family-hub/pull/15)) | Relay з Firebase-проєктом (`FH_PUSH_RELAY_ANDROID`) і T7.3–T7.6 |
 | B2, ключі пристрою | Знято у v1.22.0 ([family-hub #14](https://github.com/devXpro/family-hub/pull/14)) | T8.4, T8.5 |
 | B3, App connect | У `main` хаба, без тега | Тег хаба, відбиток ключа підпису, T9.3 |
+| B5, `/connect-app` у Custom Tab | У `main` хаба (`bac9d7e`), без тега; діє лише з відбитками B3 | Те саме, що для B3 |
 
 **Перш ніж власник хаба додасть `android:`**, усі iPhone цього хаба мають оновитися до Family Hub AI 1.4.0: старіші не
 читають список пристроїв з Android-телефоном (`fh:docs/PUSH.md`, «Android»).

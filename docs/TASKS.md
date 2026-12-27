@@ -31,7 +31,7 @@
 | Можна робити зараз | T10.5–T10.10, T8.4, T8.5, T9.2 (телефон і другий браузер, шлях `/join`) | — |
 | Чекає на Firebase і relay | T7.3–T7.6 | сервер готовий з v1.22.0 (B1) |
 | Чекає на сервер | T9.3 | тег хаба з B3 |
-| | T9.2 (вхід через `/connect-app`) | T9.3 і B5: реліз хаба з `aa9e952`, [PLAN.md](PLAN.md), розділ 4 |
+| | T9.2 (вхід через `/connect-app`) | T9.3 і B5: реліз хаба з `bac9d7e`, [PLAN.md](PLAN.md), розділ 4 |
 | Лише власник | оплата GitHub Actions, дві адреси для #107, ключ підпису, Play Console, ML Kit чи ZXing у сканері | — |
 
 **Що спершу прочитати агентові.**
@@ -817,7 +817,7 @@
   (403, блокер **B5**); з підміненим на тестовому проксі заголовком решта шляху проходить.
   Правки після ревʼю теж пройдено: закрита вкладка, обрив мережі після згоди (обмін продовжується з тим самим кодом, і
   після повороту), смерть процесу, прострочений код, хаб без звʼязку.
-- **Для B5 (рішення Романа, `aa9e952`, чекаємо релізу).** Хаб пропускає `cross-site` на `/connect-app` з `Referer:
+- **Для B5 (рішення Романа, `bac9d7e`, чекаємо релізу).** Хаб пропускає `cross-site` на `/connect-app` з `Referer:
   android-app://<applicationId>`, якщо задано `android:` у `FH_APP_BUNDLES` і `FH_APP_ANDROID_CERT_DIGESTS`. Відбитки
   вмикають атестацію, тож повний вхід запрацює після T9.3.
   Chrome ставить його лише з `Intent.EXTRA_REFERRER` або `CustomTabsSession`, тож вкладка App connect передає
@@ -844,10 +844,10 @@
 - **Бриф.**
   - Ключ Keystore з `setAttestationChallenge(SHA-256(clientData))` за рядком `mcp-gatekeeper-app-connect-v1` (`gk:docs/NATIVE.md`, «App Attest»).
   - Ланцюжок сертифікатів передаємо в обмін за форматом, який зафіксувало серверне виправлення B3:
-    `attestation_format: "android-key"` і `certificate_chain` (`main` gatekeeper, `docs/NATIVE.md`, «Android Key
-    Attestation»; у v0.10.1 цього ще немає).
+    `attestation_format: "android-key"` і `certificate_chain` (`gk:docs/NATIVE.md`, «Android Key Attestation»,
+    з v0.11.0).
 - **Критерії.** Хаб із виправленням B3 приймає обмін з Android-атестацією, а підроблений пакет відхиляє.
-- **Залежності:** T9.1, **B3** (PR прийнято 12.12.2026; потрібні реліз gatekeeper, реліз хаба й оновлений хаб). **Етап:** E9.
+- **Залежності:** T9.1, **B3** (PR прийнято 12.12.2026; потрібні реліз хаба з `FH_APP_ANDROID_CERT_DIGESTS` і оновлений хаб). **Етап:** E9.
   **Оцінка:** 8 год.
 
 ---
