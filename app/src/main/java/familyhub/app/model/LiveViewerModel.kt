@@ -140,6 +140,9 @@ class LiveViewerModel(
     var editingAddress: Boolean by mutableStateOf(false)
         private set
 
+    /** What they typed so far, over a rotation; null until they change it. In memory only: it may hold a one-time link. */
+    var addressDraft: String? = null
+
     /** The module has sent `watching` on this screen: «Done» returns it to watch instead of ending it. */
     private var watchScreen: Boolean by mutableStateOf(false)
 
@@ -523,7 +526,10 @@ class LiveViewerModel(
     /** The address bar opens for editing (the page's keyboard goes), or closes without going anywhere. */
     fun editAddress(on: Boolean) {
         if (on && !acceptsInput) return
-        if (on) hideKeyboard()
+        if (on) {
+            hideKeyboard()
+            addressDraft = null
+        }
         editingAddress = on
     }
 

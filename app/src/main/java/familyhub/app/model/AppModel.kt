@@ -382,7 +382,8 @@ class AppModel(
         } catch (_: HubCallException) {
             false
         }
-        if (active !== hub) return
+        // Another hub, or a link's step over the tabs, came while this one was asked: the person is elsewhere now.
+        if (active !== hub || overlay != null) return
         if (!opens) return openModule(moduleId)
         closeLive()
         val target = LiveTarget(hub.saved.origin, moduleId, session, moduleName)

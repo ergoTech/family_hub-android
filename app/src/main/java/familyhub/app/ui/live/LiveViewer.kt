@@ -170,7 +170,10 @@ private fun TopBar(
     val place = if (wide) AddressPlace.Beside else if (compact) AddressPlace.Title else AddressPlace.Under
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (compact) 0.dp else 4.dp)) {
         if (model.editingAddress) {
-            LiveAddressEditor(url, model::navigate, { model.editAddress(false) }, Modifier.padding(start = 8.dp).heightIn(max = 56.dp))
+            LiveAddressEditor(
+                url, typed = model.addressDraft, type = { model.addressDraft = it }, go = model::navigate, cancel = { model.editAddress(false) },
+                modifier = Modifier.padding(start = 8.dp).heightIn(max = 56.dp),
+            )
         } else {
             Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Under a card whose own button closes the viewer, a screen reader meets one «Close», not two.

@@ -41,6 +41,7 @@ import familyhub.app.model.AppDialog
 import familyhub.app.model.AppModel
 import familyhub.app.model.HubProblem
 import familyhub.app.model.HubState
+import familyhub.app.ui.family.LocalBackOverPages
 import familyhub.app.ui.family.RecoveryNoticeSheet
 import familyhub.app.ui.hubs.RemoveHubDialog
 import familyhub.app.ui.live.LiveViewer
@@ -83,9 +84,12 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
     } else {
         Box(Modifier.fillMaxSize()) {
             // Another hub starts from scratch: nothing of the last one's screens stays.
-            key(hub.saved.origin) { ActiveHubView(model, hub) }
+            val live = model.live
+            CompositionLocalProvider(LocalBackOverPages provides if (live == null) null else model::backFromLive) {
+                key(hub.saved.origin) { ActiveHubView(model, hub) }
+            }
             // A module's live screen, over the tabs: they stay as they were under it.
-            model.live?.let { viewer -> key(viewer) { LiveViewer(viewer, hub, back = model::backFromLive, close = { model.closeLive() }) } }
+            live?.let { viewer -> key(viewer) { LiveViewer(viewer, hub, back = model::backFromLive, close = { model.closeLive() }) } }
             model.overlay?.let { overlay ->
                 // A new onboarding starts from scratch too, and covers the tabs.
                 key(overlay) {

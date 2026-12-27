@@ -128,9 +128,12 @@ class LiveKeysTest {
         assertTrue("$said", said.isEmpty())
     }
 
-    /** The same for two fields of one kind: the word being composed stays with the first. */
+    /**
+     * Two fields of one kind: the word being composed stays with the first. A field that only moved, with no word under
+     * way, leaves the keyboard as it is (its digits' page too).
+     */
     @Test
-    fun aFieldOfTheSameKindStartsAfresh() {
+    fun aFieldOfTheSameKindStartsAfreshOnlyInTheMiddleOfAWord() {
         fun place(y: Double) = field(LiveFieldKind.Text).copy(rect = familyhub.hubkit.live.LiveRect(0.1, y, 0.2, 0.05))
         view.show(up = true, place(0.1))
         val keyboard = view.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
@@ -138,6 +141,11 @@ class LiveKeysTest {
         val before = shadow.restarts
         view.show(up = true, place(0.1))
         assertEquals("the same field", before, shadow.restarts)
+        val c = view.onCreateInputConnection(info)
+        c.commitText("a", 1)
+        view.show(up = true, place(0.2))
+        assertEquals("the page scrolled", before, shadow.restarts)
+        c.setComposingText("wor", 1)
         view.show(up = true, place(0.3))
         assertEquals(before + 1, shadow.restarts)
     }

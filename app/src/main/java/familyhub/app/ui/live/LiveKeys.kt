@@ -133,8 +133,11 @@ internal class LiveKeyView(context: Context) : View(context) {
     /** The keyboard with the page's field in [focus], or none. */
     fun show(up: Boolean, focus: LiveFocus?) {
         val next = LiveKeyTraits.of(focus)
-        // Another field, also one of the same kind: a word still being composed is the former one's.
-        val asks = up && (next != traits || !shown || focus?.rect != place)
+        // Another place may be another field of the same kind, whose first letters must not go on with the former one's word.
+        // It may as well be the same field that moved (the page scrolled, a textarea grew), so with no word under way the
+        // keyboard is left alone.
+        val leavesAWord = focus?.rect != place && connection?.isComposing == true
+        val asks = up && (next != traits || !shown || leavesAWord)
         place = focus?.rect
         val hides = shown && !up
         traits = next
@@ -213,6 +216,8 @@ internal class LiveKeyView(context: Context) : View(context) {
         private var before = SENTINEL
         private var batch = 0
 
+        val isComposing: Boolean get() = getComposingSpanStart(text).let { it >= 0 && it != getComposingSpanEnd(text) }
+
         override fun getEditable(): Editable = text
 
         override fun beginBatchEdit(): Boolean {
@@ -266,7 +271,7 @@ internal class LiveKeyView(context: Context) : View(context) {
             before = now
             repeat(typed.back) { onKey(LiveKey.Backspace) }
             if (typed.text == "\n") onKey(LiveKey.Enter) else if (typed.text.isNotEmpty()) onText(typed.text)
-            val composing = getComposingSpanStart(text) >= 0 && getComposingSpanStart(text) != getComposingSpanEnd(text)
+            val composing = isComposing
             if (!composing && now != SENTINEL) {
                 text.replace(0, text.length, SENTINEL)
                 before = SENTINEL

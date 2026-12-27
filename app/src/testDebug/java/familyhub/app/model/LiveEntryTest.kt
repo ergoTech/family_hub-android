@@ -78,6 +78,16 @@ class LiveEntryTest {
         assertNull(app.model.live)
     }
 
+    /** A link's step came up while the screen was being opened: it is not opened under it. */
+    @Test
+    fun aLinkThatCameMeanwhileIsNotCovered() = runBlocking {
+        val app = app()
+        app.model.addHub()
+        app.open()
+        assertNull(app.model.live)
+        assertEquals(0, app.fake.liveOpens())
+    }
+
     /** The person left while the module was opening its screen: nothing connects until they are back. */
     @Test
     fun aViewerThatOpensInTheBackgroundWaitsForTheReturn() = runBlocking {

@@ -172,16 +172,25 @@ private fun styled(address: LiveAddress): AnnotatedString {
     }
 }
 
-/** The pill while it is edited: the whole address selected; the keyboard's «Go» sends it, «Cancel» does not. */
+/**
+ * The pill while it is edited: the whole address selected; the keyboard's «Go» sends it, «Cancel» does not.
+ *
+ * @param typed what the person typed before this was made again (a rotation); [type] is told of each change.
+ */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun LiveAddressEditor(url: String, go: (String) -> Unit, cancel: () -> Unit, modifier: Modifier = Modifier) {
+internal fun LiveAddressEditor(url: String, typed: String?, type: (String) -> Unit, go: (String) -> Unit, cancel: () -> Unit, modifier: Modifier = Modifier) {
     val colors = FamilyHubTheme.colors
     val label = stringResource(R.string.android_live_address)
     // Not saved with the screen's state: that is written to disk.
     var draft by remember {
         val text = LiveText.address(url).let { if (it.domain.isEmpty()) url else it.text }.take(LiveWire.MAX_ADDRESS)
-        mutableStateOf(TextFieldValue(text, TextRange(0, text.length)))
+        mutableStateOf(if (typed == null) TextFieldValue(text, TextRange(0, text.length)) else TextFieldValue(typed, TextRange(typed.length)))
+    }
+    fun change(to: TextFieldValue) {
+        if (to.text.length > LiveWire.MAX_ADDRESS) return
+        if (to.text != draft.text) type(to.text)
+        draft = to
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -200,7 +209,7 @@ internal fun LiveAddressEditor(url: String, go: (String) -> Unit, cancel: () -> 
                 WithoutKeyboardLearning {
                     BasicTextField(
                         value = draft,
-                        onValueChange = { if (it.text.length <= LiveWire.MAX_ADDRESS) draft = it },
+                        onValueChange = ::change,
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focus)
@@ -219,7 +228,7 @@ internal fun LiveAddressEditor(url: String, go: (String) -> Unit, cancel: () -> 
                     )
                 }
                 if (draft.text.isNotEmpty()) {
-                    IconButton({ draft = TextFieldValue("") }) {
+                    IconButton({ change(TextFieldValue("")) }) {
                         Icon(
                             painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.android_live_address_clear),
                             Modifier.size(18.dp), tint = colors.label2,
