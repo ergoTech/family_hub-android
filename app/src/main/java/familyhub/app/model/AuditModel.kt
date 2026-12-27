@@ -261,5 +261,6 @@ object AuditActions {
         "module.visibility" to R.string.audit_action_module_visibility,
         "person.erase" to R.string.audit_action_person_erase,
         "person.erase.fail" to R.string.audit_action_person_erase_fail,
+        "resources.clean" to R.string.audit_action_resources_clean,
     )
 }

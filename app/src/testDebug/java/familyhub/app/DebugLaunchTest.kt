@@ -214,6 +214,17 @@ class DebugLaunchTest {
     }
 
     @Test
+    fun fakeElementsPutsTheBrowserSampleOnTheSchoolTab() {
+        fun titles(value: String) = runBlocking {
+            val launch = launch(DebugLaunch.EXTRA_HUB to "default", DebugLaunch.EXTRA_ELEMENTS to value)!!
+            (launch.env as FakeAppEnvironment).hubs.first().tab("school", "en")
+        }
+        assertNotNull(titles("handoff").attention)
+        assertEquals("Browser" to null, titles("running").let { it.title to it.attention })
+        assertNull("an unknown sample is ignored", titles("nothing").title)
+    }
+
+    @Test
     fun theExtrasAreNamedAsOnIos() {
         assertEquals(
             listOf(

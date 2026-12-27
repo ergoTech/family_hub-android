@@ -61,7 +61,7 @@ import familyhub.app.ui.rowStart
 import kotlinx.coroutines.launch
 
 // The rows of a module's tab and of a section's own page (`fh:docs/CONTRACT.md`, "Tabs"; `TabRowView` of
-// `fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabView.swift`, family-hub v1.17.1).
+// `fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabView.swift`, family-hub v1.22.0).
 
 /** The most lines of a row's title and of the line under it at the usual text sizes. */
 private const val ROW_LINES = 2
@@ -250,7 +250,11 @@ private fun RowContent(row: TabScreen.Row, column: LeadColumn?, modifier: Modifi
                 row.title,
                 textAlign = rowStart(),
                 style = MaterialTheme.typography.bodyLarge.ownDirection(),
-                color = if (row.isCallToAction) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                color = when {
+                    row.isCallToAction -> MaterialTheme.colorScheme.primary
+                    row.isDangerAction -> MaterialTheme.colorScheme.error
+                    else -> Color.Unspecified
+                },
                 maxLines = readableLines(ROW_LINES),
                 overflow = TextOverflow.Ellipsis,
             )
@@ -288,7 +292,8 @@ private fun RowMeta(row: TabScreen.Row) {
                     textAlign = rowStart(),
                     style = MaterialTheme.typography.bodyMedium.ownDirection(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = readableLines(ROW_LINES),
+                    // A state or an error is told in full.
+                    maxLines = if (row.isStatusLine) Int.MAX_VALUE else readableLines(ROW_LINES),
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -314,12 +319,22 @@ private fun RowMeta(row: TabScreen.Row) {
     }
 }
 
-/** «detail · subtitle», each isolated: a time next to an Arabic line keeps its own direction. */
-private fun metaText(detail: String?, subtitle: String?) = buildAnnotatedString {
-    if (detail != null) withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(if (subtitle != null) isolated(detail) else detail) }
-    if (detail != null && subtitle != null) append(" · ")
-    if (subtitle != null) append(if (detail != null) isolated(subtitle) else subtitle)
+/**
+ * «detail · subtitle», each isolated: a time next to an Arabic line keeps its own direction. No line starts with a dot,
+ * neither this one nor one the module put between the parts of its subtitle: the space before it does not break.
+ */
+internal fun metaText(detail: String?, subtitle: String?) = buildAnnotatedString {
+    val parts = subtitle?.let(::withDotsKept)
+    if (detail != null) withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(if (parts != null) isolated(detail) else detail) }
+    if (detail != null && parts != null) append(META_DOT)
+    if (parts != null) append(if (detail != null) isolated(parts) else parts)
 }
+
+/** « · » with a no-break space before the dot. */
+private val META_DOT = "${Char(0xA0)}· "
+
+/** [text] whose dots between parts stay at the end of a line, never at the start of the next. */
+internal fun withDotsKept(text: String): String = text.replace(" · ", META_DOT)
 
 /** [text] between FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE. */
 private fun isolated(text: String): String = "${Char(0x2068)}$text${Char(0x2069)}"

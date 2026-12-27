@@ -38,6 +38,8 @@ data class DiscoveryDocument(
      * "Forms"), with any name this app does not know kept as is. Empty from an older hub.
      */
     val formFields: List<String> = emptyList(),
+    /** The hub serves modules' live screens (`docs/CONTRACT.md`, "Live sessions"; v1.18.0). A missing key is false. */
+    val live: Boolean = false,
 ) {
     /** The gatekeeper's part. */
     data class Gatekeeper(

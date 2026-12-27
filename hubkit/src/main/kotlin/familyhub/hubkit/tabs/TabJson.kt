@@ -20,8 +20,8 @@ import kotlinx.serialization.json.intOrNull
 /**
  * Reads the models of a module's tab by the rules of the Swift `Codable` models (`TabModels.swift`): a list Go may send
  * as `null` reads as empty, an empty optional text is none, an unknown tone or style falls back to the first, a `lead`,
- * a `preview` or a person's `color` this app cannot read is none, a required key that is missing or of another type is an
- * error.
+ * a `preview`, a `search`, an attention card or a person's `color` this app cannot read is none, a required key that is
+ * missing or of another type is an error.
  */
 internal object TabJson {
     private fun JsonObject.text(key: String): String? = optional(key)?.str()?.takeIf { it.isNotEmpty() }
@@ -41,7 +41,32 @@ internal object TabJson {
             empty = o.optional("empty")?.let(::empty),
             refreshAfter = o.optional("refresh_after")?.int() ?: 0,
             actions = o.list("actions", ::action),
+            // A card this app cannot read is left out, never the whole tab.
+            attention = orNull { o.optional("attention")?.let(::attention) },
         )
+    }
+
+    private fun attention(e: JsonElement): TabAttention {
+        val o = e.obj()
+        return TabAttention(
+            title = o.string("title"),
+            subtitle = o.lenient("subtitle"),
+            tone = if (o.lenient("tone") == TabTone.Danger.wire) TabTone.Danger else TabTone.Warning,
+            action = action(o.required("action")),
+        )
+    }
+
+    /** [text], and none for a value of another type: a key that a tab reads as well without. */
+    private fun JsonObject.lenient(key: String): String? = orNull { text(key) }
+
+    /** `true` is the app's own word, a text the module's; `false`, an empty text and any other value are no search. */
+    private fun JsonObject.search(): TabSearch? = orNull {
+        val value = optional("search") as? JsonPrimitive
+        when {
+            value == null -> null
+            value.isString -> value.content.takeIf { it.isNotEmpty() }?.let(::TabSearch)
+            else -> if (value.bool()) TabSearch() else null
+        }
     }
 
     private fun section(e: JsonElement): TabSection {
@@ -52,6 +77,8 @@ internal object TabJson {
             footer = o.text("footer"),
             rows = o.list("rows", ::row),
             preview = orNull { o.optional("preview")?.int() }?.coerceAtLeast(0) ?: 0,
+            search = o.search(),
+            phoneFooter = orNull { o.optional("phone")?.obj()?.text("footer") },
         )
     }
 
@@ -77,12 +104,11 @@ internal object TabJson {
 
     private fun lead(e: JsonElement): TabLead {
         val o = e.obj()
-        fun optionalText(key: String): String? = orNull { o.text(key) }
         return TabLead(
-            symbol = optionalText("symbol"),
-            tone = optionalText("tone")?.let(TabTone::fromWire) ?: TabTone.Neutral,
-            monogram = optionalText("monogram"),
-            key = optionalText("key"),
+            symbol = o.lenient("symbol"),
+            tone = o.lenient("tone")?.let(TabTone::fromWire) ?: TabTone.Neutral,
+            monogram = o.lenient("monogram"),
+            key = o.lenient("key"),
         )
     }
 
@@ -117,12 +143,21 @@ internal object TabJson {
         val o = e.obj()
         val bare = TabBlock(type = o.string("type"), title = o.text("title"))
         if (bare.kind == null) return bare
-        return bare.copy(text = o.optional("text")?.str(), facts = o.list("facts", ::fact), people = o.list("people", ::person))
+        return bare.copy(
+            text = o.optional("text")?.str(), facts = o.list("facts", ::fact), people = o.list("people", ::person),
+            caption = o.lenient("caption"), steps = o.steps(), phoneSteps = orNull { o.optional("phone")?.obj()?.steps() }.orEmpty(),
+        )
     }
+
+    private fun JsonObject.steps(): List<String> = orNull { list("steps") { it.str() } }.orEmpty()
 
     private fun fact(e: JsonElement): TabFact {
         val o = e.obj()
-        return TabFact(label = o.optional("label")?.str().orEmpty(), value = o.optional("value")?.str().orEmpty())
+        return TabFact(
+            label = o.optional("label")?.str().orEmpty(),
+            value = o.optional("value")?.str().orEmpty(),
+            mono = orNull { o.optional("mono")?.bool() } ?: false,
+        )
     }
 
     private fun badge(e: JsonElement): TabBadge {
@@ -139,6 +174,9 @@ internal object TabJson {
             confirm = o.text("confirm"),
             form = o.text("form"),
             icon = o.text("icon"),
+            copy = o.lenient("copy"),
+            url = o.lenient("url"),
+            live = o.lenient("live"),
         )
     }
 
@@ -174,6 +212,16 @@ internal object TabJson {
             d.empty?.let { put("empty", JsonObject(buildMap { put("title", JsonPrimitive(it.title)); it.text?.let { t -> put("text", JsonPrimitive(t)) } })) }
             if (d.refreshAfter != 0) put("refresh_after", JsonPrimitive(d.refreshAfter))
             if (d.actions.isNotEmpty()) put("actions", JsonArray(d.actions.map(::write)))
+            d.attention?.let { put("attention", write(it)) }
+        },
+    )
+
+    private fun write(a: TabAttention): JsonObject = JsonObject(
+        buildMap {
+            put("title", JsonPrimitive(a.title))
+            a.subtitle?.let { put("subtitle", JsonPrimitive(it)) }
+            put("tone", JsonPrimitive(a.tone.wire))
+            put("action", write(a.action))
         },
     )
 
@@ -184,6 +232,8 @@ internal object TabJson {
             s.footer?.let { put("footer", JsonPrimitive(it)) }
             put("rows", JsonArray(s.rows.map(::write)))
             if (s.preview > 0) put("preview", JsonPrimitive(s.preview))
+            s.search?.let { put("search", it.placeholder?.let(::JsonPrimitive) ?: JsonPrimitive(true)) }
+            s.phoneFooter?.let { put("phone", JsonObject(mapOf("footer" to JsonPrimitive(it)))) }
         },
     )
 
@@ -231,6 +281,9 @@ internal object TabJson {
             a.confirm?.let { put("confirm", JsonPrimitive(it)) }
             a.form?.let { put("form", JsonPrimitive(it)) }
             a.icon?.let { put("icon", JsonPrimitive(it)) }
+            a.copy?.let { put("copy", JsonPrimitive(it)) }
+            a.url?.let { put("url", JsonPrimitive(it)) }
+            a.live?.let { put("live", JsonPrimitive(it)) }
         },
     )
 }
@@ -252,6 +305,7 @@ internal object TabActionResultJson : WireStrategy<TabActionResult>("familyhub.T
         return TabActionResult(
             document = o.optional("document")?.let(TabJson::document),
             toast = o.optional("toast")?.str()?.takeIf { it.isNotEmpty() },
+            live = orNull { o.optional("live")?.str() }?.takeIf(TabAction::isLiveSession),
         )
     }
 }

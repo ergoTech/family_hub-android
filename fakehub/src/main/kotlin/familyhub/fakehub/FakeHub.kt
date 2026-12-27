@@ -93,6 +93,7 @@ import familyhub.hubkit.tabs.FormEmoji
 import familyhub.hubkit.tabs.FormField
 import familyhub.hubkit.tabs.FormRequest
 import familyhub.hubkit.tabs.ModuleForm
+import familyhub.hubkit.tabs.ModuleTab
 import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
@@ -194,6 +195,8 @@ class FakeHub(
          * Off, it is an older hub: no such route, and discovery names neither.
          */
         val tabPages: Boolean = true,
+        /** The hub serves modules' live screens: discovery says `live`. Off, it is a hub before v1.18.0. */
+        val live: Boolean = true,
 
         /** Every owner or superadmin route answers `403 forbidden` (a role lost meanwhile). */
         val noAccess: Boolean = false,
@@ -391,6 +394,7 @@ class FakeHub(
                 tabPins = conditions.tabPins != TabPinMode.Unsupported,
                 tabPages = conditions.tabPages,
                 formFields = if (conditions.tabPages) listOf("textarea", "emoji", "choice", "people") else emptyList(),
+                live = conditions.live,
             ),
         )
     }
@@ -1417,7 +1421,7 @@ class FakeHub(
         setupSteps = m.manifest.setupSteps,
         setupErrors = m.manifest.setupErrors,
         // A tab is for the people who see the module among the family's services: on only.
-        tab = if (s.enabled) catalog.tabs[m.id] else null,
+        tab = if (s.enabled) tabOf(m.id) else null,
     )
 
     private fun allows(access: ModuleAccess, person: MPerson): Boolean =
@@ -1461,7 +1465,7 @@ class FakeHub(
             val v = viewer()
             if (conditions.tabPins == TabPinMode.Unsupported) throw fail(404, "not_found", "no such route")
             val m = db.modules.firstOrNull { it.id == moduleId && reachable(v, it) }
-            if (m == null || !switchOf(v.account, moduleId).enabled || catalog.tabs[moduleId] == null) {
+            if (m == null || !switchOf(v.account, moduleId).enabled || tabOf(moduleId) == null) {
                 throw fail(404, "not_found", "no such module")
             }
             db = db.copy(pins = db.pins + ("${v.id} $moduleId" to pinned))
@@ -1470,7 +1474,7 @@ class FakeHub(
 
     /** The modules the viewer sees among the family's services that declare a tab, switched on and not left out. */
     private fun pinnable(v: MPerson): List<MModule> = db.modules.filter {
-        catalog.tabs[it.id] != null && reachable(v, it) && switchOf(v.account, it.id).enabled
+        tabOf(it.id) != null && reachable(v, it) && switchOf(v.account, it.id).enabled
     }
 
     override suspend fun tabPins(): List<TabPin> {
@@ -1485,7 +1489,7 @@ class FakeHub(
     /** The module whose tab the viewer may open; otherwise the hub's answer: 404, 403 `module_off`, 502 `upstream`. */
     private fun tabModule(v: MPerson, id: String): MModule {
         val m = db.modules.firstOrNull { it.id == id && reachable(v, it) }
-        if (m == null || catalog.tabs[id] == null) throw fail(404, "not_found", "no such tab")
+        if (m == null || tabOf(id) == null) throw fail(404, "not_found", "no such tab")
         val s = switchOf(v.account, id)
         if (!s.enabled) throw fail(403, "module_off", "the module is off for the family")
         if (m.state != ModuleState.Running || !s.healthy) {
@@ -1493,6 +1497,12 @@ class FakeHub(
         }
         return m
     }
+
+    /** A module's tab in the account; null for a module that declares none. */
+    private fun tabOf(id: String): ModuleTab? = if (elementsOf(id) != null) catalog.elements.tab else catalog.tabs[id]
+
+    /** What the browser sample has when [module]'s tab is it; null for any other module. */
+    private fun elementsOf(module: String): MElements? = db.push.elements?.takeIf { it.module == module }
 
     /** The tasks of the people-and-pages sample ([FakeTasks]) when [module]'s tab is it; null for any other module. */
     private fun tasksOf(module: String): List<MTask>? = db.push.tasks.takeIf { module == db.push.tasksModule }
@@ -1504,6 +1514,26 @@ class FakeHub(
     /** The school diary's tab becomes the people-and-pages sample, with its "+" and its form ([FakeTasks]). */
     fun offerPeoplePages() = synchronized(lock) { setTasks(FakeTasks.SAMPLE_TASKS) }
 
+    /** What the browser sample shows at first (`FakeHub.ElementsSample` on iOS). */
+    enum class ElementsSample {
+        /** A session runs, and the assistant waits for the person: the attention card. */
+        Handoff,
+
+        /** A session runs; nothing waits. */
+        Running,
+
+        /** No session, no files, no sites, and the vault is not connected. */
+        Empty,
+    }
+
+    /**
+     * The school diary's tab becomes the browser [sample], its label and icon too: the tab elements of family-hub v1.18.0
+     * ([FakeElements]).
+     */
+    fun offerTabElements(sample: ElementsSample) = synchronized(lock) {
+        db = db.copy(push = db.push.copy(elements = catalog.elements.start("school", sample)))
+    }
+
     private fun tabSections(v: MPerson, id: String): List<TabSection> =
         tasksOf(id)?.let(catalog.tasks::sections) ?: db.push.tabs["${v.id} $id"] ?: catalog.tabSections(id, now()).also {
             db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $id" to it)))
@@ -1513,7 +1543,7 @@ class FakeHub(
         ?: tasksOf(module)?.let { listOf(catalog.tasks.addAction) }
         ?: catalog.docActions[module].orEmpty()
 
-    private fun tabDocument(v: MPerson, id: String) = TabDocument(
+    private fun tabDocument(v: MPerson, id: String) = elementsOf(id)?.let { catalog.elements.document(it, origin, now()) } ?: TabDocument(
         sections = tabSections(v, id),
         empty = catalog.tabEmpty,
         refreshAfter = 300,
@@ -1535,6 +1565,9 @@ class FakeHub(
             val v = viewer()
             if (!conditions.tabPages) throw fail(404, "not_found", "no such route")
             tabModule(v, moduleId)
+            elementsOf(moduleId)?.let {
+                return@synchronized catalog.elements.page(it, section, row) ?: throw fail(404, "gone", catalog.words.documentGone)
+            }
             val shown = tabSections(v, moduleId).firstOrNull { it.id == section }?.rows?.firstOrNull { it.id == row && it.page }
             val task = tasksOf(moduleId)?.firstOrNull { it.id == row }
             val page = if (task != null) catalog.tasks.page(task) else catalog.tabPage(moduleId, section, row, now())
@@ -1549,6 +1582,16 @@ class FakeHub(
             db = db.copy(push = db.push.copy(tabActions = db.push.tabActions + request))
             tabModule(v, moduleId)
             fun refuse(message: String) = HubError(HubErrorCode.ActionRefused, 422, message)
+            elementsOf(moduleId)?.let { state ->
+                val actions = catalog.elements.document(state, origin, now()).sections.firstOrNull { it.id == request.section }
+                    ?.rows?.firstOrNull { it.id == request.row }?.actions.orEmpty()
+                val action = actions.firstOrNull { it.id == request.action } ?: throw refuse(catalog.words.documentGone)
+                // An app that predates the actions the apps run posts them: the module asks for an update.
+                if (action.kind != null) throw refuse("This needs a newer app: update it.")
+                val (changed, result) = catalog.elements.act(state, request.row, request.action) ?: throw refuse(catalog.words.unavailable)
+                db = db.copy(push = db.push.copy(elements = changed))
+                return@synchronized result.copy(document = tabDocument(v, moduleId))
+            }
             if (request.section.isEmpty() && request.row.isEmpty()) return@synchronized documentAction(v, moduleId, request.action)
             tasksOf(moduleId)?.let { tasks ->
                 val task = tasks.firstOrNull { it.id == request.row && it.section == request.section }

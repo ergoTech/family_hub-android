@@ -30,7 +30,7 @@ import java.time.Instant
 import java.util.Base64
 
 /**
- * The vectors of `fh:docs/snippets/push-vector.json` (family-hub v1.17.1), which the hub's Go sealer writes
+ * The vectors of `fh:docs/snippets/push-vector.json` (family-hub v1.22.0), which the hub's Go sealer writes
  * (`fh:docs/PUSH.md`, "The sealed payload"): every case opens to its plaintext, sealing it again with its nonce gives
  * its `s`, and every refusal fails.
  *
@@ -75,8 +75,8 @@ class PushVectorTest {
         assertThrows(name, PushOpenException::class.java) { open() }.error
 
     @Test
-    fun thereAreThreeCasesAndFourRefusals() {
-        assertEquals(3, cases.size)
+    fun thereAreFourCasesAndFourRefusals() {
+        assertEquals(4, cases.size)
         assertEquals(4, refusals.size)
         for (c in cases) assertEquals(c.name, c.aad, "fhpush1|${c.bundle}|${c.device}")
         for (r in refusals) assertEquals(r.name, r.aad, "fhpush1|${r.bundle}|${r.device}")
@@ -152,6 +152,18 @@ class PushVectorTest {
         assertNull(opened.payload.module)
         assertNull(opened.payload.spokenText)
         assertEquals("Zx9Yw8Vu7Ts6Rq5Po4Nm3Lk2Ji1Hg0Fe_Dc-Ba9Zy8X", opened.call!!.cap)
+    }
+
+    /** Its `live`, the screen a tap opens, is read with the viewer (T10.5): until then it is an alert like any other. */
+    @Test
+    fun theAlertWithALiveScreenReadsAsAnAlert() {
+        assertEquals("alert with a live session", cases[3].name)
+        val opened = open(cases[3])
+        assertEquals(PushKind.ALERT, opened.payload.kind)
+        assertNull(opened.call)
+        assertEquals("browser", opened.payload.module)
+        assertNull(opened.payload.url)
+        assertEquals(1_765_357_400_000, opened.payload.t0)
     }
 
     /** The check after opening: the same bytes, the right key, but the entry is another hub's. */

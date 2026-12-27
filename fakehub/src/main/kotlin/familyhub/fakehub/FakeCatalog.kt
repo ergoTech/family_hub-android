@@ -37,6 +37,8 @@ internal class FakeCatalog(
     val tabPage: (String, String, String, Instant) -> TabPage? = { _, _, _, _ -> null },
     /** The people-and-pages sample in this catalogue's words. */
     val tasks: FakeTasks = FakeTasks.SAMPLE,
+    /** The browser sample in this catalogue's words. */
+    val elements: FakeElements = FakeElements.SAMPLE,
 ) {
     /** What a fake module answers a tab action with. */
     class Words(

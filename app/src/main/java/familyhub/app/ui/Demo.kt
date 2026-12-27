@@ -50,10 +50,14 @@ private const val NOTE_MS = 4_000L
 /**
  * The sample family's words in the language of [context] (`DemoContent.xcstrings`, generated into
  * the `demo_content.json` of each `raw` folder): looked up by their English text; a word without a translation stays English.
+ * The browser module is this app's own: its words are in `demo_browser.json`, written by hand (its tab's are the ones of
+ * devXpro/browser v1.5.0, `internal/i18n`).
  */
 fun demoWords(context: Context): DemoWords {
-    val json = JSONObject(context.resources.openRawResource(R.raw.demo_content).bufferedReader().use { it.readText() })
-    val words = json.keys().asSequence().associateWith(json::getString)
+    val words = listOf(R.raw.demo_browser, R.raw.demo_content).fold(emptyMap<String, String>()) { words, file ->
+        val json = JSONObject(context.resources.openRawResource(file).bufferedReader().use { it.readText() })
+        words + json.keys().asSequence().associateWith(json::getString)
+    }
     // The dates' language is the one the texts resolved to, not the device's first one (it may be one the app lacks).
     val locale = AppLanguage.resolve(AppLanguage.tags(context), context.resources.configuration.locales)
     return DemoWords(translate = { words[it] ?: it }, locale = locale)

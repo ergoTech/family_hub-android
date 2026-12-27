@@ -7,9 +7,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.links.LinkHost
+import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import familyhub.hubkit.tabs.TabDocument
+import familyhub.hubkit.tabs.TabLinks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -19,7 +23,7 @@ import kotlinx.coroutines.delay
  * while visible; an action asks its `confirm` first, then the module answers with the document as it is now and perhaps
  * a toast, or refuses it with a sentence the person reads. An action with a form opens that form ([ModuleFormModel]);
  * the document's own actions are the header's buttons, sent with no section and no row
- * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabModel.swift`, family-hub v1.17.1). Read and changed on the main thread;
+ * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabModel.swift`, family-hub v1.22.0). Read and changed on the main thread;
  * Compose observes its fields.
  *
  * The iOS model starts from the hub's snapshot; this app's snapshot keeps no tab documents yet, so a tab starts empty
@@ -56,8 +60,18 @@ class ModuleTabModel(
     /** A document action waiting for the person's yes. */
     var confirmingDocument: TabScreen.Action? by mutableStateOf(null)
 
-    /** A row's link waiting for the person's yes: its host is shown first. */
+    /** A link of the tab waiting for the person's yes: its host is shown first. */
     var linking: PendingLink? by mutableStateOf(null)
+
+    /**
+     * A live screen of the module the person asked for: this app does not draw it yet (T10.5), so it offers the hub's
+     * web page of it.
+     */
+    var liveOffer: LiveOffer? by mutableStateOf(null)
+
+    /** What the screen does for an action that needs the system (the clipboard, a browser); [consumeHandover] takes it. */
+    var handover: Handover? by mutableStateOf(null)
+        private set
 
     /** The form an action opened, shown over the tab. */
     var openForm: ModuleFormModel? by mutableStateOf(null)
@@ -90,8 +104,18 @@ class ModuleTabModel(
     /** An action that has a `confirm` question. */
     data class PendingAction(val row: TabScreen.Row, val action: TabScreen.Action)
 
-    /** A row's link. */
+    /** A link of the tab: a row's or an action's. */
     data class PendingLink(val host: String, val url: String)
+
+    /** The web page of a live screen, on the hub at [host]. */
+    data class LiveOffer(val host: String, val url: String)
+
+    /** What a tap hands over to the system. */
+    sealed interface Handover {
+        data class Copy(val text: String) : Handover
+
+        data class Open(val url: String) : Handover
+    }
 
     /** What the screen draws; null while there is no document. */
     val screen: TabScreen? get() = document?.let { TabScreen.of(it, label, pages = hub.document?.tabPages == true) }
@@ -201,10 +225,14 @@ class ModuleTabModel(
         hub.launch(block)
     }
 
-    /** The person chose an action of a row (a swipe or the menu): its form, else the question first when it has one. */
+    /**
+     * The person chose an action of a row (a swipe or the menu): what the app does itself ([run]), else its form, else the
+     * question first when it has one.
+     */
     suspend fun choose(action: TabScreen.Action, row: TabScreen.Row) {
         val form = action.form
         when {
+            action.kind != null -> run(action.kind)
             form != null -> open(form, action.title, TabActionRequest(row.section, row.id, action.id))
             action.confirm != null -> confirming = PendingAction(row, action)
             else -> perform(action, row)
@@ -212,16 +240,40 @@ class ModuleTabModel(
     }
 
     /**
-     * The person chose one of the document's own actions (a header button): its form, else the question first when it
-     * has one, else it is sent with no section and no row.
+     * The person chose one of the document's own actions (a header button, the attention card's): what the app does itself
+     * ([run]), else its form, else the question first when it has one, else it is sent with no section and no row.
      */
     suspend fun chooseDocument(action: TabScreen.Action) {
         val form = action.form
         when {
+            action.kind != null -> run(action.kind)
             form != null -> open(form, action.title, TabActionRequest.document(action.id))
             action.confirm != null -> confirmingDocument = action
             else -> perform(TabActionRequest.document(action.id))
         }
+    }
+
+    /** What the app does itself for an action: nothing of it reaches the module. */
+    fun run(kind: TabAction.Kind) {
+        when (kind) {
+            is TabAction.Kind.Copy -> handover = Handover.Copy(kind.text)
+            is TabAction.Kind.Link -> open(kind.url)
+            is TabAction.Kind.Live -> offerLive(kind.session)
+        }
+    }
+
+    /** Offers the web page of the live [session]; on a hub that has no such pages, the tab's own page there. */
+    private fun offerLive(session: String) {
+        val page = if (hub.document?.live == true) "live/$moduleId/$session" else "tab/$moduleId"
+        val url = "${hub.saved.origin}/$page"
+        liveOffer = LiveOffer(LinkHost.ascii(url) ?: return, url)
+    }
+
+    /** Takes the handover to carry it out: false when it was taken already (two screens are on during a transition). */
+    fun consumeHandover(shown: Handover): Boolean {
+        if (handover != shown) return false
+        handover = null
+        return true
     }
 
     /** «Yes» of a document action's question. */
@@ -272,7 +324,7 @@ class ModuleTabModel(
 
     /**
      * The module's answer to an action or a form: its document replaces the old one (without one, the tab is read
-     * again), and its toast is shown, unless the row's page that asked says it itself ([announce] off).
+     * again), and what it says is shown, unless the row's page that asked says it itself ([announce] off).
      */
     internal suspend fun apply(result: TabActionResult, announce: Boolean = true) {
         val fresh = result.document
@@ -284,12 +336,16 @@ class ModuleTabModel(
         } else {
             load(force = true)
         }
-        if (announce) announce(result.toast)
+        if (announce) announce(result)
     }
 
-    /** Shows [toast], the module's own words, on whichever screen of the tab is in front. */
-    internal fun announce(toast: String?) {
-        if (toast != null) flash = toast
+    /**
+     * Shows what [result] says on whichever screen of the tab is in front: the live screen the action just made, else the
+     * toast, the module's own words (with a live screen they are for the apps that do not know one).
+     */
+    internal fun announce(result: TabActionResult) {
+        val live = result.live
+        if (live != null) offerLive(live) else if (result.toast != null) flash = result.toast
     }
 
     /** Takes the flash to draw it: false when it was taken already (two screens are on during a transition). */
@@ -338,11 +394,22 @@ class ModuleTabModel(
 
     // Links
 
-    /** A row with a link was tapped: its host is shown, and the person decides. */
+    /** A row with a link was tapped. */
     fun tap(row: TabScreen.Row) {
-        val url = row.url ?: return
-        val host = row.host ?: return
-        linking = PendingLink(host, url)
+        open(row.url ?: return)
+    }
+
+    /**
+     * A link of the tab, a row's or an action's: one to the module's own public sub-path on this hub opens at once, any
+     * other shows its host and the person decides ([TabLinks]).
+     */
+    private fun open(url: String) {
+        val origin = HubOrigin.parse(hub.saved.origin)
+        if (origin != null && TabLinks.opensAtOnce(url, origin, moduleId)) {
+            handover = Handover.Open(url)
+        } else {
+            linking = PendingLink(LinkHost.ascii(url) ?: return, url)
+        }
     }
 
     private companion object {

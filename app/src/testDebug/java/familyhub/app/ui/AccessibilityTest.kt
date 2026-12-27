@@ -103,6 +103,32 @@ class AccessibilityTest {
     @Test
     fun sectionPageDark() = sectionPage(darkTheme = true)
 
+    @Test
+    fun tabElementsLight() = tabElements(darkTheme = false)
+
+    @Test
+    fun tabElementsDark() = tabElements(darkTheme = true)
+
+    @Test
+    fun codePageLight() = codePage(darkTheme = false)
+
+    @Test
+    fun codePageDark() = codePage(darkTheme = true)
+
+    private fun tabElements(darkTheme: Boolean) =
+        moduleScreen(darkTheme, shown = "Connected to Vault", elementsApp(FakeHub.ElementsSample.Handoff)) { app ->
+            val model = app.tabModel()
+            val content = @Composable { ModuleTabScreen(app.hub, model, R.drawable.ic_lucide_globe, open = {}) }
+            content
+        }
+
+    private fun codePage(darkTheme: Boolean) =
+        moduleScreen(darkTheme, shown = "Copy the code.", elementsApp(FakeHub.ElementsSample.Empty)) { app ->
+            val model = app.vaultPage("pairing")
+            val content = @Composable { RowPageScreen(app.hub, model, back = {}) }
+            content
+        }
+
     private fun moduleTab(darkTheme: Boolean) = moduleScreen(darkTheme, shown = "Water the plants") { app ->
         val model = app.tabModel()
         val content = @Composable { ModuleTabScreen(app.hub, model, R.drawable.ic_lucide_school, open = {}) }
@@ -121,9 +147,13 @@ class AccessibilityTest {
         content
     }
 
-    /** A screen of a module with every kind of row and block ([everyRowApp]). */
-    private fun moduleScreen(darkTheme: Boolean, shown: String, screen: (FamilyApp) -> @Composable () -> Unit) {
-        val app = everyRowApp()
+    /** A screen of a module: by default the one with every kind of row and block ([everyRowApp]). */
+    private fun moduleScreen(
+        darkTheme: Boolean,
+        shown: String,
+        app: FamilyApp = everyRowApp(),
+        screen: (FamilyApp) -> @Composable () -> Unit,
+    ) {
         try {
             val content = screen(app)
             compose.setContent { FamilyHubTheme(darkTheme = darkTheme) { Surface(Modifier.fillMaxSize()) { content() } } }

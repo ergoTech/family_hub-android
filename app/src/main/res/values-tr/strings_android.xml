@@ -42,4 +42,6 @@
     <string name="android_form_discard">Sil</string>
     <string name="android_form_keep_editing">Düzenlemeye devam et</string>
     <string name="android_search_clear">Aramayı temizle</string>
+    <string name="android_live_web_title">Ekran tarayıcıda açılsın mı?</string>
+    <string name="android_live_web_text">Bu uygulama canlı ekranı henüz gösteremiyor. Ekran hub’ın web sitesinde açılır: %s. Orada oturum açmanız gerekebilir.</string>
 </resources>

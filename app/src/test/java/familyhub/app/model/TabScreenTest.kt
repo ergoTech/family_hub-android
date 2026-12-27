@@ -1,5 +1,6 @@
 package familyhub.app.model
 
+import familyhub.app.ui.tabs.metaText
 import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabBadge
@@ -58,7 +59,7 @@ class TabScreenTest {
         assertTrue(row.id == "r1" && row.section == "today")
         assertTrue(row.title == "Maths" && row.subtitle == "Room 12" && row.detail == "8:00" && row.emoji == "📐")
         assertEquals(TabScreen.Badge("Moved", TabTone.Warning), row.badge)
-        assertTrue(row.url == "https://school.example.org/a/1" && row.host == "school.example.org")
+        assertEquals("https://school.example.org/a/1", row.url)
         assertEquals(listOf("read", "delete"), row.actions.map { it.id })
         assertEquals(listOf(false, true), row.actions.map { it.isDestructive })
         assertEquals(listOf(null, "Delete it?"), row.actions.map { it.confirm })
@@ -66,16 +67,7 @@ class TabScreenTest {
         assertEquals(listOf("delete"), row.trailingActions.map { it.id })
         val plain = today.rows[1]
         assertTrue(plain.subtitle == null && plain.detail == null && plain.emoji == null && plain.badge == null)
-        assertTrue(plain.url == null && plain.host == null && plain.actions.isEmpty())
-    }
-
-    /** The host before a link opens is ASCII: a look-alike name shows as its punycode, never as the letters it imitates. */
-    @Test
-    fun aLinksHostShowsInAscii() {
-        val lookAlike = TabScreen.Row(id = "r", section = "s", title = "t", url = "https://exаmple.com/login")
-        val host = lookAlike.host!!
-        assertTrue(host.startsWith("xn--") && host != "example.com" && host.all { it.code < 0x80 })
-        assertEquals("school.example.org", TabScreen.Row(id = "r", section = "s", title = "t", url = "https://School.Example.ORG/").host)
+        assertTrue(plain.url == null && plain.actions.isEmpty())
     }
 
     @Test
@@ -253,5 +245,16 @@ class TabScreenTest {
     fun aLeadOfANewerHubLeavesTheEmoji() {
         val row = section(TabRow("r", "T", emoji = "🔑", lead = TabLead.symbol("rocket"))).rows.single()
         assertTrue(row.lead == null && row.emoji == "🔑")
+    }
+
+    /** `metaLinesSplitAtTheirDots` of the iPhone's tests, whose own layout breaks a line before a dot and drops it. */
+    @Test
+    fun noLineUnderATitleCanStartWithADot() {
+        val dot = "${Char(0xA0)}· "
+        assertEquals("248 KB${dot}2 h ago", metaText(null, "248 KB · 2 h ago").text)
+        val both = metaText("8:00", "248 KB · 2 h ago").text
+        assertEquals(2, Regex(Regex.escape(dot)).findAll(both).count())
+        assertFalse(both.contains(" ·"))
+        assertEquals("only a dot between two spaces", "Our family·since 12:10", metaText(null, "Our family·since 12:10").text)
     }
 }

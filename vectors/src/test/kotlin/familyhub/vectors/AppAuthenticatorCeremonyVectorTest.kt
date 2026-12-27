@@ -34,7 +34,7 @@ import java.time.Instant
 
 /**
  * The whole ceremony against the app-authenticator vector (`vectors/app-authenticator.json`, the gatekeeper's file,
- * mcp-gatekeeper v0.11.0): [AppAuthenticator] with the software key store ([InMemoryAppKeyStore]) whose next key is the
+ * mcp-gatekeeper v0.12.1): [AppAuthenticator] with the software key store ([InMemoryAppKeyStore]) whose next key is the
  * vector's, registering with `register/begin`'s options and signing `login/begin`'s. Every byte but the signature is
  * the vector's, and the signature verifies with the vector's public key: what the Keystore store must give too, with a
  * key of its own (`KeystoreAppKeyStoreTest` on the device).

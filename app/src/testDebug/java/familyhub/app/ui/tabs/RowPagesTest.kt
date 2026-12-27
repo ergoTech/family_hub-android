@@ -295,7 +295,7 @@ class RowPagesTest {
         search.performTextReplacement("bankzzz")
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.ios_tabs_section_search_none)).assertExists()
-        assertEquals("a name while something is typed", text(android.R.string.search_go), search.fetchSemanticsNode().config[SemanticsProperties.HintText])
+        assertEquals("a name while something is typed", text(R.string.ios_tabs_search), search.fetchSemanticsNode().config[SemanticsProperties.HintText])
         compose.onNodeWithContentDescription(text(R.string.android_search_clear)).performClick()
         compose.waitForIdle()
         assertTrue("all of them again", shown(hasTestTag("row.logins.l1")))

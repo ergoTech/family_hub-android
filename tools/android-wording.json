@@ -428,39 +428,6 @@
       "zh-Hant": "這部裝置上出了問題，因此未傳送任何內容。你的確認密鑰仍然保留。請重試。"
     }
   },
-  "confirm_otherdevice": {
-    "comment": "Opened from the banner on a device the request was not sent to (the person's other phone or iPhone): it can only deny.",
-    "upstream": {
-      "en": "Only the iPhone this request was sent to can approve it.",
-      "uk": "Підтвердити цей запит може лише iPhone, на який його надіслано.",
-      "de": "Nur das iPhone, an das diese Anfrage gesendet wurde, kann sie bestätigen.",
-      "pl": "Zatwierdzić tę prośbę może tylko iPhone, do którego ją wysłano.",
-      "es": "Solo el iPhone al que se envió esta solicitud puede aprobarla.",
-      "fr": "Seul l'iPhone auquel cette demande a été envoyée peut l'approuver.",
-      "it": "Solo l'iPhone a cui è stata inviata questa richiesta può approvarla.",
-      "pt-BR": "Só o iPhone para o qual este pedido foi enviado pode aprová-lo.",
-      "nl": "Alleen de iPhone waarnaar dit verzoek is gestuurd, kan het goedkeuren.",
-      "tr": "Bu isteği yalnızca gönderildiği iPhone onaylayabilir.",
-      "ar": "لا يستطيع الموافقة على هذا الطلب إلا الـ iPhone الذي أُرسل إليه.",
-      "zh-Hans": "只有收到此请求的那部 iPhone 才能批准它。",
-      "zh-Hant": "只有收到此請求的那部 iPhone 才能批准它。"
-    },
-    "android": {
-      "en": "Only the device this request was sent to can approve it.",
-      "uk": "Підтвердити цей запит може лише пристрій, на який його надіслано.",
-      "de": "Nur das Gerät, an das diese Anfrage gesendet wurde, kann sie bestätigen.",
-      "pl": "Zatwierdzić tę prośbę może tylko urządzenie, do którego ją wysłano.",
-      "es": "Solo el dispositivo al que se envió esta solicitud puede aprobarla.",
-      "fr": "Seul l'appareil auquel cette demande a été envoyée peut l'approuver.",
-      "it": "Solo il dispositivo a cui è stata inviata questa richiesta può approvarla.",
-      "pt-BR": "Só o dispositivo para o qual este pedido foi enviado pode aprová-lo.",
-      "nl": "Alleen het apparaat waarnaar dit verzoek is gestuurd, kan het goedkeuren.",
-      "tr": "Bu isteği yalnızca gönderildiği aygıt onaylayabilir.",
-      "ar": "لا يستطيع الموافقة على هذا الطلب إلا الجهاز الذي أُرسل إليه.",
-      "zh-Hans": "只有收到此请求的那台设备才能批准它。",
-      "zh-Hant": "只有收到此請求的那部裝置才能批准它。"
-    }
-  },
   "confirm_receiver_unknown": {
     "comment": "Under a receiver on the confirmation sheet when this device could not read its list of trusted receivers.",
     "upstream": {
@@ -1086,39 +1053,6 @@
       "ar": "الفتح ببصمة الإصبع أو الوجه",
       "zh-Hans": "使用指纹或人脸打开",
       "zh-Hant": "使用指紋或人臉打開"
-    }
-  },
-  "ios_forms_prefill_other": {
-    "comment": "Under the card of saved fields when the data was saved on another of the person's devices: only that device can open it; empty fields keep the saved values.",
-    "upstream": {
-      "en": "This data is saved on another iPhone. Empty fields stay unchanged.",
-      "uk": "Ці дані збережено на іншому iPhone. Порожні поля залишаться без змін.",
-      "de": "Diese Daten sind auf einem anderen iPhone gespeichert. Leere Felder bleiben unverändert.",
-      "pl": "Te dane są zapisane na innym iPhonie. Puste pola pozostaną bez zmian.",
-      "es": "Estos datos están guardados en otro iPhone. Los campos vacíos no cambian.",
-      "fr": "Ces données sont enregistrées sur un autre iPhone. Les champs vides restent inchangés.",
-      "it": "Questi dati sono salvati su un altro iPhone. I campi vuoti restano invariati.",
-      "pt-BR": "Estes dados estão salvos em outro iPhone. Os campos vazios ficam sem alterações.",
-      "nl": "Deze gegevens zijn bewaard op een andere iPhone. Lege velden blijven ongewijzigd.",
-      "tr": "Bu veriler başka bir iPhone'da kayıtlı. Boş alanlar değişmeden kalır.",
-      "ar": "هذه البيانات محفوظة على iPhone آخر. تبقى الحقول الفارغة دون تغيير.",
-      "zh-Hans": "这些数据保存在另一部 iPhone 上。空白栏位将保持不变。",
-      "zh-Hant": "這些資料儲存在另一部 iPhone 上。空白欄位將保持不變。"
-    },
-    "android": {
-      "en": "This data is saved on another device. Empty fields stay unchanged.",
-      "uk": "Ці дані збережено на іншому пристрої. Порожні поля залишаться без змін.",
-      "de": "Diese Daten sind auf einem anderen Gerät gespeichert. Leere Felder bleiben unverändert.",
-      "pl": "Te dane są zapisane na innym urządzeniu. Puste pola pozostaną bez zmian.",
-      "es": "Estos datos están guardados en otro dispositivo. Los campos vacíos no cambian.",
-      "fr": "Ces données sont enregistrées sur un autre appareil. Les champs vides restent inchangés.",
-      "it": "Questi dati sono salvati su un altro dispositivo. I campi vuoti restano invariati.",
-      "pt-BR": "Estes dados estão salvos em outro dispositivo. Os campos vazios ficam sem alterações.",
-      "nl": "Deze gegevens zijn bewaard op een ander apparaat. Lege velden blijven ongewijzigd.",
-      "tr": "Bu veriler başka bir aygıtta kayıtlı. Boş alanlar değişmeden kalır.",
-      "ar": "هذه البيانات محفوظة على جهاز آخر. تبقى الحقول الفارغة دون تغيير.",
-      "zh-Hans": "这些数据保存在另一台设备上。空白栏位将保持不变。",
-      "zh-Hant": "這些資料儲存在另一部裝置上。空白欄位將保持不變。"
     }
   },
   "ios_forms_sealed_footer": {

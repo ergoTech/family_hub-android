@@ -17,6 +17,11 @@ kotlin {
     }
 }
 
+// FakeHubDemoTest reads the demo's own words there; Gradle does not see that by itself.
+tasks.withType<Test>().configureEach {
+    inputs.dir("../app/src/main/res/raw-uk").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("demoWords")
+}
+
 dependencies {
     api(project(":hubkit"))
     // The answers' latency (`delay`).

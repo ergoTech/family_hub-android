@@ -1,6 +1,5 @@
 package familyhub.app.model
 
-import familyhub.hubkit.links.LinkHost
 import familyhub.hubkit.tabs.TabAction
 import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabDocument
@@ -8,26 +7,38 @@ import familyhub.hubkit.tabs.TabIcons
 import familyhub.hubkit.tabs.TabLead
 import familyhub.hubkit.tabs.TabLimits
 import familyhub.hubkit.tabs.TabPerson
+import familyhub.hubkit.tabs.TabSearch
 import familyhub.hubkit.tabs.TabTone
 import java.text.Normalizer
 import java.util.Locale
 
 /**
  * What a tab's screen draws, mapped from a module's [TabDocument] (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabScreen.swift`,
- * family-hub v1.17.1; `fh:docs/CONTRACT.md`, "Tabs"). Every text is plain text and is drawn as it is: nothing here is ever
+ * family-hub v1.22.0; `fh:docs/CONTRACT.md`, "Tabs"). Every text is plain text and is drawn as it is: nothing here is ever
  * markup.
  *
  * @property title the large title: the document's, else the tab's label.
  * @property empty shown when no section has a row; null: the app's own words.
  * @property actions the document's own actions, buttons in the screen's header (at most [TabDocument.MAX_ACTIONS]).
+ * @property attention what waits for the person, a card above the sections; null: nothing.
  */
 data class TabScreen(
     val title: String,
     val sections: List<Section>,
     val empty: Empty?,
     val actions: List<Action> = emptyList(),
+    val attention: Attention? = null,
 ) {
     data class Empty(val title: String, val text: String?)
+
+    /** The attention card: the module's words, never the hub's own, and one button. */
+    data class Attention(
+        val title: String,
+        val subtitle: String?,
+        /** [TabTone.Warning] or [TabTone.Danger]. */
+        val tone: TabTone,
+        val action: Action,
+    )
 
     data class Section(
         val id: String,
@@ -36,6 +47,8 @@ data class TabScreen(
         val rows: List<Row>,
         /** The first rows the tab shows before «Show all (N)»; 0: every row. */
         val preview: Int = 0,
+        /** A magnifier in the header opens the section's page with its search focused; null: none. */
+        val search: TabSearch? = null,
     ) {
         /** The tab shows «Show all (N)» under [shownRows]: folding hides more than the row it takes. */
         val foldsRows: Boolean get() = preview > 0 && rows.size > preview + 1
@@ -110,8 +123,18 @@ data class TabScreen(
         /** An action row ("Add…"): its tap's lead is in the accent, so its title is too. */
         val isCallToAction: Boolean get() = tap != null && (lead as? TabLead.Drawable.Symbol)?.tone == TabTone.Accent
 
-        /** The host the confirmation shows, in ASCII (punycode for an internationalized name). */
-        val host: String? get() = url?.let(LinkHost::ascii)
+        /** The red twin of [isCallToAction] ("Reset…"): its tap's lead is in the danger tone, so its title is red. */
+        val isDangerAction: Boolean get() = tap != null && (lead as? TabLead.Drawable.Symbol)?.tone == TabTone.Danger
+
+        /**
+         * The line under the title tells a state or an error, so it is shown in full: the lead is a status symbol, or the
+         * lead or the badge is in the warning or the danger tone.
+         */
+        val isStatusLine: Boolean
+            get() {
+                val symbol = lead as? TabLead.Drawable.Symbol
+                return symbol?.status == true || listOfNotNull(symbol?.tone, badge?.tone).any { it == TabTone.Warning || it == TabTone.Danger }
+            }
 
         /** The actions the end swipe offers (the destructive ones) and the start swipe (the first of the others). */
         val trailingActions: List<Action> get() = actions.filter { it.isDestructive }
@@ -133,15 +156,18 @@ data class TabScreen(
         val form: String? = null,
         /** A [TabIcons] name this app knows; null: words only. */
         val icon: String? = null,
+        /** What the app does itself, with no request to the module; null: the action opens its [form] or is sent. */
+        val kind: TabAction.Kind? = null,
     ) {
         constructor(action: TabAction) : this(
             id = action.id,
             title = action.title,
             isDestructive = action.style == TabActionStyle.Destructive,
-            // A form is the question itself: an action that opens one asks nothing first.
-            confirm = if (action.form == null) action.confirm else null,
+            // A form is the question itself, and what the app does itself needs none: neither asks anything first.
+            confirm = if (action.form == null && action.kind == null) action.confirm else null,
             form = action.form,
             icon = action.icon?.takeIf { TabIcons.lucide(it) != null },
+            kind = action.kind,
         )
     }
 
@@ -159,12 +185,17 @@ data class TabScreen(
             title = document.title ?: label,
             empty = document.empty?.let { Empty(it.title, it.text) },
             actions = document.actions.take(TabDocument.MAX_ACTIONS).map(::Action),
+            attention = document.attention?.let {
+                // The hub refuses a style here: a guard.
+                Attention(it.title, it.subtitle, it.tone, Action(it.action).copy(isDestructive = false))
+            },
             sections = document.sections.map { section ->
                 Section(
                     id = section.id,
                     header = section.title,
-                    footer = section.footer,
+                    footer = section.shownFooter,
                     preview = section.preview,
+                    search = section.search,
                     rows = section.rows.map { row ->
                         val actions = row.actions.map(::Action)
                         val page = pages && row.page

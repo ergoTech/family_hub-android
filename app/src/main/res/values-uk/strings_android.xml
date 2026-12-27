@@ -42,4 +42,6 @@
     <string name="android_form_discard">Відкинути</string>
     <string name="android_form_keep_editing">Редагувати далі</string>
     <string name="android_search_clear">Очистити пошук</string>
+    <string name="android_live_web_title">Відкрити екран у браузері?</string>
+    <string name="android_live_web_text">Цей застосунок поки не показує живий екран. Він відкриється на вебсторінці хаба, %s. Там може знадобитися ввійти.</string>
 </resources>

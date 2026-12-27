@@ -42,4 +42,6 @@
     <string name="android_form_discard">Verwerfen</string>
     <string name="android_form_keep_editing">Weiter bearbeiten</string>
     <string name="android_search_clear">Suche löschen</string>
+    <string name="android_live_web_title">Bildschirm im Browser öffnen?</string>
+    <string name="android_live_web_text">Diese App kann den Live-Bildschirm noch nicht anzeigen. Er wird auf der Website des Hubs geöffnet: %s. Eventuell musst du dich dort anmelden.</string>
 </resources>
