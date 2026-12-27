@@ -119,7 +119,7 @@ class TabPagesTest {
              "blocks":[{"type":"people","title":"For","people":[{"id":"alice","name":"You"}]},
                        {"type":"text","title":"Text","text":"a\nb"},
                        {"type":"facts","facts":[{"label":"Next","value":"today"}]},
-                       {"type":"qr","title":"?","text":{"of":"a newer hub"},"facts":7},{"type":"text"}],
+                       {"type":"chart","title":"?","text":{"of":"a newer hub"},"facts":7},{"type":"text"}],
              "actions":[{"id":"done","title":"Done"},{"id":"del","title":"Delete","style":"destructive","confirm":"Sure?"}],
              "edit":{"id":"edit","title":"Edit","form":"task"},"lead":{"symbol":"laptop"},"steps":["of a newer hub"]}""",
         )

@@ -32,6 +32,9 @@ import java.time.Instant
 // (sealed from what HubKit opened of the bundle), both request hashes, both decisions and their signatures. The file's
 // comment says the same.
 //
+// Go's test of v1.21.0 and later also wants `mint_item` and `mint_approval`, a password the phone makes and saves: that is
+// T8.4. Until then the file has neither, and the test of v1.20.1 checks it (the CI job `reference`).
+//
 // To make it again, from the repository's root:
 //
 //     ./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector' \

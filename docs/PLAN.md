@@ -2,14 +2,14 @@
 
 Статус: затверджено користувачем 12.12.2026.
 
-Станом на 2026-12-12; еталон звірено 2026-12-24. Що зроблено й що лишилося — на початку [TASKS.md](TASKS.md).
+Станом на 2026-12-12; еталон звірено 2026-12-27. Що зроблено й що лишилося — на початку [TASKS.md](TASKS.md).
 
 **Еталон**
-- `fh:` — devXpro/family-hub **v1.17.1** (`bce1f7f`), iPhone-додаток 1.1.0; з ним звіряються код, рядки й CI.
-- `gk:` — devXpro/mcp-gatekeeper **v0.11.0** (`46f9b5d`), версія з `fh:go.mod`.
+- `fh:` — devXpro/family-hub **v1.22.0** (`4f73185`), iPhone-додаток 1.4.0; з ним звіряються код, рядки й CI.
+- `gk:` — devXpro/mcp-gatekeeper **v0.12.1** (`ea77424`), версія з `fh:go.mod`.
 - План писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`), розділи 2–6 звірено за v1.16.0 (`dccaee4`) і v0.10.1
   (`020cb7a`). Що змінилося відтоді й кого це зачіпає: [android/etalon-v1.16.0.md](android/etalon-v1.16.0.md),
-  [android/etalon-v1.17.1.md](android/etalon-v1.17.1.md) (там же про v1.18.0).
+  [android/etalon-v1.17.1.md](android/etalon-v1.17.1.md), [android/etalon-v1.22.0.md](android/etalon-v1.22.0.md).
 - Задачі цього репозиторію ці репозиторії не змінюють. Зміни сервера для Android (блокери B1–B3) — окремі задачі в
   окремих клонах, див. розділ 4.
 - Шлях без префікса в розділах 2–6 теж означає `fh:` v1.16.0.
@@ -74,14 +74,11 @@ worktree, у гілках `android-devices` і `android-push` (family-hub) та 
 - `android-key-attestation` (mcp-gatekeeper) виправляє B3; після релізу gatekeeper у family-hub потрібна ще невелика
   зміна конфігурації.
 
-**Стан на 24.12.2026.** Жоден блокер не знято: ні v1.17.1, ні v1.18.0 не мають коду для Android.
-- B2: [family-hub #14](https://github.com/devXpro/family-hub/pull/14) відкрито, конфліктує з `main`; переносить картка
-  ERG-R557C.
-- B1: [family-hub #15](https://github.com/devXpro/family-hub/pull/15) відкрито, конфліктує з `main`; переносить картка
-  ERG-0Z0E6, після #14.
-- B3: [mcp-gatekeeper #1](https://github.com/devXpro/mcp-gatekeeper/pull/1) вийшов у gatekeeper v0.11.0, і хаб v1.17.1 уже
-  на ньому, але `AndroidAttest` не вмикає (`fh:internal/gatekeeper/authconfig.go`). Лишилася зміна в хабі: налаштування з
-  пакетом і відбитком підпису додатка. PR на неї ще немає.
+**Стан на 27.12.2026.** Таблиця вище — стан v1.16.0; подробиці — [android/etalon-v1.22.0.md](android/etalon-v1.22.0.md).
+- B1 і B2 знято у v1.22.0 ([family-hub #15](https://github.com/devXpro/family-hub/pull/15),
+  [family-hub #14](https://github.com/devXpro/family-hub/pull/14)): хаб приймає Android, коли `FH_APP_BUNDLES` називає
+  `android:<applicationId>`. Для пушів ще потрібен relay з Firebase-проєктом.
+- B3: Android Key Attestation (`FH_APP_ANDROID_CERT_DIGESTS`) у `main` хаба, у v1.22.0 її немає.
 
 Це серверна робота: вона окрема і **не входить у години цього плану**. Форк, пуш чи PR в ті репозиторії робимо лише за прямим словом користувача.
 
@@ -425,7 +422,7 @@ API-шляхи наведено за `ios/HubKit/Sources/HubKit/Client/HubClient
 
 **Контракт уже є** в gatekeeper v0.11.0: `docs/NATIVE.md`, «Android Key Attestation», і `auth/androidattest.go`. Обмін
 приймає `attestation_format: "android-key"` і `certificate_chain`; discovery каже `android_key_attestation: true`, коли
-перевірку ввімкнено. Хаб v1.17.1 цієї опції не вмикає.
+перевірку ввімкнено. Хаб v1.22.0 цієї опції не вмикає; у `main` хаба її вмикає `FH_APP_ANDROID_CERT_DIGESTS`.
 
 Play Integrity standard для цього не підходить: токен розшифровує лише сервер Google
 (https://developer.android.com/google/play/integrity/standard), а `gk` навмисно не ходить до сторонніх сервісів.
@@ -670,7 +667,7 @@ Play Integrity standard для цього не підходить: токен р
 
 | Вектор | Що фіксує | Звідки |
 |---|---|---|
-| `gk:auth/testdata/app-authenticator.json` (копія в `ios/HubKit/Tests/Fixtures/`; я перевірив, що вона ідентична) | реєстрація й вхід автентифікатора, побайтово, крім підпису | gatekeeper v0.11.0; від v0.9.0 файл не змінювався |
+| `gk:auth/testdata/app-authenticator.json` (копія в `ios/HubKit/Tests/Fixtures/`; я перевірив, що вона ідентична) | реєстрація й вхід автентифікатора, побайтово, крім підпису | gatekeeper v0.12.1; від v0.9.0 файл не змінювався |
 | `fh:docs/snippets/push-vector.json` | ChaCha20-Poly1305: 3 випадки й 4 відмови | `fh:internal/notify/seal_test.go:41-88` |
 | `fh:docs/snippets/confirm-vector.json` | ключі, Tuple, доказ, бандл, конверт, рішення, відмови | `fh:pkg/contract/confirm/vector_test.go` |
 | `fh:pkg/contract/confirm/testdata/trust-vector.json`, `swift_trust_vector.json` | хеш запиту на пару (`trust`) і підписане схвалення | `fh:pkg/contract/confirm/trust_test.go` |

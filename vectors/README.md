@@ -7,7 +7,7 @@ reference tag below, and update its hash everywhere it is written.
 
 ## Sealed fields (`sealed/`)
 
-Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.17.1` (`bce1f7f`).
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.22.0` (`4f73185`).
 
 | File | Copied from | SHA-256 |
 |---|---|---|
@@ -32,14 +32,16 @@ repository's root:
 ## Confirmations (`confirm/`)
 
 `confirm-vector.json` is a copy of `docs/snippets/confirm-vector.json` of
-[devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.17.1` (`bce1f7f`), pinned by its SHA-256 in
+[devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.22.0` (`4f73185`), pinned by its SHA-256 in
 `SOURCES.md`. Its keys are throwaway ones from fixed seeds, public in family-hub, and must never sign or seal anything
 real. `ConfirmVectorTest` checks all of it: the formats and signatures, what HubKit opens of the bundle and the
-envelope, and every refusal. `HpkeOnDeviceTest` of `:hubkit-android` takes the folder `confirm/` as its assets and opens
+envelope, and every refusal; it does not read the file's `mint` (since v1.21.0) yet.
+`HpkeOnDeviceTest` of `:hubkit-android` takes the folder `confirm/` as its assets and opens
 the same bundle and envelope with an Android device's own providers.
 
 `kotlin-vector.json` is ours, not a copy, in the format of family-hub's `pkg/contract/confirm/testdata/swift-vector.json`.
-Go's `TestSwiftVector` checks it in place of that file (CI job `reference`). Its bundle is the one of
+Go's `TestSwiftVector` checks it in place of that file (CI job `reference`), as of v1.20.1: since v1.21.0 it also wants an
+approval of a mint, which is task T8.4. Its bundle is the one of
 `confirm-vector.json`, sealed by Go, as `:hubkit` seals none yet (task T8.5): that Go opens it says nothing about our
 code. Ours are the proof of the device keys, the signature of the forged bundle, the envelope (sealed from what HubKit
 opened of the bundle), the request hashes and the signed decisions. It is not pinned: every regeneration gives another
@@ -53,7 +55,7 @@ envelope and other signatures. To make it again, from the repository's root:
 ### Pairings (`trust`)
 
 `trust-vector.json` and `swift_trust_vector.json` are copies from `pkg/contract/confirm/testdata/` of
-[devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.17.1` (`bce1f7f`), pinned by their SHA-256 in
+[devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.22.0` (`4f73185`), pinned by their SHA-256 in
 `SOURCES.md`: a confirmation that pairs a receiver, its request tuple and hash and a signed approval, written by Go, and
 another one with the hash the iPhone app computed. Their keys are those of `confirm-vector.json`.
 `ConfirmTrustVectorTest` checks both and writes a pairing hashed by `:hubkit` to
@@ -62,7 +64,7 @@ place of the iPhone app's file.
 
 ## App authenticator (`app-authenticator.json`)
 
-Source: [devXpro/mcp-gatekeeper](https://github.com/devXpro/mcp-gatekeeper), tag `v0.11.0` (`46f9b5d`),
+Source: [devXpro/mcp-gatekeeper](https://github.com/devXpro/mcp-gatekeeper), tag `v0.12.1` (`ea77424`),
 `auth/testdata/app-authenticator.json`. Pinned by its SHA-256 in `SOURCES.md` (checked by `VectorSourcesTest`, which
 covers every row of it), not in `VectorCopiesTest.kt`. `AppAuthenticatorVectorTest` writes
 our own vector of the same format to `build/vectors-out/app-authenticator.json`; the CI job `reference` hands it to the
@@ -70,8 +72,8 @@ gatekeeper's `TestAppAuthenticatorVector`.
 
 ## Sealed pushes (`push/push-vector.json`)
 
-Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.17.1` (`bce1f7f`),
-`docs/snippets/push-vector.json`: 3 payloads the hub's Go sealer wrote and 4 that must not open. Pinned by its SHA-256
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.22.0` (`4f73185`),
+`docs/snippets/push-vector.json`: 4 payloads the hub's Go sealer wrote and 4 that must not open. Pinned by its SHA-256
 in `SOURCES.md`. `PushVectorTest` opens it on the JVM; `PushSealOnDeviceTest` of `:hubkit-android` takes the folder
 `push/` as its assets and opens it with the cipher of an Android device. `PushVectorTest` also writes the same cases,
 sealed by `PushSeal` of `:hubkit` under new nonces, to `build/vectors-out/push-vector.json`; the CI job `reference`
@@ -79,14 +81,14 @@ hands that file to the hub's `TestSealVectors` in the place of its own.
 
 ## Tab icons (`tabs/tab-icons.json`)
 
-Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.17.1` (`bce1f7f`), `docs/snippets/tab-icons.json`:
-the icon names a module's tab, its actions and its rows may use, each with its SF Symbol and its lucide icon. Pinned by its
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.22.0` (`4f73185`), `docs/snippets/tab-icons.json`:
+the icon names a module's tab, its actions and its rows may use, each with its SF Symbol, its lucide icon and, for a file type, its colour. Pinned by its
 SHA-256 in `SOURCES.md`.
 `TabIconsVectorTest` checks `TabIcons` of `:hubkit` against it; `TabIconsTest` of `:app` reads the same file and checks
 that every name has a drawable (`tools/lucide2android.py` makes them from the lucide column).
 
 ## People palette (`people-palette.json`)
 
-Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.17.1` (`bce1f7f`),
+Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.22.0` (`4f73185`),
 `docs/snippets/people-palette.json`: the colours of the family's people, the family order and id → index cases. Pinned by
 its SHA-256 in `SOURCES.md`. `PeoplePaletteVectorTest` checks `PeoplePalette` of `:hubkit` against it.

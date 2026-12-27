@@ -33,7 +33,7 @@ iOS, веб і сервер Family Hub задачі цього репозито�
 ## Еталон: iPhone-застосунок і контракти
 
 Еталон — публічний `devXpro/family-hub`, локальний клон `/Users/ergo/Development/family-hub`
-(рядки, вектори й CI цього репозиторію звірено з `v1.17.1`). Перед роботою — `git -C <клон> fetch` і звір, від
+(рядки, вектори й CI цього репозиторію звірено з `v1.22.0`). Перед роботою — `git -C <клон> fetch` і звір, від
 якої версії переносиш.
 
 - iPhone-застосунок — `ios/`, починай з `ios/README.md` (мапа тек і екранів). Ядро без UI
@@ -42,7 +42,7 @@ iOS, веб і сервер Family Hub задачі цього репозито�
 - Контракти сервера — `docs/CONTRACT.md`, `docs/PUSH.md`, `docs/SECURITY.md`; дизайн —
   `docs/DESIGN.md`.
 - Контракт нативних клієнтів — публічний `devXpro/mcp-gatekeeper`, `docs/NATIVE.md`, у версії з
-  `go.mod` family-hub (зараз `v0.11.0`):
+  `go.mod` family-hub (зараз `v0.12.1`):
   `gh api 'repos/devXpro/mcp-gatekeeper/contents/docs/NATIVE.md?ref=<версія>' --jq .content | base64 -d`.
 
 Правила звірки:
@@ -56,12 +56,10 @@ iOS, веб і сервер Family Hub задачі цього репозито�
 
 ## Блокери з боку сервера
 
-Сервер і gatekeeper писались під iPhone. Відомі обмеження: реєстрація пристрою для пушів у
-family-hub `v1.17.1` приймає лише `platform` `ios` і `watchos` (`internal/notify/devices.go:249`);
-атестацію mcp-gatekeeper `v0.11.0` перевіряє лише в обміні App connect (`auth/appconnect.go:259`,
-`auth/auth.go:95-107`), а посилання `/join#t=…` (device, invite, recovery) і вхід ключем додатка її
-не вимагають. Android Key Attestation gatekeeper уже вміє (`AndroidAttest`), але хаб `v1.17.1` її не
-вмикає (`internal/gatekeeper/authconfig.go`).
+Сервер і gatekeeper писались під iPhone. Стан на family-hub `v1.22.0`: пристрій з `platform` `android`, його ключі й пуші
+через FCM хаб приймає, лише якщо `FH_APP_BUNDLES` називає `android:<applicationId>` (`docs/PUSH.md`, «Android»); типово не
+називає. App connect для Android (Key Attestation, `FH_APP_ANDROID_CERT_DIGESTS`) уже в `main` хаба, але не в тегу. Посилання
+`/join#t=…` (device, invite, recovery) і вхід ключем додатка атестації не вимагають.
 Там, де Android потребує того, чого сервер не дає:
 
 - **Не обходь мовчки** — ні вимкненою перевіркою, ні фейковою атестацією, ні власним протоколом,
@@ -69,8 +67,7 @@ family-hub `v1.17.1` приймає лише `platform` `ios` і `watchos` (`int
 - **Фіксуй**: що саме бракує, посилання на розділ контракту, що з цього блокується. У звіт
   користувачу і в опис PR; задачу, яку це блокує, познач у `docs/TASKS.md`, коли він є.
 - Рішення (чекати на сервер, урізати фічу, інший шлях) ухвалює користувач.
-- Відомі блокери (пуші, ключі пристрою, App connect з атестацією) виправляються PR у family-hub і
-  mcp-gatekeeper — окремими задачами, див. `docs/PLAN.md`, розділ 4.
+- Що з відомих блокерів (пуші, ключі пристрою, App connect з атестацією) знято — `docs/android/etalon-v1.22.0.md`.
 
 ## Секрети й підпис
 
@@ -195,7 +192,7 @@ untracked-файлів — дописав код після ревью, апру
   емуляторі, який Gradle створює, запускає й гасить сам (Gradle Managed Devices, Pixel 6, API 34; перший запуск качає
   в SDK образ AOSP, архів близько 700 МБ). Один клас: `-Pandroid.testInstrumentationRunnerArguments.class=familyhub.app.scenarios.DemoScenarios`.
   Те саме ганяє CI job `ui-tests`; у `check` не входить. Звіт — `app/build/reports/androidTests/managedDevice/`. Стан
-  фейкового хаба сценарії задають екстрами `DebugLaunch` (`fakeTabPins`, `fakeConfirm`, `fakeLongForms`, `fakePeople`, `fakeFresh`, …).
+  фейкового хаба сценарії задають екстрами `DebugLaunch` (`fakeTabPins`, `fakeConfirm`, `fakeLongForms`, `fakePeople`, `fakeElements`, `fakeFresh`, …).
 - `./gradlew :hubkit:test` — тести HubKit, зокрема `HubClient` і `Discovery.fetch` на MockWebServer зі справжнім TLS
   (test fixture `TestHub` у `hubkit/src/testFixtures/`: сертифікат на `hub.example.org` генерує `keytool` з JDK тесту,
   `*.example.org` резолвиться в loopback, інші імена — unknown host; у мережу не ходить). Входить у `test` і `check`.
@@ -218,39 +215,39 @@ untracked-файлів — дописав код після ревью, апру
   репо). Без `-PkotlinVectorOut` цей тест пропускається. Копії векторів у `vectors/sealed/` і їхні SHA-256 —
   `vectors/README.md`.
 - Звірка Kotlin-вектора з Go (`TestSwiftVector`), лише на тимчасовій копії, клон еталона не змінюй:
-  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.17.1 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.22.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
   cp vectors/sealed/kotlin-vector.json "$T/fh/pkg/contract/sealed/testdata/swift-vector.json" &&
   (cd "$T/fh" && go test ./pkg/contract/sealed -run TestSwiftVector -count=1 -v); rm -rf "$T"`.
-  Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.17.1) і за `GOTOOLCHAIN=auto` сам його
+  Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.22.0) і за `GOTOOLCHAIN=auto` сам його
   завантажує. Той самий тест ганяє CI job `reference`.
 - `./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector'
   -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Конверт у ньому
   запечатує наш Kotlin, бандл поки скопійований з `confirm-vector.json` (запечатування бандла — T8.5). Звірка з Go — та сама команда, що вище, з
-  `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json` і
-  `go test ./pkg/contract/confirm`; CI job `reference` теж її ганяє.
+  `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json`,
+  `go test ./pkg/contract/confirm` і **тегом `v1.20.1`**: з v1.21.0 цей тест вимагає ще й `mint`, а це код T8.4. CI job `reference` теж її ганяє.
 - Звірка нашого вектора пари (`trust`) з Go (те саме робить CI job `reference`), після `./gradlew :vectors:test`,
   лише на тимчасовій копії:
-  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.17.1 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.22.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
   cp vectors/build/vectors-out/confirm-trust-vector.json "$T/fh/pkg/contract/confirm/testdata/swift_trust_vector.json" &&
   (cd "$T/fh" && go test ./pkg/contract/confirm -run '^TestSwiftTrustVector$' -count=1 -v); rm -rf "$T"`.
 - `./gradlew :vectors:test` — тести-вектори: SHA-256 копій у `vectors/` проти `vectors/SOURCES.md` і вектор
   автентифікатора проти копії gatekeeper. Пише наш вектор у `vectors/build/vectors-out/app-authenticator.json`.
   Входить у `test` і `check`.
 - Зворотна перевірка вектора gatekeeper'ом (те саме робить CI job `reference`): після `./gradlew :vectors:test`
-  `git clone --depth 1 --branch v0.11.0 https://github.com/devXpro/mcp-gatekeeper /tmp/gk`, далі в `/tmp/gk`
+  `git clone --depth 1 --branch v0.12.1 https://github.com/devXpro/mcp-gatekeeper /tmp/gk`, далі в `/tmp/gk`
   `GK_APP_AUTH_VECTOR=<worktree>/vectors/build/vectors-out/app-authenticator.json go test ./auth -run TestAppAuthenticatorVector -count=1 -v`.
   У виводі мусить бути `--- PASS: TestAppAuthenticatorVector/external`: без змінної тест зелений лише на файлі
   gatekeeper. Клон після роботи видали.
 - Зворотна перевірка вектора пушів хабом (те саме робить CI job `reference`), після `./gradlew :vectors:test`, лише на
   тимчасовій копії:
-  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.17.1 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.22.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
   cp vectors/build/vectors-out/push-vector.json "$T/fh/docs/snippets/push-vector.json" &&
   (cd "$T/fh" && go test ./internal/notify -run '^TestSealVectors$' -count=1 -v); rm -rf "$T"`.
 - Перегенерувати рядки з каталогів еталона (Python 3 без залежностей, клон — на тегу релізу):
-  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.17.1 file:///Users/ergo/Development/family-hub "$T/fh" &&
+  `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.22.0 file:///Users/ergo/Development/family-hub "$T/fh" &&
   tools/xcstrings2android.py "$T/fh" && tools/xcstrings2android.py "$T/fh" --demo; rm -rf "$T"`.
   Перший запуск пише `app/src/main/res/values*/strings.xml`, `--demo` — тексти демо (`values*/demo.xml` і
-  `raw*/demo_content.json`). Ці файли руками не правити; свої рядки — в інших XML поруч. CI job `reference` звіряє обидва.
+  `raw*/demo_content.json`). `raw*/demo_browser.json` (модуль «Браузер» у демо) — наш, пишеться руками. Згенерованих файлів руками не правити; свої рядки — в інших XML поруч. CI job `reference` звіряє обидва.
 - `:fakehub` входить і в release: на ньому працює демо з екрана привітання (`familyhub.app.model.demoEnvironment`).
   Демо не ходить у мережу й не чіпає Keystore, справжні хаби, сесії та знімки.
 - `tools/lucide2android.py` — перегенерувати іконки вкладок (`ic_lucide_*.xml`) за `docs/snippets/tab-icons.json`

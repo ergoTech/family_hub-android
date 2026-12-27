@@ -88,22 +88,37 @@ fun AvatarTile(id: String, name: String, colorIndex: Int?, modifier: Modifier = 
 fun initials(name: String): String =
     name.split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
 
-/** A group of rows on a card, with its header above and its footnote under it. */
+/**
+ * A group of rows on a card, with its header above and its footnote under it.
+ *
+ * @param headerAction a button at the end of the header's line.
+ */
 @Composable
 fun Section(
     modifier: Modifier = Modifier,
     header: String? = null,
     footer: String? = null,
+    headerAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        if (header != null) {
-            Text(
-                header,
-                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() },
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
+        val title = @Composable { padding: Modifier ->
+            if (header != null) {
+                Text(
+                    header,
+                    modifier = padding.semantics { heading() },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        if (headerAction != null) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { title(Modifier) }
+                headerAction()
+            }
+        } else if (header != null) {
+            title(Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp))
         } else {
             Box(Modifier.height(12.dp))
         }

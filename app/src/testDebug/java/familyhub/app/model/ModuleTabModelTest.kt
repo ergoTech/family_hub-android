@@ -237,6 +237,20 @@ class ModuleTabModelTest {
         assertNull(rig.model.linking)
     }
 
+    /** The host before a link opens is ASCII: a look-alike name shows as its punycode, never as the letters it imitates. */
+    @Test
+    fun aLinksHostShowsInAscii() {
+        val model = ready().model
+        fun host(url: String): String? {
+            model.linking = null
+            model.run(TabAction.Kind.Link(url))
+            return model.linking?.host
+        }
+        val lookAlike = host("https://ex${Char(0x430)}mple.com/login")!!
+        assertTrue(lookAlike.startsWith("xn--") && lookAlike.all { it.code < 0x80 })
+        assertEquals("school.example.org", host("https://School.Example.ORG/"))
+    }
+
     // The document's own actions
 
     @Test

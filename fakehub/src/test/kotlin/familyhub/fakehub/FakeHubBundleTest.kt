@@ -124,7 +124,7 @@ class FakeHubBundleTest {
         val hub = FakeHub(Scenario.Demo)
         val card = hub.bundle()
         assertTrue(card.saved)
-        assertEquals(12, card.modules.size)
+        assertEquals(13, card.modules.size)
         assertEquals(listOf("weather"), card.modules.filter { it.new }.map { it.id })
         assertEquals(listOf("notes"), card.modules.filter { it.needsSetup }.map { it.id })
         hub.addConnection(BundleCard.RESOURCE_ID, "claude")

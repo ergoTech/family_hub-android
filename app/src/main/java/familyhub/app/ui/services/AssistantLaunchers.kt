@@ -3,10 +3,12 @@ package familyhub.app.ui.services
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
@@ -100,9 +102,11 @@ class ViewUrlOpener(private val context: Context) : UrlOpener {
     }
 }
 
-/** Puts [value] on the clipboard under [label]. */
-fun copyToClipboard(context: Context, label: String, value: String) {
-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(label, value))
+/** Puts [value] on the clipboard under [label]. A [sensitive] one is hidden in the system's preview of it (Android 13). */
+fun copyToClipboard(context: Context, label: String, value: String, sensitive: Boolean = false) {
+    val clip = ClipData.newPlainText(label, value)
+    if (sensitive) clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
 }
 
 /** The context is an activity's, or wraps one (a themed context): a task of the app is there to open over. */

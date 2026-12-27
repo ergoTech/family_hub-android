@@ -3,8 +3,10 @@ package familyhub.app.ui
 import familyhub.app.model.FamilyApp
 import familyhub.app.model.ModuleTabModel
 import familyhub.app.model.RowPageModel
+import familyhub.fakehub.FakeHub
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.tabs.TabAction
+import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabBadge
 import familyhub.hubkit.tabs.TabBlock
@@ -76,7 +78,7 @@ internal val everyBlockPage = TabPage(
     blocks = listOf(
         TabBlock("people", "For whom", people = listOf(alice, bella, carlos, dana)),
         TabBlock("text", "Text", text = "See whether Bella did her maths homework.\nIf not, sit down together for 20 minutes."),
-        TabBlock("steps", "Of a newer hub"),
+        TabBlock("chart", "Of a newer hub"),
         TabBlock(
             "facts", "When",
             facts = listOf(
@@ -107,3 +109,14 @@ internal fun everyRowApp(page: TabPage = everyBlockPage): FamilyApp = FamilyApp.
 internal fun FamilyApp.tabModel(): ModuleTabModel = ModuleTabModel("school", "Diary", hub, "en").also { runBlocking { it.load() } }
 
 internal fun FamilyApp.pageModel(): RowPageModel = RowPageModel("today", "t1", tabModel()).also { runBlocking { it.load() } }
+
+/** An app whose school tab is FakeHub's browser [sample]. Close it after use. */
+internal fun elementsApp(sample: FakeHub.ElementsSample): FamilyApp =
+    FamilyApp.make(stepUpFresh = true).also { it.fake.offerTabElements(sample) }
+
+/** The page of the sample's vault: `paired`, or `pairing` once a code was asked for. */
+internal fun FamilyApp.vaultPage(row: String): RowPageModel = runBlocking {
+    val list = tabModel()
+    if (row == "pairing") list.perform(TabActionRequest("vault", "pair", "pair"))
+    RowPageModel("vault", row, list).also { it.load() }
+}

@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -50,9 +53,12 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.ownDirection
 
 /**
- * A section's own page, behind «Show all (N)» (`fh:docs/CONTRACT.md`, "Previews and section pages";
- * `fh:ios/FamilyHub/UI/ModuleTabs/SectionPageView.swift`, family-hub v1.17.1): every row of the section, drawn from the
- * tab's own document, so its reads and its actions show here too, under a search field that filters on the device.
+ * A section's own page, behind «Show all (N)» and the magnifier of its header (`fh:docs/CONTRACT.md`, "Previews and
+ * section pages" and "Section search"; `fh:ios/FamilyHub/UI/ModuleTabs/SectionPageView.swift`, family-hub v1.22.0): every
+ * row of the section, drawn from the tab's own document, so its reads and its actions show here too, under a search field
+ * that filters on the device.
+ *
+ * @param searching the page opens with its search focused, once.
  */
 @Composable
 internal fun SectionPageScreen(
@@ -63,8 +69,11 @@ internal fun SectionPageScreen(
     openRow: (TabScreen.Row) -> Unit,
     back: () -> Unit,
     modifier: Modifier = Modifier,
+    searching: Boolean = false,
 ) {
     val snackbar = remember { SnackbarHostState() }
+    // Not again after a rotation or a way back from a row's page.
+    var focuses by rememberSaveable { mutableStateOf(searching) }
     var query by rememberSaveable { mutableStateOf("") }
     ModuleTabReads(hub, model)
     ModuleTabFlash(model, snackbar)
@@ -72,7 +81,12 @@ internal fun SectionPageScreen(
     val shown = screen?.sections?.firstOrNull { it.id == section }
     ModuleScaffold(shown?.header ?: screen?.title ?: model.label, back, snackbar, modifier) { padding ->
         Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
-            if (shown != null) SearchField(query, onChange = { query = it })
+            if (shown != null) {
+                SearchField(
+                    query, shown.search?.placeholder ?: stringResource(R.string.ios_tabs_search),
+                    focuses, onFocused = { focuses = false }, onChange = { query = it },
+                )
+            }
             RefreshBox({ model.load(force = true, byHand = true) }, Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     shown != null -> SectionRows(shown, query, model, openRow)
@@ -83,7 +97,7 @@ internal fun SectionPageScreen(
             }
         }
     }
-    ModuleTabDialogs(model)
+    ModuleTabDialogs(model, snackbar)
 }
 
 @Composable
@@ -91,6 +105,13 @@ private fun SectionRows(section: TabScreen.Section, query: String, model: Module
     val rows = remember(section, query) { section.rowsMatching(query) }
     val column = LeadColumn.of(section)
     val card = FamilyHubTheme.colors.surface1
+    // While the search filters, how many rows match stands in place of the footer.
+    val found = if (query.isBlank() || rows.isEmpty()) {
+        null
+    } else {
+        stringResource(R.string.ios_tabs_search_found, rows.size, section.rows.size)
+    }
+    val footer = if (query.isBlank()) section.footer else found
     LazyColumn(
         Modifier.fillMaxSize().semantics { testTag = "sectionPage.${section.id}" },
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
@@ -113,11 +134,14 @@ private fun SectionRows(section: TabScreen.Section, query: String, model: Module
                 )
             }
         }
-        if (query.isBlank() && section.footer != null) {
+        if (footer != null) {
             item {
                 Text(
-                    section.footer,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    footer,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics {
+                        testTag = if (found == null) "sectionPage.footer" else "sectionPage.found"
+                        if (found != null) liveRegion = LiveRegionMode.Polite
+                    },
                     style = MaterialTheme.typography.bodySmall.ownDirection(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -126,15 +150,21 @@ private fun SectionRows(section: TabScreen.Section, query: String, model: Module
     }
 }
 
-/** The search over the section's rows. Its word is the system's own «Search», which every language of the app has. */
+/** The search over the section's rows; [search] is its name. It takes the focus when [focuses], and says so. */
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchField(query: String, search: String, focuses: Boolean, onFocused: () -> Unit, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
-    val search = stringResource(android.R.string.search_go)
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(focuses) {
+        if (focuses) {
+            requester.requestFocus()
+            onFocused()
+        }
+    }
     TextField(
         value = query,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics {
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(requester).semantics {
             testTag = "section.search"
             // The placeholder goes once something is typed; the field keeps its name.
             hintText = search

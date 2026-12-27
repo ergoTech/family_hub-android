@@ -14,7 +14,7 @@ import kotlinx.coroutines.CancellationException
  * A row's own page (`fh:docs/CONTRACT.md`, "Row pages"): what the module says about the row, read when the page opens,
  * after each of its actions and when the hub answers again. An action or a form of the page goes to the hub with the
  * row's ids; its answer refreshes the [list] behind, then the page is read again. A row that is [gone] ends the page, and
- * the tab is read again (`RowPageModel` of `fh:ios/FamilyHub/UI/ModuleTabs/RowPageView.swift`, family-hub v1.17.1).
+ * the tab is read again (`RowPageModel` of `fh:ios/FamilyHub/UI/ModuleTabs/RowPageView.swift`, family-hub v1.22.0).
  * Read and changed on the main thread; Compose observes its fields.
  */
 @Stable
@@ -99,11 +99,15 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
         open(edit.form ?: return, edit.title, edit.id)
     }
 
-    /** The person chose a button: its form, else the question first when it has one, else it is sent. */
+    /**
+     * The person chose a button: what the app does itself (on the [list], which shows it), else its form, else the question
+     * first when it has one, else it is sent.
+     */
     suspend fun choose(action: TabScreen.Action) {
         val form = action.form
         when {
             running != null -> Unit
+            action.kind != null -> list.run(action.kind)
             form != null -> open(form, action.title, action.id)
             action.confirm != null -> confirming = action
             else -> perform(action.id)
@@ -130,7 +134,7 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
             list.apply(result, announce = false)
             load()
             // Said after the read: when the row is gone the page leaves, and the screen under it says it.
-            list.announce(result.toast)
+            list.announce(result)
         } catch (_: ActionDroppedException) {
         } catch (e: CancellationException) {
             throw e
@@ -169,7 +173,7 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
                 if (openForm === form) closeForm()
                 list.apply(outcome.result, announce = false)
                 load()
-                list.announce(outcome.result.toast)
+                list.announce(outcome.result)
             }
             is ModuleFormModel.Outcome.Gone -> {
                 if (openForm === form) closeForm()

@@ -74,6 +74,13 @@ class DiscoveryTest {
         }
     }
 
+    /** `live` (hub v1.18.0 and later). A missing key is false. */
+    @Test
+    fun liveIsReadWhenSaid() {
+        assertTrue(doc(withTop("\"live\": true")).live)
+        assertFalse(doc().live)
+    }
+
     @Test
     fun aTabPagesOfAnotherTypeIsNotADocument() {
         for (value in listOf("\"true\"", "1", "[]", "{}")) {

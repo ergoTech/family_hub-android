@@ -42,6 +42,8 @@
     <string name="android_form_discard">Verwerpen</string>
     <string name="android_form_keep_editing">Doorgaan met bewerken</string>
     <string name="android_search_clear">Zoekopdracht wissen</string>
+    <string name="android_live_web_title">Het scherm in de browser openen?</string>
+    <string name="android_live_web_text">Deze app kan het livescherm nog niet tonen. Het wordt geopend op de website van de hub, %s. Misschien moet je daar inloggen.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Deze hub heeft de app op dit apparaat niet geaccepteerd. Maak verbinding met een link: een apparaatlink van de website van de hub (Gezin → Passkeys → Verbind een apparaat), een uitnodiging of een herstellink.</string>

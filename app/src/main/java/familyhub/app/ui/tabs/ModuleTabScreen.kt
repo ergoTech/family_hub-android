@@ -1,9 +1,5 @@
 package familyhub.app.ui.tabs
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,7 +51,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import familyhub.app.R
-import familyhub.app.ui.LocalDemo
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.ModuleScreen
 import familyhub.app.model.ModuleTabModel
@@ -70,6 +64,7 @@ import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
 import familyhub.app.ui.isLargeText
+import familyhub.app.ui.ownDirection
 import familyhub.app.ui.readableLines
 import familyhub.app.ui.success
 import familyhub.hubkit.tabs.TabTone
@@ -79,7 +74,7 @@ import kotlinx.coroutines.launch
 /**
  * A module's tab: the document the module wrote, drawn with the app's own components (sections of rows, the document's own
  * actions in the header), with the tab's label as the title unless the document has its own
- * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabView.swift`, family-hub v1.17.1). Read when it appears, on pull, when the app
+ * (`fh:ios/FamilyHub/UI/ModuleTabs/ModuleTabView.swift`, family-hub v1.22.0). Read when it appears, on pull, when the app
  * returns and every `refresh_after` seconds while it is on screen.
  *
  * @param icon the drawable of the tab's icon, for the empty state.
@@ -115,7 +110,7 @@ fun ModuleTabScreen(
             }
         }
     }
-    ModuleTabDialogs(model)
+    ModuleTabDialogs(model, snackbar)
 }
 
 /** What opens over a module's screen: the page of a row, or of a section. */
@@ -124,7 +119,8 @@ sealed interface ModulePageLink {
 
     data class Row(override val section: String, val row: String) : ModulePageLink
 
-    data class Section(override val section: String) : ModulePageLink
+    /** @property searching the page opens with its search focused; not kept over the process's death. */
+    data class Section(override val section: String, val searching: Boolean = false) : ModulePageLink
 }
 
 /**
@@ -168,9 +164,9 @@ internal fun ModuleTabFlash(model: ModuleTabModel, snackbar: SnackbarHostState) 
 
 /** What waits for the person over a screen that draws the tab's document: an error, a link, a question, a form. */
 @Composable
-internal fun ModuleTabDialogs(model: ModuleTabModel) {
+internal fun ModuleTabDialogs(model: ModuleTabModel, snackbar: SnackbarHostState) {
     model.error?.let { ErrorDialog(it, dismiss = { model.error = null }) }
-    model.linking?.let { LinkDialog(it, dismiss = { model.linking = null }) }
+    ModuleTabLinks(model, snackbar)
     model.confirming?.let { pending ->
         ConfirmDialog(
             pending.action,
@@ -248,20 +244,36 @@ internal fun RefreshBox(refresh: suspend () -> Unit, modifier: Modifier = Modifi
 private fun TabContent(screen: TabScreen?, model: ModuleTabModel, icon: Int, open: (ModulePageLink) -> Unit) {
     when {
         screen == null -> TabUnread(model)
-        screen.isEmpty -> TabEmptyView(screen.empty, icon)
+        screen.isEmpty && screen.attention == null -> TabEmptyView(screen.empty, icon)
         else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            screen.sections.forEach { section ->
-                val column = LeadColumn.of(section)
-                Section(header = section.header, footer = section.footer) {
-                    section.shownRows.forEach { row ->
-                        key(section.id, row.id) {
-                            TabRowItem(row, model, column, openPage = { open(ModulePageLink.Row(it.section, it.id)) })
-                        }
-                    }
-                    if (section.foldsRows) ShowAllRow(section, column, open = { open(ModulePageLink.Section(section.id)) })
+            screen.attention?.let { attention ->
+                Section(header = stringResource(R.string.ios_tabs_attention_header)) {
+                    AttentionCard(attention, act = { model.launch { model.chooseDocument(attention.action) } })
                 }
             }
+            if (screen.isEmpty) {
+                TabEmptyWords(screen.empty, icon, Modifier.padding(vertical = 48.dp))
+            } else {
+                screen.sections.forEach { SectionCard(it, model, open) }
+            }
         }
+    }
+}
+
+/** A section of the tab: its first rows, «Show all (N)» when it is folded, and a magnifier when it has a search. */
+@Composable
+private fun SectionCard(section: TabScreen.Section, model: ModuleTabModel, open: (ModulePageLink) -> Unit) {
+    val column = LeadColumn.of(section)
+    val search: (@Composable () -> Unit)? = section.search?.let {
+        { SearchButton(section.id, it, open = { open(ModulePageLink.Section(section.id, searching = true)) }) }
+    }
+    Section(header = section.header, footer = section.footer, headerAction = search) {
+        section.shownRows.forEach { row ->
+            key(section.id, row.id) {
+                TabRowItem(row, model, column, openPage = { open(ModulePageLink.Row(it.section, it.id)) })
+            }
+        }
+        if (section.foldsRows) ShowAllRow(section, column, open = { open(ModulePageLink.Section(section.id)) })
     }
 }
 
@@ -279,11 +291,16 @@ internal fun TabUnread(model: ModuleTabModel) {
     }
 }
 
+/** The empty state on a screen of its own. */
+@Composable
+internal fun TabEmptyView(empty: TabScreen.Empty?, icon: Int) =
+    TabEmptyWords(empty, icon, Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 80.dp))
+
 /** The empty state: the module's words, else the app's. */
 @Composable
-internal fun TabEmptyView(empty: TabScreen.Empty?, icon: Int) {
+private fun TabEmptyWords(empty: TabScreen.Empty?, icon: Int, modifier: Modifier) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 80.dp),
+        modifier.fillMaxWidth().padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -348,35 +365,6 @@ internal fun ConfirmDialog(action: TabScreen.Action, dismiss: () -> Unit, confir
     )
 }
 
-/** A link of a row: its host first, then the browser, once the person says yes. */
-@Composable
-private fun LinkDialog(link: ModuleTabModel.PendingLink, dismiss: () -> Unit) {
-    val context = LocalContext.current
-    val demo = LocalDemo.current
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text(stringResource(R.string.ios_tabs_link_title)) },
-        text = { DialogText(stringResource(R.string.ios_tabs_link_message, link.host)) },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    dismiss()
-                    if (demo != null) return@TextButton demo.explainDemo(R.string.demo_cant_link)
-                    try {
-                        val view = Intent(Intent.ACTION_VIEW, Uri.parse(link.url))
-                            .addCategory(Intent.CATEGORY_BROWSABLE)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        context.startActivity(view)
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(context, R.string.android_no_browser, Toast.LENGTH_LONG).show()
-                    }
-                },
-            ) { Text(stringResource(R.string.ios_tabs_link_open)) }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.common_cancel)) } },
-    )
-}
-
 /**
  * A badge: its words in the tone's text colour on the tone's soft fill (the web's `--*-text` tokens). The fill lies on the
  * card's colour, so the words read as well on a page's own background; in the light theme it is fainter than the web's,
@@ -395,7 +383,7 @@ fun TabBadgeView(badge: TabScreen.Badge, modifier: Modifier = Modifier) {
         badge.text,
         modifier = modifier.background(fill.compositeOver(colors.surface1), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
         color = text,
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.labelSmall.ownDirection(),
         fontWeight = FontWeight.SemiBold,
         maxLines = readableLines(1),
     )
@@ -452,7 +440,7 @@ fun ModuleOverPage(
     when (link) {
         is ModulePageLink.Section -> SectionPageScreen(
             hub, list, link.section, TabIconRes.orNeutral(screen.icon),
-            openRow = { open(ModulePageLink.Row(it.section, it.id)) }, back, modifier,
+            openRow = { open(ModulePageLink.Row(it.section, it.id)) }, back, modifier, link.searching,
         )
         is ModulePageLink.Row -> {
             // Remembered: once the page is left its model is forgotten, and the leaving screen must not make another.

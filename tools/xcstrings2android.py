@@ -10,7 +10,7 @@ both tables out.
 
 The checkout must sit on a release tag with clean catalogues; the tag goes into
 the header of every generated file. All `ios/FamilyHub/Resources/*.xcstrings`
-tables except `Watch`, `InfoPlist` and the demo's two merge into one `values*/strings.xml` per
+tables except the demo's two and those of `SKIPPED_TABLES` merge into one `values*/strings.xml` per
 language of `FOLDERS`; a catalogue language that is not in `FOLDERS` is skipped
 without a check. Anything that cannot be carried over exactly (an unknown variation or
 format specifier, a key that means different things in two tables, a missing
@@ -41,7 +41,9 @@ from pathlib import Path
 RESOURCES = "ios/FamilyHub/Resources"
 DEMO_TABLE = "Demo"
 DEMO_CONTENT = "DemoContent"
-SKIPPED_TABLES = {"Watch", "InfoPlist", DEMO_TABLE, DEMO_CONTENT}
+# `Export` and `Credentials` are the iPhone's own system features (Credential Exchange, the password AutoFill extension):
+# this app has neither.
+SKIPPED_TABLES = {"Watch", "InfoPlist", "Export", "Credentials", DEMO_TABLE, DEMO_CONTENT}
 SOURCE = "en"
 # Catalogue language -> Android resource folder.
 FOLDERS = {
