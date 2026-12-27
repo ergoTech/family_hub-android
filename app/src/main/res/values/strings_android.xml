@@ -62,6 +62,7 @@
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">This hub didn\'t accept the app on this device. Connect with a link instead: a device link from the hub\'s website (Family → Passkeys → Connect a device), an invite or a recovery link.</string>
+    <string name="android_connect_attest_failed">This device couldn\'t confirm that the app is genuine. Check your internet connection and try again, or connect with a link: a device link, an invite or a recovery link.</string>
     <!-- The live screen: the accessibility label of the page's address in the top bar and of the field it turns into. This and
          the next ones are the hub's own words for its web viewer (web/src/i18n, family-hub v1.22.0). -->
     <string name="android_live_address">Page address</string>

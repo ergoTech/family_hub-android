@@ -45,6 +45,7 @@
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Хаб не прийняв застосунок на цьому пристрої. Підключіться за посиланням: для пристрою (на вебсайті хаба: Сім’я → Ключі допуску → Підключити пристрій), із запрошенням або для відновлення.</string>
+    <string name="android_connect_attest_failed">Пристрій не зміг підтвердити справжність застосунку. Перевірте підключення до інтернету й повторіть спробу або підключіться за посиланням: для пристрою, із запрошенням або для відновлення.</string>
     <string name="android_live_address">Адреса сторінки</string>
     <string name="android_live_address_clear">Очистити</string>
     <string name="android_live_reload">Оновити сторінку</string>

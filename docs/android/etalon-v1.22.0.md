@@ -11,8 +11,8 @@
 
 - **Хаб v1.22.0 приймає Android-телефони**, якщо його власник додав `android:<applicationId>` у `FH_APP_BUNDLES`: реєстрацію
   пристрою, ключі пристрою (B2) і пуші через FCM (B1). Без цього запису відповідь та сама, що й раніше, — `400 invalid`.
-- **App connect для Android (B3) — у `main` хаба, не у v1.22.0**: `FH_APP_ANDROID_CERT_DIGESTS`, список відкликаних ключів
-  Google, `/.well-known/assetlinks.json` (`f6c8270`). Там же gatekeeper v0.13.0. Чекає на наступний тег.
+- **App connect для Android (B3) — не у v1.22.0, а з v1.23.0**: `FH_APP_ANDROID_CERT_DIGESTS`, список відкликаних ключів
+  Google, `/.well-known/assetlinks.json` (`f6c8270`). Там же gatekeeper v0.13.0.
 - **`gk:docs/NATIVE.md` не змінився.** У gatekeeper v0.12 — лише вебінтерфейс і `499` на скасований клієнтом запит.
 - **Go обох тегів приймає вектори застосунку, крім одного.** Тест вектора підтверджень з v1.21.0 вимагає ще й схвалення
   `mint`, а це код T8.4. До нього наш файл перевіряє тест v1.20.1; `fh:pkg/contract/confirm` у v1.17.1 і v1.20.1 однаковий.
@@ -48,8 +48,8 @@
 |---|---|---|
 | B1, пуші | Знято у v1.22.0 ([family-hub #15](https://github.com/devXpro/family-hub/pull/15)) | Relay з Firebase-проєктом (`FH_PUSH_RELAY_ANDROID`) і T7.3–T7.6 |
 | B2, ключі пристрою | Знято у v1.22.0 ([family-hub #14](https://github.com/devXpro/family-hub/pull/14)) | T8.4, T8.5 |
-| B3, App connect | У `main` хаба, без тега | Тег хаба, відбиток ключа підпису, T9.3 |
-| B5, `/connect-app` у Custom Tab | У `main` хаба (`bac9d7e`), без тега; діє лише з відбитками B3 | Те саме, що для B3 |
+| B3, App connect | Знято у v1.23.0 | Відбиток ключа підпису в налаштуваннях хаба, перевірка на телефоні (T9.3) |
+| B5, `/connect-app` у Custom Tab | Знято у v1.23.0 (`bac9d7e`); діє лише з відбитками B3 | Те саме, що для B3 |
 
 **Перш ніж власник хаба додасть `android:`**, усі iPhone цього хаба мають оновитися до Family Hub AI 1.4.0: старіші не
 читають список пристроїв з Android-телефоном (`fh:docs/PUSH.md`, «Android»).

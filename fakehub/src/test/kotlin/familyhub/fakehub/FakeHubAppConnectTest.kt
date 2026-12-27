@@ -1,5 +1,6 @@
 package familyhub.fakehub
 
+import familyhub.hubkit.auth.AppAttest
 import familyhub.hubkit.auth.AppConnectCallback
 import familyhub.hubkit.auth.AppConnectPkce
 import familyhub.hubkit.client.HubError
@@ -69,6 +70,39 @@ class FakeHubAppConnectTest {
         assertEquals(HubErrorCode.AttestationInvalid, refusal(hub, code))
         hub.update { it.copy(androidKeyAttestation = false) }
         runBlocking { hub.exchangeAppConnect(code, pkce.verifier) }
+    }
+
+    @Test
+    fun anAttestationOverThisHubCodeAndVerifierIsAccepted() = runBlocking {
+        val hub = hub(FakeHub.Conditions(appConnect = true, appAttest = true, androidKeyAttestation = true))
+        val code = hub.issueAppConnectGrant(pkce.challenge, "per_alice")
+        val attester = FakeAppAttester()
+        fun attest(origin: String = hub.origin, code: String, verifier: String = pkce.verifier) =
+            attester.attest(AppAttest.clientDataHash(origin, code, verifier))
+
+        val other = AppConnectPkce.make().verifier
+        for (attestation in listOf(attest("https://other.example.org", code), attest(code = "B".repeat(43)), attest(code = code, verifier = other))) {
+            val e = assertThrows(HubError::class.java) { runBlocking { hub.exchangeAppConnect(code, pkce.verifier, attestation) } }
+            assertEquals(HubErrorCode.AttestationInvalid, e.code)
+        }
+        attester.behavior = FakeAppAttester.Behavior.AttestsGarbage
+        val garbage = attest(code = code)
+        val e = assertThrows(HubError::class.java) { runBlocking { hub.exchangeAppConnect(code, pkce.verifier, garbage) } }
+        assertEquals(HubErrorCode.AttestationInvalid, e.code)
+
+        attester.behavior = FakeAppAttester.Behavior.Attests
+        val grant = hub.exchangeAppConnect(code, pkce.verifier, attest(code = code))
+        assertEquals(InviteKind.Device, hub.tokenInfo(grant.token).kind)
+    }
+
+    /** Apple's attestation alone: whatever an Android app sends is refused. */
+    @Test
+    fun aHubWithAppAttestAloneRefusesAndroidsAttestation() {
+        val hub = hub(FakeHub.Conditions(appConnect = true, appAttest = true))
+        val code = hub.issueAppConnectGrant(pkce.challenge, "per_alice")
+        val attestation = FakeAppAttester().attest(AppAttest.clientDataHash(hub.origin, code, pkce.verifier))
+        val e = assertThrows(HubError::class.java) { runBlocking { hub.exchangeAppConnect(code, pkce.verifier, attestation) } }
+        assertEquals(HubErrorCode.AttestationInvalid, e.code)
     }
 
     @Test

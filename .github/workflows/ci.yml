@@ -213,6 +213,17 @@ jobs:
           GK_APP_AUTH_VECTOR="$RUNNER_TEMP/app-vectors/app-authenticator.json" \
             go test ./auth -run TestAppAuthenticatorVector -count=1 -v | tee "$RUNNER_TEMP/gk-app-auth.log"
           grep -q -- '--- PASS: TestAppAuthenticatorVector/external' "$RUNNER_TEMP/gk-app-auth.log"
+      # The gatekeeper's exchange code reads the body the app sends with its Android Key Attestation, verifies the chain in it
+      # and computes the challenge itself (vectors/attest/gatekeeper/kotlin_attest_test.go, which needs its unexported code).
+      # The grep makes sure the test ran.
+      - name: The gatekeeper verifies the app connect attestation
+        working-directory: ${{ runner.temp }}/mcp-gatekeeper
+        run: |
+          set -o pipefail
+          cp "$GITHUB_WORKSPACE/vectors/attest/gatekeeper/kotlin_attest_test.go" auth/
+          FH_ATTEST_VECTOR="$RUNNER_TEMP/app-vectors/app-connect-attestation.json" \
+            go test ./auth -run '^TestKotlinAppAttest$' -count=1 -v | tee "$RUNNER_TEMP/gk-attest.log"
+          grep -q -- '--- PASS: TestKotlinAppAttest' "$RUNNER_TEMP/gk-attest.log"
       # The hub's own sealer checks the payloads PushSeal sealed, in the place of its vector, in this throwaway clone:
       # same bytes from the same nonce, every case opens, every refusal fails (fh:internal/notify/seal_test.go).
       # The `git diff` makes sure the file it read is ours.

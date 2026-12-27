@@ -196,7 +196,8 @@ private fun title(problem: LinkProblem): String = stringResource(
         is LinkProblem.Dead -> R.string.onboarding_invalid
         is LinkProblem.RateLimited, is LinkProblem.Failed -> R.string.error_title
         LinkProblem.WebOnly -> R.string.ios_link_setup_title
-        LinkProblem.StartAgain, LinkProblem.CannotAttest, LinkProblem.NoScreenLock -> R.string.ios_connect_failed_title
+        LinkProblem.StartAgain, LinkProblem.CannotAttest, LinkProblem.AttestFailed, LinkProblem.NoScreenLock ->
+            R.string.ios_connect_failed_title
     },
 )
 
@@ -227,6 +228,7 @@ private fun text(problem: LinkProblem, origin: String): String = when (problem) 
     is LinkProblem.Failed -> errorText(problem.error.code)
     LinkProblem.StartAgain -> stringResource(R.string.ios_connect_start_again)
     LinkProblem.CannotAttest -> stringResource(R.string.android_connect_cannot_attest)
+    LinkProblem.AttestFailed -> stringResource(R.string.android_connect_attest_failed)
     LinkProblem.NoScreenLock -> stringResource(R.string.android_no_screen_lock)
 }
 
@@ -242,7 +244,7 @@ private fun symbol(problem: LinkProblem): Int = when (problem) {
 @Composable
 private fun tint(problem: LinkProblem): Color = when (problem) {
     is LinkProblem.Dead, is LinkProblem.RateLimited, is LinkProblem.Failed, is LinkProblem.NotHub, LinkProblem.Mismatch,
-    LinkProblem.StartAgain, LinkProblem.CannotAttest, LinkProblem.NoScreenLock ->
+    LinkProblem.StartAgain, LinkProblem.CannotAttest, LinkProblem.AttestFailed, LinkProblem.NoScreenLock ->
         FamilyHubTheme.colors.warningText
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }

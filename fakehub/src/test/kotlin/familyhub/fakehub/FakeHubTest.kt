@@ -247,6 +247,7 @@ class FakeHubTest {
         val attested = gatekeeper(FakeHub.Conditions(appConnect = true, appAttest = true))
         assertTrue(attested.appConnect && attested.appAttest)
         assertFalse(attested.appConnectAvailable)
+        assertTrue(gatekeeper(FakeHub.Conditions(appConnect = true, appAttest = true, androidKeyAttestation = true)).appConnectAvailable)
     }
 
     @Test

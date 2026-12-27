@@ -21,7 +21,7 @@ class PlatformWordingTest {
      * code: that is checked below.
      */
     private val exceptions = mapOf(
-        "ios_attest_failed_text" to "Apple's App Attest service; Android's attestation (blocker B3) has no such service",
+        "ios_attest_failed_text" to "Apple's App Attest service; Android shows android_connect_attest_failed",
         "push_watch_off" to "Apple Watch: there is no Wear OS app (PLAN D3)",
         "push_watch_on" to "Apple Watch: there is no Wear OS app (PLAN D3)",
         "login_subtitle_faceid" to "iOS picks it by biometry type; Android shows login_subtitle_passkey",

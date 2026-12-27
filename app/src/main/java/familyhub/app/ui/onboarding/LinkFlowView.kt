@@ -97,7 +97,7 @@ fun LinkFlowView(onboarding: Onboarding, step: OnboardingStep.Link) {
  */
 private fun retryable(problem: LinkProblem): Boolean = when (problem) {
     is LinkProblem.Offline, is LinkProblem.RateLimited, is LinkProblem.Failed -> true
-    LinkProblem.StartAgain, LinkProblem.NoScreenLock -> true
+    LinkProblem.StartAgain, LinkProblem.AttestFailed, LinkProblem.NoScreenLock -> true
     is LinkProblem.Verdict -> problem.verdict is DiscoveryVerdict.HubTooOld
     else -> false
 }

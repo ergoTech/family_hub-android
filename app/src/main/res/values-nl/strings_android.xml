@@ -45,6 +45,7 @@
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Deze hub heeft de app op dit apparaat niet geaccepteerd. Maak verbinding met een link: een apparaatlink van de website van de hub (Gezin → Passkeys → Verbind een apparaat), een uitnodiging of een herstellink.</string>
+    <string name="android_connect_attest_failed">Dit apparaat kon niet bewijzen dat de app echt is. Controleer je internetverbinding en probeer het opnieuw, of maak verbinding met een link: een apparaatlink, een uitnodiging of een herstellink.</string>
     <string name="android_live_address">Paginaadres</string>
     <string name="android_live_address_clear">Wissen</string>
     <string name="android_live_reload">Pagina vernieuwen</string>

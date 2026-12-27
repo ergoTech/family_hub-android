@@ -58,7 +58,7 @@ iOS, веб і сервер Family Hub задачі цього репозито�
 
 Сервер і gatekeeper писались під iPhone. Стан на family-hub `v1.22.0`: пристрій з `platform` `android`, його ключі й пуші
 через FCM хаб приймає, лише якщо `FH_APP_BUNDLES` називає `android:<applicationId>` (`docs/PUSH.md`, «Android»); типово не
-називає. App connect для Android (Key Attestation, `FH_APP_ANDROID_CERT_DIGESTS`) уже в `main` хаба, але не в тегу. Посилання
+називає. App connect для Android (Key Attestation, `FH_APP_ANDROID_CERT_DIGESTS`) хаб приймає з v1.23.0. Посилання
 `/join#t=…` (device, invite, recovery) і вхід ключем додатка атестації не вимагають.
 Там, де Android потребує того, чого сервер не дає:
 
@@ -199,8 +199,9 @@ untracked-файлів — дописав код після ревью, апру
 - `ANDROID_SERIAL=emulator-5554 ./gradlew :hubkit-android:connectedDebugAndroidTest` — інструментальні
   тести `:hubkit-android` на емуляторі: `IdnOnDeviceTest` (IDN хостів на ICU пристрою),
   `PushSealOnDeviceTest` (ChaCha20-Poly1305 пристрою проти `vectors/push/push-vector.json`), `HpkeOnDeviceTest`
-  (відкриття бандла й конверта з `vectors/confirm/confirm-vector.json` і запечатування конверта Tink) і
-  `KeystoreAppKeyStoreTest` (ключ входу в Keystore, справжній BiometricPrompt, commit, discard, втрата ключа).
+  (відкриття бандла й конверта з `vectors/confirm/confirm-vector.json` і запечатування конверта Tink),
+  `KeystoreAppKeyStoreTest` (ключ входу в Keystore, справжній BiometricPrompt, commit, discard, втрата ключа) і
+  `KeystoreAppAttesterTest` (ланцюжок атестації, challenge, ключ видалено; перевірено на API 36).
   Перевірено на AVD `api30_floor` і `medium_phone` (`PushSealOnDeviceTest` і `HpkeOnDeviceTest` — лише на `api30_floor`). Потрібен запущений емулятор; без `ANDROID_SERIAL` Gradle
   ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
   `KeystoreAppKeyStoreTest` сам ставить PIN `1357` (`cmd lock_settings`), вводить його в промпт через
@@ -238,6 +239,10 @@ untracked-файлів — дописав код після ревью, апру
   `GK_APP_AUTH_VECTOR=<worktree>/vectors/build/vectors-out/app-authenticator.json go test ./auth -run TestAppAuthenticatorVector -count=1 -v`.
   У виводі мусить бути `--- PASS: TestAppAuthenticatorVector/external`: без змінної тест зелений лише на файлі
   gatekeeper. Клон після роботи видали.
+- Перевірка обміну App connect з атестацією кодом gatekeeper (те саме робить CI job `reference`), після `./gradlew :vectors:test`:
+  скопіюй `vectors/attest/gatekeeper/kotlin_attest_test.go` у `auth/` тимчасового клону gatekeeper (`v0.12.1` і `v0.13.0` тут
+  однакові) і там запусти `FH_ATTEST_VECTOR=<worktree>/vectors/build/vectors-out/app-connect-attestation.json
+  go test ./auth -run '^TestKotlinAppAttest$' -count=1 -v`. Клон після роботи видали.
 - Зворотна перевірка вектора пушів хабом (те саме робить CI job `reference`), після `./gradlew :vectors:test`, лише на
   тимчасовій копії:
   `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.22.0 file:///Users/ergo/Development/family-hub "$T/fh" &&

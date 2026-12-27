@@ -241,10 +241,10 @@ class DiscoveryTest {
         assertEquals(hub, v.expected)
     }
 
-    // `app_attest` and App Connect on Android (PLAN B3)
+    // App Connect on Android: `app_attest` and `android_key_attestation`
 
     @Test
-    fun appConnectIsUnavailableOnAHubThatAsksForAppAttest() {
+    fun appConnectIsUnavailableOnAHubThatTakesOnlyAppAttest() {
         val attested = doc().withGatekeeper { it.copy(appConnect = true, appAttest = true) }
 
         assertFalse(attested.gatekeeper.appConnectAvailable)
@@ -253,15 +253,29 @@ class DiscoveryTest {
     }
 
     @Test
-    fun appConnectIsAvailableOnlyWhenOnWithoutAppAttest() {
+    fun appConnectIsAvailableWhereTheExchangeTakesAndroidsAttestationOrNone() {
         val gatekeeper = doc().gatekeeper
 
         assertTrue(gatekeeper.copy(appConnect = true, appAttest = false).appConnectAvailable)
         assertFalse(gatekeeper.copy(appConnect = true, appAttest = true).appConnectAvailable)
         assertFalse(gatekeeper.copy(appConnect = false, appAttest = false).appConnectAvailable)
         assertFalse(gatekeeper.copy(appConnect = false, appAttest = true).appConnectAvailable)
-        // The exchange wants the Android attestation, which this app does not make yet (T9.3).
-        assertFalse(gatekeeper.copy(appConnect = true, androidKeyAttestation = true).appConnectAvailable)
+        assertTrue(gatekeeper.copy(appConnect = true, androidKeyAttestation = true).appConnectAvailable)
+        // What the hub asks of iPhones does not matter then.
+        assertTrue(gatekeeper.copy(appConnect = true, appAttest = true, androidKeyAttestation = true).appConnectAvailable)
+        assertFalse(gatekeeper.copy(appConnect = false, androidKeyAttestation = true).appConnectAvailable)
+    }
+
+    /** The page uses a link up before the exchange looks at the attestation, so such a hub's links stay with the app. */
+    @Test
+    fun aLinkOpensOnThePageOnlyWhereNoAttestationIsWanted() {
+        val gatekeeper = doc().gatekeeper
+
+        assertTrue(gatekeeper.copy(appConnect = true).appConnectTakesLinks)
+        assertFalse(gatekeeper.copy(appConnect = false).appConnectTakesLinks)
+        assertFalse(gatekeeper.copy(appConnect = true, appAttest = true).appConnectTakesLinks)
+        assertFalse(gatekeeper.copy(appConnect = true, androidKeyAttestation = true).appConnectTakesLinks)
+        assertFalse(gatekeeper.copy(appConnect = true, appAttest = true, androidKeyAttestation = true).appConnectTakesLinks)
     }
 
     @Test
@@ -278,7 +292,7 @@ class DiscoveryTest {
         assertFalse(on.gatekeeper.androidKeyAttestation)
         val android = doc(NATIVE.replace("\"recovery\": true", "\"recovery\": true, \"app_connect\": true, \"android_key_attestation\": true"))
         assertTrue(android.gatekeeper.androidKeyAttestation)
-        assertFalse(android.gatekeeper.appConnectAvailable)
+        assertTrue(android.gatekeeper.appConnectAvailable)
     }
 
     // Reading: the rules of Swift's Codable
@@ -401,7 +415,7 @@ class DiscoveryTest {
         )
         assertEquals(expected, d)
         assertEquals(DiscoveryVerdict.Ok(d), verdict(d))
-        // The default hub asks for App Attest: App Connect is not for an Android app (PLAN, B3).
+        // This hub takes App Attest alone: App Connect is not for an Android app.
         assertFalse(d.gatekeeper.appConnectAvailable)
     }
 

@@ -64,7 +64,7 @@ class SignInFlow internal constructor(
 
         /**
          * The person came back from the hub's website without connecting: closed the tab, or cancelled there. Android
-         * says how else to connect this device, since Chrome gets no page there (docs/PLAN.md, B5).
+         * says how else to connect this device: Chrome gets no page from a hub before v1.23.0 (docs/PLAN.md, B5).
          */
         data object SiteLeft : Footnote
 
@@ -73,6 +73,9 @@ class SignInFlow internal constructor(
 
         /** The hub wants proof that the app is genuine ([LinkProblem.CannotAttest]). */
         data object CannotAttest : Footnote
+
+        /** The phone has no such proof now ([LinkProblem.AttestFailed]): the button says «Retry». */
+        data object AttestFailed : Footnote
 
         data object RateLimited : Footnote
 
@@ -106,7 +109,7 @@ class SignInFlow internal constructor(
     /** «Sign in through the hub's website» instead of «Sign in»: the hub offers app connect and there is no key here. */
     val usesSite: Boolean get() = document?.gatekeeper?.appConnectAvailable == true && !hasKey
 
-    /** The last app connect run: it keeps an approval the network cut off. */
+    /** The last app connect run: it keeps an approval the network or the attestation cut off. */
     private var connect: AppConnectFlow? = null
     private var api: HubApi? = null
     private var job: Job? = null
@@ -217,7 +220,10 @@ class SignInFlow internal constructor(
         }
     }
 
-    /** «Sign in through the hub's website»: app connect on `/connect-app`; then the hub is the active one. */
+    /**
+     * «Sign in through the hub's website»: app connect on `/connect-app`; then the hub is the active one. After
+     * [Footnote.AttestFailed] it goes on with the code the page already gave.
+     */
     fun connectThroughSite() {
         val api = api ?: return
         val document = document ?: return
@@ -225,7 +231,8 @@ class SignInFlow internal constructor(
         busy = true
         launchJob {
             try {
-                finish(AppConnectFlow(origin, document, api, model).also { connect = it }.run())
+                val waiting = connect?.takeIf { it.canResume }
+                finish(waiting?.resume() ?: AppConnectFlow(origin, document, api, model).also { connect = it }.run())
             } finally {
                 busy = false
             }
@@ -246,6 +253,7 @@ class SignInFlow internal constructor(
                 is LinkProblem.RateLimited -> rateLimited(problem.retryAfter)
                 is LinkProblem.Failed -> footnote = Footnote.Error(problem.error.code)
                 LinkProblem.CannotAttest -> footnote = Footnote.CannotAttest
+                LinkProblem.AttestFailed -> footnote = Footnote.AttestFailed
                 LinkProblem.NoScreenLock -> footnote = Footnote.NoScreenLock
                 else -> footnote = Footnote.StartAgain
             }
