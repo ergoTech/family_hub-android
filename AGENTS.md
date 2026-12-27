@@ -254,7 +254,7 @@ untracked-файлів — дописав код після ревью, апру
   `adb install -r app/build/outputs/apk/debug/app-debug.apk`, далі
   `adb shell am start -W -n <fh.applicationId>.debug/familyhub.app.MainActivity`.
 
-`applicationId` — це `fh.applicationId` у `gradle.properties`, зараз тимчасовий.
+`applicationId` — це `fh.applicationId` у `gradle.properties`, остаточний: `com.devxpro.familyhub`.
 
 ## Конвенції Android
 
