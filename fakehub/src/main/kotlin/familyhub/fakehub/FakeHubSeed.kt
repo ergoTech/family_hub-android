@@ -1,5 +1,7 @@
 package familyhub.fakehub
 
+import familyhub.hubkit.confirm.DeviceKeysWire
+import familyhub.hubkit.models.DeviceRegistration
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.ManifestTool
@@ -378,12 +380,24 @@ internal class MDevice(
     val secretHash: ByteArray,
     val createdAt: Instant,
     val lastUsedAt: Instant?,
+    val platform: String = DeviceRegistration.PLATFORM,
+    /** The device keys it registered; null: it cannot confirm. */
+    val keys: DeviceKeysWire? = null,
+    val confirmFeatures: List<String> = emptyList(),
+    val lang: String? = null,
 ) {
     fun copy(
         voipToken: String? = this.voipToken,
         alertToken: String? = this.alertToken,
         lastUsedAt: Instant? = this.lastUsedAt,
-    ) = MDevice(id, person, bundle, voipToken, alertToken, sealKey, name, ring, secretHash, createdAt, lastUsedAt)
+        sealKey: ByteArray = this.sealKey,
+        keys: DeviceKeysWire? = this.keys,
+        confirmFeatures: List<String> = this.confirmFeatures,
+        lang: String? = this.lang,
+    ) = MDevice(
+        id, person, bundle, voipToken, alertToken, sealKey, name, ring, secretHash, createdAt, lastUsedAt, platform, keys,
+        confirmFeatures, lang,
+    )
 }
 
 /** A person's switch of a module's notifications; a kind never set is on. */
@@ -467,7 +481,7 @@ internal data class PushState(
                     id = "seedOldIphone000000000", person = "per_alice", bundle = "com.devxpro.familyhub",
                     voipToken = "a1".repeat(32), alertToken = null, sealKey = ByteArray(32), name = "iPhone",
                     ring = false, secretHash = ByteArray(32), createdAt = now.minus(Duration.ofDays(30)),
-                    lastUsedAt = now.minus(Duration.ofDays(2)),
+                    lastUsedAt = now.minus(Duration.ofDays(2)), platform = "ios",
                 ),
             ),
         )

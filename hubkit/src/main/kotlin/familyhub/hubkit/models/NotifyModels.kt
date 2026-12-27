@@ -42,14 +42,12 @@ data class NotifyModule(
     }
 }
 
-/**
- * `GET /api/me/notify`: whether the hub sends pushes at all, and the viewer's switches per module. The iPhone app's
- * answer also lists the viewer's devices; this build does not read them (no Android device can register until the hub
- * takes the `android` platform, `docs/PLAN.md`, B1).
- */
+/** `GET /api/me/notify`: whether the hub sends pushes at all, the viewer's switches per module, and their devices. */
 data class NotifySettings(
     val push: Boolean,
     val modules: List<NotifyModule>,
+    /** Every device of the viewer on this hub, an iPhone and a watch too. */
+    val devices: List<PushDevice> = emptyList(),
 )
 
 /** Reads `GET /api/me/notify` and writes the body of `PUT /api/me/notify/{module}`. */
@@ -79,6 +77,7 @@ internal object NotifySettingsJson : WireStrategy<NotifySettings>("familyhub.Not
         return NotifySettings(
             push = o.optional("push")?.bool() ?: false,
             modules = o.list("modules", NotifyJson::module),
+            devices = o.list("devices", DeviceJson::device),
         )
     }
 }

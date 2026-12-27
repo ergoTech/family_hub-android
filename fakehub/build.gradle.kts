@@ -23,4 +23,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
+    // Device keys in software, for a phone's registration.
+    testImplementation(testFixtures(project(":hubkit")))
 }

@@ -59,7 +59,16 @@ enum class PasskeyError {
     /** The biometrics or the screen lock failed. */
     USER_VERIFICATION_FAILED,
 
-    /** The device cannot verify its owner: no secure screen lock, or no hardware the prompt can use. */
+    /**
+     * The device has no secure screen lock (PIN, pattern or password), so it can neither make nor use a key that needs
+     * its owner. The person can set one. Android only: iOS says [USER_VERIFICATION_UNAVAILABLE] here too.
+     */
+    NO_SCREEN_LOCK,
+
+    /**
+     * The owner cannot be asked now, though the device has a screen lock: the app has no activity in front, or the
+     * system's prompt cannot run (its hardware is busy or needs an update).
+     */
     USER_VERIFICATION_UNAVAILABLE,
 
     /** The key store refused (iOS: `keychain(OSStatus)`); the cause, when there is one, says why. */

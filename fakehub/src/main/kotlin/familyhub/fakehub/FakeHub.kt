@@ -6,6 +6,11 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubJson
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.confirm.ConfirmCrypto
+import familyhub.hubkit.confirm.ConfirmError
+import familyhub.hubkit.confirm.ConfirmException
+import familyhub.hubkit.confirm.ConfirmFormat
+import familyhub.hubkit.confirm.DeviceKeysWire
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
@@ -24,9 +29,12 @@ import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.BundleModule
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
+import familyhub.hubkit.models.DeviceKeysInfo
 import familyhub.hubkit.models.DeviceLink
 import familyhub.hubkit.models.DeployRequest
 import familyhub.hubkit.models.DeployerJob
+import familyhub.hubkit.models.DeviceRegistered
+import familyhub.hubkit.models.DeviceRegistration
 import familyhub.hubkit.models.InviteRow
 import familyhub.hubkit.models.KeptModule
 import familyhub.hubkit.models.LeavingModule
@@ -50,6 +58,7 @@ import familyhub.hubkit.models.PersonRef
 import familyhub.hubkit.models.PlanProblem
 import familyhub.hubkit.models.PlanRequest
 import familyhub.hubkit.models.PlanResponse
+import familyhub.hubkit.models.PushDevice
 import familyhub.hubkit.models.RecoveryLinkInfo
 import familyhub.hubkit.models.RecoveryNotice
 import familyhub.hubkit.models.RecoveryState
@@ -121,7 +130,8 @@ import familyhub.hubkit.models.SessionToken as WireSessionToken
  *
  * Pushes (`FakeHubPush.swift`): the public notify API ([PushPublicApi]) with the hub's rules, a module's notification
  * sealed with the device's own key (so the app's opener reads it), and calls. Not real: the relay (a push is a
- * [FakePush] in [sentPushes]) and the registration ([addDevice] stands in for it).
+ * [FakePush] in [sentPushes]). This phone registers itself as an Android device ([registerDevice]); [addDevice] puts
+ * one with push tokens there.
  *
  * @param scenario the web mocks' scenario.
  * @param conditions the global states.
@@ -169,6 +179,10 @@ class FakeHub(
          * hub: it has no `GET /api/me/confirms`, and that answers `404`.
          */
         val confirm: Boolean = false,
+        /** The hub's `FH_APP_BUNDLES` names this app (`android:<applicationId>`): off, it takes no Android device. */
+        val android: Boolean = true,
+        /** New device keys need a fresh step-up, as from a session of another passkey than the device's. */
+        val keysNeedStepUp: Boolean = false,
         /** Discovery says `recovery: false`: the hub does not restore access, so the app offers no recovery. */
         val recoveryOff: Boolean = false,
         /** Ending a connection needs a fresh step-up, so `revokeConnection` can answer `step_up_required`. */
@@ -2595,9 +2609,8 @@ class FakeHub(
     /**
      * Puts a device of [person] (the viewer when null) on the hub as its registration would
      * (`PUT /api/me/devices/{device}`), and answers [entry] with the secret the hub made for it. A token another device
-     * holds moves to this one, as the hub's registration does. Not a [HubApi] call: the registration joins FakeHub with
-     * the app's own, once the hub registers an Android device (`fh:docs/PUSH.md`, "Devices", takes only `ios` and
-     * `watchos`).
+     * holds moves to this one, as the hub's registration does. Not a [HubApi] call: the app's own [registerDevice]
+     * sends no push token yet.
      *
      * @param bundle the app id the pushes are sealed for.
      * @param voipToken the token calls go to; null: the device never rings.
@@ -2650,7 +2663,11 @@ class FakeHub(
         gate()
         return synchronized(lock) {
             val v = viewer()
-            NotifySettings(push = !conditions.pushOff, modules = notifyModules(v))
+            NotifySettings(
+                push = !conditions.pushOff,
+                modules = notifyModules(v),
+                devices = db.push.devices.filter { it.person == v.id }.map(::deviceInfo),
+            )
         }
     }
 
@@ -2671,6 +2688,84 @@ class FakeHub(
             val switches = if (current in all) all.map { if (it == current) next else it } else all + next
             db = db.copy(push = db.push.copy(switches = switches))
         }
+    }
+
+    // This phone as a device (`fh:docs/PUSH.md`, "Devices", "Device keys" and "Android", family-hub v1.22.0)
+
+    private fun deviceInfo(d: MDevice): PushDevice {
+        fun fingerprint(key: String) = ConfirmFormat.fingerprint(ConfirmFormat.decodeKey(key))
+        return PushDevice(d.id, d.platform, d.name, d.keys?.let { DeviceKeysInfo(fingerprint(it.sign), fingerprint(it.agree)) })
+    }
+
+    /** The hub's check of a registration's `keys` (Go's `confirm.DeviceKeys.Check`). */
+    private fun checkKeys(keys: DeviceKeysWire, device: String) {
+        try {
+            val sign = ConfirmFormat.decodeKey(keys.sign)
+            val agree = ConfirmFormat.decodeKey(keys.agree)
+            if (sign.contentEquals(agree)) throw ConfirmException(ConfirmError.KEY)
+            val proof = ConfirmFormat.decode(keys.proof) ?: throw ConfirmException(ConfirmError.SIGNATURE)
+            ConfirmFormat.verify(sign, ConfirmCrypto.keysStatement(origin, device, sign, agree), proof)
+        } catch (_: ConfirmException) {
+            throw fail(400, "invalid", "keys must be two different P-256 keys and a proof by the signing key for this hub and device")
+        }
+    }
+
+    /**
+     * The hub's rules for an Android device. [Conditions.android] off is a hub whose operator did not name the app.
+     * [Conditions.keysNeedStepUp] stands for a session of another passkey than the device's, which may set new keys only
+     * after a fresh step-up.
+     */
+    override suspend fun registerDevice(deviceId: String, registration: DeviceRegistration): DeviceRegistered {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            if (conditions.pushOff) throw fail(409, "push_off", "this hub sends no pushes")
+            if (!conditions.android || !PushDeviceEntry.isDeviceId(deviceId)) throw fail(400, "invalid", "platform must be ios or watchos")
+            val kept = db.push.devices.firstOrNull { it.id == deviceId }
+            if (kept != null && kept.person != v.id) throw fail(409, "device_taken", "the device id is taken")
+            if (kept == null && db.push.devices.count { it.person == v.id } >= MAX_DEVICES) {
+                throw fail(409, "too_many_devices", "$MAX_DEVICES devices at most")
+            }
+            val keys = registration.keys?.takeIf { conditions.confirm }
+            keys?.let { checkKeys(it, deviceId) }
+            if (keys != null && conditions.keysNeedStepUp && (keys.sign != kept?.keys?.sign || keys.agree != kept.keys.agree)) {
+                viewer(stepUp = true)
+            }
+            if (kept != null) {
+                val next = kept.copy(
+                    sealKey = registration.sealKey.copyOf(),
+                    keys = keys ?: kept.keys,
+                    confirmFeatures = registration.confirmFeatures ?: kept.confirmFeatures,
+                    lang = registration.lang ?: kept.lang,
+                )
+                putDevice(next)
+                DeviceRegistered(deviceInfo(next))
+            } else {
+                val secret = WebAuthnWire.base64Url(ByteArray(SECRET_BYTES).also(random::nextBytes))
+                val made = MDevice(
+                    id = deviceId, person = v.id, bundle = registration.bundle, voipToken = null, alertToken = null,
+                    sealKey = registration.sealKey.copyOf(), name = DeviceRegistration.DEVICE_NAME, ring = true,
+                    secretHash = sha256(secret), createdAt = now(), lastUsedAt = null, keys = keys,
+                    confirmFeatures = registration.confirmFeatures.orEmpty(), lang = registration.lang,
+                )
+                putDevice(made)
+                DeviceRegistered(deviceInfo(made), secret)
+            }
+        }
+    }
+
+    override suspend fun deleteDevice(deviceId: String) {
+        gate()
+        synchronized(lock) {
+            val v = viewer()
+            if (db.push.devices.none { it.id == deviceId && it.person == v.id }) throw fail(404, "not_found", "no such device")
+            db = db.copy(push = db.push.copy(devices = db.push.devices.filter { it.id != deviceId }))
+        }
+    }
+
+    /** What a device registered under `confirm_features`; null for an unknown id. */
+    fun confirmFeatures(ofDevice: String): List<String>? = synchronized(lock) {
+        db.push.devices.firstOrNull { it.id == ofDevice }?.confirmFeatures
     }
 
     /** The tokens the hub keeps for a device, voip first; null for an unknown id. */

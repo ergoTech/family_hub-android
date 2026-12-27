@@ -55,8 +55,11 @@ class SignInFlow internal constructor(
         /** Android only: this device's key for the hub was lost with the screen lock (`PasskeyError.KEY_LOST`). */
         data object KeyLost : Footnote
 
-        /** Android only: the device has no screen lock (`PasskeyError.USER_VERIFICATION_UNAVAILABLE`). */
+        /** Android only: the device has no screen lock (`PasskeyError.NO_SCREEN_LOCK`). */
         data object NoScreenLock : Footnote
+
+        /** Android only: the system's prompt could not run (`PasskeyError.USER_VERIFICATION_UNAVAILABLE`). */
+        data object NotAsked : Footnote
 
         data object RateLimited : Footnote
 
@@ -167,7 +170,8 @@ class SignInFlow internal constructor(
                 PasskeyError.CANCELLED -> Footnote.Cancelled
                 PasskeyError.NO_KEY_FOR_THIS_SERVER, PasskeyError.ORIGIN_MISMATCH -> Footnote.NoKey
                 PasskeyError.KEY_LOST -> Footnote.KeyLost
-                PasskeyError.USER_VERIFICATION_UNAVAILABLE -> Footnote.NoScreenLock
+                PasskeyError.NO_SCREEN_LOCK -> Footnote.NoScreenLock
+                PasskeyError.USER_VERIFICATION_UNAVAILABLE -> Footnote.NotAsked
                 else -> Footnote.Failed
             }
         } catch (e: HubError) {

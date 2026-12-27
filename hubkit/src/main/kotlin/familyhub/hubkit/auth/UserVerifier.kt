@@ -13,8 +13,8 @@ import java.security.Signature
  * (`CryptoObject`), so the signing call hands the [Signature] in and takes the authorized one back.
  *
  * Every call is a new prompt; an earlier match is never reused. Returns only when the owner authenticated; throws
- * [PasskeyException] otherwise: [PasskeyError.CANCELLED], [PasskeyError.USER_VERIFICATION_FAILED] or
- * [PasskeyError.USER_VERIFICATION_UNAVAILABLE].
+ * [PasskeyException] otherwise: [PasskeyError.CANCELLED], [PasskeyError.USER_VERIFICATION_FAILED],
+ * [PasskeyError.NO_SCREEN_LOCK] or [PasskeyError.USER_VERIFICATION_UNAVAILABLE].
  */
 interface UserVerifier {
     /** Asks the device owner to authenticate, showing [reason] (localized by the app): a registration's prompt. */

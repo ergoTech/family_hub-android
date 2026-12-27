@@ -37,11 +37,16 @@ dependencies {
     api(project(":hubkit"))
     // The saved hubs (`DataStoreSavedHubs`); the app already keeps its appearance there.
     api(libs.androidx.datastore.preferences)
-    // BiometricUserVerifier suspends on the system's prompt.
+    // OwnerPrompt: AndroidX's BiometricPrompt survives a rotation, which the platform's own does not. Part of the API:
+    // the prompt shows over a FragmentActivity.
+    api(libs.androidx.biometric)
+    // OwnerPrompt suspends on the system's prompt.
     implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
 
+    // Bundles sealed to a Keystore key, for KeystoreDeviceKeysTest.
+    androidTestImplementation(testFixtures(project(":hubkit")))
     // On-device checks of platform behavior :hubkit relies on (java.net.IDN is ICU there, not the JDK's).
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.junit)

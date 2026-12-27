@@ -167,6 +167,14 @@ class HubCallTest {
     @Test
     fun aStepUpWithoutAScreenLockSaysSoAndDropsTheAction() {
         assertTheStepUpFailsWith(R.string.android_no_screen_lock) {
+            inner.verifier.failure = PasskeyError.NO_SCREEN_LOCK
+        }
+    }
+
+    /** The device has a screen lock: the words must not send the person to set one. */
+    @Test
+    fun aStepUpWhosePromptCannotRunIsNotAMissingScreenLock() {
+        assertTheStepUpFailsWith(R.string.stepup_failed) {
             inner.verifier.failure = PasskeyError.USER_VERIFICATION_UNAVAILABLE
         }
     }

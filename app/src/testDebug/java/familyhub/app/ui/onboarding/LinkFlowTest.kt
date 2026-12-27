@@ -353,7 +353,7 @@ class LinkFlowTest {
         open(model, hub.issueDeviceLink("per_alice"))
         click(R.string.ios_link_confirm_continue)
         click(R.string.onboarding_start)
-        env.verifier.failure = PasskeyError.USER_VERIFICATION_UNAVAILABLE
+        env.verifier.failure = PasskeyError.NO_SCREEN_LOCK
         click(R.string.onboarding_passkey_button)
 
         compose.onNodeWithText(text(R.string.android_no_screen_lock)).assertExists()
@@ -445,7 +445,7 @@ class LinkFlowTest {
         val (model, env) = show(hub)
         registerDevice(hub, env, "per_alice")
         runBlocking { hub.logout() }
-        env.verifier.failure = PasskeyError.USER_VERIFICATION_UNAVAILABLE
+        env.verifier.failure = PasskeyError.NO_SCREEN_LOCK
         compose.runOnUiThread { model.rootOnboarding.signIn(origin) }
         compose.waitForIdle()
         click(R.string.login_button)
