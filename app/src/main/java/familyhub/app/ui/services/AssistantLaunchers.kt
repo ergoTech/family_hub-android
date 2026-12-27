@@ -26,18 +26,23 @@ import kotlinx.coroutines.flow.flowOf
  * again when the person comes back (see [awaitReturn]).
  *
  * @param context the activity the tab opens over.
+ * @param namesApp the page is told that this app opened it: Chrome sends `Referer: android-app://<package>/`. The hub
+ *   lets a cross-site load of `/connect-app` through by it, and it survives a redirect of any other site, so only app
+ *   connect's own pages may get it ([familyhub.app.model.AppConnectFlow]): never a link of someone else.
  * @param process the app's own lifecycle, not an activity's: a rotation or a re-made activity while the tab is open
  *   changes nothing in it.
  */
 class CustomTabBrowser(
     private val context: Context,
     private val process: Lifecycle = ProcessLifecycleOwner.get().lifecycle,
+    private val namesApp: Boolean = false,
 ) : InAppBrowser {
     override suspend fun open(url: String, sensitive: Boolean) {
         val builder = CustomTabsIntent.Builder().setShowTitle(true)
         // A one-time link is not to be shared from the tab's menu.
         if (sensitive) builder.setShareState(CustomTabsIntent.SHARE_STATE_OFF)
         val tab = builder.build()
+        if (namesApp) tab.intent.putExtra(Intent.EXTRA_REFERRER, "android-app://${context.packageName}".toUri())
         // The tab is another app's activity: a task of its own starts from a context that is not an activity's.
         if (!context.isActivity()) tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {

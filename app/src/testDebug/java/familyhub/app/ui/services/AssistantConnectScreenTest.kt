@@ -288,6 +288,8 @@ class AssistantConnectScreenTest {
         val started = startedActivity()
         assertNotNull(started)
         assertEquals(true, started!!.dataString!!.startsWith("https://hub.example.org/join#t="))
+        // Not app connect: the page is not told which app opened it.
+        assertEquals(false, started.hasExtra(android.content.Intent.EXTRA_REFERRER))
     }
 
     private companion object {

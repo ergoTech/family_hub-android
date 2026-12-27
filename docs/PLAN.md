@@ -62,7 +62,7 @@ Android-додаток, майже такий самий, як iPhone-додат
 | **B1** | Пуші: сповіщення модулів, дзвінки, пуш про підтвердження | `fh:internal/notify/devices.go:249-250` (лише `ios`/`watchos`), `:261-262` (лише `iPhone`/`Apple Watch`); `fh:internal/notify/config.go:74-75` (`FH_APP_BUNDLES`); `fh:internal/notify/http_test.go:215` (тест, що `android` відхиляється); relay працює лише через APNs (`fh:cmd/pushrelay/main.go:10-13`, `fh:internal/pushrelay/apns/apns.go:37-38`); маршруту, який можна опитувати замість пушів, немає (`fh:internal/notify/http.go:48-66`) | Платформа `android` з FCM-токеном; `FH_APP_BUNDLES=android:<id>`; FCM HTTP v1 у relay. Формат sealed-пейлоаду лишається; виклик має вміщатися в 4 КБ FCM | Етапи 0–6 без пушів; опитуємо список підтверджень, поки додаток відкритий; у налаштуваннях пишемо чесно, що пушів поки немає |
 | **B2** | Ключі пристрою: підтвердження `requires: device`, конверти для отримувача, форми з `seal: device` | `fh:internal/notify/confirms.go:263`, `:328`, `:808-814` (ключі лише від `ios`); форми блокує `:328`: бандл перевіряється через `HoldsAgreeKey` (`fh:internal/tabs/forms.go:333`), а він бере agree-ключі лише з `ios`-пристроїв | Дозволити `keys` для `android`-пристрою в трьох місцях `confirms.go` (`:263`, `:328`, `:808-814`), бажано без вимоги пуш-токена | Схвалюємо лише `requires: any` (після step-up), відхиляємо будь-яке; для device-форм показуємо «заповніть на iPhone» |
 | **B3** | App connect (вхід через сторінку хаба) на хабі з App Attest | Типове значення `fh:internal/gatekeeper/authconfig.go:30`; перевірка `gk:auth/appconnect.go:166-176` | Альтернатива для Android у `auth.AppAttest`: офлайн-перевірка Android Key Attestation | Додаємо телефон через device link, invite чи recovery: вони працюють без атестації. На хабах з `FH_APP_ATTEST_APP_IDS=none` App connect працює |
-| **B5** | App connect через `/connect-app` у Chrome на Android: замість сторінки — «Start again in the app» (403). `/join` працює | `fh:internal/web/web.go`, `connectAppGate` (`main` на `5cd19c2`): сторінку віддають лише на `Sec-Fetch-Site: none`, `same-origin` або без нього; Chrome 159 на кожен перехід, який почав застосунок (Custom Tab, Auth Tab, звичайний `ACTION_VIEW`), шле `cross-site` (емулятор API 36, 27.12.2026) | Віддавати `/connect-app` і на перший перехід Android-застосунку; перевірка `iss` у застосунку лишається | Людина підключає телефон посиланням (device link, invite, recovery) |
+| **B5** | App connect через `/connect-app` у Chrome на Android: замість сторінки — «Start again in the app» (403). `/join` працює | `fh:internal/web/web.go`, `connectAppGate` (`main` на `5cd19c2`): сторінку віддають лише на `Sec-Fetch-Site: none`, `same-origin` або без нього; Chrome на кожен перехід, який почав застосунок, шле `cross-site` (заміри — у розділі «B3. App connect») | **Рішення Романа:** хаб пропустить `cross-site` на `/connect-app`, коли `Referer` = `android-app://<applicationId>` із `FH_APP_BUNDLES`. Застосунок уже шле його (T9.1). **Чекаємо релізу хаба** | Людина підключає телефон посиланням (device link, invite, recovery) |
 | B4 | Посилання на Google Play у вебі й discovery (лише косметика) | `fh:internal/core/applinks.go:126-139` (лише `apps.apple.com`); `gk:ui/src/features/account/ConnectApp.tsx:24` (на Android кнопки сховано) | Поле для Play URL (не виправляємо) | Нічого не робимо: додаток працює і без цього |
 
 **Рішення користувача (12.12.2026).** Листа власнику family-hub не шлемо. Блокери B1, B2 і B3 виправляємо самі в коді
@@ -434,9 +434,20 @@ Play Integrity standard для цього не підходить: токен р
 - Додаємо телефон через device link (QR чи «Поділитися»), invite або recovery.
 - На хабі з `none` App connect працює в Custom Tab.
 
-Перевірено на емуляторі API 36 із Chrome 159 і хабом `5cd19c2` (T9.1, 27.12.2026):
-- Custom Tab на першому запиті шле `Sec-Fetch-Site: cross-site`, а не `none`: хаб відповідає на `/connect-app` 403. Це
-  блокер **B5** (таблиця в розділі 4), він діє на кожному хабі, з атестацією чи без. `/join` такої перевірки не має і працює;
+Заміряно на Android 16 (API 36), Chrome 159.0.8154.112, хаб `5cd19c2` (T9.1, 27.12.2026). Перший запит Custom Tab:
+
+| Як відкрито | `Sec-Fetch-Site` | `Referer` |
+|---|---|---|
+| `CustomTabBrowser.open` без додаткових полів | `cross-site` (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`, `Sec-Fetch-User` немає) | немає |
+| з `Intent.EXTRA_REFERRER` = `android-app://<package>` | `cross-site` | `android-app://<package>/`, зі слешем у кінці |
+| з `CustomTabsSession`, без `EXTRA_REFERRER` | `cross-site` | той самий |
+
+- Хаб `5cd19c2` на `cross-site` відповідає на `/connect-app` 403 за будь-якого `Referer`: це блокер **B5** (таблиця в
+  розділі 4), він діє на кожному хабі, з атестацією чи без. `/join` такої перевірки не має і працює.
+- 302 через чужий сайт цей `Referer` зберігає. Тому `EXTRA_REFERRER` отримує лише вкладка App connect, яка відкриває
+  `/connect-app` чи `/join` самого хаба (`CustomTabBrowser`, `namesApp`), а решта вкладок і посилань — ніколи. Якщо сам
+  відкритий хаб переспрямує вкладку на інший хаб, `Referer` дійде й туди: від цього захищає перевірка `iss` у застосунку.
+- Хаб має знати `applicationId` збірки: для debug це `android:com.devxpro.familyhub.debug` у `FH_APP_BUNDLES`.
 - Chrome передає `familyhub://connect` застосунку, який відкрив вкладку, і через 8 с після останнього дотику.
 
 На справжньому телефоні й у другому браузері це перевіряє T9.2.
