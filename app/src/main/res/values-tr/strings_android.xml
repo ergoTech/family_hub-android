@@ -47,4 +47,5 @@
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Hub bu aygıttaki uygulamayı kabul etmedi. Bunun yerine bir bağlantıyla bağlanın: hub’ın web sitesinden bir aygıt bağlantısı (Aile → Geçiş Anahtarları → Aygıt Bağla), bir davet veya bir kurtarma bağlantısı.</string>
+    <string name="android_connect_attest_failed">Bu aygıt uygulamanın orijinal olduğunu kanıtlayamadı. İnternet bağlantınızı kontrol edip yeniden deneyin ya da bir bağlantıyla bağlanın: bir aygıt bağlantısı, bir davet veya bir kurtarma bağlantısı.</string>
 </resources>

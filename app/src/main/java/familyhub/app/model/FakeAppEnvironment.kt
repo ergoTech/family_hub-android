@@ -1,6 +1,8 @@
 package familyhub.app.model
 
+import familyhub.fakehub.FakeAppAttester
 import familyhub.fakehub.FakeHub
+import familyhub.hubkit.auth.AppAttester
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.AppKeyStore
 import familyhub.hubkit.auth.InMemoryAppKeyStore
@@ -52,6 +54,8 @@ class FakeAppEnvironment(
     override val snapshotContext: CoroutineContext = Dispatchers.IO,
     /** The browser of the fake device: none, unless a test plays the hub's page. */
     override val webSheet: WebSheet = WebSheet.None,
+    /** The system's key attestation of the fake device, which `FakeHub` accepts. */
+    override val attester: AppAttester = FakeAppAttester(),
     /** This phone's keys for confirmations; none by default, and never in the demo. */
     override val phone: PhoneDevice? = null,
     /** The hubs' clients: the fake hub itself, unless the debug launch wraps it. */

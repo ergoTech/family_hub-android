@@ -9,11 +9,13 @@ import familyhub.hubkit.android.AndroidIcons
 import familyhub.hubkit.android.BiometricUserVerifier
 import familyhub.hubkit.android.DataStoreSavedHubs
 import familyhub.hubkit.android.DeviceKeySupport
+import familyhub.hubkit.android.KeystoreAppAttester
 import familyhub.hubkit.android.KeystoreAppKeyStore
 import familyhub.hubkit.android.KeystorePushEntryStore
 import familyhub.hubkit.android.KeystoreSessionStore
 import familyhub.hubkit.android.KeystoreSnapshotStore
 import familyhub.hubkit.android.OwnerPrompt
+import familyhub.hubkit.auth.AppAttester
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.AppKeyStore
 import familyhub.hubkit.auth.PasskeyException
@@ -149,6 +151,12 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
      * hub's own `/connect-app` or `/join`, so it names the app to the page.
      */
     override val webSheet: WebSheet = CustomTabSheet { promptHost?.let { CustomTabBrowser(it, namesApp = true) } }
+
+    /**
+     * Debug builds try without secure hardware too: on an emulator the hub's page opens, and the hub then refuses the
+     * software key's proof.
+     */
+    override val attester: AppAttester = KeystoreAppAttester(softwareKeys = BuildConfig.DEBUG)
 
     override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = hubs.save(
         StoredHub(

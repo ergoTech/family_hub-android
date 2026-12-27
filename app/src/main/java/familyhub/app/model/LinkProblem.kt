@@ -14,8 +14,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Why a link or a hub cannot go on (O3's states, G3, G4–G4c): `LinkProblem` of
- * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0, app connect's from `8b0179f`), without `attestFailed`:
- * the app asks no attestation service (T9.3).
+ * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0, app connect's from `8b0179f`).
  */
 sealed interface LinkProblem {
     /** The address does not answer as a Family Hub. */
@@ -46,10 +45,13 @@ sealed interface LinkProblem {
     data object StartAgain : LinkProblem
 
     /**
-     * The hub wants proof that the app is genuine, which app connect cannot give it here. Trying again changes nothing;
-     * a device link, an invite and a recovery link need no proof.
+     * The hub wants proof that the app is genuine, and this phone has none to give, or the hub refused it. Trying again
+     * changes nothing; a device link, an invite and a recovery link need no proof.
      */
     data object CannotAttest : LinkProblem
+
+    /** The phone could not get that proof from its system now: the same code may be tried again ([AppConnectFlow.resume]). */
+    data object AttestFailed : LinkProblem
 
     /** Android only: app connect got as far as the app's key, and the device has no screen lock to keep it behind. */
     data object NoScreenLock : LinkProblem

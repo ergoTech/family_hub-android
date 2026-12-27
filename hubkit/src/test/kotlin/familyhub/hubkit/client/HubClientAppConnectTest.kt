@@ -1,5 +1,6 @@
 package familyhub.hubkit.client
 
+import familyhub.hubkit.auth.KeyAttestation
 import familyhub.hubkit.testing.TestHub
 import familyhub.hubkit.testing.TestHub.Companion.json
 import kotlinx.coroutines.runBlocking
@@ -40,6 +41,16 @@ class HubClientAppConnectTest {
         for (name in listOf("Authorization", "Origin", "Cookie", "Sec-Fetch-Site", "Sec-Fetch-Mode")) assertNull(name, r.headers[name])
         val expected = JsonObject(mapOf("code" to JsonPrimitive(code), "verifier" to JsonPrimitive(verifier)))
         assertEquals(expected, HubJson.parse(r.body!!.toByteArray()))
+    }
+
+    /** Exactly the four keys of the contract: an Android body carries neither `key_id` nor `attestation`. */
+    @Test
+    fun theAttestationGoesWithTheCodeAsTheAndroidFormat() = runBlocking {
+        hub.enqueue(json(200, answer))
+        hub.client().exchangeAppConnect(code, verifier, KeyAttestation(listOf(byteArrayOf(-1, -2, -1), byteArrayOf(-5))))
+
+        val expected = """{"attestation_format":"android-key","certificate_chain":["__7_","-w"],"code":"$code","verifier":"$verifier"}"""
+        assertEquals(HubJson.parse(expected.encodeToByteArray()), HubJson.parse(hub.last.body!!.toByteArray()))
     }
 
     @Test

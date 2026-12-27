@@ -47,4 +47,5 @@
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">此中樞未接受這部裝置上的 App。請改用連結連接：中樞網站上的裝置連結（「家庭」→「通行密鑰」→「連接裝置」）、邀請連結或恢復連結。</string>
+    <string name="android_connect_attest_failed">這部裝置未能證明此 App 是正版。請檢查你的網際網路連線，然後再試一次，或改用連結連接：裝置連結、邀請連結或恢復連結。</string>
 </resources>

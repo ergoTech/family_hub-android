@@ -12,6 +12,7 @@ import familyhub.app.model.FakeWebSheet
 import familyhub.app.model.OnboardingStep
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
+import familyhub.fakehub.FakeAppAttester
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.client.HubOrigin
@@ -96,6 +97,19 @@ class OnboardingScreenshotTest {
         (model.rootOnboarding.path.last() as OnboardingStep.SignIn).flow.connectThroughSite()
     }
 
+    /** The phone had nothing to prove the app with: the button tries that part again. */
+    @Test
+    fun signInTheAttestationFailedLight() = capture(
+        "onboarding_signin_attest_failed_light",
+        darkTheme = false,
+        conditions = appConnect.copy(androidKeyAttestation = true),
+        attester = FakeAppAttester(FakeAppAttester.Behavior.Fails),
+    ) { model ->
+        model.rootOnboarding.signIn(HubOrigin.parse(FakeHub.DEFAULT_ORIGIN)!!)
+        shadowOf(Looper.getMainLooper()).idle()
+        (model.rootOnboarding.path.last() as OnboardingStep.SignIn).flow.connectThroughSite()
+    }
+
     private val appConnect = FakeHub.Conditions(appConnect = true)
 
     private lateinit var hub: FakeHub
@@ -107,12 +121,14 @@ class OnboardingScreenshotTest {
         lost: Set<String> = emptySet(),
         conditions: FakeHub.Conditions = FakeHub.Conditions(),
         behavior: FakeWebSheet.Behavior = FakeWebSheet.Behavior.Approve,
+        attester: FakeAppAttester = FakeAppAttester(),
         open: (AppModel) -> Unit = {},
     ) {
         hub = FakeHub(Scenario.SignedOut, conditions)
         val env = FakeAppEnvironment(
             listOf(hub),
             webSheet = FakeWebSheet(listOf(hub), behavior),
+            attester = attester,
             known = known.map { HubOrigin.parse(it)!! },
             lost = lost.map { HubOrigin.parse(it)!! }.toSet(),
         )
