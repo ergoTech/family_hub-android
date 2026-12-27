@@ -10,6 +10,7 @@ To check a row by hand: `shasum -a 256 vectors/<file>`.
 | File | Source | Tag | SHA-256 |
 |---|---|---|---|
 | `app-authenticator.json` | `devXpro/mcp-gatekeeper`: `auth/testdata/app-authenticator.json` | `v0.12.1` (`ea77424`) | `7e1b4dce9c422c79f68b8aa9fb745d96df447dc6262ab76b33a45e946f2f38a8` |
+| `attest/caiman-sdk36-tee-ec-rkp.pem` | `devXpro/mcp-gatekeeper`: `auth/testdata/android-key-attestation/caiman-sdk36-tee-ec-rkp.pem` | `v0.13.0` (`2cf0590`) | `6194cd75cea7bb635d898be13cb72880771f7192f90fa9507279c95c86a395ec` |
 | `confirm/confirm-vector.json` | `devXpro/family-hub`: `docs/snippets/confirm-vector.json` | `v1.22.0` (`56c8df2`) | `0931133b41f42be4b33ca9399d49a60824d0c0bb527a00c91244b32047d3d3ea` |
 | `confirm/trust-vector.json` | `devXpro/family-hub`: `pkg/contract/confirm/testdata/trust-vector.json` | `v1.22.0` (`56c8df2`) | `cc16c5e49ccb6925ca88a7f57893c1fa05c5d9ca77f1b2012c282abd506098c6` |
 | `confirm/swift_trust_vector.json` | `devXpro/family-hub`: `pkg/contract/confirm/testdata/swift_trust_vector.json` | `v1.22.0` (`56c8df2`) | `8ec9c87fa17b88bdc6a74910439bd7ad43d7ef528628f9791a1de0278afd7c6a` |

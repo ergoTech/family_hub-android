@@ -1,6 +1,7 @@
 package familyhub.hubkit.client
 
 import familyhub.hubkit.auth.AppConnectToken
+import familyhub.hubkit.auth.KeyAttestation
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
@@ -74,12 +75,11 @@ interface HubApi {
      * attempt's PKCE [verifier] for a device-link token, redeemed as any device link. Every refusal (an unknown, used or
      * expired code, a wrong verifier) is `not_found`; a wrong verifier does not use the code up.
      *
-     * A hub that wants the app's attestation answers `attestation_invalid`, which does not use the code up either: this
-     * app has none to send yet, so it asks only where discovery wants none
-     * ([DiscoveryDocument.Gatekeeper.appConnectAvailable][familyhub.hubkit.discovery.DiscoveryDocument.Gatekeeper.appConnectAvailable]).
-     * The Android Key Attestation (T9.3) joins this body.
+     * A hub that says `android_key_attestation` in discovery wants the [attestation] of this very exchange
+     * ([AppAttest][familyhub.hubkit.auth.AppAttest]); without one, or with one it does not accept, the answer is
+     * `attestation_invalid`, which does not use the code up either.
      */
-    suspend fun exchangeAppConnect(code: String, verifier: String): AppConnectToken
+    suspend fun exchangeAppConnect(code: String, verifier: String, attestation: KeyAttestation? = null): AppConnectToken
 
     /**
      * `POST /api/auth/register/begin` with a link's token: the creation options. [name] and [accountName] are the

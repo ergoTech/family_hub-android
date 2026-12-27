@@ -60,10 +60,12 @@ private fun Ready(flow: SignInFlow, otherHub: (() -> Unit)?, removeHub: (() -> U
             }
             if (footnote == Footnote.NoScreenLock) ScreenLockButton()
             if (flow.usesSite) {
+                // The person is back from the website already: only the phone's part is tried again.
+                val again = footnote == Footnote.AttestFailed
                 PrimaryButton(
-                    title = stringResource(R.string.ios_login_site),
+                    title = stringResource(if (again) R.string.offline_retry else R.string.ios_login_site),
                     onClick = flow::connectThroughSite,
-                    icon = R.drawable.ic_globe,
+                    icon = if (again) null else R.drawable.ic_globe,
                     enabled = !flow.rateLimit.isBlocked,
                     busy = flow.busy,
                 )
@@ -109,6 +111,7 @@ private fun footnoteText(footnote: Footnote): String = when (footnote) {
     Footnote.NotAsked -> stringResource(R.string.stepup_failed)
     Footnote.StartAgain -> stringResource(R.string.ios_connect_start_again)
     Footnote.CannotAttest -> stringResource(R.string.android_connect_cannot_attest)
+    Footnote.AttestFailed -> stringResource(R.string.android_connect_attest_failed)
     Footnote.RateLimited -> stringResource(R.string.error_rate_limited)
     is Footnote.Error -> errorText(footnote.code)
 }

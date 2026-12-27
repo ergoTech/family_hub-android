@@ -1,6 +1,7 @@
 package familyhub.hubkit.client
 
 import familyhub.hubkit.auth.AppConnectToken
+import familyhub.hubkit.auth.KeyAttestation
 import familyhub.hubkit.confirm.ConfirmDecision
 import familyhub.hubkit.confirm.ConfirmJson
 import familyhub.hubkit.confirm.PendingConfirm
@@ -349,12 +350,28 @@ class HubClient(
     override suspend fun tokenInfo(token: String): TokenInfo =
         call(TokenInfo.serializer(), "POST", "/api/auth/token", body = obj("token" to token), authenticated = false)
 
-    /** `POST /api/auth/app-connect/token`: the callback's code and the verifier for a device-link token. */
-    override suspend fun exchangeAppConnect(code: String, verifier: String): AppConnectToken = call(
+    /**
+     * `POST /api/auth/app-connect/token`: the callback's code and the verifier, with the app's proof where the hub wants one,
+     * for a device-link token.
+     */
+    override suspend fun exchangeAppConnect(
+        code: String,
+        verifier: String,
+        attestation: KeyAttestation?,
+    ): AppConnectToken = call(
         AppConnectToken.Wire.serializer(),
         "POST",
         "/api/auth/app-connect/token",
-        body = obj("code" to code, "verifier" to verifier),
+        body = JsonObject(
+            buildMap {
+                put("code", JsonPrimitive(code))
+                put("verifier", JsonPrimitive(verifier))
+                if (attestation != null) {
+                    put("attestation_format", JsonPrimitive(KeyAttestation.FORMAT))
+                    put("certificate_chain", JsonArray(attestation.wireChain.map(::JsonPrimitive)))
+                }
+            },
+        ),
         authenticated = false,
     ).grant()
 

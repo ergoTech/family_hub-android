@@ -3,11 +3,13 @@ package familyhub.app.model
 import android.os.Looper
 import familyhub.app.R
 import familyhub.app.model.FakeWebSheet.Behavior
+import familyhub.fakehub.FakeAppAttester
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.auth.AppConnectToken
 import familyhub.hubkit.auth.AppKey
 import familyhub.hubkit.auth.AppKeyStore
+import familyhub.hubkit.auth.KeyAttestation
 import familyhub.hubkit.auth.NewAppKey
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.auth.PasskeyException
@@ -23,6 +25,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -53,15 +56,19 @@ class AppConnectFlowTest {
     private val calls = mutableListOf<String>()
     private val failures = mutableMapOf<String, HubError>()
 
+    /** What each exchange sent as the app's proof. */
+    private val attestations = mutableListOf<KeyAttestation?>()
+
     private inner class Scripted(private val fake: FakeHub) : HubApi by fake {
         private fun note(call: String) {
             calls += call
             failures[call]?.let { throw it }
         }
 
-        override suspend fun exchangeAppConnect(code: String, verifier: String): AppConnectToken {
+        override suspend fun exchangeAppConnect(code: String, verifier: String, attestation: KeyAttestation?): AppConnectToken {
+            attestations += attestation
             note("exchange")
-            return fake.exchangeAppConnect(code, verifier)
+            return fake.exchangeAppConnect(code, verifier, attestation)
         }
 
         override suspend fun tokenInfo(token: String): TokenInfo {
@@ -81,7 +88,8 @@ class AppConnectFlowTest {
     }
 
     private val sheet = FakeWebSheet(listOf(hub, real))
-    private val env = FakeAppEnvironment(listOf(hub), webSheet = sheet, client = { Scripted(it) })
+    private val attester = FakeAppAttester()
+    private val env = FakeAppEnvironment(listOf(hub), webSheet = sheet, attester = attester, client = { Scripted(it) })
     private val model = AppModel(env, scope).also { it.start() }
 
     @After
@@ -131,6 +139,7 @@ class AppConnectFlowTest {
         val opened = sheet.opened.single()
         assertTrue(opened, Regex("""https://family\.example\.com/connect-app#c=[A-Za-z0-9_-]{43}&s=[A-Za-z0-9_-]{22}""").matches(opened))
         assertEquals(listOf("exchange", "tokenInfo", "registerBegin", "registerFinish"), calls)
+        assertEquals("the hub wants no proof", listOf<KeyAttestation?>(null), attestations)
         assertEquals("the app's key is made without a prompt of its own", emptyList<String>(), env.verifier.reasons)
         assertFalse("committed after the finish", env.keys.allKeys().single().isPending)
         assertEquals(listOf(hub.origin), model.hubs.map { it.origin })
@@ -255,6 +264,123 @@ class AppConnectFlowTest {
         assertTrue(env.keys.allKeys().isEmpty())
     }
 
+    // The attestation
+
+    /** A hub that serves the Android app: iPhones attest with Apple's service there, this app with the Keystore. */
+    private fun wantAttestation() = hub.update { it.copy(appAttest = true, androidKeyAttestation = true) }
+
+    @Test
+    fun aHubThatWantsAnAttestationGetsOneOverItsOwnUrlTheCodeAndTheVerifier() {
+        wantAttestation()
+        connect()
+
+        assertEquals(HubState.Ready, model.active?.state)
+        assertEquals("Alice", model.active?.person?.name)
+        assertEquals(1, attester.attested.size)
+        assertEquals(2, attestations.single()!!.chain.size)
+        assertEquals(emptyList<String>(), env.verifier.reasons)
+    }
+
+    /** Said before the person signs in on the page for nothing. */
+    @Test
+    fun aPhoneThatCannotAttestIsToldBeforeThePageOpens() {
+        wantAttestation()
+        attester.behavior = FakeAppAttester.Behavior.Unsupported
+        assertEquals(SignInFlow.Footnote.CannotAttest, connect().footnote)
+        assertTrue(sheet.opened.isEmpty())
+        assertNothingWasExchanged()
+    }
+
+    /** Such a phone still connects where nobody asks for the proof. */
+    @Test
+    fun aPhoneThatCannotAttestConnectsToAHubThatWantsNoProof() {
+        attester.behavior = FakeAppAttester.Behavior.Unsupported
+        connect()
+        assertEquals(HubState.Ready, model.active?.state)
+    }
+
+    /** An emulator's software key, an unlocked phone, an app of another signature: the hub refuses the chain. */
+    @Test
+    fun aProofTheHubRefusesNamesTheLinksAndIsNotSentAgain() {
+        wantAttestation()
+        attester.behavior = FakeAppAttester.Behavior.AttestsGarbage
+        val flow = connect()
+        assertEquals(SignInFlow.Footnote.CannotAttest, flow.footnote)
+        assertEquals(listOf("exchange"), calls)
+        assertTrue(env.keys.allKeys().isEmpty())
+
+        // The next tap is a new attempt, on the page.
+        attester.behavior = FakeAppAttester.Behavior.Attests
+        flow.connectThroughSite()
+        idle()
+        assertEquals(2, sheet.opened.size)
+        assertEquals(HubState.Ready, model.active?.state)
+    }
+
+    /** The phone had no attestation keys (offline since long ago): nothing was exchanged, so the code is still good. */
+    @Test
+    fun anAttestationThatFailedIsTriedAgainWithTheSameCode() {
+        wantAttestation()
+        attester.behavior = FakeAppAttester.Behavior.Fails
+        val flow = connect()
+        assertEquals(SignInFlow.Footnote.AttestFailed, flow.footnote)
+        assertTrue(flow.footnote.isError)
+        assertEquals(SignInFlow.Phase.Ready, flow.phase)
+        assertNothingWasExchanged()
+
+        attester.behavior = FakeAppAttester.Behavior.Attests
+        flow.connectThroughSite()
+        idle()
+        assertEquals("without the page", 1, sheet.opened.size)
+        assertEquals(HubState.Ready, model.active?.state)
+    }
+
+    /** The code ran out while the phone had no attestation: from there on the button opens the page again. */
+    @Test
+    fun aCodeThatRanOutBeforeTheAttestationStartsAgain() {
+        wantAttestation()
+        attester.behavior = FakeAppAttester.Behavior.Fails
+        val flow = connect()
+        attester.behavior = FakeAppAttester.Behavior.Attests
+        failures["exchange"] = HubError(HubErrorCode.NotFound, 404)
+        flow.connectThroughSite()
+        idle()
+        assertEquals(SignInFlow.Footnote.StartAgain, flow.footnote)
+        assertEquals(1, sheet.opened.size)
+
+        failures.clear()
+        flow.connectThroughSite()
+        idle()
+        assertEquals(2, sheet.opened.size)
+        assertEquals(HubState.Ready, model.active?.state)
+    }
+
+    /** The phone looked able to attest, and the Keystore then refused for good: nothing is sent, the links are named. */
+    @Test
+    fun anAttestationThatNeverComesNamesTheLinks() {
+        wantAttestation()
+        attester.behavior = FakeAppAttester.Behavior.Refuses
+        assertEquals(SignInFlow.Footnote.CannotAttest, connect().footnote)
+        assertEquals("the page was opened", 1, sheet.opened.size)
+        assertNothingWasExchanged()
+    }
+
+    /** A cut connection: the same code again, with a new key. */
+    @Test
+    fun aRetriedExchangeIsAttestedAnew() {
+        wantAttestation()
+        failures["exchange"] = HubError.offline()
+        val flow = connect()
+        failures.clear()
+        flow.retry()
+        idle()
+
+        assertEquals(1, sheet.opened.size)
+        assertEquals(2, attester.attested.size)
+        assertArrayEquals("the same hub, code and verifier", attester.attested[0], attester.attested[1])
+        assertEquals(HubState.Ready, model.active?.state)
+    }
+
     @Test
     fun aRateLimitedExchangeWaits() {
         failures["exchange"] = HubError(HubErrorCode.RateLimited, 429, retryAfter = 30)
@@ -373,12 +499,15 @@ class AppConnectFlowTest {
         conditions in listOf(
             FakeHub.Conditions(), // an older hub
             FakeHub.Conditions(appConnect = true, appAttest = true), // the default hub: iPhones only
-            FakeHub.Conditions(appConnect = true, appAttest = true, androidKeyAttestation = true), // T9.3
-            FakeHub.Conditions(appConnect = true, androidKeyAttestation = true),
         )
         ) {
             hub.setConditions(conditions)
             assertFalse("$conditions", signInStep().usesSite)
+            model.rootOnboarding.back()
+        }
+        for (appAttest in listOf(true, false)) {
+            hub.setConditions(FakeHub.Conditions(appConnect = true, appAttest = appAttest, androidKeyAttestation = true))
+            assertTrue("the hub takes Android's attestation, app_attest $appAttest", signInStep().usesSite)
             model.rootOnboarding.back()
         }
     }
@@ -495,9 +624,11 @@ class AppConnectFlowTest {
         assertEquals(HubState.Ready, model.active?.state)
     }
 
+    /** The page would use the link up, and a phone whose proof the hub refuses has no other way in. */
     @Test
     fun aLinkOfAHubThatWantsAnAttestationKeepsTheAppsOwnSteps() {
-        hub.update { it.copy(appAttest = true, androidKeyAttestation = true) }
+        wantAttestation()
+        attester.behavior = FakeAppAttester.Behavior.Unsupported
         val flow = openLink(hub.issueDeviceLink("per_alice"))
         flow.confirm()
         assertEquals(LinkFlow.Phase.Redeem, flow.phase)

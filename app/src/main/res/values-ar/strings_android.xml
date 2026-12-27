@@ -47,4 +47,5 @@
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">لم يقبل المركز التطبيق على هذا الجهاز. اتصل عبر رابط بدلًا من ذلك: رابط جهاز من موقع المركز (العائلة ← مفاتيح المرور ← ربط جهاز) أو رابط دعوة أو رابط استعادة.</string>
+    <string name="android_connect_attest_failed">لم يتمكن هذا الجهاز من إثبات أن التطبيق أصلي. تحقق من اتصالك بالإنترنت وحاول مرة أخرى، أو اتصل عبر رابط: رابط جهاز أو رابط دعوة أو رابط استعادة.</string>
 </resources>

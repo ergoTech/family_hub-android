@@ -70,12 +70,19 @@ data class DiscoveryDocument(
         val androidKeyAttestation: Boolean = false,
     ) {
         /**
-         * Whether this app can use App Connect on this hub: only where the exchange wants no attestation. An Android
-         * app cannot make the Apple attestation that `app_attest: true` demands (`docs/PLAN.md`, B3), and this one does
-         * not make the Android one yet (T9.3). On such a hub the app connects through a device link, an invite, a
-         * recovery link or its own key: none of them asks for an attestation (`gk:docs/NATIVE.md`, "App connect").
+         * Whether this app can use App Connect on this hub: where the exchange takes an Android Key Attestation, whatever
+         * it wants of iPhones, or wants no attestation at all. An Android app cannot make the Apple attestation that
+         * `app_attest: true` alone demands. On such a hub the app connects through a device link, an invite, a recovery
+         * link or its own key: none of them asks for an attestation (`gk:docs/NATIVE.md`, "App connect").
          */
-        val appConnectAvailable: Boolean get() = appConnect && !appAttest && !androidKeyAttestation
+        val appConnectAvailable: Boolean get() = appConnect && (androidKeyAttestation || !appAttest)
+
+        /**
+         * Whether a one-time link may be opened on this hub's page (`/join`), which uses it up before the exchange: only
+         * where the exchange wants no attestation. A phone whose attestation the hub refuses would lose the link there,
+         * and links are its only way in; redeemed by the app itself, a link needs no attestation.
+         */
+        val appConnectTakesLinks: Boolean get() = appConnectAvailable && !androidKeyAttestation
     }
 
     /** The app-link settings. */

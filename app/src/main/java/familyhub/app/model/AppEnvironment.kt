@@ -1,6 +1,7 @@
 package familyhub.app.model
 
 import androidx.annotation.StringRes
+import familyhub.hubkit.auth.AppAttester
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.RelyingParty
 import familyhub.hubkit.client.HubApi
@@ -71,6 +72,12 @@ interface AppEnvironment {
 
     /** The browser over the app, where app connect opens a hub's page (`AppEnvironment.webSheet` on iOS). */
     val webSheet: WebSheet get() = WebSheet.None
+
+    /**
+     * The system's key attestation, which proves to a hub with `android_key_attestation` that this is a genuine copy of
+     * the app (`AppEnvironment.attester` on iOS). It blocks as the keys do: the calls run on [keyContext].
+     */
+    val attester: AppAttester get() = AppAttester.None
 
     /** Saves the hub at [origin] for the person who signed in there, replacing its record (`SavedHubs.save`). */
     suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn)

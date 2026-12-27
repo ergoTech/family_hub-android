@@ -26,12 +26,12 @@ import kotlinx.coroutines.Job
  * recovery link, the passkey, done. The hub is saved only when the passkey step succeeded. Ported from `LinkFlow` of
  * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0, app connect from `8b0179f`); main thread only.
  *
- * A hub with app connect that this app can use takes the link on its own page instead ([AppConnectFlow]): the page
+ * A hub with app connect that wants no attestation takes the link on its own page instead ([AppConnectFlow]): the page
  * redeems it and asks to connect the app, and this flow only waits behind the tab.
  *
  * Differences from iOS:
- * - A hub whose app connect wants an attestation is redeemed here, in the app's own steps: the app has none to give
- *   (PLAN B3), and a link needs none.
+ * - A hub whose app connect wants an attestation is redeemed here, in the app's own steps, which need none: its page would
+ *   use the link up before the hub looks at the attestation, and a phone whose attestation it refuses has only links.
  * - Once the page has taken the link, «Retry» opens `/connect-app` and not the used link ([linkUsed]); when only the
  *   network failed after the page approved, it goes on with the same code ([AppConnectFlow.resume]).
  * - The problem screen's own retries never open the browser: the person taps «Continue» first ([Phase.ConfirmHub]).
@@ -201,7 +201,7 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
             return
         }
         this.api = api
-        val opensBrowser = document.gatekeeper.appConnectAvailable
+        val opensBrowser = document.gatekeeper.appConnectTakesLinks
         if ((!confirmed && model.savedHub(origin) == null) || (byItself && opensBrowser)) {
             phase = Phase.ConfirmHub
             return
@@ -209,9 +209,9 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
         openLink(document, api)
     }
 
-    /** The hub's page for a hub with app connect, else the app's own steps. */
+    /** The hub's page for a hub whose app connect wants no attestation, else the app's own steps. */
     private suspend fun openLink(document: DiscoveryDocument, api: HubApi) {
-        if (document.gatekeeper.appConnectAvailable) connectThroughSite(document, api) else readLink(api)
+        if (document.gatekeeper.appConnectTakesLinks) connectThroughSite(document, api) else readLink(api)
     }
 
     /** The link in the hub's page (`/join#t=…&c=…&s=…`); this flow's spinner stays behind the tab. */

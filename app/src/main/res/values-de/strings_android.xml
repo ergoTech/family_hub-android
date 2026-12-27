@@ -47,4 +47,5 @@
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Dieser Hub hat die App auf diesem Gerät nicht akzeptiert. Verbinde dich stattdessen mit einem Link: einem Geräte-Link von der Website des Hubs (Familie → Passkeys → Gerät verbinden), einem Einladungslink oder einem Wiederherstellungslink.</string>
+    <string name="android_connect_attest_failed">Dieses Gerät konnte nicht bestätigen, dass die App echt ist. Überprüfe deine Internetverbindung und versuche es erneut, oder verbinde dich mit einem Link: einem Geräte-Link, einem Einladungslink oder einem Wiederherstellungslink.</string>
 </resources>

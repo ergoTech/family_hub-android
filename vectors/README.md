@@ -70,6 +70,20 @@ covers every row of it), not in `VectorCopiesTest.kt`. `AppAuthenticatorVectorTe
 our own vector of the same format to `build/vectors-out/app-authenticator.json`; the CI job `reference` hands it to the
 gatekeeper's `TestAppAuthenticatorVector`.
 
+## App connect attestation (`attest/`)
+
+`caiman-sdk36-tee-ec-rkp.pem` is the Android Key Attestation chain of a Pixel 9 Pro, a copy from
+[devXpro/mcp-gatekeeper](https://github.com/devXpro/mcp-gatekeeper), tag `v0.13.0` (`2cf0590`),
+`auth/testdata/android-key-attestation/`, pinned by its SHA-256 in `SOURCES.md`. It comes from Google's
+[android/keyattestation](https://github.com/android/keyattestation) (`testdata/caiman/sdk36/TEE_EC_RKP.pem`, commit
+`32cdbd8`) under the Apache License 2.0, a copy of which is in `attest/LICENSE`.
+
+`AppAttestVectorTest` sends that chain through `HubClient`'s app connect exchange and writes the body as it went over the
+wire, with this app's hash of the hub's URL, the code and the verifier, to `build/vectors-out/app-connect-attestation.json`.
+`attest/gatekeeper/kotlin_attest_test.go` is ours: the CI job `reference` copies it into `auth/` of a throwaway clone of the
+gatekeeper, where it reads the body with the exchange's own code, verifies the chain under Google's roots, and checks that
+the hash is the challenge the exchange wants and that another package or signing certificate is refused.
+
 ## Sealed pushes (`push/push-vector.json`)
 
 Source: [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.22.0` (`56c8df2`),

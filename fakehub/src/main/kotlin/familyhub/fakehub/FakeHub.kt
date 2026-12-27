@@ -1,8 +1,10 @@
 package familyhub.fakehub
 
+import familyhub.hubkit.auth.AppAttest
 import familyhub.hubkit.auth.AppConnectExchangeAnswer
 import familyhub.hubkit.auth.AppConnectPkce
 import familyhub.hubkit.auth.AppConnectToken
+import familyhub.hubkit.auth.KeyAttestation
 import familyhub.hubkit.auth.WebAuthnWire
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
@@ -540,16 +542,19 @@ class FakeHub(
     }
 
     /**
-     * `POST /api/auth/app-connect/token`. A hub that wants an attestation refuses the call before it looks at the code:
-     * the app sends none.
+     * `POST /api/auth/app-connect/token`. A hub that wants an attestation checks it before it looks at the code: only
+     * [FakeAppAttester]'s over this hub, this code and this verifier passes, and only with
+     * [Conditions.androidKeyAttestation].
      */
     @OptIn(AppConnectExchangeAnswer::class)
-    override suspend fun exchangeAppConnect(code: String, verifier: String): AppConnectToken {
+    override suspend fun exchangeAppConnect(code: String, verifier: String, attestation: KeyAttestation?): AppConnectToken {
         gate()
         return synchronized(lock) {
             authGate()
             if (!conditions.appConnect) throw fail(404, "not_found", "not found")
-            if (conditions.appAttest || conditions.androidKeyAttestation) {
+            val attested = conditions.androidKeyAttestation && attestation != null &&
+                FakeAppAttester.accepts(attestation, AppAttest.clientDataHash(origin, code, verifier))
+            if ((conditions.appAttest || conditions.androidKeyAttestation) && !attested) {
                 throw fail(400, "attestation_invalid", "the app could not prove it is a genuine copy of an app this server accepts")
             }
             val t = now()
@@ -567,7 +572,8 @@ class FakeHub(
                 "auth.app-connect.exchange",
                 account = person.account,
                 target = person.id,
-                detail = mapOf("grant" to grant.id, "invite" to invite.id),
+                detail = mapOf("grant" to grant.id, "invite" to invite.id) +
+                    if (attested) mapOf("attested_app" to ATTESTED_APP, "attestation_format" to KeyAttestation.FORMAT) else emptyMap(),
             )
             AppConnectToken(invite.token, invite.expiresAt)
         }
@@ -3199,6 +3205,9 @@ class FakeHub(
 
         /** The live approvals one person may have. */
         private const val MAX_GRANTS = 5
+
+        /** The app the audit names when an attestation was checked. */
+        const val ATTESTED_APP = "org.example.familyhub"
 
         /** Device links that may wait at once (`gk:docs/NATIVE.md`, "Device links"). */
         private const val MAX_DEVICE_LINKS = 5
