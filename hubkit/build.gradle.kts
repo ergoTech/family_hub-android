@@ -36,6 +36,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.core)
 
+    testFixturesApi(libs.kotlinx.coroutines.core)
     testFixturesApi(libs.okhttp)
     testFixturesApi(libs.okhttp.mockwebserver)
 }

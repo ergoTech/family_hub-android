@@ -31,6 +31,8 @@
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">Aprove no seu iPhone, no app Family Hub.</string>
+    <string name="android_confirm_unsupported">As confirmações não estão disponíveis neste dispositivo.</string>
+    <string name="android_confirm_no_biometrics">Configure sua impressão digital ou seu rosto nas configurações deste dispositivo e tente de novo.</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
          approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
     <string name="android_stepup_action_confirm">aprovar um pedido de %s</string>

@@ -1,16 +1,19 @@
 package familyhub.app.model
 
-import android.app.Activity
 import android.content.Context
+import androidx.fragment.app.FragmentActivity
 import familyhub.app.BuildConfig
 import familyhub.app.ui.services.CustomTabBrowser
 import familyhub.hubkit.android.AndroidClient
 import familyhub.hubkit.android.AndroidIcons
 import familyhub.hubkit.android.BiometricUserVerifier
 import familyhub.hubkit.android.DataStoreSavedHubs
+import familyhub.hubkit.android.DeviceKeySupport
 import familyhub.hubkit.android.KeystoreAppKeyStore
+import familyhub.hubkit.android.KeystorePushEntryStore
 import familyhub.hubkit.android.KeystoreSessionStore
 import familyhub.hubkit.android.KeystoreSnapshotStore
+import familyhub.hubkit.android.OwnerPrompt
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.AppKeyStore
 import familyhub.hubkit.auth.PasskeyException
@@ -20,6 +23,7 @@ import familyhub.hubkit.client.SavedHubs
 import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.icons.IconCache
+import familyhub.hubkit.push.PublicNotifyClient
 import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -102,21 +106,42 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
      * The activity the owner's prompt shows over: the one in front ([MainActivity][familyhub.app.MainActivity] sets
      * it). Held weakly: a closed activity is never kept alive by the environment.
      */
-    var promptHost: Activity?
+    var promptHost: FragmentActivity?
         get() = host.get()
         set(value) {
             host = WeakReference(value)
         }
 
     @Volatile
-    private var host = WeakReference<Activity>(null)
+    private var host = WeakReference<FragmentActivity>(null)
 
-    private val verifier = BiometricUserVerifier { promptHost }
+    private val prompt = OwnerPrompt { promptHost }
+
+    private val verifier = BiometricUserVerifier(prompt)
+
+    /**
+     * This phone's keys for confirmations (`fh:docs/PUSH.md`, "Android"). Debug builds only until T8.4: a phone with keys
+     * gets the confirmations only a device may approve, and the sheet that answers them with the keys comes there. T8.4
+     * drops the condition.
+     */
+    override val phone: PhoneDevice? = if (BuildConfig.DEBUG) livePhone() else null
+
+    private fun livePhone() = PhoneDevice(
+        entries = KeystorePushEntryStore.of(context),
+        keyring = DeviceKeySupport.keyring(context, prompt, softwareKeys = BuildConfig.DEBUG),
+        publicApi = PublicNotifyClient(
+            AndroidClient.identity(BuildConfig.VERSION_NAME),
+            isOnline = AndroidClient.isOnline(context),
+        ),
+        bundle = context.packageName,
+        language = ::language,
+        availability = { DeviceKeySupport.availability(context) },
+    )
 
     override fun authenticator(relyingParty: RelyingParty): AppAuthenticator =
         AppAuthenticator(relyingParty, appKeys, verifier)
 
-    /** The prompt moves itself to the UI thread ([BiometricUserVerifier]); the Keystore calls stay off it. */
+    /** The prompt moves itself to the UI thread ([OwnerPrompt]); the Keystore calls stay off it. */
     override val keyContext: CoroutineContext = Dispatchers.IO
 
     /** The Custom Tab over the activity in front, the one the prompt shows over too. */

@@ -60,6 +60,15 @@ sealed interface HubErrorCode {
     /** 403 from an approval: only a device with keys may approve this confirmation. */
     data object DeviceRequired : HubErrorCode { override val wire = "device_required" }
 
+    /** 409 from a device's registration: the device id is another person's. */
+    data object DeviceTaken : HubErrorCode { override val wire = "device_taken" }
+
+    /** 409 from a device's registration: the person has as many devices as the hub takes. */
+    data object TooManyDevices : HubErrorCode { override val wire = "too_many_devices" }
+
+    /** 409 from a device's registration: the hub sends no pushes, so it takes no devices. */
+    data object PushOff : HubErrorCode { override val wire = "push_off" }
+
     /** 400: a field is wrong, or a ceremony expired. */
     data object Invalid : HubErrorCode { override val wire = "invalid" }
 
@@ -90,7 +99,7 @@ sealed interface HubErrorCode {
     companion object {
         private val known: Map<String, HubErrorCode> = listOf(
             NoSession, StepUpRequired, Forbidden, RecoveryRefused, AccessEnded, ModuleOff, ActionRefused, FormRefused, NotFound, Gone, Conflict, LastOwner,
-            Superadmin, Decided, Expired, DeviceRequired, Invalid, AttestationInvalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
+            Superadmin, Decided, Expired, DeviceRequired, DeviceTaken, TooManyDevices, PushOff, Invalid, AttestationInvalid, RateLimited, Upstream, Internal, Unreachable, Offline, BadAnswer,
         ).associateBy { it.wire }
 
         /** Reads the hub's `error` field. */
@@ -100,8 +109,7 @@ sealed interface HubErrorCode {
 
 /**
  * A failed hub request (`fh:ios/HubKit/Sources/HubKit/Client/HubError.swift`). [code] decides what the app does; the
- * English [message] is for logs, never for the screen. The codes of the contract the app does not meet yet
- * (the device API) join [HubErrorCode] with the calls that return them.
+ * English [message] is for logs, never for the screen.
  *
  * @param status the HTTP status, 0 when no answer came.
  * @param module the module that failed, on `upstream`.

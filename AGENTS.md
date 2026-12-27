@@ -208,6 +208,11 @@ untracked-файлів — дописав код після ревью, апру
   ставить тести на **всі** підключені пристрої, разом із телефоном по USB. У `check` і CI не входять.
   `KeystoreAppKeyStoreTest` сам ставить PIN `1357` (`cmd lock_settings`), вводить його в промпт через
   `input text` і знімає наприкінці: емулятор мусить бути без власного блокування екрана, не телефон.
+- `tools/device-keys-test.sh emulator-5554` — `KeystoreDeviceKeysTest`: ключі пристрою в Keystore за справжнім BiometricPrompt
+  (один промпт відмикає `sign` і `agree`; промпт автозаповнення — лише `agree`; промпт переживає поворот). Скрипт сам
+  збирає й ставить тест і торкається сенсора емулятора ззовні, бо зсередини цього не зробити. Потрібен емулятор з
+  API 31+, блокуванням екрана й одним відбитком (палець 1: «Fingerprint» у налаштуваннях і `adb -s <serial> emu finger touch 1`).
+  Без відбитка ці тести в `connectedDebugAndroidTest` пропускаються. Перевірено на API 34. У `check` і CI не входить.
 - `./gradlew :vectors:test --tests 'familyhub.vectors.sealed.SealedVectorTest.writeTheKotlinVector'
   -PkotlinVectorOut=vectors/sealed/kotlin-vector.json` — запечатати свіжий `kotlin-vector.json` (шлях — від кореня
   репо). Без `-PkotlinVectorOut` цей тест пропускається. Копії векторів у `vectors/sealed/` і їхні SHA-256 —
@@ -254,7 +259,7 @@ untracked-файлів — дописав код після ревью, апру
   `adb install -r app/build/outputs/apk/debug/app-debug.apk`, далі
   `adb shell am start -W -n <fh.applicationId>.debug/familyhub.app.MainActivity`.
 
-`applicationId` — це `fh.applicationId` у `gradle.properties`, зараз тимчасовий.
+`applicationId` — це `fh.applicationId` у `gradle.properties`, остаточний: `com.devxpro.familyhub`.
 
 ## Конвенції Android
 

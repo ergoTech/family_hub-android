@@ -17,8 +17,8 @@ import kotlinx.coroutines.CancellationException
  * per kind they declare. Switches are optimistic: one flips at once and flips back when the hub says no. Read and
  * changed on the main thread; Compose observes its fields.
  *
- * Android has no push registration yet (`docs/PLAN.md`, B1): this page holds the switches only, and the devices part of
- * the iPhone page (this phone, ring, tests) is not here. The switches route needs no app session
+ * Android takes no pushes yet (`docs/PLAN.md`, B1): this page holds the switches and this phone's confirmation keys
+ * ([confirmKeys]), and the devices part of the iPhone page (this phone, ring, tests) is not here. The switches route needs no app session
  * (`fh:internal/notify/switches.go`), so it works for an Android session as it is.
  */
 @Stable
@@ -37,6 +37,10 @@ class NotifySettingsModel(private val hub: ActiveHub) {
 
     /** A read again failed while the page showed what it had: said once, until a read succeeds. */
     private var toldRevalidation = false
+
+    /** «Confirmations»: this phone's keys on a hub that takes them; null where the app offers none. */
+    val confirmKeys: ConfirmKeysModel? =
+        hub.model.env.phone?.takeIf { hub.document?.confirm == true }?.let { ConfirmKeysModel(hub, it) }
 
     /** A switch of one kind of one module. */
     private data class Key(val moduleId: String, val kind: NotifyKind)
@@ -81,6 +85,7 @@ class NotifySettingsModel(private val hub: ActiveHub) {
                         confirmed.clear()
                         loadError = null
                         toldRevalidation = false
+                        confirmKeys?.show(fresh.devices)
                         return
                     }
                 }

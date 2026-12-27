@@ -4,6 +4,8 @@
 
     <!-- The QR scanner (O2). The only permission the app asks for. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- androidx.biometric brings the permission of Android 9 and older; this app starts at 11 and uses USE_BIOMETRIC. -->
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
     <!-- Without these Play takes the permission as "needs a camera" and hides the app from devices without one; the
          app works without (a hub's link can be pasted or shared, its address typed). -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />

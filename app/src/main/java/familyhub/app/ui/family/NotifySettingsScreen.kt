@@ -48,9 +48,9 @@ const val NOTIFY_PAGE_KEY = "notify"
 
 /**
  * Family → «Notifications and calls» (`fh:ios/FamilyHub/UI/Family/NotifySettingsView.swift`, family-hub v1.11.0), as
- * far as an Android phone without pushes can have it: a note that notifications and calls come later, and the switches
- * of the services that notify. The devices part (this phone, ring, tests) waits for the hub to take Android devices
- * (`docs/PLAN.md`, B1).
+ * far as an Android phone without pushes can have it: a note that notifications and calls come later, this phone's
+ * confirmation keys, and the switches of the services that notify. The devices part (this phone, ring, tests) comes with
+ * the pushes (`docs/PLAN.md`, B1).
  */
 @Composable
 fun NotifySettingsScreen(hub: ActiveHub, back: () -> Unit, modifier: Modifier = Modifier) {
@@ -107,6 +107,7 @@ fun NotifySettingsContent(model: NotifySettingsModel, back: () -> Unit, modifier
                     }
                     settings != null -> {
                         Section { LaterNote() }
+                        model.confirmKeys?.let { ConfirmKeysSection(it) }
                         Services(model, settings.modules, scope)
                     }
                     loadError != null -> Section { CompactError(loadError, retry = { scope.launch { model.load() } }) }

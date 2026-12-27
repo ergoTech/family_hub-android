@@ -575,6 +575,6 @@ class AppConnectFlowTest {
 
     private class NoScreenLockKeys(private val keys: AppKeyStore) : AppKeyStore by keys {
         override fun create(record: (ByteArray) -> AppKey): NewAppKey =
-            throw PasskeyException(PasskeyError.USER_VERIFICATION_UNAVAILABLE)
+            throw PasskeyException(PasskeyError.NO_SCREEN_LOCK)
     }
 }

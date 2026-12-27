@@ -102,15 +102,15 @@ worktree, у гілках `android-devices` і `android-push` (family-hub) та 
 
 | # | Рішення | Рекомендація | Чому |
 |---|---|---|---|
-| D1 | `applicationId` | Власний reverse-DNS Єгора, наприклад `<ваш домен навпаки>.familyhub`; для debug-збірок суфікс `.debug`. Ідентифікатор `com.devxpro.familyhub` беремо лише за окремим рішенням користувача (офіційний додаток власника репозиторію) | Ідентифікатор не можна змінити після публікації. Він же піде в `FH_APP_BUNDLES=android:<id>` (B1) |
+| D1 | `applicationId` | **`com.devxpro.familyhub`** (рішення власника 27.12.2026), той самий, що bundle id iPhone-застосунку; для debug-збірок суфікс `.debug` | Ідентифікатор не можна змінити після публікації. Він же піде в `FH_APP_BUNDLES=android:<id>` (B1) |
 | D2 | Google Play і Firebase | Акаунт Play Console: так, із внутрішнім тестуванням від етапу 1. Firebase: **ні, доки немає relay для B1** (див. розділ 4) | Firebase SDK без relay нічого не дає, а додаток без Google-залежностей працює і на телефонах без Play services. Перший реліз у Play вимагає target API 36 (див. 6.1) |
 | D3 | Wear OS | Окремого додатка не робимо | Коли з'являться пуші, звичайні сповіщення телефона дзеркаляться на годинник самі, без коду; дзвінки через Core-Telecom можна відповідати з годинника. Аналога `watchos` на сервері немає |
 | D4 | Вигляд | **Material 3** з кольорами бренду з веб-токенів; IA, тексти й поведінка 1:1 з `ios/design/IA.md` | Liquid Glass на Android не відтворити; Android-люди чекають Android-патернів; менше коду |
 | D5 | minSdk | **30** (88,2 % пристроїв); ключі пристрою вмикаємо лише на API 31+ | API 30 дає ключ, який вимагає біометрію чи PIN на кожне використання, з `CryptoObject` (як iOS `deviceOwnerAuthentication`); апаратний ECDH з'являється лише з API 31 |
 | D6 | Синхронізація ключів входу | Ключі не виходять за межі пристрою: Keystore без експорту | На iOS ключ синхронізується iCloud-ом, на Android такого аналога немає. Новий телефон підключають device link-ом зі старого або recovery link-ом. Block Store дав би синхронізацію лише ціною програмного ключа |
 
-**Користувач затвердив рекомендації D1–D6 (12.12.2026).** Точне значення `applicationId` (D1) ще не назване; до цього
-в `gradle.properties` стоїть тимчасове, і його треба замінити до першого релізу в Play.
+**Користувач затвердив рекомендації D1–D6 (12.12.2026).** Значення `applicationId` (D1) остаточне з 27.12.2026:
+`com.devxpro.familyhub`.
 
 **Рішення користувача (15.12.2026): Android — не копія iPhone.** Там, де в Android є своя конвенція (системний і
 predictive back, кнопка «вгору», дозволи, BiometricPrompt, Material 3, тексти з термінами Android і Google), додаток
@@ -379,6 +379,9 @@ API-шляхи наведено за `ios/HubKit/Sources/HubKit/Client/HubClient
 
 ### B2. Ключі пристрою
 
+**Знято** у family-hub v1.22.0 (https://github.com/devXpro/family-hub/pull/14): хаб приймає `keys` від `android`-пристрою, якщо
+`FH_APP_BUNDLES` називає `android:<applicationId>`. Нижче — стан v1.16.0.
+
 **Що заблоковано.**
 - Підтвердження `requires: device`.
 - Бандли й конверти для отримувача (Vault і схожі).
@@ -453,7 +456,8 @@ Play Integrity standard для цього не підходить: токен р
 **D1. `applicationId`.**
 - Його не можна змінити після публікації. Від нього залежать `FH_APP_BUNDLES` (B1), відбиток підпису для Key
   Attestation (B3) і назва в Play.
-- Пропозиція: власний домен Єгора; `…debug` для debug-збірок. `com.devxpro.*` — лише за окремим рішенням користувача.
+- Рішення власника 27.12.2026: `com.devxpro.familyhub`, той самий, що bundle id iPhone-застосунку; debug-збірки —
+  `com.devxpro.familyhub.debug`.
 
 **D2. Play і Firebase.**
 - Play Console з першого етапу: внутрішнє тестування дає зручну доставку на телефони.
@@ -603,7 +607,7 @@ Play Integrity standard для цього не підходить: токен р
 |---|---|---|
 | **Ключ входу** (автентифікатор), один на (RP ID, user handle) | програмний P-256 у iCloud Keychain з `WhenUnlocked`; Face ID або код-пароль перед кожним підписом (`KeychainAppKeyStore.swift:14-20`; `UserVerifier.swift:14-31`) | P-256 у AndroidKeyStore, `PURPOSE_SIGN`, `DIGEST_SHA256`, `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG or AUTH_DEVICE_CREDENTIAL)`. Підпис робиться через `BiometricPrompt` з `CryptoObject(Signature)`. StrongBox — якщо є (`FEATURE_STRONGBOX_KEYSTORE`); інакше TEE. **Реєстрація приватного ключа не вимагає**: `fmt: none` не має підпису. Тому UV при реєстрації чесно підтверджуємо окремим BiometricPrompt без `CryptoObject`. `SHA256withECDSA` віддає DER, а go-webauthn вимагає мінімальний DER (`gk:docs/NATIVE.md`, «Assertion»); перевіряємо вектором |
 | **sign** (ключ пристрою) | Secure Enclave, `biometryCurrentSet` (`DeviceKeys.swift:208-217`) | Keystore P-256, `AUTH_BIOMETRIC_STRONG`, тайм-аут 0, `setInvalidatedByBiometricEnrollment(true)`. Підпис перекодовуємо з DER у сирі r‖s (64 байти) |
-| **agree** (ключ пристрою) | Secure Enclave, той самий Face ID | Keystore `PURPOSE_AGREE_KEY` (API 31+), `AUTH_BIOMETRIC_STRONG` з **коротким тайм-аутом** (кілька секунд): `CryptoObject(KeyAgreement)` працює лише з Android 16 QPR2 (https://developer.android.com/reference/androidx/biometric/BiometricPrompt.CryptoObject). Отже, як і на iOS, один BiometricPrompt (через sign) відмикає обидва ключі |
+| **agree** (ключ пристрою) | Secure Enclave, той самий Face ID | Keystore `PURPOSE_AGREE_KEY` (API 31+), `AUTH_BIOMETRIC_STRONG` з **коротким тайм-аутом** (кілька секунд): `CryptoObject(KeyAgreement)` працює лише з Android 16 QPR2 (https://developer.android.com/reference/androidx/biometric/BiometricPrompt.CryptoObject). Отже, як і на iOS, один BiometricPrompt (через sign) відмикає обидва ключі, але `sign` дає на нього один підпис. Про втрату після нової біометрії каже лише `sign` (`KeystoreDeviceKeys.isLost`) |
 | **bundle** (ключ пристрою) | Secure Enclave без біометрії | Keystore P-256 без автентифікації |
 | Сесія, seal-ключ пушу, вміст знімка | сесія й seal-ключ: Keychain `ThisDeviceOnly`; знімок: файл із `FileProtectionType.complete` | AES-256-GCM-ключ Keystore шифрує файли в `noBackupFilesDir`. Для сесії й знімка `setUnlockedDeviceRequired(true)` лише на Android 11 (API 30) і від Android 15 (API 35); на Android 12–14 (API 31–34) без нього, бо там Keystore розуміє «розблоковано» не так, як екран блокування, і робочий ключ виглядав би зламаним (`KeystoreSessionKey.requiresUnlockedDevice`). Для seal-ключа ні на жодній версії, бо FCM-сервіс мусить читати його на заблокованому екрані |
 | Імена файлів знімка | HMAC-SHA256 з випадковою сіллю встановлення, сіль у Keychain (`SnapshotSalt`) | HMAC-SHA256 з неекспортованим ключем Keystore `fh.snapshot.names.v1` (`KeystoreSnapshotNames`); файлу із сіллю немає. Розблокування ключ не вимагає: ім'я потрібне, щоб стерти файл і на заблокованому пристрої. **Рішення користувача, 15.12.2026** |

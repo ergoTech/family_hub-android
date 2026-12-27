@@ -52,6 +52,8 @@ class FakeAppEnvironment(
     override val snapshotContext: CoroutineContext = Dispatchers.IO,
     /** The browser of the fake device: none, unless a test plays the hub's page. */
     override val webSheet: WebSheet = WebSheet.None,
+    /** This phone's keys for confirmations; none by default, and never in the demo. */
+    override val phone: PhoneDevice? = null,
     /** The hubs' clients: the fake hub itself, unless the debug launch wraps it. */
     private val client: (FakeHub) -> HubApi = { it },
 ) : AppEnvironment {

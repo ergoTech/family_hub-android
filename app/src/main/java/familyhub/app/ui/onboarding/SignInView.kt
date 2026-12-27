@@ -106,6 +106,7 @@ private fun footnoteText(footnote: Footnote): String = when (footnote) {
     Footnote.NoKey, Footnote.SiteLeft -> stringResource(R.string.ios_login_no_key)
     Footnote.KeyLost -> stringResource(R.string.android_key_lost)
     Footnote.NoScreenLock -> stringResource(R.string.android_no_screen_lock)
+    Footnote.NotAsked -> stringResource(R.string.stepup_failed)
     Footnote.StartAgain -> stringResource(R.string.ios_connect_start_again)
     Footnote.CannotAttest -> stringResource(R.string.android_connect_cannot_attest)
     Footnote.RateLimited -> stringResource(R.string.error_rate_limited)

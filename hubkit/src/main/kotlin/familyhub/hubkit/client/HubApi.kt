@@ -14,6 +14,8 @@ import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.DeviceLink
+import familyhub.hubkit.models.DeviceRegistered
+import familyhub.hubkit.models.DeviceRegistration
 import familyhub.hubkit.models.DeployRequest
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.KeptModule
@@ -208,6 +210,19 @@ interface HubApi {
      * person may not use, `400 invalid` for a kind the module does not declare.
      */
     suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean)
+
+    // This phone as a device (`fh:docs/PUSH.md`, "Devices" and "Android")
+
+    /**
+     * `PUT /api/me/devices/{device}`: puts this phone on the hub under its own random [deviceId], or gives it new values;
+     * a new one is answered with its secret. `400 invalid` from a hub whose operator did not name this app, or for keys
+     * whose proof does not hold; `409` `device_taken`, `too_many_devices` or `push_off`; `403 step_up_required` for new
+     * keys from a session of another passkey than the device's.
+     */
+    suspend fun registerDevice(deviceId: String, registration: DeviceRegistration): DeviceRegistered
+
+    /** `DELETE /api/me/devices/{device}`: the hub forgets the device and its keys; `404` when it has no such device. */
+    suspend fun deleteDevice(deviceId: String)
 
     /**
      * `DELETE /api/me/sessions/{id}` (step-up for another session; the person's own is a sign-out): ends one session.

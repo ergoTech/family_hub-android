@@ -472,6 +472,7 @@ class AppModel(
             // Nothing of the former person's stays: their snapshot first, then their session.
             wipeSnapshots(origin)
             env.forgetSession(old)
+            env.phone?.let { phone -> scope.launch { phone.forget(origin, personId = old.personId) } }
         }
         env.saveHub(origin, signedIn)
         reloadHubs()
@@ -512,8 +513,10 @@ class AppModel(
         try {
             val verdict = if (hadSession) origin?.let { env.access.check(it) } else null
             if (verdict is DiscoveryVerdict.Ok) {
-                env.access.client(verdict.document, hub.personId)?.let {
-                    it.logout()
+                env.access.client(verdict.document, hub.personId)?.let { api ->
+                    // While the session still works; its failure does not stop the sign-out.
+                    origin?.let { env.phone?.forget(it, api) }
+                    api.logout()
                     ended = true
                 }
             }
@@ -529,6 +532,8 @@ class AppModel(
                     origin?.let { wipeSnapshots(it) }
                 } finally {
                     env.forgetSession(hub)
+                    // Without an answer from the hub: at least this device's keys go.
+                    origin?.let { env.phone?.forget(it, tellHub = false) }
                 }
             }
         }
@@ -818,6 +823,9 @@ class AppModel(
                     if (!replaced) env.forgetSession(hub.saved)
                 } finally {
                     try {
+                        HubOrigin.parse(hub.saved.origin)?.let { origin ->
+                            leavers.forEach { env.phone?.forget(origin, personId = it, tellHub = false) }
+                        }
                         (hub.document ?: hub.lastDocument)?.let { document ->
                             withContext(env.keyContext) {
                                 val keys = env.authenticator(RelyingParty.of(document))

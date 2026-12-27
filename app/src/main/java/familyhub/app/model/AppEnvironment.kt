@@ -105,6 +105,12 @@ interface AppEnvironment {
     /** Where module icons are kept (`IconCache.defaultDirectory` on iOS); null keeps them in memory only. */
     val icons: IconCache? get() = null
 
+    /**
+     * This phone as a device of the hubs, with its keys for confirmations; null: the app offers none (the demo, and a
+     * release until the confirmation sheet can answer with the keys).
+     */
+    val phone: PhoneDevice? get() = null
+
     /** Now, by the device's clock: a snapshot past its person's access term or the session's end is not shown. */
     fun now(): Instant = Instant.now()
 

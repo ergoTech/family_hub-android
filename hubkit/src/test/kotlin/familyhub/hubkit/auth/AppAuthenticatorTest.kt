@@ -138,13 +138,14 @@ class AppAuthenticatorTest {
         val failures = listOf(
             PasskeyError.CANCELLED,
             PasskeyError.USER_VERIFICATION_FAILED,
+            PasskeyError.NO_SCREEN_LOCK,
             PasskeyError.USER_VERIFICATION_UNAVAILABLE,
         )
         for (failure in failures) {
             val authenticator = authenticator(store, AuthTestVerifier(failure, log))
             assertFails(failure) { authenticator.register(options(), "Connect") }
         }
-        assertEquals(listOf("verify", "verify", "verify"), log.all)
+        assertEquals(List(failures.size) { "verify" }, log.all)
         assertTrue(store.keys(AuthTestVector.RP_ID).isEmpty())
     }
 

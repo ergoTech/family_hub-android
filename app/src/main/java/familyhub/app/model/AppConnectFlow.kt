@@ -113,7 +113,7 @@ class AppConnectFlow internal constructor(
         } catch (e: PasskeyException) {
             return when (e.error) {
                 PasskeyError.ALREADY_REGISTERED -> Outcome.SamePerson(person)
-                PasskeyError.USER_VERIFICATION_UNAVAILABLE -> Outcome.Problem(LinkProblem.NoScreenLock)
+                PasskeyError.NO_SCREEN_LOCK -> Outcome.Problem(LinkProblem.NoScreenLock)
                 else -> Outcome.Problem(LinkProblem.StartAgain)
             }
         } catch (e: HubError) {

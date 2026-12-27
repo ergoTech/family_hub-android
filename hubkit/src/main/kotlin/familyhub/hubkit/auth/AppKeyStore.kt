@@ -84,8 +84,8 @@ interface AppKeyStore {
      * Makes a new P-256 key pair and keeps it with the record [record] gives for its credential id
      * (`SHA-256(0x04 || X || Y)`). Returns the record as kept and the public key.
      *
-     * Throws [PasskeyError.USER_VERIFICATION_UNAVAILABLE] when the store cannot make a key that needs the device
-     * owner (no secure screen lock), [PasskeyError.KEY_STORE] for any other refusal; nothing is kept then.
+     * Throws [PasskeyError.NO_SCREEN_LOCK] when the store cannot make a key that needs the device owner because there
+     * is no secure screen lock, [PasskeyError.KEY_STORE] for any other refusal; nothing is kept then.
      */
     fun create(record: (credentialId: ByteArray) -> AppKey): NewAppKey
 

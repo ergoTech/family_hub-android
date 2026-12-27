@@ -393,6 +393,7 @@ private fun PasskeyStep(flow: LinkFlow) {
                         LinkFlow.Note.Exists -> stringResource(R.string.onboarding_passkey_exists)
                         LinkFlow.Note.Failed -> stringResource(R.string.onboarding_passkey_failed)
                         LinkFlow.Note.NoScreenLock -> stringResource(R.string.android_no_screen_lock)
+                        LinkFlow.Note.NotAsked -> stringResource(R.string.stepup_failed)
                         is LinkFlow.Note.Error -> errorText(note.code)
                     },
                     style = MaterialTheme.typography.bodySmall,

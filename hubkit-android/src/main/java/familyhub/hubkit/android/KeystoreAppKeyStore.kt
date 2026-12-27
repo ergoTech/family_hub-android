@@ -59,7 +59,7 @@ class KeystoreAppKeyStore(
     override fun create(record: (credentialId: ByteArray) -> AppKey): NewAppKey = synchronized(LOCK) {
         val keyguard = context.getSystemService(KeyguardManager::class.java)
         fun secure() = keyguard?.isDeviceSecure == true
-        if (!secure()) throw PasskeyException(PasskeyError.USER_VERIFICATION_UNAVAILABLE)
+        if (!secure()) throw PasskeyException(PasskeyError.NO_SCREEN_LOCK)
         sweepOrphans()
         val alias = aliasPrefix + UUID.randomUUID()
         val publicKey = try {
@@ -75,7 +75,7 @@ class KeystoreAppKeyStore(
             // The Keystore refuses a key that needs the owner when there is no secure screen lock; the check above
             // can race with the person removing it.
             throw PasskeyException(
-                if (secure()) PasskeyError.KEY_STORE else PasskeyError.USER_VERIFICATION_UNAVAILABLE,
+                if (secure()) PasskeyError.KEY_STORE else PasskeyError.NO_SCREEN_LOCK,
                 e,
             )
         }

@@ -1,11 +1,11 @@
 package familyhub.hubkit.android
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.security.keystore.KeyInfo
 import android.util.Log
+import androidx.fragment.app.FragmentActivity
 import androidx.test.platform.app.InstrumentationRegistry
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.PasskeyError
@@ -52,7 +52,7 @@ class KeystoreAppKeyStoreTest {
     private val context: Context = instrumentation.targetContext
     private val store = KeystoreAppKeyStore(context, DIRECTORY, ALIAS_PREFIX)
     private val relyingParty = RelyingParty.of("hub.example.org", HubOrigin.parse("https://hub.example.org")!!)
-    private var activity: Activity? = null
+    private var activity: FragmentActivity? = null
     private var pinSet = false
 
     @Before
@@ -93,13 +93,13 @@ class KeystoreAppKeyStoreTest {
         return android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { it.readBytes().decodeToString() }
     }
 
-    private fun host(): Activity = activity ?: run {
+    private fun host(): FragmentActivity = activity ?: run {
         val intent = Intent(context, PromptHostActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        instrumentation.startActivitySync(intent).also { activity = it }
+        (instrumentation.startActivitySync(intent) as FragmentActivity).also { activity = it }
     }
 
     private fun authenticator(clock: () -> Instant = Instant::now) =
-        AppAuthenticator(relyingParty, store, BiometricUserVerifier { host() }, now = clock)
+        AppAuthenticator(relyingParty, store, BiometricUserVerifier(OwnerPrompt { host() }), now = clock)
 
     /** Runs [block] while a helper types the PIN into the prompt whenever one is up, until [block] returns. */
     private fun <T> answeringThePrompt(block: suspend () -> T): T {
@@ -212,11 +212,11 @@ class KeystoreAppKeyStoreTest {
     /** Without a screen lock neither the prompt nor the Keystore makes a key, and nothing is kept. */
     @Test
     fun noScreenLockMeansNoKey() {
-        assertFails(PasskeyError.USER_VERIFICATION_UNAVAILABLE) {
+        assertFails(PasskeyError.NO_SCREEN_LOCK) {
             authenticator().register(creationOptions(), "Connect this phone")
         }
         // The store on its own refuses too, before the Keystore is asked.
-        assertFails(PasskeyError.USER_VERIFICATION_UNAVAILABLE) {
+        assertFails(PasskeyError.NO_SCREEN_LOCK) {
             store.create { id ->
                 familyhub.hubkit.auth.AppKey(
                     id, relyingParty.id, relyingParty.origin, byteArrayOf(1), "A", "A", Instant.now(), isPending = true,

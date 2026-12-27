@@ -31,6 +31,8 @@
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">请在 iPhone 上的 Family Hub 应用中批准。</string>
+    <string name="android_confirm_unsupported">此设备不支持确认功能。</string>
+    <string name="android_confirm_no_biometrics">请在此设备的设置中设置指纹或人脸，然后重试。</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
          approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
     <string name="android_stepup_action_confirm">批准来自 %s 的请求</string>
