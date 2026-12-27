@@ -145,6 +145,7 @@ internal fun ModuleTabReads(hub: ActiveHub, model: ModuleTabModel) {
     }
     LaunchedEffect(model, hub.confirms.closedCount) { model.readAfterConfirmation() }
     LaunchedEffect(model, model.closedForms) { model.readAfterForm() }
+    LaunchedEffect(model, hub.model.closedLives) { model.readAfterLive() }
 }
 
 /** The module's toast, in Material's snackbar where iOS shows a capsule. */

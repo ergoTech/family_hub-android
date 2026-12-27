@@ -42,9 +42,22 @@
     <string name="android_form_discard">تجاهل</string>
     <string name="android_form_keep_editing">متابعة التحرير</string>
     <string name="android_search_clear">مسح البحث</string>
-    <string name="android_live_web_title">هل تريد فتح الشاشة في المتصفح؟</string>
-    <string name="android_live_web_text">لا يستطيع هذا التطبيق عرض الشاشة المباشرة بعد. ستُفتح على موقع المركز، %s، وقد تحتاج إلى تسجيل الدخول هناك.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">لم يقبل المركز التطبيق على هذا الجهاز. اتصل عبر رابط بدلًا من ذلك: رابط جهاز من موقع المركز (العائلة ← مفاتيح المرور ← ربط جهاز) أو رابط دعوة أو رابط استعادة.</string>
+    <string name="android_live_address">عنوان الصفحة</string>
+    <string name="android_live_address_clear">مسح</string>
+    <string name="android_live_reload">إعادة تحميل الصفحة</string>
+    <string name="android_live_paste">لصق</string>
+    <string name="android_live_notice_refused">هذا العنوان مغلق أمام المتصفح</string>
+    <string name="android_live_notice_failed">لم تُفتح الصفحة</string>
+    <string name="android_live_notice_no_field">لا يوجد حقل للصق — اضغط على حقل</string>
+    <plurals name="android_live_notice_partial">
+        <item quantity="zero">تم لصق %1$d من %2$d حرف</item>
+        <item quantity="one">تم لصق %1$d من %2$d حرف</item>
+        <item quantity="two">تم لصق %1$d من %2$d حرفين</item>
+        <item quantity="few">تم لصق %1$d من %2$d أحرف</item>
+        <item quantity="many">تم لصق %1$d من %2$d حرفًا</item>
+        <item quantity="other">تم لصق %1$d من %2$d حرف</item>
+    </plurals>
 </resources>

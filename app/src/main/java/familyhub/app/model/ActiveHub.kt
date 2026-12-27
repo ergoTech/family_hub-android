@@ -28,6 +28,7 @@ import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
@@ -404,7 +405,11 @@ class ActiveHub internal constructor(
     }
 
     /** No page of this session is coming back: the tabs start afresh after the next sign-in. */
-    private fun forgetPages() = kept.keys.toList().forEach(::forget)
+    private fun forgetPages() {
+        kept.keys.toList().forEach(::forget)
+        // Its live screen too: the line was this session's.
+        model.closeLive(this)
+    }
 
     /** The app's language as a locale: the names in the words of a write ([quoted]) are quoted by it. */
     internal val locale: Locale get() = Locale.forLanguageTag(model.env.language())
@@ -644,6 +649,29 @@ class ActiveHub internal constructor(
                 }
             }
         }
+    }
+
+    /** Returns once the hub is in use; throws when it shows its sign-in or a problem instead (`ActiveHub.untilReady`). */
+    internal suspend fun untilReady() {
+        repeat(READY_POLLS) {
+            if (retired) throw ActionDroppedException()
+            when (state) {
+                HubState.Ready -> return
+                HubState.Starting, HubState.Connecting -> delay(READY_POLL_MS)
+                is HubState.Problem -> throw HubError.unreachable()
+                is HubState.SignedOut -> throw ActionDroppedException()
+            }
+        }
+        throw HubError.unreachable(message = "the hub did not get ready")
+    }
+
+    /**
+     * Discovery as this run has read it: after a launch from the snapshot, once its verdict is in (`verifiedDocument`).
+     * Throws as [call] does.
+     */
+    internal suspend fun verifiedDocument(): DiscoveryDocument? {
+        if (session == null && needsRevalidation) verify()
+        return session?.document
     }
 
     /** This hub is still the active one, and its session here has not ended since [epoch]. */
@@ -1008,5 +1036,9 @@ class ActiveHub internal constructor(
     companion object {
         /** How long away the app is before discovery is read again (`ActiveHub.revalidateAfter`). */
         val REVALIDATE_AFTER: Duration = 300.seconds
+
+        /** [untilReady] looks this often, for half a minute. */
+        private const val READY_POLL_MS = 100L
+        private const val READY_POLLS = 300
     }
 }

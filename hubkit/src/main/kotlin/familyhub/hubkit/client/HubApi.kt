@@ -3,6 +3,7 @@ package familyhub.hubkit.client
 import familyhub.hubkit.auth.AppConnectToken
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.live.LiveConnection
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AdminAccount
@@ -303,6 +304,14 @@ interface HubApi {
      * discovery says `tab_pages`). A row that is gone for the person is `gone` (404): [HubError.isGone].
      */
     suspend fun tabPage(moduleId: String, language: String, section: String, row: String): TabPage
+
+    /**
+     * `GET /api/account/modules/{id}/live/{session}` with a WebSocket upgrade: the viewer of a module's live [session]
+     * (hubs whose discovery says `live`; `fh:docs/CONTRACT.md`, "Live sessions"). Returns once the upgrade is done. A
+     * refusal before it is a [HubError] (`no_session`, `forbidden`, `rate_limited`, else `unreachable`); after it, a
+     * close code ([familyhub.hubkit.live.LiveClose]). A new viewer closes the session's former one.
+     */
+    suspend fun openLive(moduleId: String, session: String): LiveConnection
 
     /**
      * `GET /api/account/modules/{id}/forms/{form}?lang=&section=&row=&action=`: the form [opener] opens, with the

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -12,11 +13,14 @@ import familyhub.fakehub.DemoWords
 import familyhub.hubkit.auth.AppConnectCallback
 import familyhub.hubkit.auth.AppKey
 import familyhub.hubkit.auth.RelyingParty
+import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.links.HubAddress
 import familyhub.hubkit.links.HubLink
 import familyhub.hubkit.links.LinkInput
+import familyhub.hubkit.live.LiveConnection
+import familyhub.hubkit.live.LiveWire
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.CancellationException
@@ -293,6 +297,8 @@ class AppModel(
     /** The app went to the background (the last of its activities stopped). */
     fun appStopped() {
         demo?.appStopped()
+        // A live screen shows what the person does in a browser: nothing of it flows while nobody looks.
+        live?.enterBackground()
         leftAt = elapsed()
         active?.leftFront()
     }
@@ -304,6 +310,7 @@ class AppModel(
      */
     fun appStarted(): Job? {
         demo?.appStarted()
+        live?.enterForeground()
         val left = leftAt ?: return null
         leftAt = null
         val away = (elapsed() - left).milliseconds
@@ -341,6 +348,75 @@ class AppModel(
                 tab = AppTab.Services
                 opensService = destination.id
             }
+        }
+    }
+
+    /** The viewer of a module's live screen, over the app; null when none (`AppModel.live` on iOS). */
+    var live: LiveViewerModel? by mutableStateOf(null)
+        private set
+
+    /** Moves each time a live screen closes: what the person did there may have changed the module's tab. */
+    var closedLives: Int by mutableIntStateOf(0)
+        private set
+
+    /** The hub of [live]. */
+    private var liveHub: ActiveHub? = null
+
+    /**
+     * The one way into a live screen (`AppModel.openLive` on iOS): a tab's `live` action and an answer that names a
+     * session come here, and a tapped notification with `live` will (T7.4). It may come before the hub is in use, as
+     * from a tap that starts the app. The viewer opens only on a hub whose discovery, read in this run, says `live`;
+     * anywhere else, and for ids of another shape, the module's own tab does.
+     *
+     * @param moduleName the module's name when the caller knows it.
+     */
+    suspend fun openLive(moduleId: String, session: String, moduleName: String? = null) {
+        val hub = active ?: return
+        val opens = LiveWire.isSessionId(session) && LiveWire.isModuleId(moduleId) && try {
+            hub.untilReady()
+            hub.verifiedDocument()?.live == true
+        } catch (_: ActionDroppedException) {
+            false
+        } catch (_: HubError) {
+            false
+        } catch (_: HubCallException) {
+            false
+        }
+        if (active !== hub) return
+        if (!opens) return openModule(moduleId)
+        closeLive()
+        val target = LiveTarget(hub.saved.origin, moduleId, session, moduleName)
+        liveHub = hub
+        live = LiveViewerModel(target, scope, opener = { hub.openLine(target) }, decode = ::decodeLiveFrame).also {
+            // The person may have left while the module was opening its screen: it connects when they are back.
+            if (leftAt == null) it.start() else it.enterBackground()
+        }
+    }
+
+    /** The viewer goes: ✕, back, the end card's «Close»; or its [hub] is no longer in use. */
+    fun closeLive(hub: ActiveHub? = null) {
+        val viewer = live ?: return
+        if (hub != null && hub !== liveHub) return
+        viewer.stop()
+        live = null
+        liveHub = null
+        closedLives++
+    }
+
+    /** «Back» while a live screen is open, whichever handler of the app under it gets it: one step in the viewer. */
+    fun backFromLive() {
+        val viewer = live ?: return
+        if (!viewer.stepBack()) closeLive()
+    }
+
+    /** The viewer's line through the hub's call helper; one that opened for a session that ended meanwhile is closed. */
+    private suspend fun ActiveHub.openLine(target: LiveTarget): LiveConnection {
+        var opened: LiveConnection? = null
+        try {
+            return call { api -> api.openLive(target.module, target.session).also { opened = it } }
+        } catch (e: Exception) {
+            opened?.close()
+            throw e
         }
     }
 
@@ -678,6 +754,7 @@ class AppModel(
 
     /** Shows a step: on the root onboarding when the app has no hub, else over the tabs. */
     private fun present(step: OnboardingStep) {
+        closeLive()
         if (active == null) {
             val root = rootOnboarding
             // A new link replaces the open link's step and the scanner; a paste screen stands alone.
@@ -697,6 +774,7 @@ class AppModel(
 
     /** Shows O1a prefilled with [text]. */
     private fun presentAddress(text: String) {
+        closeLive()
         val target = if (active == null) rootOnboarding else Onboarding(this).also { overlay = it }
         target.path.forEach(::stopFlow)
         target.path.clear()
@@ -706,6 +784,7 @@ class AppModel(
 
     /** Puts a note under O1's buttons, back on O1. */
     private fun noteOnWelcome(problem: InputProblem) {
+        closeLive()
         val target = if (active == null) rootOnboarding else Onboarding(this).also { overlay = it }
         target.path.forEach(::stopFlow)
         target.path.clear()

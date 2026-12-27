@@ -63,12 +63,6 @@ class ModuleTabModel(
     /** A link of the tab waiting for the person's yes: its host is shown first. */
     var linking: PendingLink? by mutableStateOf(null)
 
-    /**
-     * A live screen of the module the person asked for: this app does not draw it yet (T10.5), so it offers the hub's
-     * web page of it.
-     */
-    var liveOffer: LiveOffer? by mutableStateOf(null)
-
     /** What the screen does for an action that needs the system (the clipboard, a browser); [consumeHandover] takes it. */
     var handover: Handover? by mutableStateOf(null)
         private set
@@ -101,14 +95,14 @@ class ModuleTabModel(
     /** [PendingConfirms.closedCount] as this tab last read for it. */
     private var readForClosed = hub.confirms.closedCount
 
+    /** [AppModel.closedLives] as this tab last read for it. */
+    private var readForLives = hub.model.closedLives
+
     /** An action that has a `confirm` question. */
     data class PendingAction(val row: TabScreen.Row, val action: TabScreen.Action)
 
     /** A link of the tab: a row's or an action's. */
     data class PendingLink(val host: String, val url: String)
-
-    /** The web page of a live screen, on the hub at [host]. */
-    data class LiveOffer(val host: String, val url: String)
 
     /** What a tap hands over to the system. */
     sealed interface Handover {
@@ -202,6 +196,14 @@ class ModuleTabModel(
         readForForms = closed
     }
 
+    /** A live screen closed: the assistant takes the page back, and the module's tab changes a moment later. */
+    suspend fun readAfterLive() {
+        val closed = hub.model.closedLives
+        if (closed == readForLives) return
+        readAfterEvent()
+        readForLives = closed
+    }
+
     private suspend fun readAfterEvent() {
         load(force = true)
         for (wait in afterConfirmation) {
@@ -258,15 +260,13 @@ class ModuleTabModel(
         when (kind) {
             is TabAction.Kind.Copy -> handover = Handover.Copy(kind.text)
             is TabAction.Kind.Link -> open(kind.url)
-            is TabAction.Kind.Live -> offerLive(kind.session)
+            is TabAction.Kind.Live -> openLive(kind.session)
         }
     }
 
-    /** Offers the web page of the live [session]; on a hub that has no such pages, the tab's own page there. */
-    private fun offerLive(session: String) {
-        val page = if (hub.document?.live == true) "live/$moduleId/$session" else "tab/$moduleId"
-        val url = "${hub.saved.origin}/$page"
-        liveOffer = LiveOffer(LinkHost.ascii(url) ?: return, url)
+    /** Opens the viewer of the live [session]; the module's tab stays where the hub has none. */
+    private fun openLive(session: String) {
+        launch { hub.model.openLive(moduleId, session, label) }
     }
 
     /** Takes the handover to carry it out: false when it was taken already (two screens are on during a transition). */
@@ -341,11 +341,15 @@ class ModuleTabModel(
 
     /**
      * Shows what [result] says on whichever screen of the tab is in front: the live screen the action just made, else the
-     * toast, the module's own words (with a live screen they are for the apps that do not know one).
+     * toast, the module's own words (with a live screen they are for an app, or a hub, that knows none).
      */
     internal fun announce(result: TabActionResult) {
         val live = result.live
-        if (live != null) offerLive(live) else if (result.toast != null) flash = result.toast
+        if (live != null && (hub.document?.live == true || result.toast == null)) {
+            openLive(live)
+        } else if (result.toast != null) {
+            flash = result.toast
+        }
     }
 
     /** Takes the flash to draw it: false when it was taken already (two screens are on during a transition). */

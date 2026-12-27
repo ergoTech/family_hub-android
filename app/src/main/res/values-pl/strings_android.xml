@@ -42,9 +42,20 @@
     <string name="android_form_discard">Odrzuć</string>
     <string name="android_form_keep_editing">Edytuj dalej</string>
     <string name="android_search_clear">Wyczyść wyszukiwanie</string>
-    <string name="android_live_web_title">Otworzyć ekran w przeglądarce?</string>
-    <string name="android_live_web_text">Ta aplikacja nie pokazuje jeszcze ekranu na żywo. Otworzy się on na stronie huba: %s. Może być konieczne zalogowanie się tam.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Ten hub nie zaakceptował aplikacji na tym urządzeniu. Połącz się za pomocą linku: linku do urządzenia ze strony huba (Rodzina → Klucze → Połącz urządzenie), zaproszenia albo linku przywracania.</string>
+    <string name="android_live_address">Adres strony</string>
+    <string name="android_live_address_clear">Wyczyść</string>
+    <string name="android_live_reload">Odśwież stronę</string>
+    <string name="android_live_paste">Wklej</string>
+    <string name="android_live_notice_refused">Ten adres jest zamknięty dla przeglądarki</string>
+    <string name="android_live_notice_failed">Strona się nie otworzyła</string>
+    <string name="android_live_notice_no_field">Brak pola do wklejenia — dotknij pola</string>
+    <plurals name="android_live_notice_partial">
+        <item quantity="one">Wklejono %1$d z %2$d znaku</item>
+        <item quantity="few">Wklejono %1$d z %2$d znaków</item>
+        <item quantity="many">Wklejono %1$d z %2$d znaków</item>
+        <item quantity="other">Wklejono %1$d z %2$d znaku</item>
+    </plurals>
 </resources>

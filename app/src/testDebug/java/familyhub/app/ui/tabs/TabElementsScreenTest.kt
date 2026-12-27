@@ -111,35 +111,25 @@ class TabElementsScreenTest {
     // The attention card and live screens
 
     @Test
-    fun theAttentionCardOffersTheLiveScreenOnTheHubsWebsiteAndPostsNothing() {
+    fun theAttentionCardOpensTheLiveScreenAndPostsNothing() {
         open(ElementsSample.Handoff)
         compose.onNodeWithText(text(R.string.ios_tabs_attention_header)).assertExists()
         compose.onNodeWithText("Solve the captcha on shop.example.net and tap “Done”").assertExists()
         compose.onNodeWithText("Your assistant's request${Char(0xA0)}· since 12:18").assertExists()
 
         tap("attention.action")
-        compose.onNodeWithText(text(R.string.android_live_web_title)).assertExists()
-        compose.onNodeWithText(text(R.string.android_live_web_text, "hub.example.org")).assertExists()
-        assertNull("nothing opens before the yes", nextStarted())
-        compose.onNodeWithText(text(R.string.ios_tabs_link_open)).performClick()
-        compose.waitForIdle()
-
-        val started = nextStarted()!!
-        assertEquals(Intent.ACTION_VIEW to "${fake.origin}/live/school/l-0123456789abcdef", started.action to started.dataString)
+        settleUntil(hasTestTag("live.done"))
+        assertNull("nothing leaves the app", nextStarted())
         assertTrue("nothing reached the module", fake.receivedTabActions().isEmpty())
-        assertFalse(shown(hasText(text(R.string.android_live_web_title))))
     }
 
     @Test
-    fun aLiveScreenThatAnAnswerNamesIsOfferedToo() {
+    fun aLiveScreenThatAnAnswerNamesOpensToo() {
         open(ElementsSample.Running)
         assertFalse(shown(hasText(text(R.string.ios_tabs_attention_header))))
         choose("row.session.state", "Open browser screen")
-        settleUntil(hasText(text(R.string.android_live_web_title)))
+        settleUntil(hasTestTag("live.take"))
         assertEquals(listOf(TabActionRequest("session", "state", "open")), fake.receivedTabActions())
-        compose.onNodeWithText(text(R.string.common_cancel)).performClick()
-        compose.waitForIdle()
-        assertNull(nextStarted())
     }
 
     // Copies and links

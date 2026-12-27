@@ -98,6 +98,12 @@ abstract class AppScenario {
         hub = (model.env as FakeAppEnvironment).hubs.first()
     }
 
+    /** Turns the app (`ActivityInfo.SCREEN_ORIENTATION_*`): the activity is made again. */
+    protected fun rotate(orientation: Int) {
+        activity!!.onActivity { it.requestedOrientation = orientation }
+        instrumentation.waitForIdleSync()
+    }
+
     /** The app is still in front: it neither ended nor opened another app over itself. */
     protected fun assertInFront() = assertEquals(Lifecycle.State.RESUMED, activity!!.state)
 
