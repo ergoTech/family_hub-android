@@ -1,5 +1,6 @@
 package familyhub.hubkit.icons
 
+import familyhub.hubkit.auth.AppConnectToken
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
@@ -82,6 +83,8 @@ class ModuleIconsTest {
         override suspend fun denyConfirm(id: String) = error("not used")
         override suspend fun discovery(): DiscoveryFetch = error("not used")
         override suspend fun tokenInfo(token: String): TokenInfo = error("not used")
+
+        override suspend fun exchangeAppConnect(code: String, verifier: String): AppConnectToken = error("not used")
         override suspend fun registerBegin(token: String, name: String?, accountName: String?): WebAuthnOptions =
             error("not used")
         override suspend fun registerFinish(credential: ByteArray): SignedIn = error("not used")

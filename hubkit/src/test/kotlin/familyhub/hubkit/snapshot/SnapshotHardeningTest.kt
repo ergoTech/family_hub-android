@@ -188,7 +188,7 @@ class SnapshotHardeningTest {
         val ALLOWED = setOf(
             "schema", "snapshot", "origin", "person_id",
             "document", "name", "version", "api_level", "gatekeeper", "native_level", "public_url", "rp_id", "csrf_header",
-            "session_scheme", "native_sessions", "device_links", "recovery", "app_connect", "app_attest", "app", "scheme", "app_store_url",
+            "session_scheme", "native_sessions", "device_links", "recovery", "app_connect", "app_attest", "android_key_attestation", "app", "scheme", "app_store_url",
             "push", "watch_alerts", "tab_pins", "confirm", "tab_pages", "form_fields", "live",
             "me", "person", "id", "role", "superadmin", "account", "step_up_until", "pending_recovery", "created_by",
             "expires_at",

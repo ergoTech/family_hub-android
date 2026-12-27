@@ -1,5 +1,6 @@
 package familyhub.hubkit.client
 
+import familyhub.hubkit.auth.AppConnectToken
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.Account
@@ -51,7 +52,8 @@ import familyhub.hubkit.tabs.TabPin
  * it over HTTP, `FakeHub` in memory, for debug builds, previews and tests. Every method throws [HubError] (or a
  * cancellation).
  *
- * Only discovery, a link's redemption, the sign-in and the step-up, `me`, the account, its invites, people and
+ * Only discovery, a link's redemption, the app connect exchange, the sign-in and the step-up, `me`, the account, its
+ * invites, people and
  * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
  * deletion, the family's modules, their icons, the "all in one" connector, the tab pins and the module tabs, the list of
  * open confirmations, the person's notification switches and the superadmin's routes
@@ -66,6 +68,18 @@ interface HubApi {
 
     /** `POST /api/auth/token`: what a one-time link is, before anything is redeemed. */
     suspend fun tokenInfo(token: String): TokenInfo
+
+    /**
+     * `POST /api/auth/app-connect/token` (no session, native headers): the [code] of the page's callback and this
+     * attempt's PKCE [verifier] for a device-link token, redeemed as any device link. Every refusal (an unknown, used or
+     * expired code, a wrong verifier) is `not_found`; a wrong verifier does not use the code up.
+     *
+     * A hub that wants the app's attestation answers `attestation_invalid`, which does not use the code up either: this
+     * app has none to send yet, so it asks only where discovery wants none
+     * ([DiscoveryDocument.Gatekeeper.appConnectAvailable][familyhub.hubkit.discovery.DiscoveryDocument.Gatekeeper.appConnectAvailable]).
+     * The Android Key Attestation (T9.3) joins this body.
+     */
+    suspend fun exchangeAppConnect(code: String, verifier: String): AppConnectToken
 
     /**
      * `POST /api/auth/register/begin` with a link's token: the creation options. [name] and [accountName] are the

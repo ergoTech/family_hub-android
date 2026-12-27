@@ -19,8 +19,9 @@ import java.util.UUID
  *   `stepup/begin` (`allowCredentials`). The options come in as the server sent them and the credential goes out as
  *   the JSON to send as `credential` to the matching finish.
  * - Before every ceremony the device owner authenticates ([UserVerifier]): the UV flag is set only after that.
- *   Attestation `none`, AAGUID [aaguid], BE = BS = 0 for the life of a key, sign count always 0. iOS's one exception,
- *   the registration of app connect's device link without a prompt, is not here yet: app connect is a later stage.
+ *   Attestation `none`, AAGUID [aaguid], BE = BS = 0 for the life of a key, sign count always 0. The one exception is
+ *   the registration of the device link app connect made: it takes an [AppConnectToken], which only the exchange
+ *   gives, so no other call can skip the prompt.
  *
  * A new key stays **pending** until the caller reports the finish's outcome (`fh:ios/FamilyHub/Model/
  * SignInCoordinator.swift:9-11,57-75`):
@@ -87,6 +88,18 @@ class AppAuthenticator(
         verifier.verifyUser(reason) // UV below is true only because this returned
         return makeKey(request)
     }
+
+    /**
+     * Makes a key for the device link that app connect made, **without a prompt of its own**, and for nothing else
+     * (`gk:docs/NATIVE.md`, "The app's key without a second prompt"). The UV flag stands on the person's passkey use on
+     * the hub's own page, in the tab this app opened, within the step-up window before the approval; every later use of
+     * the key asks for the device owner. The refusals are the other [register]'s.
+     *
+     * @param options the `options` of `register/begin`, which was called with [grant]'s token.
+     * @param grant the exchange's answer. Holding it is the permission, so it is not read.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun register(options: WebAuthnOptions, grant: AppConnectToken): Registration = makeKey(checkedRegistration(options))
 
     private fun checkedRegistration(options: WebAuthnOptions): WebAuthnWire.CreationRequest {
         val request = WebAuthnWire.creationRequest(options, relyingParty.id)

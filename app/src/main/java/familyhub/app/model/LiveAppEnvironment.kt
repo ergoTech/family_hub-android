@@ -3,6 +3,7 @@ package familyhub.app.model
 import android.content.Context
 import androidx.fragment.app.FragmentActivity
 import familyhub.app.BuildConfig
+import familyhub.app.ui.services.CustomTabBrowser
 import familyhub.hubkit.android.AndroidClient
 import familyhub.hubkit.android.AndroidIcons
 import familyhub.hubkit.android.BiometricUserVerifier
@@ -142,6 +143,12 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
 
     /** The prompt moves itself to the UI thread ([OwnerPrompt]); the Keystore calls stay off it. */
     override val keyContext: CoroutineContext = Dispatchers.IO
+
+    /**
+     * The Custom Tab over the activity in front, the one the prompt shows over too. Only app connect opens it, on the
+     * hub's own `/connect-app` or `/join`, so it names the app to the page.
+     */
+    override val webSheet: WebSheet = CustomTabSheet { promptHost?.let { CustomTabBrowser(it, namesApp = true) } }
 
     override suspend fun saveHub(origin: HubOrigin, signedIn: SignedIn) = hubs.save(
         StoredHub(

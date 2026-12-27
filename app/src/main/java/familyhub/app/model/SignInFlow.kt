@@ -15,15 +15,16 @@ import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 
 /**
- * O7: sign in to a hub with this device's key, from O1a (the typed address), O1 «Your hubs», or as the signed-out state
- * of the active hub (G5). Ported from `SignInFlow` of `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0);
- * main thread only.
+ * O7: sign in to a hub, from O1a (the typed address), O1 «Your hubs», or as the signed-out state
+ * of the active hub (G5). Ported from `SignInFlow` of `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0,
+ * app connect from `8b0179f`); main thread only.
  *
- * iOS signs in to a hub that offers app connect, when the iPhone has no key for it, through the hub's own page. The
- * Android app does not (PLAN B3): «Sign in» is the one button, and a device with no key is told how to connect it
- * ([Footnote.NoKey]).
+ * A hub whose key this device holds signs in with the owner's prompt («Sign in»). A hub with app connect that this app
+ * can use, and no key here, signs in through its own page in a Custom Tab («Sign in through the hub's website»,
+ * [usesSite]). On any other hub «Sign in» stays, and a device with no key is told how to connect it ([Footnote.NoKey]).
  */
 @Stable
 class SignInFlow internal constructor(
@@ -61,12 +62,24 @@ class SignInFlow internal constructor(
         /** Android only: the system's prompt could not run (`PasskeyError.USER_VERIFICATION_UNAVAILABLE`). */
         data object NotAsked : Footnote
 
+        /**
+         * The person came back from the hub's website without connecting: closed the tab, or cancelled there. Android
+         * says how else to connect this device, since Chrome gets no page there (docs/PLAN.md, B5).
+         */
+        data object SiteLeft : Footnote
+
+        /** App connect did not finish ([LinkProblem.StartAgain]). */
+        data object StartAgain : Footnote
+
+        /** The hub wants proof that the app is genuine ([LinkProblem.CannotAttest]). */
+        data object CannotAttest : Footnote
+
         data object RateLimited : Footnote
 
         data class Error(val code: HubErrorCode) : Footnote
 
         /** Shown in the danger colour. */
-        val isError: Boolean get() = this != Normal && this != Cancelled
+        val isError: Boolean get() = this != Normal && this != Cancelled && this != SiteLeft
     }
 
     var phase: Phase by mutableStateOf(Phase.Checking)
@@ -84,22 +97,37 @@ class SignInFlow internal constructor(
     /** The wait after a `429`: «Sign in» stays off. */
     val rateLimit = RateLimit(model)
 
+    /**
+     * This device holds a key for the hub that can still sign: a lost one ([AppEnvironment.lostKeyHubs]) signs nobody in.
+     * Read with discovery.
+     */
+    private var hasKey: Boolean by mutableStateOf(true)
+
+    /** «Sign in through the hub's website» instead of «Sign in»: the hub offers app connect and there is no key here. */
+    val usesSite: Boolean get() = document?.gatekeeper?.appConnectAvailable == true && !hasKey
+
+    /** The last app connect run: it keeps an approval the network cut off. */
+    private var connect: AppConnectFlow? = null
     private var api: HubApi? = null
     private var job: Job? = null
 
     /** O7's title: the hub's name from discovery. */
     val title: String? get() = document?.name
 
-    /** Discovery; once ready, nothing. */
+    /**
+     * Discovery; once ready, nothing. The active hub's screen calls it again when it is made again (a rotation): what runs
+     * goes on, and an approval that waits for the network stays for [retry].
+     */
     fun start() {
-        if (phase == Phase.Ready) return
+        if (phase == Phase.Ready || job?.isActive == true || connect?.canResume == true) return
         launchJob { check(quiet = false) }
     }
 
     /** «Retry» on the problem screen; the screen stays until there is an answer. */
     fun retry() {
         if (job?.isActive == true) return
-        launchJob { check(quiet = true) }
+        val connect = connect?.takeIf { it.canResume }
+        launchJob { if (connect != null) finish(connect.resume()) else check(quiet = true) }
     }
 
     /** The flow left the screen: what it was doing stops. */
@@ -124,6 +152,7 @@ class SignInFlow internal constructor(
                 phase = Phase.Problem(LinkProblem.NotHub(origin))
                 return
             }
+            hasKey = withContext(model.env.keyContext) { origin in model.env.knownHubs() && origin !in model.env.lostKeyHubs() }
             this.document = document
             this.api = api
             phase = Phase.Ready
@@ -166,6 +195,8 @@ class SignInFlow internal constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: PasskeyException) {
+            // The key went since it was looked for: the hub's website, where it offers one, is the way in now.
+            if (e.error == PasskeyError.NO_KEY_FOR_THIS_SERVER || e.error == PasskeyError.KEY_LOST) hasKey = false
             footnote = when (e.error) {
                 PasskeyError.CANCELLED -> Footnote.Cancelled
                 PasskeyError.NO_KEY_FOR_THIS_SERVER, PasskeyError.ORIGIN_MISMATCH -> Footnote.NoKey
@@ -179,13 +210,59 @@ class SignInFlow internal constructor(
                 HubErrorCode.Invalid, HubErrorCode.Forbidden, HubErrorCode.NotFound, HubErrorCode.NoSession ->
                     footnote = Footnote.Failed
                 HubErrorCode.AccessEnded -> footnote = Footnote.Ended
-                HubErrorCode.RateLimited -> {
-                    footnote = Footnote.RateLimited
-                    rateLimit.block(e.retryAfter) { if (footnote == Footnote.RateLimited) footnote = Footnote.Normal }
-                }
+                HubErrorCode.RateLimited -> rateLimited(e.retryAfter)
                 HubErrorCode.Offline, HubErrorCode.Unreachable -> phase = Phase.Problem(LinkProblem.Offline(e))
                 else -> footnote = Footnote.Error(e.code)
             }
         }
+    }
+
+    /** «Sign in through the hub's website»: app connect on `/connect-app`; then the hub is the active one. */
+    fun connectThroughSite() {
+        val api = api ?: return
+        val document = document ?: return
+        if (busy || rateLimit.isBlocked) return
+        busy = true
+        launchJob {
+            try {
+                finish(AppConnectFlow(origin, document, api, model).also { connect = it }.run())
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun finish(outcome: AppConnectFlow.Outcome) {
+        footnote = Footnote.Normal
+        // A resumed run comes from the offline screen.
+        phase = Phase.Ready
+        when (outcome) {
+            is AppConnectFlow.Outcome.Connected -> model.adopt(origin, outcome.signedIn)
+            AppConnectFlow.Outcome.Dropped -> footnote = Footnote.SiteLeft
+            // The key is here after all: «Sign in» uses it.
+            is AppConnectFlow.Outcome.SamePerson -> hasKey = true
+            is AppConnectFlow.Outcome.Problem -> when (val problem = outcome.problem) {
+                is LinkProblem.Offline -> phase = Phase.Problem(problem)
+                is LinkProblem.RateLimited -> rateLimited(problem.retryAfter)
+                is LinkProblem.Failed -> footnote = Footnote.Error(problem.error.code)
+                LinkProblem.CannotAttest -> footnote = Footnote.CannotAttest
+                LinkProblem.NoScreenLock -> footnote = Footnote.NoScreenLock
+                else -> footnote = Footnote.StartAgain
+            }
+        }
+    }
+
+    /**
+     * The hub's page answered, and no attempt waits for it: the system ended the app's process while the tab was open,
+     * and the attempt's verifier went with it. The person starts again.
+     */
+    internal fun connectLost() {
+        if (!busy) footnote = Footnote.StartAgain
+    }
+
+    /** `429`: the button waits `Retry-After`. */
+    private fun rateLimited(retryAfter: Int?) {
+        footnote = Footnote.RateLimited
+        rateLimit.block(retryAfter) { if (footnote == Footnote.RateLimited) footnote = Footnote.Normal }
     }
 }

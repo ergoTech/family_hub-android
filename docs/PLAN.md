@@ -5,7 +5,7 @@
 Станом на 2026-12-12; еталон звірено 2026-12-27. Що зроблено й що лишилося — на початку [TASKS.md](TASKS.md).
 
 **Еталон**
-- `fh:` — devXpro/family-hub **v1.22.0** (`4f73185`), iPhone-додаток 1.4.0; з ним звіряються код, рядки й CI.
+- `fh:` — devXpro/family-hub **v1.22.0** (`56c8df2`), iPhone-додаток 1.4.0; з ним звіряються код, рядки й CI.
 - `gk:` — devXpro/mcp-gatekeeper **v0.12.1** (`ea77424`), версія з `fh:go.mod`.
 - План писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`), розділи 2–6 звірено за v1.16.0 (`dccaee4`) і v0.10.1
   (`020cb7a`). Що змінилося відтоді й кого це зачіпає: [android/etalon-v1.16.0.md](android/etalon-v1.16.0.md),
@@ -61,7 +61,8 @@ Android-додаток, майже такий самий, як iPhone-додат
 |---|---|---|---|---|
 | **B1** | Пуші: сповіщення модулів, дзвінки, пуш про підтвердження | `fh:internal/notify/devices.go:249-250` (лише `ios`/`watchos`), `:261-262` (лише `iPhone`/`Apple Watch`); `fh:internal/notify/config.go:74-75` (`FH_APP_BUNDLES`); `fh:internal/notify/http_test.go:215` (тест, що `android` відхиляється); relay працює лише через APNs (`fh:cmd/pushrelay/main.go:10-13`, `fh:internal/pushrelay/apns/apns.go:37-38`); маршруту, який можна опитувати замість пушів, немає (`fh:internal/notify/http.go:48-66`) | Платформа `android` з FCM-токеном; `FH_APP_BUNDLES=android:<id>`; FCM HTTP v1 у relay. Формат sealed-пейлоаду лишається; виклик має вміщатися в 4 КБ FCM | Етапи 0–6 без пушів; опитуємо список підтверджень, поки додаток відкритий; у налаштуваннях пишемо чесно, що пушів поки немає |
 | **B2** | Ключі пристрою: підтвердження `requires: device`, конверти для отримувача, форми з `seal: device` | `fh:internal/notify/confirms.go:263`, `:328`, `:808-814` (ключі лише від `ios`); форми блокує `:328`: бандл перевіряється через `HoldsAgreeKey` (`fh:internal/tabs/forms.go:333`), а він бере agree-ключі лише з `ios`-пристроїв | Дозволити `keys` для `android`-пристрою в трьох місцях `confirms.go` (`:263`, `:328`, `:808-814`), бажано без вимоги пуш-токена | Схвалюємо лише `requires: any` (після step-up), відхиляємо будь-яке; для device-форм показуємо «заповніть на iPhone» |
-| **B3** | App connect (вхід через сторінку хаба) на хабі з App Attest | Типове значення `fh:internal/gatekeeper/authconfig.go:30`; перевірка `gk:auth/appconnect.go:166-176` | Альтернатива для Android у `auth.AppAttest`: офлайн-перевірка Android Key Attestation | Додаємо телефон через device link, invite чи recovery: вони працюють без атестації. На хабах з `FH_APP_ATTEST_APP_IDS=none` App connect працює |
+| **B3** | App connect (вхід через сторінку хаба) на хабі з App Attest | Типове значення `fh:internal/gatekeeper/authconfig.go:30`; перевірка `gk:auth/appconnect.go:166-176` | Альтернатива для Android у `auth.AppAttest`: офлайн-перевірка Android Key Attestation | Додаємо телефон через device link, invite чи recovery: вони працюють без атестації. На хабах з `FH_APP_ATTEST_APP_IDS=none` працює лише `/join` (B5) |
+| **B5** | App connect через `/connect-app` у Chrome на Android: замість сторінки — «Start again in the app» (403). `/join` працює | `fh:internal/web/web.go`, `connectAppGate` (`main` на `8b0179f`): сторінку віддають лише на `Sec-Fetch-Site: none`, `same-origin` або без нього; Chrome на кожен перехід, який почав застосунок (Custom Tab, Auth Tab, звичайний `ACTION_VIEW`), шле `cross-site` (заміри — у розділі «B3. App connect») | **Рішення Романа** (`bac9d7e` у `main`, релізу ще немає): хаб пропускає `cross-site` на `/connect-app`, коли `Referer` = `android-app://<applicationId>`, але лише якщо задано і `android:<applicationId>` у `FH_APP_BUNDLES`, і `FH_APP_ANDROID_CERT_DIGESTS`. Застосунок уже шле цей `Referer` (T9.1). **Чекаємо релізу хаба і T9.3**: відбитки вмикають атестацію | Людина підключає телефон посиланням (device link, invite, recovery) |
 | B4 | Посилання на Google Play у вебі й discovery (лише косметика) | `fh:internal/core/applinks.go:126-139` (лише `apps.apple.com`); `gk:ui/src/features/account/ConnectApp.tsx:24` (на Android кнопки сховано) | Поле для Play URL (не виправляємо) | Нічого не робимо: додаток працює і без цього |
 
 **Рішення користувача (12.12.2026).** Листа власнику family-hub не шлемо. Блокери B1, B2 і B3 виправляємо самі в коді
@@ -78,6 +79,8 @@ worktree, у гілках `android-devices` і `android-push` (family-hub) та 
   [family-hub #14](https://github.com/devXpro/family-hub/pull/14)): хаб приймає Android, коли `FH_APP_BUNDLES` називає
   `android:<applicationId>`. Для пушів ще потрібен relay з Firebase-проєктом.
 - B3: Android Key Attestation (`FH_APP_ANDROID_CERT_DIGESTS`) у `main` хаба, у v1.22.0 її немає.
+- B5 (Custom Tab і `/connect-app`; рядок у таблиці — стан на 27.12.2026): виправлення теж у `main` хаба, без тега, і діє
+  лише разом із відбитками B3. Повний вхід запрацює після T9.3.
 
 Це серверна робота: вона окрема і **не входить у години цього плану**. Форк, пуш чи PR в ті репозиторії робимо лише за прямим словом користувача.
 
@@ -193,8 +196,8 @@ API-шляхи наведено за `ios/HubKit/Sources/HubKit/Client/HubClient
 | O1a: адреса хаба | `OnboardingStack.swift:158-192`; `ios/FamilyHub/Model/HubAddress.swift:20-36` | — | `KeyboardType.Uri`; той самий парсер | 1:1 |
 | O2: QR-сканер (VisionKit) | `ios/FamilyHub/UI/Onboarding/ScannerSheet.swift:8-167` | — | CameraX 1.7.0 + ML Kit bundled 17.3.0 | адапт. |
 | O2b: вставка після `familyhub://open` | `OnboardingStack.swift:201-234` | — | кнопка «Вставити» читає буфер обміну лише після натискання; після використання `clearPrimaryClip()` | адапт. |
-| O3–O6 LinkFlow: welcome, name, family, passkey, done; види invite, owner, device, recovery | `ios/FamilyHub/UI/Onboarding/LinkFlowView.swift:5-111` | `POST /api/auth/token` (HC:229), `register/begin` і `/finish` (HC:243-251) | 1:1. **На Android це основний шлях**, навіть коли хаб каже `app_connect` (B3) | 1:1 |
-| Повноекранні проблеми G3, G4–G4c | `LinkFlowView.swift:248-398` | discovery | 1:1, без `cannotAttest`/`attestFailed` | 1:1 |
+| O3–O6 LinkFlow: welcome, name, family, passkey, done; види invite, owner, device, recovery | `ios/FamilyHub/UI/Onboarding/LinkFlowView.swift:5-111` | `POST /api/auth/token` (HC:229), `register/begin` і `/finish` (HC:243-251) | 1:1. **На Android це шлях для хаба з атестацією** (B3) і без `app_connect`; хаб з `app_connect` без атестації відкриває `/join` у Custom Tab (T9.1) | 1:1 |
+| Повноекранні проблеми G3, G4–G4c | `LinkFlowView.swift:248-398` | discovery | 1:1, без `attestFailed`; є ще «немає блокування екрана» після App connect | 1:1 |
 | O7: вхід | `ios/FamilyHub/UI/Onboarding/SignInView.swift:6-100`; `ios/FamilyHub/Model/Onboarding.swift:497-588` | `login/begin` і `/finish` (HC:254-259) | 1:1. Кнопка «Увійти через сайт хаба» лише на хабі без `app_attest` | 1:1 / B3 |
 | Дозвіл на пуші | `ios/FamilyHub/UI/Onboarding/PushPermissionView.swift:6-34` | — | `POST_NOTIFICATIONS` (API 33+) | **блокер B1** |
 | Вибір акаунта, коли тут ключі кількох людей | `ios/FamilyHub/Model/Ceremonies.swift:52-62` | — | діалог | 1:1 |
@@ -249,9 +252,9 @@ API-шляхи наведено за `ios/HubKit/Sources/HubKit/Client/HubClient
 
 | Сценарій | iOS | Android на стандартному хабі |
 |---|---|---|
-| QR `/join#t=…` | сканер, далі LinkFlow; на хабі з `app_connect` відкриває аркуш App connect (`ios/FamilyHub/Model/Onboarding.swift:226-233`) | сканер, далі **пряме погашення** токена; App connect не використовуємо (B3) |
+| QR `/join#t=…` | сканер, далі LinkFlow; на хабі з `app_connect` відкриває аркуш App connect (`ios/FamilyHub/Model/Onboarding.swift:226-233`) | сканер, далі **пряме погашення** токена; на хабі з `app_connect` без атестації — `/join` у Custom Tab (T9.1) |
 | Вставлене посилання | `PasteButton`, буфер очищається, якщо не змінився (`ios/FamilyHub/Model/LinkInput.swift:45-55`) | кнопка «Вставити», `clearPrimaryClip()`; з Chrome на тому ж телефоні посилання приходить через «Поділитися» (`gk:ui/src/components/invite.tsx:36`) як `ACTION_SEND` |
-| Введена адреса, далі O7 | вхід наявним ключем або App connect | вхід наявним ключем; немає ключа — підказка «Підключіть пристрій» із вебу чи іншого телефона |
+| Введена адреса, далі O7 | вхід наявним ключем або App connect | вхід наявним ключем; немає ключа — «Увійти через вебсайт хаба» там, де App connect доступний, інакше підказка «Підключіть пристрій» із вебу чи іншого телефона |
 | `familyhub://open?hub=…&kind=…` | `ios/FamilyHub/Model/AppModel.swift:333-365` | 1:1; токенів посилання не несе (`gk:docs/NATIVE.md`, «App links») |
 | App connect + App Attest | `ios/FamilyHub/Model/AppConnectFlow.swift:40-115` | лише без `app_attest` (B3), у Custom Tab |
 | Step-up, повторний вхід | `ActiveHub.swift:566-639` | 1:1, через BiometricPrompt |
@@ -428,13 +431,31 @@ Play Integrity standard для цього не підходить: токен р
 
 **Що робимо, поки виправлення немає.**
 - Додаємо телефон через device link (QR чи «Поділитися»), invite або recovery.
-- На хабі з `none` App connect працює в Custom Tab.
+- На хабі з `none` у Custom Tab працює `/join`; `/connect-app` — ні (B5).
 
-Не перевірено:
-- чи надсилає Custom Tab на першому запиті `Sec-Fetch-Site: none` (сторінку віддають лише тоді,
-  `fh:internal/web/web.go:187-200`);
-- чи передає Chrome перехід `familyhub://connect` після асинхронного `fetch` без жесту користувача
-  (`gk:ui/src/lib/appconnect.ts:45-47`).
+Заміряно на Android 16 (API 36), Chrome 159.0.8154.112, хаб `8b0179f` (T9.1, 27.12.2026). Перший запит Custom Tab:
+
+| Як відкрито | `Sec-Fetch-Site` | `Referer` |
+|---|---|---|
+| `CustomTabBrowser.open` без додаткових полів | `cross-site` (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`, `Sec-Fetch-User` немає) | немає |
+| з `Intent.EXTRA_REFERRER` = `android-app://<package>` | `cross-site` | `android-app://<package>/`, зі слешем у кінці |
+| з `CustomTabsSession`, без `EXTRA_REFERRER` | `cross-site` | той самий |
+
+- Хаб `8b0179f` на `cross-site` відповідає на `/connect-app` 403 за будь-якого `Referer`: це блокер **B5** (таблиця в
+  розділі 4), він діє на кожному хабі, з атестацією чи без. `/join` такої перевірки не має і працює.
+- 302 через чужий сайт цей `Referer` зберігає. Тому `EXTRA_REFERRER` отримує лише вкладка App connect, яка відкриває
+  `/connect-app` чи `/join` самого хаба (`CustomTabBrowser`, `namesApp`), а решта вкладок і посилань — ніколи. Якщо сам
+  відкритий хаб переспрямує вкладку на інший хаб, `Referer` дійде й туди: від цього захищає перевірка `iss` у застосунку.
+- Виправлення B5 (`fh:internal/web/web.go`, `connectAppGate`, `bac9d7e`) діє лише на хабі з Android-застосунком: потрібні
+  `android:<applicationId>` у `FH_APP_BUNDLES` і `FH_APP_ANDROID_CERT_DIGESTS` (`fh:internal/core/android.go`,
+  `AndroidApp.On`). Для debug-збірки це `android:com.devxpro.familyhub.debug` і відбиток debug-підпису. Кожна платформа в
+  `FH_APP_BUNDLES` буває один раз, тож debug-збірка потребує окремого тестового хаба.
+- З відбитками discovery каже `android_key_attestation: true`, і обмін вимагає атестації, а `FH_APP_ATTEST_APP_IDS=none` хаб
+  тоді не приймає. Застосунок без атестації там App connect не пропонує. Тому **повний вхід через `/connect-app` запрацює
+  після T9.3**, а на хабі з `none` `/connect-app` у Chrome лишиться 403 і після релізу.
+- Chrome передає `familyhub://connect` застосунку, який відкрив вкладку, і через 8 с після останнього дотику.
+
+На справжньому телефоні й у другому браузері це перевіряє T9.2.
 
 ### B4. Посилання на Google Play
 
@@ -720,8 +741,7 @@ Play Integrity standard для цього не підходить: токен р
 
 ## 8. Що не перевірено
 
-- Поведінка Chrome Custom Tabs із `/connect-app` (`Sec-Fetch-Site`, перехід на схему після `fetch`). Важливо лише
-  для B3.
+- App connect на справжньому телефоні й у другому браузері (T9.2); на емуляторі з Chrome перевірено, див. B3 і B5.
 - Чи завжди Keystore `SHA256withECDSA` дає мінімальний DER на всіх пристроях. Ловимо вектором і зворотною
   перевіркою на реальному телефоні.
 - Чи відкриває `ACTION_VIEW` на `claude.ai/customize/connectors…` застосунок Claude на Android.

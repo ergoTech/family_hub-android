@@ -4,12 +4,17 @@ import android.app.Application
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.test.core.app.ApplicationProvider
 import familyhub.app.R
+import familyhub.app.model.LiveAppEnvironment
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,6 +26,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
@@ -76,6 +82,42 @@ class AssistantLaunchersTest {
             CustomTabBrowser(application, lifecycle(Lifecycle.State.RESUMED)).open("https://hub.example.org/join#t=x", sensitive = true)
         }
         val started = shadowOf(application).nextStartedActivity
+        assertEquals(CustomTabsIntent.SHARE_STATE_OFF, started.getIntExtra(CustomTabsIntent.EXTRA_SHARE_STATE, -1))
+        job.cancel()
+    }
+
+    /**
+     * The hub lets a cross-site load of `/connect-app` through by the referrer `android-app://<package>`, and a redirect of
+     * any site keeps it: only the browser app connect opens names the app.
+     */
+    @Test
+    fun onlyTheTabThatIsAskedToNamesTheApp() = runBlocking {
+        for (sensitive in listOf(false, true)) {
+            val job = launch(Dispatchers.Unconfined) {
+                CustomTabBrowser(application, lifecycle(Lifecycle.State.RESUMED)).open("https://other.example.net/", sensitive)
+            }
+            assertFalse("sensitive=$sensitive", shadowOf(application).nextStartedActivity.hasExtra(Intent.EXTRA_REFERRER))
+            job.cancel()
+        }
+        val job = launch(Dispatchers.Unconfined) {
+            CustomTabBrowser(application, lifecycle(Lifecycle.State.RESUMED), namesApp = true).open("https://hub.example.org/connect-app")
+        }
+        assertEquals("android-app://${application.packageName}".toUri(), referrer(shadowOf(application).nextStartedActivity))
+        job.cancel()
+    }
+
+    private fun referrer(intent: Intent): Uri? = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_REFERRER, Uri::class.java)
+
+    /** App connect's tab as the live app makes it, on the hub's own page. */
+    @Test
+    fun appConnectsTabNamesTheApp() = runBlocking {
+        val activity = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
+        val env = LiveAppEnvironment(application).apply { promptHost = activity }
+        val job = launch(Dispatchers.Unconfined) { env.webSheet.open("https://hub.example.org/connect-app#c=x&s=y") }
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertEquals("https://hub.example.org/connect-app#c=x&s=y", started.dataString)
+        assertEquals("android-app://${application.packageName}".toUri(), referrer(started))
         assertEquals(CustomTabsIntent.SHARE_STATE_OFF, started.getIntExtra(CustomTabsIntent.EXTRA_SHARE_STATE, -1))
         job.cancel()
     }
@@ -137,6 +179,7 @@ class AssistantLaunchersTest {
         assertEquals(Intent.ACTION_VIEW, started.action)
         assertEquals(url, started.dataString)
         assertTrue(started.categories.contains(Intent.CATEGORY_BROWSABLE))
+        assertFalse("someone else's link never names the app", started.hasExtra(Intent.EXTRA_REFERRER))
     }
 
     @Test

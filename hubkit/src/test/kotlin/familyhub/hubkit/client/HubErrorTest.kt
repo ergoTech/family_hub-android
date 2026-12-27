@@ -26,7 +26,7 @@ class HubErrorTest {
             HubErrorCode.NoSession, HubErrorCode.StepUpRequired, HubErrorCode.Forbidden, HubErrorCode.AccessEnded,
             HubErrorCode.NotFound, HubErrorCode.Conflict, HubErrorCode.Invalid, HubErrorCode.RateLimited,
             HubErrorCode.Upstream, HubErrorCode.Internal, HubErrorCode.Unreachable, HubErrorCode.Offline,
-            HubErrorCode.BadAnswer,
+            HubErrorCode.BadAnswer, HubErrorCode.AttestationInvalid,
         ).forEach { assertEquals(it, HubErrorCode.fromWire(it.wire)) }
     }
 

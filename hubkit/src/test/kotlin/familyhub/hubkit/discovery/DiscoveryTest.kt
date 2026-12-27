@@ -260,6 +260,8 @@ class DiscoveryTest {
         assertFalse(gatekeeper.copy(appConnect = true, appAttest = true).appConnectAvailable)
         assertFalse(gatekeeper.copy(appConnect = false, appAttest = false).appConnectAvailable)
         assertFalse(gatekeeper.copy(appConnect = false, appAttest = true).appConnectAvailable)
+        // The exchange wants the Android attestation, which this app does not make yet (T9.3).
+        assertFalse(gatekeeper.copy(appConnect = true, androidKeyAttestation = true).appConnectAvailable)
     }
 
     @Test
@@ -273,6 +275,10 @@ class DiscoveryTest {
         assertTrue(on.gatekeeper.appConnect)
         assertTrue(on.gatekeeper.appAttest)
         assertFalse(on.gatekeeper.appConnectAvailable)
+        assertFalse(on.gatekeeper.androidKeyAttestation)
+        val android = doc(NATIVE.replace("\"recovery\": true", "\"recovery\": true, \"app_connect\": true, \"android_key_attestation\": true"))
+        assertTrue(android.gatekeeper.androidKeyAttestation)
+        assertFalse(android.gatekeeper.appConnectAvailable)
     }
 
     // Reading: the rules of Swift's Codable

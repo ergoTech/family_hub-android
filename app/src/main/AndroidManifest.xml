@@ -44,6 +44,16 @@
                 <data android:scheme="familyhub" android:host="open" />
             </intent-filter>
 
+            <!-- familyhub://connect?code=…&state=…&iss=…: a hub's page answers app connect, in the Custom Tab the app opened.
+                 Any app may claim or send it: the code is nothing without the verifier the app keeps, and the app checks
+                 the state and the issuer before it uses anything (AppConnectCallback). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="familyhub" android:host="connect" />
+            </intent-filter>
+
             <!-- «Share» of a link as text (Chrome hands a page's address over this way). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

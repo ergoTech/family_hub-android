@@ -44,4 +44,7 @@
     <string name="android_search_clear">Limpar busca</string>
     <string name="android_live_web_title">Abrir a tela no navegador?</string>
     <string name="android_live_web_text">Este app ainda não mostra a tela ao vivo. Ela abre no site do hub, %s, onde talvez você precise entrar.</string>
+    <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
+         signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
+    <string name="android_connect_cannot_attest">O hub não aceitou o app neste dispositivo. Conecte-se com um link: um link de dispositivo do site do hub (Família → Chaves‑senha → Conectar um dispositivo), um convite ou um link de recuperação.</string>
 </resources>

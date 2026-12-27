@@ -63,14 +63,19 @@ data class DiscoveryDocument(
         val appConnect: Boolean = false,
         /** `app_attest`: the exchange of App Connect needs an Apple App Attest attestation. A missing key is off. */
         val appAttest: Boolean = false,
+        /**
+         * `android_key_attestation`: the exchange of App Connect takes an Android Key Attestation, and refuses an app
+         * that sends no attestation at all. A missing key is off.
+         */
+        val androidKeyAttestation: Boolean = false,
     ) {
         /**
-         * Whether this app can use App Connect on this hub. An Android app cannot make the Apple attestation that
-         * `app_attest: true` demands (`docs/PLAN.md`, B3), so on such a hub App Connect is unavailable and the app
-         * connects through a device link, an invite, a recovery link or its own key: none of them asks for the
-         * attestation (`gk:auth/appconnect.go:166`).
+         * Whether this app can use App Connect on this hub: only where the exchange wants no attestation. An Android
+         * app cannot make the Apple attestation that `app_attest: true` demands (`docs/PLAN.md`, B3), and this one does
+         * not make the Android one yet (T9.3). On such a hub the app connects through a device link, an invite, a
+         * recovery link or its own key: none of them asks for an attestation (`gk:docs/NATIVE.md`, "App connect").
          */
-        val appConnectAvailable: Boolean get() = appConnect && !appAttest
+        val appConnectAvailable: Boolean get() = appConnect && !appAttest && !androidKeyAttestation
     }
 
     /** The app-link settings. */

@@ -65,4 +65,7 @@
     <!-- Under android_live_web_title. %s is the hub's host. The person may have to sign in on the website: the app's own
          sign-in does not count in a browser. -->
     <string name="android_live_web_text">This app can\'t show the live screen yet. It opens on the hub\'s website, %s, where you may need to sign in.</string>
+    <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
+         signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
+    <string name="android_connect_cannot_attest">This hub didn\'t accept the app on this device. Connect with a link instead: a device link from the hub\'s website (Family → Passkeys → Connect a device), an invite or a recovery link.</string>
 </resources>

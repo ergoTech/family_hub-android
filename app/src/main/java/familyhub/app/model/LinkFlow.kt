@@ -24,11 +24,17 @@ import kotlinx.coroutines.Job
 /**
  * A one-time link's flow (IA O3–O6): discovery, `POST /api/auth/token`, then the steps of an invite, a device link or a
  * recovery link, the passkey, done. The hub is saved only when the passkey step succeeded. Ported from `LinkFlow` of
- * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0); main thread only.
+ * `fh:ios/FamilyHub/Model/Onboarding.swift` (family-hub v1.11.0, app connect from `8b0179f`); main thread only.
+ *
+ * A hub with app connect that this app can use takes the link on its own page instead ([AppConnectFlow]): the page
+ * redeems it and asks to connect the app, and this flow only waits behind the tab.
  *
  * Differences from iOS:
- * - A hub that offers app connect is redeemed here all the same: the Android app never connects through the hub's
- *   page (its exchange needs an Apple attestation, PLAN B3), so there is no sheet and no attestation problem.
+ * - A hub whose app connect wants an attestation is redeemed here, in the app's own steps: the app has none to give
+ *   (PLAN B3), and a link needs none.
+ * - Once the page has taken the link, «Retry» opens `/connect-app` and not the used link ([linkUsed]); when only the
+ *   network failed after the page approved, it goes on with the same code ([AppConnectFlow.resume]).
+ * - The problem screen's own retries never open the browser: the person taps «Continue» first ([Phase.ConfirmHub]).
  * - A hub that is not saved on this device asks the person to confirm its address before the token is read
  *   ([Phase.ConfirmHub]), whatever discovery says about app connect: the link may be anyone's.
  * - A `429` keeps the button that got it off for `Retry-After` seconds ([rateLimit]), on the problem screen and on the
@@ -117,6 +123,12 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
     /** The person said «Continue» on the address check, so a retry does not ask again. */
     private var confirmed = false
 
+    /** App connect's page approved with this link: it is used, and its person has an account and a passkey now. */
+    private var linkUsed = false
+
+    /** The last app connect run: it keeps an approval the network cut off. */
+    private var connect: AppConnectFlow? = null
+
     private var job: Job? = null
 
     val step: Step get() = steps.getOrElse(index) { Step.Welcome }
@@ -150,7 +162,8 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
      */
     fun retry() {
         if (rateLimit.isBlocked || job?.isActive == true) return
-        launchJob { check(quiet = true) }
+        val connect = connect?.takeIf { it.canResume }
+        launchJob { if (connect != null) finish(connect.resume()) else check(quiet = true) }
     }
 
     /** The flow left the screen: what it was doing stops. */
@@ -164,6 +177,8 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
     }
 
     private suspend fun check(quiet: Boolean) {
+        // The screens of these problems retry by themselves (`HubProblemView`).
+        val byItself = quiet && (phase as? Phase.Problem)?.problem.let { it is LinkProblem.Offline || it is LinkProblem.Verdict }
         if (!quiet) phase = Phase.Checking
         val verdict = try {
             model.env.access.check(origin)
@@ -186,21 +201,51 @@ class LinkFlow internal constructor(val link: HubLink.Join, private val model: A
             return
         }
         this.api = api
-        // Discovery's `app_connect` changes nothing here: the link is redeemed directly (PLAN B3).
-        if (!confirmed && model.savedHub(origin) == null) {
+        val opensBrowser = document.gatekeeper.appConnectAvailable
+        if ((!confirmed && model.savedHub(origin) == null) || (byItself && opensBrowser)) {
             phase = Phase.ConfirmHub
             return
         }
-        readLink(api)
+        openLink(document, api)
     }
 
-    /** «Continue» on the address check: the link is read. */
+    /** The hub's page for a hub with app connect, else the app's own steps. */
+    private suspend fun openLink(document: DiscoveryDocument, api: HubApi) {
+        if (document.gatekeeper.appConnectAvailable) connectThroughSite(document, api) else readLink(api)
+    }
+
+    /** The link in the hub's page (`/join#t=…&c=…&s=…`); this flow's spinner stays behind the tab. */
+    private suspend fun connectThroughSite(document: DiscoveryDocument, api: HubApi) {
+        phase = Phase.Checking
+        val connect = AppConnectFlow(origin, document, api, model).also { this.connect = it }
+        val used = linkUsed
+        val outcome = connect.run(joining = link.takeUnless { used })
+        if (connect.approved) linkUsed = true
+        if (used && outcome == AppConnectFlow.Outcome.Dropped) {
+            // Nothing is left to go back to: the link is used, and the words name how to make another.
+            problem(LinkProblem.Dead(InviteKind.Device))
+        } else {
+            finish(outcome)
+        }
+    }
+
+    private fun finish(outcome: AppConnectFlow.Outcome) {
+        when (outcome) {
+            is AppConnectFlow.Outcome.Connected -> model.adopt(origin, outcome.signedIn)
+            AppConnectFlow.Outcome.Dropped -> model.closeFlow(this)
+            is AppConnectFlow.Outcome.SamePerson -> samePerson = outcome.name
+            is AppConnectFlow.Outcome.Problem -> problem(outcome.problem)
+        }
+    }
+
+    /** «Continue» on the address check: the link is opened. */
     fun confirmHub() {
         val api = api ?: return
+        val document = document ?: return
         if (phase != Phase.ConfirmHub) return
         confirmed = true
         phase = Phase.Checking
-        launchJob { readLink(api) }
+        launchJob { openLink(document, api) }
     }
 
     private suspend fun readLink(api: HubApi) {

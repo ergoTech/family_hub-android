@@ -4,7 +4,7 @@
 
 **Еталон.** Обидва репозиторії публічні, лише для читання. Клонуйте їх у тимчасову теку на тегах і нічого туди не
 пушіть:
-- `fh:` — devXpro/family-hub **v1.22.0** (`4f73185`): `git clone --depth 1 --branch v1.22.0 https://github.com/devXpro/family-hub`.
+- `fh:` — devXpro/family-hub **v1.22.0** (`56c8df2`): `git clone --depth 1 --branch v1.22.0 https://github.com/devXpro/family-hub`.
 - `gk:` — devXpro/mcp-gatekeeper **v0.12.1** (`ea77424`): `git clone --depth 1 --branch v0.12.1 https://github.com/devXpro/mcp-gatekeeper`.
 
 Картки E0–E9 писали за v1.11.0 (`bc9d1e6`) і v0.9.0 (`7bf8229`), частину доповнено за v1.16.0; версії й номери рядків у
@@ -28,9 +28,10 @@
 
 | Що | Картки | Чого чекає |
 |---|---|---|
-| Можна робити зараз | T10.5–T10.10, T8.4, T8.5, T9.2 | — |
+| Можна робити зараз | T10.5–T10.10, T8.4, T8.5, T9.2 (телефон і другий браузер, шлях `/join`) | — |
 | Чекає на Firebase і relay | T7.3–T7.6 | сервер готовий з v1.22.0 (B1) |
 | Чекає на сервер | T9.3 | тег хаба з B3 |
+| | T9.2 (вхід через `/connect-app`) | T9.3 і B5: реліз хаба з `bac9d7e`, [PLAN.md](PLAN.md), розділ 4 |
 | Лише власник | оплата GitHub Actions, дві адреси для #107, ключ підпису, Play Console, ML Kit чи ZXing у сканері | — |
 
 **Що спершу прочитати агентові.**
@@ -808,32 +809,45 @@
   - `intent-filter` на `familyhub://connect`.
   - Суворий розбір колбека: `state` і `iss` перевіряємо першими.
   - Обмін коду, потім погашення device link.
-  - Вмикається лише тоді, коли discovery має `app_connect` і не має `app_attest`.
+  - Вмикається лише тоді, коли discovery має `app_connect` і не має `app_attest` (і `android_key_attestation`: її додасть T9.3).
 - **Критерії.**
   - Перенесено кейси `AppConnectTests` (колбек), і всі зелені.
   - Код з іншим `iss` не доходить до обміну.
+- **Перевірено на емуляторі (27.12.2026).** `/join` у Custom Tab проходить до кінця. `/connect-app` хаб у Chrome не віддає
+  (403, блокер **B5**); з підміненим на тестовому проксі заголовком решта шляху проходить.
+  Правки після ревʼю теж пройдено: закрита вкладка, обрив мережі після згоди (обмін продовжується з тим самим кодом, і
+  після повороту), смерть процесу, прострочений код, хаб без звʼязку.
+- **Для B5 (рішення Романа, `bac9d7e`, чекаємо релізу).** Хаб пропускає `cross-site` на `/connect-app` з `Referer:
+  android-app://<applicationId>`, якщо задано `android:` у `FH_APP_BUNDLES` і `FH_APP_ANDROID_CERT_DIGESTS`. Відбитки
+  вмикають атестацію, тож повний вхід запрацює після T9.3.
+  Chrome ставить його лише з `Intent.EXTRA_REFERRER` або `CustomTabsSession`, тож вкладка App connect передає
+  `EXTRA_REFERRER`; інші вкладки — ні, бо чужий редирект його зберігає. Заміри — PLAN, «B3. App connect».
 - **Залежності:** T1.8. **Етап:** E9. **Оцінка:** 6 год.
 
-### T9.2 Перевірка Chrome на справжньому хабі (можна до виправлень сервера)
+### T9.2 Перевірка Chrome на справжньому хабі (`/join` — можна зараз, `/connect-app` — після T9.3 і релізу з B5)
 - **Бриф.**
-  - Тестовий хаб v1.16.0 з `FH_APP_ATTEST_APP_IDS=none`. `FH_APP_SCHEME` за замовчуванням уже `familyhub`;
+  - Для `/join`: тестовий хаб із `FH_APP_ATTEST_APP_IDS=none`.
+  - Для `/connect-app`: хаб із виправленням B5, без `none`, з `applicationId` збірки у `FH_APP_BUNDLES` (для debug
+    `android:com.devxpro.familyhub.debug`) і відбитком її підпису у `FH_APP_ANDROID_CERT_DIGESTS`. `FH_APP_SCHEME` за замовчуванням уже `familyhub`;
     `FH_APP_CONNECT` не має бути `off`.
-  - Перевір, що Custom Tab отримує `/connect-app`: сторінку віддають лише з `Sec-Fetch-Site: none` чи
-    `same-origin`, `fh:internal/web/web.go:187-200`.
+  - У Chrome на емуляторі це вже перевірено в T9.1: `/connect-app` хаб не віддає (**B5**), `/join` працює, код Chrome передає.
+    Лишаються справжній телефон, другий браузер і повтор, коли хаб виправить B5.
+  - Перевір, що Custom Tab отримує `/connect-app` за `Referer: android-app://<applicationId>/` (Chrome додає слеш), а без
+    нього чи з іншим пакетом хаб і далі відповідає 403. Другий браузер може слати інші заголовки: запиши, які.
   - Перевір, що Chrome передає `familyhub://connect` після `fetch` (`gk:ui/src/lib/appconnect.ts:45-47`).
 - **Критерії.**
   - Звіт із результатом на Chrome і ще одному браузері за замовчуванням.
   - Якщо не працює — картка-блокер із точною причиною.
-- **Залежності:** T9.1. **Етап:** E9. **Оцінка:** 2 год.
+- **Залежності:** T9.1; для `/connect-app` ще T9.3. **Етап:** E9. **Оцінка:** 2 год.
 
 ### T9.3 Атестація Android
 - **Бриф.**
   - Ключ Keystore з `setAttestationChallenge(SHA-256(clientData))` за рядком `mcp-gatekeeper-app-connect-v1` (`gk:docs/NATIVE.md`, «App Attest»).
   - Ланцюжок сертифікатів передаємо в обмін за форматом, який зафіксувало серверне виправлення B3:
-    `attestation_format: "android-key"` і `certificate_chain` (`main` gatekeeper, `docs/NATIVE.md`, «Android Key
-    Attestation»; у v0.10.1 цього ще немає).
+    `attestation_format: "android-key"` і `certificate_chain` (`gk:docs/NATIVE.md`, «Android Key Attestation»,
+    з v0.11.0).
 - **Критерії.** Хаб із виправленням B3 приймає обмін з Android-атестацією, а підроблений пакет відхиляє.
-- **Залежності:** T9.2, **B3** (PR прийнято 12.12.2026; потрібні реліз gatekeeper, реліз хаба й оновлений хаб). **Етап:** E9.
+- **Залежності:** T9.1, **B3** (PR прийнято 12.12.2026; потрібні реліз хаба з `FH_APP_ANDROID_CERT_DIGESTS` і оновлений хаб). **Етап:** E9.
   **Оцінка:** 8 год.
 
 ---
