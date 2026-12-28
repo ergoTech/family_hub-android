@@ -12,6 +12,7 @@ import familyhub.hubkit.tabs.TabLead
 import familyhub.hubkit.tabs.TabSearch
 import familyhub.hubkit.tabs.TabTint
 import familyhub.hubkit.tabs.TabTone
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,12 +20,15 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * The tab elements of family-hub v1.18.0 on FakeHub's browser sample: the cases of
- * `fh:ios/FamilyHubTests/ModuleTabs/TabElementsAppTests.swift` (family-hub v1.22.0) that have code here. A live screen has
- * no viewer yet (T10.5): the app offers the hub's web page of it.
+ * `fh:ios/FamilyHubTests/ModuleTabs/TabElementsAppTests.swift` (family-hub v1.22.0) that have code here. Robolectric: the
+ * live screens' viewer decodes pictures.
  */
+@RunWith(RobolectricTestRunner::class)
 class TabElementsModelTest {
     private var app: FamilyApp? = null
 
@@ -110,40 +114,59 @@ class TabElementsModelTest {
         assertTrue(fake.receivedTabActions().isEmpty())
     }
 
+    /** The viewer the app opened: once discovery's verdict is in. */
+    private fun opened(): LiveTarget? = runBlocking {
+        repeat(100) {
+            app!!.model.live?.let { return@runBlocking it.target }
+            delay(20)
+        }
+        null
+    }
+
     @Test
-    fun aLiveScreenIsNeverPostedAndIsOfferedOnTheHubsWebsite() = runBlocking {
+    fun aLiveScreenIsNeverPostedAndOpensItsViewer() = runBlocking {
         val (model, fake) = ready(ElementsSample.Handoff)
         model.chooseDocument(model.screen!!.attention!!.action)
-        assertEquals(ModuleTabModel.LiveOffer("hub.example.org", "${fake.origin}/live/school/$live"), model.liveOffer)
-        assertNull("the person decides", model.handover)
+        assertEquals(LiveTarget(fake.origin, "school", live, "Browser"), opened())
         assertTrue("nothing reaches the module", fake.receivedTabActions().isEmpty())
     }
 
     @Test
-    fun aHubWithoutLiveScreensIsOfferedByTheTabsOwnPage() = runBlocking {
-        val (model, fake) = ready(ElementsSample.Handoff, live = false)
+    fun aHubWithoutLiveScreensKeepsTheModulesTab() = runBlocking {
+        val (model, _) = ready(ElementsSample.Handoff, live = false)
         model.chooseDocument(model.screen!!.attention!!.action)
-        assertEquals("${fake.origin}/tab/school", model.liveOffer?.url)
+        assertNull(app!!.model.live)
+        assertEquals(AppTab.Module("school"), app!!.model.tab)
     }
 
     @Test
-    fun anAnswerThatNamesALiveScreenOffersItInsteadOfTheToast() = runBlocking {
-        val (model, fake) = ready(ElementsSample.Running) { hub ->
-            object : HubApi by hub {
-                // The real module keeps a toast for the apps that do not know `live`.
-                override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult =
-                    hub.tabAction(moduleId, language, request).copy(toast = "Update the app to open the browser screen.")
-            }
-        }
+    fun anAnswerThatNamesALiveScreenOpensItInsteadOfTheToast() = runBlocking {
+        val (model, fake) = ready(ElementsSample.Running, client = ::withToast)
         val row = model.row("session", "state")
         model.choose(row.action("open"), row)
         assertEquals(listOf(TabActionRequest("session", "state", "open")), fake.receivedTabActions())
-        assertEquals("${fake.origin}/live/school/$live", model.liveOffer?.url)
+        assertEquals(FakeHub.LIVE_WATCH, opened()?.session)
         assertNull(model.flash)
     }
 
+    /** The module's words for whoever knows no live screens: a hub that serves none among them. */
     @Test
-    fun aPagesActionsAreRunByTheTabAndItsAnswersLiveScreenIsOffered() = runBlocking {
+    fun onAHubWithoutLiveScreensTheAnswersToastShows() = runBlocking {
+        val (model, _) = ready(ElementsSample.Running, live = false, client = ::withToast)
+        val row = model.row("session", "state")
+        model.choose(row.action("open"), row)
+        assertEquals("Update the app to open the browser screen.", model.flash)
+        assertNull(app!!.model.live)
+    }
+
+    /** The real module keeps a toast for the apps that do not know `live`. */
+    private fun withToast(hub: FakeHub): HubApi = object : HubApi by hub {
+        override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult =
+            hub.tabAction(moduleId, language, request).copy(toast = "Update the app to open the browser screen.")
+    }
+
+    @Test
+    fun aPagesActionsAreRunByTheTabAndItsAnswersLiveScreenOpens() = runBlocking {
         val (model, fake) = ready(ElementsSample.Running) { hub ->
             object : HubApi by hub {
                 override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest) =
@@ -158,7 +181,7 @@ class TabElementsModelTest {
         assertTrue(fake.receivedTabActions().isEmpty() && page.running == null)
 
         page.choose(TabScreen.Action(TabAction("open", "Open")))
-        assertEquals("${fake.origin}/live/school/$live", model.liveOffer?.url)
+        assertEquals(live, opened()?.session)
         assertNull(model.flash)
     }
 

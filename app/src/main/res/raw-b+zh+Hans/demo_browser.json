@@ -60,6 +60,7 @@
  "The link works for 24 hours.": "链接在 24 小时内有效。",
  "The profile is reset.": "个人资料已重置。",
  "Vault": "保险箱",
+ "Your assistant says: “%@”": "你的助手说：“%@”",
  "Your assistant starts it when it needs a browser.": "助手需要浏览器时会自动启动它。",
  "Your assistant's request · since %@": "助手的请求 · 自 %@ 起",
  "Your downloaded files": "你下载的文件",

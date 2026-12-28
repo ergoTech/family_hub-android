@@ -67,8 +67,9 @@ import kotlinx.coroutines.launch
 internal fun RowPageScreen(hub: ActiveHub, model: RowPageModel, back: () -> Unit, modifier: Modifier = Modifier) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    // On show, when the hub answers again or the app is back, and after a confirmation, which may have changed the row.
-    LaunchedEffect(model, hub.refreshEpoch, hub.confirms.closedCount) { model.load() }
+    // On show, when the hub answers again or the app is back, and after a confirmation or a live screen, which
+    // may have changed the row.
+    LaunchedEffect(model, hub.refreshEpoch, hub.confirms.closedCount, hub.model.closedLives) { model.load() }
     LaunchedEffect(model.gone) { if (model.gone) back() }
     // The words of an action that took the row away, or that answers while this screen leaves, are for the one under it.
     if (!model.gone && !model.left) {

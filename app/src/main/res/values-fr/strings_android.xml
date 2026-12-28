@@ -43,10 +43,20 @@
     <string name="android_form_discard">Abandonner</string>
     <string name="android_form_keep_editing">Continuer la saisie</string>
     <string name="android_search_clear">Effacer la recherche</string>
-    <string name="android_live_web_title">Ouvrir l’écran dans le navigateur\u00a0?</string>
-    <string name="android_live_web_text">Cette application ne peut pas encore afficher l’écran en direct. Il s’ouvre sur le site web du hub, %s, où vous devrez peut-être vous connecter.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Ce hub n’a pas accepté l’app sur cet appareil. Connectez-vous plutôt avec un lien\u00a0: un lien d’appareil depuis le site web du hub (Famille → Clés d’accès → Connecter un appareil), une invitation ou un lien de récupération.</string>
     <string name="android_connect_attest_failed">Cet appareil n’a pas pu prouver que l’app est authentique. Vérifiez votre connexion internet et réessayez, ou connectez-vous avec un lien\u00a0: un lien d’appareil, une invitation ou un lien de récupération.</string>
+    <string name="android_live_address">Adresse de la page</string>
+    <string name="android_live_address_clear">Effacer</string>
+    <string name="android_live_reload">Recharger la page</string>
+    <string name="android_live_paste">Coller</string>
+    <string name="android_live_notice_refused">Cette adresse est fermée au navigateur</string>
+    <string name="android_live_notice_failed">La page ne s’est pas ouverte</string>
+    <string name="android_live_notice_no_field">Aucun champ où coller — touchez un champ</string>
+    <plurals name="android_live_notice_partial">
+        <item quantity="one">%1$d collé sur %2$d caractère</item>
+        <item quantity="many">%1$d collés sur %2$d caractères</item>
+        <item quantity="other">%1$d collés sur %2$d caractères</item>
+    </plurals>
 </resources>

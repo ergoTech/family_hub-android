@@ -43,10 +43,18 @@
     <string name="android_form_discard">捨棄</string>
     <string name="android_form_keep_editing">繼續編輯</string>
     <string name="android_search_clear">清除搜尋</string>
-    <string name="android_live_web_title">在瀏覽器中開啟畫面？</string>
-    <string name="android_live_web_text">此應用程式暫時無法顯示即時畫面。它會在中樞的網站 %s 上開啟，你可能需要在那裡登入。</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">此中樞未接受這部裝置上的 App。請改用連結連接：中樞網站上的裝置連結（「家庭」→「通行密鑰」→「連接裝置」）、邀請連結或恢復連結。</string>
     <string name="android_connect_attest_failed">這部裝置未能證明此 App 是正版。請檢查你的網際網路連線，然後再試一次，或改用連結連接：裝置連結、邀請連結或恢復連結。</string>
+    <string name="android_live_address">頁面位址</string>
+    <string name="android_live_address_clear">清除</string>
+    <string name="android_live_reload">重新載入頁面</string>
+    <string name="android_live_paste">貼上</string>
+    <string name="android_live_notice_refused">此位址對瀏覽器關閉</string>
+    <string name="android_live_notice_failed">頁面未能開啟</string>
+    <string name="android_live_notice_no_field">沒有可貼上的輸入框——請點一下輸入框</string>
+    <plurals name="android_live_notice_partial">
+        <item quantity="other">已貼上 %1$d/%2$d 個字元</item>
+    </plurals>
 </resources>

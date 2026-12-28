@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -94,10 +95,16 @@ fun PageScaffold(
     }
 }
 
+/**
+ * What «Back» does instead of leaving a page of the tabs, while something covers them (a module's live screen); null: the
+ * page's own. After a rotation the pages' handlers may be asked before the one of what covers them.
+ */
+val LocalBackOverPages = compositionLocalOf<(() -> Unit)?> { null }
+
 /** [BackHandler] for a page that is not the root: the same as the arrow. */
 @Composable
 fun PageBack(back: () -> Unit) {
-    BackHandler(onBack = back)
+    BackHandler(onBack = LocalBackOverPages.current ?: back)
 }
 
 /** [clickable] that does nothing while [blocked]. */

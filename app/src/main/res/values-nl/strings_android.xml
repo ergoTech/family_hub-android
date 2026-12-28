@@ -43,10 +43,19 @@
     <string name="android_form_discard">Verwerpen</string>
     <string name="android_form_keep_editing">Doorgaan met bewerken</string>
     <string name="android_search_clear">Zoekopdracht wissen</string>
-    <string name="android_live_web_title">Het scherm in de browser openen?</string>
-    <string name="android_live_web_text">Deze app kan het livescherm nog niet tonen. Het wordt geopend op de website van de hub, %s. Misschien moet je daar inloggen.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Deze hub heeft de app op dit apparaat niet geaccepteerd. Maak verbinding met een link: een apparaatlink van de website van de hub (Gezin → Passkeys → Verbind een apparaat), een uitnodiging of een herstellink.</string>
     <string name="android_connect_attest_failed">Dit apparaat kon niet bewijzen dat de app echt is. Controleer je internetverbinding en probeer het opnieuw, of maak verbinding met een link: een apparaatlink, een uitnodiging of een herstellink.</string>
+    <string name="android_live_address">Paginaadres</string>
+    <string name="android_live_address_clear">Wissen</string>
+    <string name="android_live_reload">Pagina vernieuwen</string>
+    <string name="android_live_paste">Plakken</string>
+    <string name="android_live_notice_refused">Dit adres is gesloten voor de browser</string>
+    <string name="android_live_notice_failed">De pagina is niet geopend</string>
+    <string name="android_live_notice_no_field">Geen veld om in te plakken — tik op een veld</string>
+    <plurals name="android_live_notice_partial">
+        <item quantity="one">%1$d van %2$d teken geplakt</item>
+        <item quantity="other">%1$d van %2$d tekens geplakt</item>
+    </plurals>
 </resources>

@@ -31,7 +31,7 @@ class FakeElementsTest {
         val tab = hub.account().modules.first { it.id == "school" }.tab!!
         assertEquals("Browser" to "globe", tab.title["en"] to tab.icon)
         val doc = hub.tab("school", "en")
-        assertEquals(TabAction.Kind.Live(FakeElements.LIVE), doc.attention?.action?.kind)
+        assertEquals(TabAction.Kind.Live(FakeElements.HANDOFF), doc.attention?.action?.kind)
         val shared = hub.section("files").rows.first()
         val link = (shared.actions[0].kind as TabAction.Kind.Link).url
         assertEquals(TabAction.Kind.Copy(link), shared.actions[1].kind)
@@ -69,7 +69,7 @@ class FakeElementsTest {
     @Test
     fun itsActionsChangeIt() = runBlocking {
         val hub = hub(FakeHub.ElementsSample.Handoff)
-        assertEquals(FakeElements.LIVE, hub.act("session", "state", "open").live)
+        assertEquals(FakeElements.WATCH, hub.act("session", "state", "open").live)
         hub.act("files", "f1", "unpublish")
         assertFalse(hub.section("files").rows.first().actions.any { it.id == "copy-link" })
         assertEquals(6, hub.act("files", "f1", "delete").document!!.sections[1].rows.size)

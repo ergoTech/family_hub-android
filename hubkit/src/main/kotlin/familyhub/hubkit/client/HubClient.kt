@@ -9,6 +9,9 @@ import familyhub.hubkit.discovery.Discovery
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.icons.PngCheck
+import familyhub.hubkit.live.LiveConnection
+import familyhub.hubkit.live.LiveWire
+import familyhub.hubkit.live.WebSocketLiveConnection
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountJson
@@ -559,6 +562,20 @@ class HubClient(
             "/api/account/modules/${seg(moduleId)}/tab/page",
             query = listOf("lang" to language, "section" to section, "row" to row),
         )
+
+    /** The request of a live session's viewer; [HubErrorCode.Invalid] for ids that are not a module's and a session's. */
+    internal fun liveRequest(moduleId: String, session: String): Request =
+        request("GET", LiveWire.viewerPath(moduleId, session) ?: throw HubError(HubErrorCode.Invalid, message = "not a live session of a module"))
+
+    override suspend fun openLive(moduleId: String, session: String): LiveConnection {
+        val request = liveRequest(moduleId, session)
+        return try {
+            WebSocketLiveConnection.open(http, request, isOnline)
+        } catch (e: HubError) {
+            if (e.code == HubErrorCode.NoSession) request.header("Authorization")?.let { forgetSession(it.removePrefix("Session ")) }
+            throw e
+        }
+    }
 
     override suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest): ModuleForm =
         call(

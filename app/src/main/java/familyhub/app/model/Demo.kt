@@ -13,7 +13,7 @@ import familyhub.fakehub.Scenario
  * real saved hubs, sessions or keys, so the demo cannot reach them. [app] lends its words and language only.
  */
 fun demoEnvironment(app: AppEnvironment, words: DemoWords): AppEnvironment = FakeAppEnvironment(
-    hubs = listOf(FakeHub(scenario = Scenario.Demo, origin = FakeHub.DEMO_ORIGIN, demo = words, stepUpFresh = true)),
+    hubs = listOf(FakeHub(scenario = Scenario.Demo, origin = FakeHub.DEMO_ORIGIN, demo = words, stepUpFresh = true, livePainter = DemoLivePainter)),
     language = app::language,
     words = { id, args -> app.text(id, *args.toTypedArray()) },
 )

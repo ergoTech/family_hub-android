@@ -20,6 +20,12 @@ import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.icons.PeoplePalette
+import familyhub.hubkit.live.LiveClose
+import familyhub.hubkit.live.LiveConnection
+import familyhub.hubkit.live.LiveInput
+import familyhub.hubkit.live.LiveMessage
+import familyhub.hubkit.live.LiveModuleState
+import familyhub.hubkit.live.LiveWire
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AccountModule
@@ -157,6 +163,8 @@ class FakeHub(
     demo: DemoWords = DemoWords(),
     /** What tokens and ids are made from; a screenshot test seeds it, so the QR code of a link is the same on every run. */
     private val random: java.util.Random = SecureRandom(),
+    /** Draws the page of the live screens; the app draws it with Android's graphics. */
+    private val livePainter: FakeLivePainter = FakeLivePainter.Blank,
 ) : HubApi, PushPublicApi {
     /** The global states (`fh:ios/design/IA.md` §8) as switches. */
     data class Conditions(
@@ -1671,6 +1679,57 @@ class FakeHub(
             page?.takeIf { shown != null } ?: throw fail(404, "gone", catalog.words.documentGone)
         }
     }
+
+    // Live screens of the browser sample ([FakeLive.kt])
+
+    /** The live sessions the fake module made, by id. */
+    private val lives = mutableMapOf<String, FakeLiveSession>()
+
+    /** The session of the browser sample; null for an id it never made. */
+    private fun liveSession(id: String): FakeLiveSession? = lives[id] ?: when (id) {
+        LIVE_HANDOFF -> FakeLiveSession(catalog.elements.handoffWords, FakeLiveScript.Control, livePainter) {
+            // The person is done: the assistant goes on, and its request leaves the tab.
+            synchronized(lock) { db = db.copy(push = db.push.copy(elements = db.push.elements?.copy(waiting = false))) }
+        }
+        LIVE_WATCH -> FakeLiveSession(title = "", FakeLiveScript.Watch(), livePainter) {}
+        else -> null
+    }?.also { lives[id] = it }
+
+    /** After the upgrade a refusal is a close code: a module off or hidden is 4003, a session the module never made 4004. */
+    override suspend fun openLive(moduleId: String, session: String): LiveConnection {
+        gate()
+        val live = synchronized(lock) {
+            val v = viewer()
+            if (!conditions.live || LiveWire.viewerPath(moduleId, session) == null) throw fail(404, "not_found", "no such route")
+            val m = db.modules.firstOrNull { it.id == moduleId }
+            when {
+                m == null || !reachable(v, m) || !switchOf(v.account, moduleId).enabled -> return FakeLiveSession.closedConnection(LiveClose(LiveClose.ACCESS))
+                elementsOf(moduleId) == null -> return FakeLiveSession.closedConnection(LiveClose(LiveClose.UNKNOWN))
+                else -> liveSession(session) ?: return FakeLiveSession.closedConnection(LiveClose(LiveClose.UNKNOWN))
+            }
+        }
+        return live.open()
+    }
+
+    /** How the fake module answers the viewers of [session] from now on. */
+    fun setLiveScript(script: FakeLiveScript, session: String = LIVE_HANDOFF) =
+        synchronized(lock) { liveSession(session)!! }.let { it.script = script }
+
+    /** What the viewers of [session] sent, in order. */
+    fun liveInputs(session: String = LIVE_HANDOFF): List<LiveInput> = synchronized(lock) { liveSession(session)!! }.inputs
+
+    /** The upgrades of [session] that happened. */
+    fun liveOpens(session: String = LIVE_HANDOFF): Int = synchronized(lock) { liveSession(session)!! }.opens
+
+    /** What the page of [session] shows now. */
+    fun livePage(session: String = LIVE_HANDOFF): FakePage = synchronized(lock) { liveSession(session)!! }.page
+
+    /** The module says [message] to the viewer of [session] now. */
+    fun liveSays(message: LiveMessage, session: String = LIVE_HANDOFF) = synchronized(lock) { liveSession(session)!! }.say(message)
+
+    /** Closes the viewer of [session] with [close], after the module's last [state]. */
+    fun endLive(close: LiveClose, state: LiveModuleState? = null, session: String = LIVE_HANDOFF) =
+        synchronized(lock) { liveSession(session)!! }.end(close, state)
 
     override suspend fun tabAction(moduleId: String, language: String, request: TabActionRequest): TabActionResult {
         gate()
@@ -3218,6 +3277,10 @@ class FakeHub(
 
         /** The address of the demo's hub. */
         const val DEMO_ORIGIN = "https://hub.example.com"
+
+        /** The browser sample's live screens: the one its assistant waits at (the attention card), and the one to watch. */
+        const val LIVE_HANDOFF = FakeElements.HANDOFF
+        const val LIVE_WATCH = FakeElements.WATCH
 
         private const val PATH_MUST_BE_EMPTY =
             "invalid: path must be empty: a module's hub-module.yaml and Dockerfile are at its repo's root"

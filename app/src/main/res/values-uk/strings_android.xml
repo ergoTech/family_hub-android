@@ -43,10 +43,21 @@
     <string name="android_form_discard">Відкинути</string>
     <string name="android_form_keep_editing">Редагувати далі</string>
     <string name="android_search_clear">Очистити пошук</string>
-    <string name="android_live_web_title">Відкрити екран у браузері?</string>
-    <string name="android_live_web_text">Цей застосунок поки не показує живий екран. Він відкриється на вебсторінці хаба, %s. Там може знадобитися ввійти.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Хаб не прийняв застосунок на цьому пристрої. Підключіться за посиланням: для пристрою (на вебсайті хаба: Сім’я → Ключі допуску → Підключити пристрій), із запрошенням або для відновлення.</string>
     <string name="android_connect_attest_failed">Пристрій не зміг підтвердити справжність застосунку. Перевірте підключення до інтернету й повторіть спробу або підключіться за посиланням: для пристрою, із запрошенням або для відновлення.</string>
+    <string name="android_live_address">Адреса сторінки</string>
+    <string name="android_live_address_clear">Очистити</string>
+    <string name="android_live_reload">Оновити сторінку</string>
+    <string name="android_live_paste">Вставити</string>
+    <string name="android_live_notice_refused">Ця адреса закрита для браузера</string>
+    <string name="android_live_notice_failed">Сторінка не відкрилася</string>
+    <string name="android_live_notice_no_field">Немає поля для вставлення — торкніться поля</string>
+    <plurals name="android_live_notice_partial">
+        <item quantity="one">Вставлено %1$d з %2$d символу</item>
+        <item quantity="few">Вставлено %1$d з %2$d символів</item>
+        <item quantity="many">Вставлено %1$d з %2$d символів</item>
+        <item quantity="other">Вставлено %1$d з %2$d символу</item>
+    </plurals>
 </resources>
