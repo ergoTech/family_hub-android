@@ -198,6 +198,8 @@ kotlin {
 // The localization test reads the resource XML itself, which Gradle does not see as its input: without this a changed
 // translation would leave the test up to date.
 tasks.withType<Test>().configureEach {
+    // The Robolectric sandboxes and the screenshots of one run no longer fit in Gradle's default of 512 MB.
+    maxHeapSize = "1g"
     inputs.dir("src/main/res").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("resourceXml")
     // The same for the contract's list of tab icons (a copy in :vectors), which TabIconsTest reads.
     inputs.dir("../vectors/tabs").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("tabIcons")
