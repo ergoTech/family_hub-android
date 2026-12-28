@@ -64,10 +64,15 @@ internal class FakeElements(
         vault = if (sample == FakeHub.ElementsSample.Empty) MElements.Vault.Unpaired else MElements.Vault.Paired,
     )
 
+    private val request = tr("Solve the captcha on %@ and tap “Done”", SITES.first())
+
+    /** What the hand-off's screen says to the person: the assistant's words, and whose they are. */
+    val handoffWords = tr("Your assistant says: “%@”", request)
+
     private fun destructive(id: String, title: String, icon: String, confirm: String? = null) =
         TabAction(id, tr(title), TabActionStyle.Destructive, confirm = confirm?.let { tr(it) }, icon = icon)
 
-    private val screen = TabAction("screen", tr("Open browser screen"), icon = "screen", live = LIVE)
+    private val screen = TabAction("screen", tr("Open browser screen"), icon = "screen", live = HANDOFF)
 
     /** Posted, as the real module's is: its answer names the live screen. */
     private val openScreen = TabAction("open", tr("Open browser screen"), icon = "screen")
@@ -88,7 +93,7 @@ internal class FakeElements(
             null
         } else {
             TabAttention(
-                title = tr("Solve the captcha on %@ and tap “Done”", SITES.first()),
+                title = request,
                 subtitle = tr("Your assistant's request · since %@", clock(now, WAITS)),
                 action = screen,
             )
@@ -250,7 +255,7 @@ internal class FakeElements(
         fun said(changed: MElements, toast: String?, live: String? = null) =
             changed to TabActionResult(toast = toast?.let { tr(it) }, live = live)
         return when (action) {
-            "open" -> said(state, null, LIVE)
+            "open" -> said(state, null, WATCH)
             "end" -> said(state.copy(running = false, waiting = false), "Ending: the profile is saved first.")
             "publish" -> said(state.copy(shared = state.shared + row), "The link works for 24 hours.")
             "unpublish" -> said(state.copy(shared = state.shared - row), "The link no longer works.")
@@ -265,7 +270,9 @@ internal class FakeElements(
     }
 
     companion object {
-        const val LIVE = "l-0123456789abcdef"
+        /** The live screen the assistant waits at, and the one of its own work, to watch (`FakeLive.kt`). */
+        const val HANDOFF = "l-0123456789abcdef"
+        const val WATCH = "l-fedcba9876543210"
 
         /** Minutes since the browser started and since the assistant asked, and the ones it stays open for. */
         private const val RUNS = 14L

@@ -42,10 +42,20 @@
     <string name="android_form_discard">Annulla modifiche</string>
     <string name="android_form_keep_editing">Continua a modificare</string>
     <string name="android_search_clear">Cancella ricerca</string>
-    <string name="android_live_web_title">Aprire lo schermo nel browser?</string>
-    <string name="android_live_web_text">Questa app non può ancora mostrare lo schermo dal vivo. Si apre sul sito web dell’hub, %s, dove potresti dover effettuare l’accesso.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">L’hub non ha accettato l’app su questo dispositivo. Connettiti con un link: un link del dispositivo dal sito web dell’hub (Famiglia → Passkey → Connetti un dispositivo), un invito o un link di recupero.</string>
     <string name="android_connect_attest_failed">Questo dispositivo non è riuscito a dimostrare che l’app è autentica. Controlla la connessione a internet e riprova, oppure connettiti con un link: un link del dispositivo, un invito o un link di recupero.</string>
+    <string name="android_live_address">Indirizzo della pagina</string>
+    <string name="android_live_address_clear">Cancella</string>
+    <string name="android_live_reload">Ricarica la pagina</string>
+    <string name="android_live_paste">Incolla</string>
+    <string name="android_live_notice_refused">Questo indirizzo è chiuso al browser</string>
+    <string name="android_live_notice_failed">La pagina non si è aperta</string>
+    <string name="android_live_notice_no_field">Nessun campo in cui incollare: tocca un campo</string>
+    <plurals name="android_live_notice_partial">
+        <item quantity="one">Incollati %1$d di %2$d carattere</item>
+        <item quantity="many">Incollati %1$d di %2$d caratteri</item>
+        <item quantity="other">Incollati %1$d di %2$d caratteri</item>
+    </plurals>
 </resources>

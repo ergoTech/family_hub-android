@@ -219,8 +219,8 @@ internal fun StepsBlock(steps: List<String>) {
 }
 
 /**
- * What the tab's links, copies and live screens show, on the screen of the tab in front: the host of a link before it
- * opens, the offer of a live screen's web page, and the clipboard or the browser itself.
+ * What the tab's links and copies show, on the screen of the tab in front: the host of a link before it opens, and the
+ * clipboard or the browser itself.
  */
 @Composable
 internal fun ModuleTabLinks(model: ModuleTabModel, snackbar: SnackbarHostState) {
@@ -241,12 +241,6 @@ internal fun ModuleTabLinks(model: ModuleTabModel, snackbar: SnackbarHostState) 
         OpenDialog(
             stringResource(R.string.ios_tabs_link_title), stringResource(R.string.ios_tabs_link_message, link.host),
             dismiss = { model.linking = null }, open = { open(link.url) },
-        )
-    }
-    model.liveOffer?.let { offer ->
-        OpenDialog(
-            stringResource(R.string.android_live_web_title), stringResource(R.string.android_live_web_text, offer.host),
-            dismiss = { model.liveOffer = null }, open = { open(offer.url) },
         )
     }
 }

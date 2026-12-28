@@ -22,7 +22,7 @@
 | Що змінилося | Де | Картка |
 |---|---|---|
 | Елементи вкладок (v1.18.0): картка уваги, пошук у розділі, дії `copy` і `url`, блоки `qr` і `steps`, моноширинні факти, `phone`, іконки з кольорами типів файлів | `fh:docs/CONTRACT.md` («Tabs»), `fh:pkg/contract/tab.go` | T10.4, зроблено |
-| Живий екран: `live` у discovery, у дії вкладки, у відповіді на дію й у пуші; WebSocket; з v1.19.0 стік і клавіатура, з v1.22.0 вставлення, адресний рядок, кільця натискань, повідомлення | `fh:docs/CONTRACT.md` («Live sessions»), `fh:ios/HubKit/Sources/HubKit/Live/` | T10.5. До неї застосунок пропонує вебсторінку `/live/<модуль>/<сеанс>` |
+| Живий екран: `live` у discovery, у дії вкладки, у відповіді на дію й у пуші; WebSocket; з v1.19.0 стік і клавіатура, з v1.22.0 вставлення, адресний рядок, кільця натискань, повідомлення | `fh:docs/CONTRACT.md` («Live sessions»), `fh:ios/HubKit/Sources/HubKit/Live/` | T10.5, зроблено; з пушу — T7.4 |
 | Тунелі: «Family internet» і «Hub tunnel» | `fh:docs/SECURITY.md` («Tunnels»), `fh:docs/DESIGN.md` 8.12 | T10.6 |
 | Сеанси модуля з робітниками; `workers` у `GET /api/admin/modules` (v1.18.1) каже, у кого їх питати | `fh:docs/CONTRACT.md` («Workers») | T10.7 |
 | `mint`: телефон сам робить пароль і запечатує бандл; рішення `fh-confirm-decision/v2`, позначка `mint` у конверті, причина `rules`; `confirm_features: ["mint"]` | `fh:docs/CONTRACT.md` («Minting a bundle»), `fh:docs/snippets/generate-vector.json` | T8.4, після `trust` |

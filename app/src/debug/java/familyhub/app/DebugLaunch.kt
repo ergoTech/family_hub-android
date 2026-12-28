@@ -5,8 +5,10 @@ import android.content.Intent
 import android.util.Log
 import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
+import familyhub.app.model.DemoLivePainter
 import familyhub.app.model.FakeAppEnvironment
 import familyhub.fakehub.FakeHub
+import familyhub.fakehub.FakeLiveScript
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.android.KeystoreSnapshotStore
 import familyhub.hubkit.client.HubApi
@@ -46,6 +48,9 @@ import java.time.Duration
  *   "+" with a form of the newer field types ([FakeHub.offerPeoplePages]).
  * - `fakeElements handoff|running|empty`: the school module's tab is the browser sample, with the tab elements of family-hub
  *   v1.18.0 ([FakeHub.offerTabElements]): the assistant waits for the person, only runs, or never ran.
+ * - `fakeLive control|watch|handoff|silent|drops|<close code>`, with `fakeElements`: the browser sample's live screen opens
+ *   at once and follows that script ([FakeLiveScript]); a close code (`4001`, `4008 idle`, ...) ends it 2 s after its first
+ *   picture (`-fakeLive` on iOS).
  * - `fakeTabPins all|empty|none`: the fake hub's tab pins: `all` (the default) pins every module's tab at first; `empty`
  *   is a hub with pins where nothing is pinned yet; `none` is an older hub without pins.
  * - `fakeConfirm banner`: the fake hub says `confirm`, and the school module's "Send the message?" waits in the banner.
@@ -74,6 +79,7 @@ object DebugLaunch {
     const val EXTRA_LONG_FORMS = "fakeLongForms"
     const val EXTRA_PEOPLE = "fakePeople"
     const val EXTRA_ELEMENTS = "fakeElements"
+    const val EXTRA_LIVE = "fakeLive"
     const val EXTRA_TAB_PINS = "fakeTabPins"
     const val EXTRA_CONFIRM = "fakeConfirm"
     const val EXTRA_FRESH = "fakeFresh"
@@ -90,6 +96,7 @@ object DebugLaunch {
     private const val CALLS_TAG = "FakeHubCalls"
     private const val DEFAULT_BREAK_AFTER_MS = 4_000L
     private const val LONG_FORM_EXTRAS = 6
+    private const val LIVE_AFTER_MS = 2_000L
 
     /**
      * The launch the intent asks for, or null without `fakeHub`. With [context] the fake hubs keep their snapshots
@@ -118,6 +125,7 @@ object DebugLaunch {
             latency = latency(intent.getStringExtra(EXTRA_LATENCY)),
             // The iOS launch starts with a fresh step-up.
             stepUpFresh = true,
+            livePainter = DemoLivePainter,
         )
         if (intent.getStringExtra(EXTRA_LONG_FORMS) == "YES") addLongForms(hub)
         if (intent.getStringExtra(EXTRA_PEOPLE) == "YES") hub.offerPeoplePages()
@@ -136,7 +144,8 @@ object DebugLaunch {
             "signed-out-second" -> second?.forgetSession()
             else -> Log.w(TAG, "fakeSaved '$saved' is not signed-out or signed-out-second: ignored")
         }
-        return AppLaunch(env, tab(intent.getStringExtra(EXTRA_SCREEN)), breakLater(intent, hub, env))
+        val afterStart = breakLater(intent, hub, env) ?: intent.getStringExtra(EXTRA_LIVE)?.let { openLive(hub, it) }
+        return AppLaunch(env, tab(intent.getStringExtra(EXTRA_SCREEN)), afterStart)
     }
 
     /**
@@ -155,6 +164,26 @@ object DebugLaunch {
     private fun addElements(hub: FakeHub, name: String) {
         val sample = FakeHub.ElementsSample.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
         if (sample == null) Log.w(TAG, "fakeElements '$name' is not handoff, running or empty: ignored") else hub.offerTabElements(sample)
+    }
+
+    /** `fakeLive`: the script of a live screen of the browser sample, and the viewer on it as a tapped action opens it. */
+    private fun openLive(hub: FakeHub, name: String): (suspend (AppModel) -> Unit)? {
+        val code = name.substringBefore(' ').toIntOrNull()
+        val script = when {
+            code != null -> FakeLiveScript.Ends(code, name.substringAfter(' ', ""), afterMs = LIVE_AFTER_MS)
+            name == "control" -> FakeLiveScript.Control
+            name == "watch" -> FakeLiveScript.Watch()
+            name == "handoff" -> FakeLiveScript.Watch(handoffAfterMs = LIVE_AFTER_MS)
+            name == "silent" -> FakeLiveScript.Silent
+            name == "drops" -> FakeLiveScript.Drops(LIVE_AFTER_MS)
+            else -> {
+                Log.w(TAG, "fakeLive '$name' is no script: ignored")
+                return null
+            }
+        }
+        val session = if (script is FakeLiveScript.Watch) FakeHub.LIVE_WATCH else FakeHub.LIVE_HANDOFF
+        hub.setLiveScript(script, session)
+        return { model -> model.openLive("school", session, "Browser") }
     }
 
     /** `fakeConfirm`: a request of the school module waits for the person. */

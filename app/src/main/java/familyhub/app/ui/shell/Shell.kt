@@ -480,7 +480,7 @@ fun Shell(model: AppModel, hub: ActiveHub) {
     }
     // Android: back on another tab's root goes to the leftmost tab first (Material's bottom navigation), then leaves the
     // app; iOS has no back there. Inside a tab NavDisplay pops; an onboarding over the tabs takes back itself.
-    BackHandler(enabled = model.overlay == null && stack.size == 1 && selected != model.leftmostTab) {
+    BackHandler(enabled = model.overlay == null && model.live == null && stack.size == 1 && selected != model.leftmostTab) {
         model.tab = model.leftmostTab
     }
     // A window as wide as a tablet or an unfolded phone has the tabs in a rail at the start (Material's medium width).
@@ -528,7 +528,8 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                         .consumeWindowInsets(padding)
                         .alpha(contentAlpha)
                         .then(if (deviceOffline) Modifier.blockTouches() else Modifier),
-                    onBack = { pop(hub, stack) },
+                    // Under a live screen «Back» is the screen's, whichever handler is asked first.
+                    onBack = { if (model.live == null) pop(hub, stack) else model.backFromLive() },
                     entryProvider = { route ->
                         NavEntry(route) {
                             when (route) {

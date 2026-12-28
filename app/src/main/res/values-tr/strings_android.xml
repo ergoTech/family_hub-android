@@ -42,10 +42,19 @@
     <string name="android_form_discard">Sil</string>
     <string name="android_form_keep_editing">Düzenlemeye devam et</string>
     <string name="android_search_clear">Aramayı temizle</string>
-    <string name="android_live_web_title">Ekran tarayıcıda açılsın mı?</string>
-    <string name="android_live_web_text">Bu uygulama canlı ekranı henüz gösteremiyor. Ekran hub’ın web sitesinde açılır: %s. Orada oturum açmanız gerekebilir.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">Hub bu aygıttaki uygulamayı kabul etmedi. Bunun yerine bir bağlantıyla bağlanın: hub’ın web sitesinden bir aygıt bağlantısı (Aile → Geçiş Anahtarları → Aygıt Bağla), bir davet veya bir kurtarma bağlantısı.</string>
     <string name="android_connect_attest_failed">Bu aygıt uygulamanın orijinal olduğunu kanıtlayamadı. İnternet bağlantınızı kontrol edip yeniden deneyin ya da bir bağlantıyla bağlanın: bir aygıt bağlantısı, bir davet veya bir kurtarma bağlantısı.</string>
+    <string name="android_live_address">Sayfa adresi</string>
+    <string name="android_live_address_clear">Temizle</string>
+    <string name="android_live_reload">Sayfayı yenile</string>
+    <string name="android_live_paste">Yapıştır</string>
+    <string name="android_live_notice_refused">Bu adres tarayıcıya kapalı</string>
+    <string name="android_live_notice_failed">Sayfa açılmadı</string>
+    <string name="android_live_notice_no_field">Yapıştırılacak alan yok — bir alana dokunun</string>
+    <plurals name="android_live_notice_partial">
+        <item quantity="one">%2$d karakterden %1$d tanesi yapıştırıldı</item>
+        <item quantity="other">%2$d karakterden %1$d tanesi yapıştırıldı</item>
+    </plurals>
 </resources>

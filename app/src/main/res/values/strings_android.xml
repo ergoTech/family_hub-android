@@ -59,14 +59,29 @@
     <!-- A section's own page of a module's screen: what a screen reader says for the cross that empties the search field.
          Short. -->
     <string name="android_search_clear">Clear search</string>
-    <!-- Question before the hub's web page of a live screen opens: the assistant's browser as the person sees and controls
-         it, which this app cannot draw yet. The buttons are ios_tabs_link_open and common_cancel. -->
-    <string name="android_live_web_title">Open the screen in the browser?</string>
-    <!-- Under android_live_web_title. %s is the hub's host. The person may have to sign in on the website: the app's own
-         sign-in does not count in a browser. -->
-    <string name="android_live_web_text">This app can\'t show the live screen yet. It opens on the hub\'s website, %s, where you may need to sign in.</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->
     <string name="android_connect_cannot_attest">This hub didn\'t accept the app on this device. Connect with a link instead: a device link from the hub\'s website (Family → Passkeys → Connect a device), an invite or a recovery link.</string>
     <string name="android_connect_attest_failed">This device couldn\'t confirm that the app is genuine. Check your internet connection and try again, or connect with a link: a device link, an invite or a recovery link.</string>
+    <!-- The live screen: the accessibility label of the page's address in the top bar and of the field it turns into. This and
+         the next ones are the hub's own words for its web viewer (web/src/i18n, family-hub v1.22.0). -->
+    <string name="android_live_address">Page address</string>
+    <!-- The cross that empties the address's field: a screen reader's label. -->
+    <string name="android_live_address_clear">Clear</string>
+    <!-- The circular arrow beside the address, which reloads the page: a screen reader's label. -->
+    <string name="android_live_reload">Reload page</string>
+    <!-- Puts the phone's clipboard into the page's focused field: a button over the keyboard and beside the picture. -->
+    <string name="android_live_paste">Paste</string>
+    <!-- A short line after the person typed an address the assistant's browser may not open; the page stays. No final period. -->
+    <string name="android_live_notice_refused">This address is closed to the browser</string>
+    <!-- A short line: the address was allowed, but the page did not load. No final period. -->
+    <string name="android_live_notice_failed">The page didn’t open</string>
+    <!-- A short line after «Paste» when no field of the page has the focus. No final period. -->
+    <string name="android_live_notice_no_field">No field to paste into — tap a field</string>
+    <!-- A short line after «Paste» when only part of the text went in: %1$d characters of %2$d, by which the noun goes. No
+         final period. -->
+    <plurals name="android_live_notice_partial">
+        <item quantity="one">Pasted %1$d of %2$d character</item>
+        <item quantity="other">Pasted %1$d of %2$d characters</item>
+    </plurals>
 </resources>
