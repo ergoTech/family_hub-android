@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -53,7 +55,10 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -368,7 +373,7 @@ private fun TabBar(tabs: List<ShellTab>, selected: AppTab, select: (AppTab) -> U
                     selected = item.tab == selected,
                     onClick = { select(item.tab) },
                     icon = { TabIcon(item) },
-                    label = { Text(item.label, textAlign = TextAlign.Center) },
+                    label = { TabLabel(item.label) },
                 )
             }
         }
@@ -391,13 +396,36 @@ private fun TabRail(tabs: List<ShellTab>, selected: AppTab, select: (AppTab) -> 
                         selected = item.tab == selected,
                         onClick = { select(item.tab) },
                         icon = { TabIcon(item) },
-                        label = { Text(item.label, textAlign = TextAlign.Center) },
+                        label = { TabLabel(item.label) },
                     )
                 }
             }
         }
     }
 }
+
+/**
+ * A tab's word on one line: a long one («Нагадування» among five tabs) gets smaller instead of breaking inside the word,
+ * down to [TAB_LABEL_MIN]; what does not fit even then ends with an ellipsis.
+ */
+@Composable
+private fun TabLabel(text: String) {
+    val style = LocalTextStyle.current
+    // At a text scale under 1 the style's own size can be the smaller one.
+    val min = minOf(with(LocalDensity.current) { TAB_LABEL_MIN.toSp() }.value, style.fontSize.value).sp
+    Text(
+        text,
+        // The style's spacing is a fixed size; as a share of the letters it shrinks with them.
+        letterSpacing = (style.letterSpacing.value / style.fontSize.value).em,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = min, maxFontSize = style.fontSize, stepSize = 0.25.sp),
+    )
+}
+
+/** The smallest letters of a tab's label, whatever the text scale. */
+private val TAB_LABEL_MIN = 10.dp
 
 @Composable
 private fun TabIcon(item: ShellTab) {

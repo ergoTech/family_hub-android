@@ -58,10 +58,24 @@ class ShellScreenshotTest {
     @Config(qualifiers = "ar-ldrtl-w840dp-h600dp-xhdpi")
     fun wideArabic() = capture("shell_wide_arabic", darkTheme = false)
 
-    private fun capture(name: String, darkTheme: Boolean) {
+    /** Five tabs with a long word: it stays whole, on one line, and the icons stay in one row. */
+    @Test
+    @Config(qualifiers = "+uk")
+    fun longLabel() = capture("shell_long_label", darkTheme = false, modules = REMINDERS_AND_DIARY)
+
+    @Test
+    @Config(qualifiers = "+uk", fontScale = 2f)
+    fun longLabelLargeType() = capture("shell_long_label_large_type", darkTheme = false, modules = REMINDERS_AND_DIARY)
+
+    /** The style's letters are smaller here than the smallest size a label shrinks to. */
+    @Test
+    @Config(qualifiers = "+uk", fontScale = 0.8f)
+    fun longLabelSmallType() = capture("shell_long_label_small_type", darkTheme = false, modules = REMINDERS_AND_DIARY)
+
+    private fun capture(name: String, darkTheme: Boolean, modules: List<ModuleTab> = listOf(ModuleTab("school", "School"))) {
         val hub = ScriptedHub(
             person = Person(name = "Alice", superadmin = true),
-            moduleTabs = listOf(ModuleTab("school", "School")),
+            moduleTabs = modules,
             badges = Badges(services = 2, admin = 1),
         )
         val model = AppModel(ScriptedEnvironment(hub), scope)
@@ -70,5 +84,9 @@ class ShellScreenshotTest {
         captureRoboImage("src/testDebug/screenshots/$name.png") {
             FamilyHubTheme(darkTheme = darkTheme) { Surface(Modifier.fillMaxSize()) { AppRoot(model) } }
         }
+    }
+
+    private companion object {
+        val REMINDERS_AND_DIARY = listOf(ModuleTab("reminders", "Нагадування"), ModuleTab("diary", "Щоденник"))
     }
 }
