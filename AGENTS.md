@@ -75,6 +75,8 @@ iOS, веб і сервер Family Hub задачі цього репозито�
   не в git (див. `.gitignore`), не читай їх, не копіюй і не друкуй значення у вивід, чат чи логи.
   Потрібен секрет — скажи користувачу, який файл і куди покласти (file→file, не через чат).
 - Конфіг підпису має читатись із файлу поза git, а його відсутність — не ламати debug-збірку.
+- `app/google-services.json` (Firebase, лише пуші) потрібен, щоб телефон отримав push-токен; без нього збірка й `check` проходять, а
+  застосунок працює без пушів. У новий worktree файл копіює власник або агент, якому він назвав шлях.
 
 ## Ревью перед кожним комітом
 
@@ -253,6 +255,9 @@ untracked-файлів — дописав код після ревью, апру
   tools/xcstrings2android.py "$T/fh" && tools/xcstrings2android.py "$T/fh" --demo; rm -rf "$T"`.
   Перший запуск пише `app/src/main/res/values*/strings.xml`, `--demo` — тексти демо (`values*/demo.xml` і
   `raw*/demo_content.json`). `raw*/demo_browser.json` (модуль «Браузер» у демо) — наш, пишеться руками. Згенерованих файлів руками не правити; свої рядки — в інших XML поруч. CI job `reference` звіряє обидва.
+- Показати пуш на емуляторі без Google: `r` і `s` (з `/v1/send` заглушки relay чи з тесту) віддати приймачу Firebase від root
+  (образ `google_apis`, `adb -s <serial> root`): `adb -s <serial> shell am broadcast -a com.google.android.c2dm.intent.RECEIVE
+  -n com.devxpro.familyhub.debug/com.google.firebase.iid.FirebaseInstanceIdReceiver --es r '<r>' --es s '<s>' --es google.message_id 1`.
 - `:fakehub` входить і в release: на ньому працює демо з екрана привітання (`familyhub.app.model.demoEnvironment`).
   Демо не ходить у мережу й не чіпає Keystore, справжні хаби, сесії та знімки.
 - `tools/lucide2android.py` — перегенерувати іконки вкладок (`ic_lucide_*.xml`) за `docs/snippets/tab-icons.json`

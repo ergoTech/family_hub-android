@@ -1,5 +1,9 @@
 package familyhub.app.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,10 +102,26 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
             }
         }
     }
+    if (model.env.notifications != null) NotificationsQuestion(model)
     // F13: over everything, the dialogs included in its own back handling.
     if (model.showsFarewell) FarewellScreen(person = model.farewellIsPerson, close = model::closeFarewell)
     model.notice?.let { RecoveryNoticeSheet(it) }
     model.dialog?.let { ModelDialog(model, it) }
+}
+
+/**
+ * The system's own question whether the app may show notifications, once ([AppModel.asksNotifications]). Always here, as
+ * the answer comes back to whoever asked, also after a rotation. iOS puts a screen of the app before it
+ * (`PushPermissionView`).
+ */
+@Composable
+private fun NotificationsQuestion(model: AppModel) {
+    val question = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { model.notificationsAsked() }
+    LaunchedEffect(model.asksNotifications) {
+        if (!model.asksNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+        model.notificationsAsking()
+        question.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 }
 
 /** The model's dialog (`Presenter` on iOS): an alert with OK, or a choice with Cancel. */

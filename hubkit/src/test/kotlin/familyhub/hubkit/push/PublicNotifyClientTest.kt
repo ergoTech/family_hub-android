@@ -88,6 +88,15 @@ class PublicNotifyClientTest {
     }
 
     @Test
+    fun anAndroidPhonesNewTokenGoesAloneWithTheSecret() = runBlocking {
+        hub.answer { noContent() }
+        client.updateFcmToken(entry(), "fQ1:APA91b-token_0001")
+        assertPublic(hub.last, "POST", "/api/notify/public/v1/devices/$DEVICE/tokens")
+        assertEquals("Device $SECRET", hub.last.headers["Authorization"])
+        assertEquals("""{"fcm_token":"fQ1:APA91b-token_0001"}""", hub.last.bodyText())
+    }
+
+    @Test
     fun theSelfDeleteCarriesTheSecret() = runBlocking {
         hub.answer { noContent() }
         client.deleteDevice(entry())

@@ -483,7 +483,8 @@ Play Integrity standard для цього не підходить: токен р
 **D2. Play і Firebase.**
 - Play Console з першого етапу: внутрішнє тестування дає зручну доставку на телефони.
 - Firebase додаємо лише на етапі 7, коли відомо, хто тримає relay.
-- Без Firebase SDK додаток працює і на телефонах без Google Play services.
+- З T7.3 (грудень 2026) у застосунку є Firebase Cloud Messaging і нічого більше з Firebase. Телефон без Google Play services
+  працює без пушів.
 - Сканер QR — ML Kit bundled: моделі всередині, Play services не потрібні
   (https://developers.google.com/ml-kit/vision/barcode-scanning/android).
 

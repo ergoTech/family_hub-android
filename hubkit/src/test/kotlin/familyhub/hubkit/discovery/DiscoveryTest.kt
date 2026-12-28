@@ -74,6 +74,15 @@ class DiscoveryTest {
         }
     }
 
+    /** `fcm` (hub v1.22.0 and later): the hub pushes to an Android phone. A missing key is false. */
+    @Test
+    fun fcmIsReadWhenSaid() {
+        val said = doc(withTop("\"fcm\": true"))
+        assertTrue(said.fcm)
+        assertTrue("the snapshot keeps it", Discovery.parse(DiscoveryJson.write(said).toString())!!.fcm)
+        assertFalse(doc().fcm)
+    }
+
     /** `live` (hub v1.18.0 and later). A missing key is false. */
     @Test
     fun liveIsReadWhenSaid() {

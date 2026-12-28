@@ -385,7 +385,15 @@ internal class MDevice(
     val keys: DeviceKeysWire? = null,
     val confirmFeatures: List<String> = emptyList(),
     val lang: String? = null,
+    /** An Android phone's one token, for its calls and its alerts. */
+    val fcmToken: String? = null,
 ) {
+    /** Whether the hub has a token for a call; `ring` is another matter. */
+    val takesCalls: Boolean get() = voipToken != null || fcmToken != null
+
+    /** Whether the hub has a token for an alert. */
+    val takesAlerts: Boolean get() = alertToken != null || fcmToken != null
+
     fun copy(
         voipToken: String? = this.voipToken,
         alertToken: String? = this.alertToken,
@@ -394,9 +402,10 @@ internal class MDevice(
         keys: DeviceKeysWire? = this.keys,
         confirmFeatures: List<String> = this.confirmFeatures,
         lang: String? = this.lang,
+        fcmToken: String? = this.fcmToken,
     ) = MDevice(
         id, person, bundle, voipToken, alertToken, sealKey, name, ring, secretHash, createdAt, lastUsedAt, platform, keys,
-        confirmFeatures, lang,
+        confirmFeatures, lang, fcmToken,
     )
 }
 

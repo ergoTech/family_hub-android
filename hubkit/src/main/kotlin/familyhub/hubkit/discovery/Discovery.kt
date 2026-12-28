@@ -40,6 +40,11 @@ data class DiscoveryDocument(
     val formFields: List<String> = emptyList(),
     /** The hub serves modules' live screens (`docs/CONTRACT.md`, "Live sessions"; v1.18.0). A missing key is false. */
     val live: Boolean = false,
+    /**
+     * The hub takes an Android phone's `fcm_token` and pushes to it (`docs/PUSH.md`, "Android"; v1.22.0): the app sends
+     * one only then. A missing key is false.
+     */
+    val fcm: Boolean = false,
 ) {
     /** The gatekeeper's part. */
     data class Gatekeeper(

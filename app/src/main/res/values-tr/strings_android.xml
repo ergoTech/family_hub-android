@@ -28,6 +28,7 @@
     <string name="android_hub_remove_failed_text">Hub çıkışı onaylamadı, bu nedenle bu aygıtın oturumu sona erene kadar orada açık kalabilir. Hub yine de bu aygıttan kaldırıldı. Oturumu şimdi sonlandırmak için başka bir aygıtta “Oturum Açtığınız Yerler” bölümünü açın.</string>
     <string name="android_notify_later">Android’de bildirimler ve aramalar daha sonra gelecek. Şimdilik onayları görmek için uygulamayı açın.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
+    <string name="android_push_unreadable">Yeni bildirim</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">iPhone\'unuzda Family Hub uygulamasından onaylayın.</string>

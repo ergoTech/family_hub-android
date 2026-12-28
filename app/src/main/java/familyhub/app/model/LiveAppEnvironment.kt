@@ -3,18 +3,17 @@ package familyhub.app.model
 import android.content.Context
 import androidx.fragment.app.FragmentActivity
 import familyhub.app.BuildConfig
+import familyhub.app.push.AppPushes
+import familyhub.app.push.LiveNotificationPermission
 import familyhub.app.ui.services.CustomTabBrowser
 import familyhub.hubkit.android.AndroidClient
 import familyhub.hubkit.android.AndroidIcons
 import familyhub.hubkit.android.BiometricUserVerifier
 import familyhub.hubkit.android.DataStoreSavedHubs
-import familyhub.hubkit.android.DeviceKeySupport
 import familyhub.hubkit.android.KeystoreAppAttester
 import familyhub.hubkit.android.KeystoreAppKeyStore
-import familyhub.hubkit.android.KeystorePushEntryStore
 import familyhub.hubkit.android.KeystoreSessionStore
 import familyhub.hubkit.android.KeystoreSnapshotStore
-import familyhub.hubkit.android.OwnerPrompt
 import familyhub.hubkit.auth.AppAttester
 import familyhub.hubkit.auth.AppAuthenticator
 import familyhub.hubkit.auth.AppKeyStore
@@ -25,12 +24,10 @@ import familyhub.hubkit.client.SavedHubs
 import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.models.SignedIn
 import familyhub.hubkit.icons.IconCache
-import familyhub.hubkit.push.PublicNotifyClient
 import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.lang.ref.WeakReference
 import java.time.Instant
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
@@ -106,39 +103,16 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
 
     /**
      * The activity the owner's prompt shows over: the one in front ([MainActivity][familyhub.app.MainActivity] sets
-     * it). Held weakly: a closed activity is never kept alive by the environment.
+     * it). Held weakly: a closed activity is never kept alive.
      */
-    var promptHost: FragmentActivity?
-        get() = host.get()
-        set(value) {
-            host = WeakReference(value)
-        }
+    var promptHost: FragmentActivity? by AppPushes::promptHost
 
-    @Volatile
-    private var host = WeakReference<FragmentActivity>(null)
+    private val verifier = BiometricUserVerifier(AppPushes.prompt)
 
-    private val prompt = OwnerPrompt { promptHost }
+    /** The process's: a push token may change with no screen of the app open. */
+    override val phone: PhoneDevice = AppPushes.phone(this.context)
 
-    private val verifier = BiometricUserVerifier(prompt)
-
-    /**
-     * This phone's keys for confirmations (`fh:docs/PUSH.md`, "Android"). Debug builds only until T8.4: a phone with keys
-     * gets the confirmations only a device may approve, and the sheet that answers them with the keys comes there. T8.4
-     * drops the condition.
-     */
-    override val phone: PhoneDevice? = if (BuildConfig.DEBUG) livePhone() else null
-
-    private fun livePhone() = PhoneDevice(
-        entries = KeystorePushEntryStore.of(context),
-        keyring = DeviceKeySupport.keyring(context, prompt, softwareKeys = BuildConfig.DEBUG),
-        publicApi = PublicNotifyClient(
-            AndroidClient.identity(BuildConfig.VERSION_NAME),
-            isOnline = AndroidClient.isOnline(context),
-        ),
-        bundle = context.packageName,
-        language = ::language,
-        availability = { DeviceKeySupport.availability(context) },
-    )
+    override val notifications: NotificationPermission = LiveNotificationPermission(this.context)
 
     override fun authenticator(relyingParty: RelyingParty): AppAuthenticator =
         AppAuthenticator(relyingParty, appKeys, verifier)

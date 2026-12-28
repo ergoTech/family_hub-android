@@ -13,8 +13,8 @@ import java.util.Base64
 
 /**
  * A device of the viewer on this hub, as every device API answers it: an iPhone and a watch are listed beside this phone.
- * Never carries a token, a key or the secret. The parts the app does not show yet (`ring`, `alerts`, the times) join
- * with the pushes.
+ * Never carries a token, a key or the secret. The parts the app does not show yet (`ring`, the times) join with the page
+ * that shows them.
  */
 data class PushDevice(
     val id: String,
@@ -24,6 +24,8 @@ data class PushDevice(
     val name: String,
     /** Only a device with keys can confirm. */
     val keys: DeviceKeysInfo? = null,
+    /** The hub has a token to send its alerts to: on an Android phone its `fcm_token`, for every push. */
+    val alerts: Boolean = false,
 )
 
 /** The fingerprints of a device's keys, as the hub shows them. */
@@ -44,8 +46,14 @@ class DeviceRegistration(
     val confirmFeatures: List<String>? = null,
     /** The language the app shows the hub in; one the hub would refuse is left out ([languageTag]). */
     lang: String? = null,
+    /**
+     * The FCM registration token, only for a hub whose discovery says `fcm`; null keeps the hub's. One the hub would
+     * refuse is left out ([pushToken]). Never log it.
+     */
+    fcmToken: String? = null,
 ) {
     val lang: String? = lang?.let(::languageTag)
+    val fcmToken: String? = fcmToken?.let(::pushToken)
 
     constructor(
         entry: PushDeviceEntry,
@@ -53,7 +61,8 @@ class DeviceRegistration(
         keys: DeviceKeysWire? = null,
         confirmFeatures: List<String>? = null,
         lang: String? = null,
-    ) : this(bundle, entry.sealKey, keys, confirmFeatures, lang)
+        fcmToken: String? = null,
+    ) : this(bundle, entry.sealKey, keys, confirmFeatures, lang, fcmToken)
 
     companion object {
         const val PLATFORM = "android"
@@ -62,6 +71,11 @@ class DeviceRegistration(
 
         private const val MAX_TAG = 35
         private val TAG = Regex("[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}")
+
+        private val FCM_TOKEN = Regex("[A-Za-z0-9_:-]{16,1024}")
+
+        /** [token] when the hub takes it as a device's `fcm_token`; null otherwise. */
+        fun pushToken(token: String): String? = token.takeIf(FCM_TOKEN::matches)
 
         /** [tag] when the hub takes it as a device's `lang`; null otherwise. */
         fun languageTag(tag: String): String? = tag.takeIf { it.length <= MAX_TAG && TAG.matches(it) }
@@ -85,6 +99,7 @@ internal object DeviceJson {
             platform = o.string("platform"),
             name = o.optional("name")?.str().orEmpty(),
             keys = orNull { o.optional("keys")?.obj()?.let { DeviceKeysInfo(it.string("sign"), it.string("agree")) } },
+            alerts = orNull { o.optional("alerts")?.bool() } ?: false,
         )
     }
 
@@ -105,6 +120,7 @@ internal object DeviceJson {
             }
             r.confirmFeatures?.let { put("confirm_features", JsonArray(it.map(::JsonPrimitive))) }
             r.lang?.let { put("lang", JsonPrimitive(it)) }
+            r.fcmToken?.let { put("fcm_token", JsonPrimitive(it)) }
         },
     )
 }

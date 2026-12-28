@@ -47,13 +47,19 @@ class PublicNotifyClient(
         .build()
 
     override suspend fun updateTokens(entry: PushDeviceEntry, voipToken: String?, alertToken: String?) {
-        val body = JsonObject(
-            buildMap {
-                voipToken?.let { put("voip_token", JsonPrimitive(it)) }
-                alertToken?.let { put("alert_token", JsonPrimitive(it)) }
-            },
-        )
-        send(request("POST", entry.origin, "devices/${HubClient.seg(entry.deviceId)}/tokens", body = body, device = entry))
+        val tokens = buildMap {
+            voipToken?.let { put("voip_token", JsonPrimitive(it)) }
+            alertToken?.let { put("alert_token", JsonPrimitive(it)) }
+        }
+        sendTokens(entry, tokens)
+    }
+
+    override suspend fun updateFcmToken(entry: PushDeviceEntry, fcmToken: String) =
+        sendTokens(entry, mapOf("fcm_token" to JsonPrimitive(fcmToken)))
+
+    private suspend fun sendTokens(entry: PushDeviceEntry, tokens: Map<String, JsonElement>) {
+        val path = "devices/${HubClient.seg(entry.deviceId)}/tokens"
+        send(request("POST", entry.origin, path, body = JsonObject(tokens), device = entry))
     }
 
     override suspend fun deleteDevice(entry: PushDeviceEntry) {

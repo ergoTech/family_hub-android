@@ -28,6 +28,7 @@
     <string name="android_hub_remove_failed_text">O hub não confirmou a saída, então a sessão deste dispositivo pode continuar aberta lá até expirar. O hub foi removido deste dispositivo mesmo assim. Para encerrar a sessão agora, abra “Onde você está conectado” em outro dispositivo.</string>
     <string name="android_notify_later">As notificações e as chamadas no Android chegarão mais tarde. Por enquanto, abra o app para ver as confirmações.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
+    <string name="android_push_unreadable">Nova notificação</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">Aprove no seu iPhone, no app Family Hub.</string>

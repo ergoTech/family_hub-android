@@ -372,17 +372,33 @@ class ActiveHub internal constructor(
     }
 
     /**
-     * This phone's device keys go to the hub again now that the session answered, as an iPhone's do at every launch: the
-     * hub may have dropped the device. Not through [call]: nobody asked for it, so it never shows a prompt.
+     * This phone goes to the hub again now that the session answered, as an iPhone does at every launch (`hubReady` of
+     * `PushCenter.swift`): the hub may have dropped the device. Not through [call]: nobody asked for it, so it never
+     * shows a prompt. The first hub that can push to this phone brings the system's question about notifications.
+     *
+     * @param always false: only when the phone's token, language or keys changed since the hub got them.
      */
-    private fun refreshPhoneSoon() {
+    private fun refreshPhoneSoon(always: Boolean = true) {
         val phone = model.env.phone ?: return
-        val session = session?.takeIf { it.document?.confirm == true } ?: return
-        val api = session.api ?: return
+        val api = session?.api ?: return
         val origin = HubOrigin.parse(saved.origin) ?: return
         val person = me?.person?.id ?: return
-        model.launch { phone.refresh(api, origin, person) }
+        val target = phoneTarget(api, origin, person)
+        phone.refresh(target, always)
+        if (target.fcm) model.launch { model.askAboutNotifications(phone) }
     }
+
+    /**
+     * The person may have picked another language for the app, in the system's settings or on the Family tab: the hub
+     * writes its own alerts in the one this phone names.
+     */
+    internal fun languageMayHaveChanged() {
+        if (state == HubState.Ready && !needsRevalidation) refreshPhoneSoon(always = false)
+    }
+
+    /** Where [PhoneDevice] registers: this hub through [api], and what its discovery says it takes. */
+    internal fun phoneTarget(api: HubApi, origin: HubOrigin, person: String): PhoneDevice.Target =
+        PhoneDevice.Target(origin, person, api, confirm = document?.confirm == true, fcm = document?.fcm == true)
 
     // Models that outlive their screens (a rotation)
 
@@ -459,11 +475,18 @@ class ActiveHub internal constructor(
         refreshEpoch += 1
         // The device is unlocked again: a snapshot file that could not be read may be readable now.
         resumeSnapshot()
-        if (awayFor < REVALIDATE_AFTER || state != HubState.Ready) return
+        if (state != HubState.Ready) return
+        if (awayFor < REVALIDATE_AFTER) {
+            languageMayHaveChanged()
+            return
+        }
         val origin = HubOrigin.parse(saved.origin) ?: return
         try {
             when (val verdict = model.env.access.check(origin)) {
-                is DiscoveryVerdict.Ok -> adopt(verdict.document)
+                is DiscoveryVerdict.Ok -> {
+                    adopt(verdict.document)
+                    refreshPhoneSoon()
+                }
                 else -> state = HubState.Problem(HubProblem.Blocked)
             }
         } catch (e: CancellationException) {

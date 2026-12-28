@@ -87,7 +87,7 @@ class ConfirmKeysModel(private val hub: ActiveHub, private val phone: PhoneDevic
     /** The hub takes new keys from a session of another passkey than the device's only after a step-up ([ActiveHub.call]). */
     private suspend fun send(origin: HubOrigin, person: String) {
         val device = try {
-            hub.call(stepUp = hub.text(R.string.confirm_stepup_keys)) { phone.register(it, origin, person) }
+            hub.call(stepUp = hub.text(R.string.confirm_stepup_keys)) { phone.register(hub.phoneTarget(it, origin, person)) }
         } catch (e: Exception) {
             // The keys are made, whatever became of them: the page says so under the alert, if there is one.
             show(emptyList())

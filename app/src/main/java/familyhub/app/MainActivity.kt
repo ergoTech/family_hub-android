@@ -172,7 +172,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         promptHost(this)
         // A recreated activity (rotation, theme) gets its first intent again: it was handled once already.
-        if (savedInstanceState == null) handleLink(intent)
+        if (savedInstanceState == null) handleLink(intent) else app.model.active?.languageMayHaveChanged()
         val appearance = AppearanceStore(this).appearance
         setContent {
             val setting by appearance.collectAsState(initial = null)

@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.io.ByteArrayOutputStream
 import java.util.Properties
@@ -6,6 +7,7 @@ import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.google.services)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
 }
@@ -107,6 +109,12 @@ android {
     }
 }
 
+// Firebase's settings (app/google-services.json) are never in git. Without the file the app builds all the same: there is
+// no Firebase app in it, so the phone has no push token and registers without one.
+googleServices {
+    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE
+}
+
 roborazzi {
     // The golden screenshots are committed, so they live next to the tests, not under build/.
     outputDir.set(layout.projectDirectory.dir("src/testDebug/screenshots"))
@@ -190,6 +198,8 @@ kotlin {
 // The localization test reads the resource XML itself, which Gradle does not see as its input: without this a changed
 // translation would leave the test up to date.
 tasks.withType<Test>().configureEach {
+    // The Robolectric sandboxes and the screenshots of one run no longer fit in Gradle's default of 512 MB.
+    maxHeapSize = "1g"
     inputs.dir("src/main/res").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("resourceXml")
     // The same for the contract's list of tab icons (a copy in :vectors), which TabIconsTest reads.
     inputs.dir("../vectors/tabs").withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("tabIcons")
@@ -200,6 +210,10 @@ dependencies {
     implementation(project(":hubkit-android"))
     // In release too: the demo of the welcome screen runs the app on a fake hub in memory.
     implementation(project(":fakehub"))
+
+    // Pushes: Cloud Messaging only, no Analytics and no other product of Firebase.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
