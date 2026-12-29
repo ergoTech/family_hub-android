@@ -37,6 +37,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
+import java.util.Locale
 
 /**
  * The app itself on a device: [MainActivity] started by the debug launch's extras on `FakeHub`
@@ -113,7 +114,7 @@ abstract class AppScenario {
 
     /** The name of a service as its card shows it. */
     protected fun serviceName(id: String): String =
-        runBlocking { hub.account() }.modules.first { it.id == id }.name
+        runBlocking { hub.account() }.modules.first { it.id == id }.displayName(Locale.getDefault().toLanguageTag())
 
     // Finding
 
@@ -122,6 +123,10 @@ abstract class AppScenario {
 
     /** A button, a row or a menu's item with these words. */
     protected fun button(label: String): SemanticsMatcher = hasText(label) and hasClickAction()
+
+    /** The row of a service: its words anywhere but on the tab bar, where a module's tab reads the same. */
+    protected fun row(label: String): SemanticsMatcher =
+        hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab).not()
 
     /** The title of the page in front. */
     protected fun title(label: String): SemanticsMatcher = hasText(label) and isHeading()
@@ -180,7 +185,7 @@ abstract class AppScenario {
     /** Services, then the page of this service (`-servicesOpen` on iOS). */
     protected fun openService(id: String) {
         tap(tab(text(R.string.tab_connect)))
-        tap(serviceName(id))
+        tap(row(serviceName(id)) and hasClickAction())
         shown(text(R.string.ios_services_connect_title), "the service's page is open")
     }
 

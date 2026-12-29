@@ -197,7 +197,7 @@ fun ServiceRow(hub: ActiveHub, card: ServiceCard, model: ServicesModel, onClick:
     val look = model.look(card)
     val detail = model.detail(card)
     AdaptiveListItem(
-        headlineContent = { Text(card.name, style = MaterialTheme.typography.titleMedium) },
+        headlineContent = { Text(card.name(hub.language()), style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
             Column {
                 val leaving = card.leaving

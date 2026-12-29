@@ -235,7 +235,7 @@ private fun ModulesSection(store: AdminStore, open: (AdminDestination) -> Unit, 
             modules != null && modules.isEmpty() -> EmptyModules { open(AdminDestination.Install) }
             modules != null -> {
                 modules.forEach { module ->
-                    ModuleRow(module, store.alerts(module.id), onClick = { open(AdminDestination.Module(module.id)) })
+                    ModuleRow(module, store.name(module.id), store.alerts(module.id), onClick = { open(AdminDestination.Module(module.id)) })
                 }
                 AddRow(stringResource(R.string.admin_modules_install)) { open(AdminDestination.Install) }
             }
@@ -268,7 +268,7 @@ private fun EmptyModules(install: () -> Unit) {
  * the module's colour from its id.
  */
 @Composable
-private fun ModuleRow(module: AdminModule, alerts: ModuleAlerts, onClick: () -> Unit) {
+private fun ModuleRow(module: AdminModule, name: String, alerts: ModuleAlerts, onClick: () -> Unit) {
     val alertWords = when {
         alerts.whole != null -> stringResource(R.string.admin_module_down)
         alerts.accounts.isNotEmpty() ->
@@ -282,7 +282,7 @@ private fun ModuleRow(module: AdminModule, alerts: ModuleAlerts, onClick: () -> 
     }
     val subtitle = AppFormat.join(alertWords ?: stringResource(module.state.words), "v${module.version}", enabledIn)
     ListItem(
-        headlineContent = { Text(module.name) },
+        headlineContent = { Text(name) },
         supportingContent = { DotSubtitle(if (alertWords == null) stateTone(module) else FamilyHubTheme.colors.danger, subtitle) },
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
         leadingContent = { IconTile(R.drawable.ic_tab_module, TilePalette.color(module.id).color(), size = 40.dp) },

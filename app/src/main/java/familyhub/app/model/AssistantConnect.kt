@@ -210,14 +210,14 @@ class AssistantConnector(private val hub: ActiveHub) {
             AssistantKind.Claude -> {
                 handedOff = true
                 // Nothing took the link: there is nobody to come back from.
-                if (!opener.open(AssistantLinks.claude(card.name, card.mcpUrl))) handedOff = false
+                if (!opener.open(AssistantLinks.claude(card.connectorName, card.mcpUrl))) handedOff = false
             }
         }
     }
 
     /** The sheet asks for [copy] when it is used: the activity may be made again while the sheet is open. */
     private fun showChatGPT(card: ServiceCard) {
-        chatGPTSheet = ChatGPTSheetModel(card.mcpUrl, name = card.name.takeIf { card.isBundle }) { copy(it) }
+        chatGPTSheet = ChatGPTSheetModel(card.mcpUrl, name = card.connectorName.takeIf { card.isBundle }) { copy(it) }
     }
 
     /**

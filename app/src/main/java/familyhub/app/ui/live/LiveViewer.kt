@@ -117,7 +117,7 @@ fun LiveViewer(model: LiveViewerModel, hub: ActiveHub, back: () -> Unit, close: 
     val settings by store.settings.collectAsState(LiveSettings())
     val scope = rememberCoroutineScope()
     val dark = settings.dark ?: FamilyHubTheme.colors.isDark
-    val name = model.target.moduleName ?: hub.moduleScreens?.firstOrNull { it.id == model.target.module }?.label ?: model.target.module
+    val name = hub.moduleName(model.target.module, fallback = model.target.moduleName ?: model.target.module)
     val paste = rememberPaste(model)
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

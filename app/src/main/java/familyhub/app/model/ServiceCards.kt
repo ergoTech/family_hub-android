@@ -48,7 +48,11 @@ data class ServiceCard(
     val leaving: LeavingModule? = null,
 ) {
     val id: String get() = module?.id ?: leaving?.id.orEmpty()
-    val name: String get() = module?.name ?: leaving?.name.orEmpty()
+    /** The name shown: a module's as its tab shows it, in [language] (the app's). */
+    fun name(language: String): String = module?.displayName(language) ?: leaving?.name.orEmpty()
+
+    /** The manifest's name: what a connector is called in an assistant, which warns about a name that is not ASCII. */
+    val connectorName: String get() = module?.name ?: leaving?.name.orEmpty()
     val description: String get() = module?.description.orEmpty()
     val isBare: Boolean get() = module == null
 
@@ -78,7 +82,7 @@ data class ServiceCard(
         fun shown(cards: List<ServiceCard>, owner: Boolean, locale: Locale = Locale.getDefault()): List<ServiceCard> {
             val collator = Collator.getInstance(locale)
             return cards.filter { owner || it.enabled || it.isBare }
-                .sortedWith { a, b -> if (a.enabled != b.enabled) (if (a.enabled) -1 else 1) else collator.compare(a.name, b.name) }
+                .sortedWith { a, b -> if (a.enabled != b.enabled) (if (a.enabled) -1 else 1) else collator.compare(a.name(locale.toLanguageTag()), b.name(locale.toLanguageTag())) }
         }
     }
 }

@@ -100,7 +100,7 @@ class SetupModel(
 
     private val steps: List<SetupStep> get() = card.module?.setupSteps.orEmpty()
     private val language: String get() = hub.language()
-    private val name: String get() = quoting(card.name, language)
+    private val name: String get() = quoting(card.name(language), language)
 
     /** Types [text] into the field [key]. */
     fun type(key: String, text: String) {

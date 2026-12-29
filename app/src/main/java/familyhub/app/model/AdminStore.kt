@@ -131,7 +131,7 @@ class AdminStore(private val hub: ActiveHub) {
     fun module(id: String): AdminModule? = modules?.firstOrNull { it.id == id }
 
     /** A module's name, or its id for one that is not installed. */
-    fun name(id: String): String = module(id)?.name ?: id
+    fun name(id: String): String = module(id)?.displayName(hub.language()) ?: id
 
     fun alerts(module: String): ModuleAlerts = ModuleAlerts.of(alerts.orEmpty(), module)
 
@@ -334,7 +334,7 @@ class AdminStore(private val hub: ActiveHub) {
 
     /** A6: start, stop or roll back; a job. Step-up. */
     suspend fun run(action: Action, module: AdminModule): DeployerJob {
-        val name = quoted(module.name)
+        val name = quoted(module.displayName(hub.language()))
         return when (action) {
             Action.Start -> hub.call(stepUp = hub.text(R.string.stepup_action_start, name)) { it.start(module.id) }
             Action.Stop -> hub.call(stepUp = hub.text(R.string.stepup_action_stop, name)) { it.stop(module.id) }
@@ -344,13 +344,13 @@ class AdminStore(private val hub: ActiveHub) {
 
     /** A9: removes a module, keeping or erasing its data; a job, or null when nothing was left to do. Step-up. */
     suspend fun remove(module: AdminModule, wipe: Boolean): DeployerJob? =
-        hub.call(stepUp = hub.text(R.string.stepup_action_remove, quoted(module.name))) {
+        hub.call(stepUp = hub.text(R.string.stepup_action_remove, quoted(module.displayName(hub.language())))) {
             it.removeModule(module.id, if (wipe) ModuleDataChoice.Wipe else ModuleDataChoice.Keep, null)
         }
 
     /** A7: who may use a module. Step-up. */
     suspend fun setVisibility(module: AdminModule, visibility: ModuleVisibility) {
-        val updated = hub.call(stepUp = hub.text(R.string.stepup_action_visibility, quoted(module.name))) {
+        val updated = hub.call(stepUp = hub.text(R.string.stepup_action_visibility, quoted(module.displayName(hub.language())))) {
             it.setVisibility(module.id, visibility)
         }
         modules = modules?.map { if (it.id == module.id) updated else it }
@@ -359,7 +359,7 @@ class AdminStore(private val hub: ActiveHub) {
 
     /** A8: sets or replaces secrets (only the filled ones are sent). Step-up. */
     suspend fun saveSecrets(module: AdminModule, values: Map<String, String>) {
-        hub.call(stepUp = hub.text(R.string.stepup_action_secrets, quoted(module.name))) { it.setSecrets(module.id, values) }
+        hub.call(stepUp = hub.text(R.string.stepup_action_secrets, quoted(module.displayName(hub.language())))) { it.setSecrets(module.id, values) }
     }
 
     /** After a job ended: what it changed is read again, and the tab's badge with it. */

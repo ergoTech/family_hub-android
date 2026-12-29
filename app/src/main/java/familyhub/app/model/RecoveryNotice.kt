@@ -21,23 +21,27 @@ data class NoticeConnection(
     val assistant: String,
     /** ChatGPT, Claude, or the client's own name. */
     val assistantName: String,
-    /** The service it is connected to. */
-    val service: String,
+    /** The service it is connected to, by the connection's own word for it. */
+    private val resourceName: String,
     val since: Instant?,
+    /** The family's module behind [resourceName], when the connection is one module's. */
+    private val module: AccountModule? = null,
 ) {
+    /** The service it is connected to, in [language] (the app's). */
+    fun service(language: String): String = module?.displayName(language) ?: resourceName
+
     companion object {
         /** From a connection of the account and the family's services (for the service's name). */
         fun of(connection: AccountConnection, modules: List<AccountModule>): NoticeConnection {
-            val service = when {
-                connection.resource.isBundle -> BundleCard.FALLBACK_NAME
-                else -> modules.firstOrNull { it.id == connection.resource.id }?.name ?: connection.resource.name.orEmpty()
-            }
+            val bundle = connection.resource.isBundle
+            val service = if (bundle) BundleCard.FALLBACK_NAME else connection.resource.name.orEmpty()
+            val module = if (bundle) null else modules.firstOrNull { it.id == connection.resource.id }
             val name = when (connection.assistant) {
                 "chatgpt" -> "ChatGPT"
                 "claude" -> "Claude"
                 else -> connection.clientName
             }
-            return NoticeConnection(connection.id, connection.assistant, name, service, connection.createdAt)
+            return NoticeConnection(connection.id, connection.assistant, name, service, connection.createdAt, module)
         }
     }
 }

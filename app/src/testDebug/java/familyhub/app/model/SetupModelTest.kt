@@ -130,7 +130,7 @@ class SetupModelTest {
         assertTrue(made.form.clear(SetupModel.Clearing.Reset))
         assertEquals(false, made.form.state?.configured)
         assertTrue(made.app.fake.setup("school").fields.all { !it.set })
-        assertEquals(ServicesModel.Flash.SetupReset("“School Diary”"), made.form.clearedWords(SetupModel.Clearing.Reset))
+        assertEquals(ServicesModel.Flash.SetupReset("“Diary”"), made.form.clearedWords(SetupModel.Clearing.Reset))
     }
 
     // A stepped personal setup with a sealed field

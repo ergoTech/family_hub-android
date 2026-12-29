@@ -183,14 +183,14 @@ fun shellInfo(me: Me, account: Account, tabPins: Boolean, language: String, admi
 /**
  * Every module's tab (`ModuleTabItem.list`), in the account's order: the modules that are switched on and declare a
  * tab. With [pins] (discovery says `tab_pins`) a tab is pinned when the person pinned it, and a pin the hub did not send
- * is off; without, every tab is pinned. The label is the tab's title in [language], else the module's name.
+ * is off; without, every tab is pinned. The label is the module's [AccountModule.displayName].
  */
 fun moduleScreens(modules: List<AccountModule>, language: String, pins: Boolean): List<ModuleScreen> =
     modules.mapNotNull { module ->
         val tab: HubModuleTab = module.tab?.takeIf { module.enabled } ?: return@mapNotNull null
         ModuleScreen(
             id = module.id,
-            label = tab.label(language).ifEmpty { module.name },
+            label = module.displayName(language),
             pinned = !pins || tab.pinned == true,
             icon = tab.icon,
         )

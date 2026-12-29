@@ -1,5 +1,6 @@
 package familyhub.app.ui.admin
 
+import familyhub.app.ui.offTheBar
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
@@ -120,7 +121,7 @@ class ModulePageTest {
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.tab_admin)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(module).performScrollTo().performClick()
+        compose.onNode(offTheBar(module)).performScrollTo().performClick()
         compose.waitForIdle()
     }
 
@@ -177,7 +178,7 @@ class ModulePageTest {
         // The page is gone: A1 again, with the module under the kept ones, and the removal is said.
         compose.onNodeWithText(text(R.string.admin_families)).assertExists()
         compose.onNodeWithText("school").performScrollTo().assertExists()
-        compose.onNodeWithText(SCHOOL).assertDoesNotExist()
+        compose.onNode(offTheBar(SCHOOL)).assertDoesNotExist()
         assertEquals(text(R.string.module_removed, "“$SCHOOL”"), ShadowToast.getTextOfLatestToast())
     }
 
@@ -314,7 +315,7 @@ class ModulePageTest {
     }
 
     private companion object {
-        const val SCHOOL = "School Diary"
+        const val SCHOOL = "Diary"
         const val PHOTOS = "Photo Album"
     }
 }

@@ -123,7 +123,7 @@ fun DeployContent(
     val phase = model.phase
     val current = model.current ?: model.start.module?.let(store::module)
     val title = if (current != null) {
-        stringResource(R.string.deploy_update_title, quoted(current.name, hub.locale))
+        stringResource(R.string.deploy_update_title, quoted(current.displayName(hub.language()), hub.locale))
     } else {
         stringResource(R.string.deploy_title)
     }

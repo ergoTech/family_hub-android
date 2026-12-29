@@ -1,6 +1,7 @@
 package familyhub.hubkit.models
 
 import familyhub.hubkit.tabs.ModuleTab
+import familyhub.hubkit.tabs.moduleDisplayName
 import java.time.Instant
 
 /**
@@ -101,6 +102,9 @@ data class AccountModule(
 ) {
     /** Every person of the family has their own setup of it. */
     val isPersonal: Boolean get() = setupScope == SetupScope.Person
+
+    /** The name the screens show ([moduleDisplayName]). */
+    fun displayName(language: String): String = moduleDisplayName(name, tab?.title, language)
 }
 
 /** A person-scoped module switched off for the family, or hidden from it, that the viewer is still signed in to. */

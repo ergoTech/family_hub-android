@@ -164,7 +164,7 @@ private fun BundleRow(hub: ActiveHub, model: ServicesModel, module: BundleModule
     ListItem(
         headlineContent = {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(module.name)
+                Text(model.bundleName(module))
                 if (module.new && !module.selected) NewBadge()
             }
         },

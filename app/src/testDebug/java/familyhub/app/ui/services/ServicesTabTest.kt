@@ -1,5 +1,6 @@
 package familyhub.app.ui.services
 
+import familyhub.app.ui.offTheBar
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsEnabled
@@ -80,7 +81,7 @@ class ServicesTabTest {
         while (System.currentTimeMillis() < end) {
             compose.mainClock.advanceTimeByFrame()
             shadowOf(android.os.Looper.getMainLooper()).idle()
-            if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()) return
+            if (compose.onAllNodes(offTheBar(label)).fetchSemanticsNodes().isNotEmpty()) return
             Thread.sleep(20)
         }
         throw AssertionError("\"$label\" never showed up. On screen:\n" + compose.onRoot().printToString(maxDepth = 12))
@@ -88,7 +89,7 @@ class ServicesTabTest {
 
     private fun tap(label: String) {
         settleUntil(label)
-        val node = compose.onNodeWithText(label)
+        val node = compose.onNode(offTheBar(label))
         // A sheet or a short page has no scroll to reach the row with: it is on screen already.
         try {
             node.performScrollTo()
@@ -100,13 +101,13 @@ class ServicesTabTest {
 
     private fun assertShown(label: String) {
         settleUntil(label)
-        compose.onNodeWithText(label).assertExists()
+        compose.onNode(offTheBar(label)).assertExists()
     }
 
-    private fun assertAbsent(label: String) = compose.onNodeWithText(label).assertDoesNotExist()
+    private fun assertAbsent(label: String) = compose.onNode(offTheBar(label)).assertDoesNotExist()
 
     private fun tabBarHas(label: String): Boolean =
-        compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        compose.onAllNodes(hasText(label) and !offTheBar(label)).fetchSemanticsNodes().isNotEmpty()
 
     // C1
 
@@ -115,7 +116,7 @@ class ServicesTabTest {
         open()
 
         assertShown(listIntro)
-        assertShown("School Diary")
+        assertShown("Diary")
         assertShown("Photo Album")
         assertEquals(2, compose.onAllNodesWithText(text(R.string.service_ok)).fetchSemanticsNodes().size)
     }
@@ -133,7 +134,7 @@ class ServicesTabTest {
     fun aMemberSeesWhatTheOwnerSwitchedOn() {
         open(Scenario.Member)
 
-        assertShown("School Diary")
+        assertShown("Diary")
     }
 
     @Test
@@ -154,7 +155,7 @@ class ServicesTabTest {
     fun aServicesPageHasItsSectionsAndTheOwnersRows() {
         open()
 
-        tap("School Diary")
+        tap("Diary")
 
         assertShown(text(R.string.ios_services_open))
         assertShown(text(R.string.ios_services_pin))
@@ -173,7 +174,7 @@ class ServicesTabTest {
     fun aMemberSeesNoOwnersRowsOnAServicesPage() {
         open(Scenario.Member)
 
-        tap("School Diary")
+        tap("Diary")
 
         assertShown(text(R.string.ios_services_connect_title))
         assertAbsent(text(R.string.connect_enabled))
@@ -184,7 +185,7 @@ class ServicesTabTest {
     @Test
     fun theConnectSectionOpensWithTheAddressAndTheConnections() {
         open()
-        tap("School Diary")
+        tap("Diary")
         // Alice connected the school diary to ChatGPT.
         assertShown(text(R.string.ios_services_connect_some, "ChatGPT"))
 
@@ -199,14 +200,14 @@ class ServicesTabTest {
     @Test
     fun revokingSomeoneElsesConnectionAsksFirstAndSaysSo() {
         open()
-        tap("School Diary")
+        tap("Diary")
         tap(text(R.string.ios_services_connect_title))
         val revoke = text(R.string.connect_revoke)
 
         // The owner sees both people's connections: Bob's is the second revoke button.
         compose.onAllNodesWithText(revoke)[1].performScrollTo().performClick()
         compose.waitForIdle()
-        assertShown(text(R.string.connect_revoke_confirm, "Claude", "“School Diary”"))
+        assertShown(text(R.string.connect_revoke_confirm, "Claude", "“Diary”"))
         assertShown(text(R.string.connect_revoke_other, "Bob"))
         compose.onNodeWithText(text(R.string.common_cancel)).performClick()
         compose.waitForIdle()
@@ -224,8 +225,8 @@ class ServicesTabTest {
     @Test
     fun thePinTakesTheTabOutOfTheBarAndBack() {
         open()
-        assertTrue("the diary's tab is in the bar", compose.onAllNodesWithText("Diary").fetchSemanticsNodes().isNotEmpty())
-        tap("School Diary")
+        assertTrue("the diary's tab is in the bar", tabBarHas("Diary"))
+        tap("Diary")
 
         tap(text(R.string.ios_services_pin))
         assertFalse("the tab left the bar", tabBarHas("Diary"))
@@ -237,7 +238,7 @@ class ServicesTabTest {
     @Test
     fun anOlderHubWithoutPinsShowsNoPinSwitch() {
         open(conditions = FakeHub.Conditions(tabPins = FakeHub.TabPinMode.Unsupported))
-        tap("School Diary")
+        tap("Diary")
 
         assertShown(text(R.string.ios_services_open))
         assertAbsent(text(R.string.ios_services_pin))
@@ -260,7 +261,7 @@ class ServicesTabTest {
     @Test
     fun whoCanUseItSavesTheChosenPeople() {
         val (_, fake) = open()
-        tap("School Diary")
+        tap("Diary")
 
         tap(text(R.string.access_title))
         // The sheet: the whole family first; «Selected people» lists the owner, locked, and Bob to tick.
@@ -277,7 +278,7 @@ class ServicesTabTest {
     @Test
     fun theSaveOfAnUntouchedSheetIsOff() {
         open()
-        tap("School Diary")
+        tap("Diary")
         tap(text(R.string.access_title))
 
         compose.onNodeWithText(text(R.string.common_save)).assertIsNotEnabled()
@@ -321,7 +322,7 @@ class ServicesTabTest {
     @Test
     fun theBackArrowGoesBackToTheList() {
         open()
-        tap("School Diary")
+        tap("Diary")
 
         compose.onNodeWithContentDescription(text(R.string.ios_back)).performClick()
         compose.waitForIdle()

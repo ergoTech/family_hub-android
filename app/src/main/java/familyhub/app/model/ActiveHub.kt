@@ -393,6 +393,7 @@ class ActiveHub internal constructor(
      * writes its own alerts in the one this phone names.
      */
     internal fun languageMayHaveChanged() {
+        relabelTabs()
         if (state == HubState.Ready && !needsRevalidation) refreshPhoneSoon(always = false)
     }
 
@@ -591,6 +592,22 @@ class ActiveHub internal constructor(
         shown = shown?.copy(account = account)
         setTabs(moduleScreens(account.modules, model.env.language(), hasTabPins))
     }
+
+    /** The tabs' labels in the app's language of now, from the account as last read; the pins stay as they are. */
+    private fun relabelTabs() {
+        val modules = shown?.account?.modules?.associateBy { it.id } ?: return
+        val language = model.env.language()
+        setTabs(moduleScreens?.map { s -> modules[s.id]?.let { s.copy(label = it.displayName(language)) } ?: s } ?: return)
+    }
+
+    /**
+     * Module [id]'s name as its tab shows it, else by the account as last read, else [fallback]: for a list that names
+     * modules from another route (`ActiveHub.moduleName`).
+     */
+    fun moduleName(id: String, fallback: String): String =
+        moduleScreens?.firstOrNull { it.id == id }?.label
+            ?: shown?.account?.modules?.firstOrNull { it.id == id }?.displayName(language())
+            ?: fallback
 
     private fun setTabs(screens: List<ModuleScreen>) {
         if (screens != moduleScreens) moduleScreens = screens

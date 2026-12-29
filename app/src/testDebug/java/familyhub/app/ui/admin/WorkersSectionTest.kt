@@ -20,6 +20,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.FakeAppEnvironment
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
+import familyhub.app.ui.offTheBar
 import familyhub.fakehub.FakeHub
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
@@ -73,13 +74,13 @@ class WorkersSectionTest {
 
     private fun text(@StringRes id: Int, vararg args: Any) = context.getString(id, *args)
 
-    private fun open(module: String = "School Diary") {
+    private fun open(module: String = "Diary") {
         compose.setContent { FamilyHubTheme(darkTheme = false) { AppRoot(model) } }
         compose.runOnUiThread { model.start() }
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.tab_admin)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(module).performScrollTo().performClick()
+        compose.onNode(offTheBar(module)).performScrollTo().performClick()
         compose.waitForIdle()
     }
 

@@ -40,6 +40,7 @@ internal object AdminJson {
             visibility = visibility(o.required("visibility")),
             enabledIn = o.count("enabled_in"),
             secrets = o.list("secrets") { it.str() },
+            title = o.optional("title")?.obj()?.mapValues { it.value.str() } ?: emptyMap(),
             workers = o.optional("workers")?.bool() ?: false,
         )
     }
@@ -260,6 +261,7 @@ internal object AdminJson {
             put("visibility", writeVisibility(m.visibility))
             put("enabled_in", JsonPrimitive(m.enabledIn))
             put("secrets", strings(m.secrets))
+            if (m.title.isNotEmpty()) put("title", JsonObject(m.title.mapValues { text(it.value) }))
             if (m.workers) put("workers", JsonPrimitive(true))
         },
     )

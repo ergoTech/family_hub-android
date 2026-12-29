@@ -1,5 +1,6 @@
 package familyhub.app.ui.admin
 
+import familyhub.app.ui.offTheBar
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -93,7 +94,7 @@ class AdminTabTest {
         assertShown("Kowalski Family")
         assertShown("Nowak Family")
         assertShown(text(R.string.admin_family_create))
-        for (name in listOf("School Diary", "Photo Album")) compose.onNodeWithText(name).performScrollTo().assertExists()
+        for (name in listOf("Diary", "Photo Album")) compose.onNode(offTheBar(name)).performScrollTo().assertExists()
         compose.onNodeWithText(text(R.string.admin_modules_install)).performScrollTo().assertExists()
         compose.onNodeWithText(text(R.string.admin_kept)).performScrollTo().assertExists()
         compose.onNodeWithText("weather").performScrollTo().assertExists()
@@ -105,7 +106,7 @@ class AdminTabTest {
     fun aModuleRowOpensItsPage() {
         open()
 
-        compose.onNodeWithText("School Diary").performScrollTo().performClick()
+        compose.onNode(offTheBar("Diary")).performScrollTo().performClick()
         compose.waitForIdle()
         // Under its name, in the bar and over the tile.
         compose.onNodeWithText(text(R.string.module_source)).assertExists()

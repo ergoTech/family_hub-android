@@ -1,5 +1,6 @@
 package familyhub.app.ui.services
 
+import familyhub.app.ui.offTheBar
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -76,7 +77,7 @@ class AssistantConnectScreenTest {
         compose.waitForIdle()
         compose.onNode(hasText(text(R.string.tab_connect)) and hasClickAction()).performClick()
         compose.waitForIdle()
-        tap("School Diary")
+        tap("Diary")
         tap(text(R.string.ios_services_connect_title))
     }
 
@@ -86,7 +87,7 @@ class AssistantConnectScreenTest {
         while (System.currentTimeMillis() < end) {
             compose.mainClock.advanceTimeByFrame()
             shadowOf(android.os.Looper.getMainLooper()).idle()
-            if (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()) return
+            if (compose.onAllNodes(offTheBar(label)).fetchSemanticsNodes().isNotEmpty()) return
             Thread.sleep(20)
         }
         throw AssertionError("\"$label\" never showed up. On screen:\n" + compose.onRoot().printToString(maxDepth = 14))
@@ -94,7 +95,7 @@ class AssistantConnectScreenTest {
 
     private fun tap(label: String) {
         settleUntil(label)
-        val node = compose.onNodeWithText(label)
+        val node = compose.onNode(offTheBar(label))
         try {
             node.performScrollTo()
         } catch (_: AssertionError) {
@@ -105,12 +106,12 @@ class AssistantConnectScreenTest {
 
     private fun assertShown(label: String) {
         settleUntil(label)
-        compose.onNodeWithText(label).assertExists()
+        compose.onNode(offTheBar(label)).assertExists()
     }
 
     private fun assertGone(label: String) {
         val end = System.currentTimeMillis() + 5_000
-        while (compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()) {
+        while (compose.onAllNodes(offTheBar(label)).fetchSemanticsNodes().isNotEmpty()) {
             if (System.currentTimeMillis() > end) throw AssertionError("\"$label\" is still there")
             compose.mainClock.advanceTimeByFrame()
             shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -247,7 +248,7 @@ class AssistantConnectScreenTest {
         gate.complete(Unit)
         compose.waitForIdle()
 
-        tap("School Diary")
+        tap("Diary")
         assertShown(text(R.string.ios_services_connect_title))
         assertGone(text(R.string.connect_chatgpt_sheet_title))
         assertGone(text(R.string.connect_chatgpt_sheet_step1))

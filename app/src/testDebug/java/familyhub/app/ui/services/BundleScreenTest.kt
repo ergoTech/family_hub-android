@@ -128,7 +128,8 @@ class BundleScreenTest {
 
     /** The switch of a service of [fake]. */
     private fun switch(fake: FakeHub, id: String): SemanticsNodeInteraction {
-        val name = runBlocking { fake.bundle() }.modules.first { it.id == id }.name
+        // The diary has a tab: the page names it by the tab, not by the name the bundle sends.
+        val name = if (id == "school") "Diary" else runBlocking { fake.bundle() }.modules.first { it.id == id }.name
         return compose.onNode(hasText(name) and isToggleable())
     }
 

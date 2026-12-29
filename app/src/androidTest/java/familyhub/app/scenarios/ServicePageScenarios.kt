@@ -66,7 +66,9 @@ class ServicePageScenarios : AppScenario() {
         waitUntilGone(diary, "unpinned: the tab leaves the bar")
 
         tap(text(R.string.ios_services_open))
-        shown(title("Diary"), "the module's screen is pushed")
+        // The service's page is headed by the same word, so it is its switch that has to go.
+        waitUntilGone(pin, "the module's screen is pushed over the service's page")
+        shown(title("Diary"), "the module's screen")
         assertFalse("still not in the bar", exists(diary))
     }
 

@@ -185,7 +185,7 @@ private fun ConnectionsBlock(connections: List<NoticeConnection>, disconnected: 
                             Text(connection.assistantName, style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 AppFormat.join(
-                                    connection.service,
+                                    connection.service(locale.toLanguageTag()),
                                     connection.since?.let { stringResource(R.string.connect_connected_on, AppFormat.day(it, locale)) },
                                 ),
                                 style = MaterialTheme.typography.bodySmall,

@@ -110,7 +110,7 @@ class BundleModelTest {
         assertEquals("in the order of the list", rig.model.cards.map { it.id }, rig.model.bundleModules.map { it.id })
         val card = rig.model.bundleServiceCard!!
         assertTrue(card.isBundle)
-        assertEquals("Family Hub" to bundle.mcpUrl, card.name to card.mcpUrl)
+        assertEquals("Family Hub" to bundle.mcpUrl, card.name("en") to card.mcpUrl)
         assertTrue("no service is the bundle", rig.model.cards.none { it.isBundle })
     }
 
@@ -234,7 +234,7 @@ class BundleModelTest {
         rig.model.setBundle("photos", true)
         assertEquals(true, rig.ticked("photos"))
         assertEquals(listOf("photos", "school"), rig.fake.bundle().selectedIds)
-        assertTrue(rig.app.reasons.single().contains("“${rig.model.card("photos")!!.name}”"))
+        assertTrue(rig.app.reasons.single().contains("“${rig.model.card("photos")!!.name("en")}”"))
     }
 
     @Test
@@ -342,14 +342,14 @@ class BundleModelTest {
     fun theDuplicatesAreTheTickedServicesTheViewerAlsoConnectedOnTheirOwn() = runBlocking {
         val rig = ready()
         // Alice has her own connections to both, Bob one to the school.
-        assertEquals("in the order of the list", rig.model.cards.map { it.name }, rig.model.bundleDuplicates)
+        assertEquals("in the order of the list", rig.model.cards.map { it.name("en") }, rig.model.bundleDuplicates)
         rig.api.connected = { if (it.resource.id == "school") it.copy(assistant = "site") else it }
         rig.model.load(force = true)
-        assertEquals("a site's key brings no tools to a chat", listOf(rig.model.card("photos")!!.name), rig.model.bundleDuplicates)
+        assertEquals("a site's key brings no tools to a chat", listOf(rig.model.card("photos")!!.name("en")), rig.model.bundleDuplicates)
         rig.api.connected = { it }
         rig.model.load(force = true)
         rig.model.setBundle("school", false)
-        assertEquals("not in the bundle: nothing doubles", listOf(rig.model.card("photos")!!.name), rig.model.bundleDuplicates)
+        assertEquals("not in the bundle: nothing doubles", listOf(rig.model.card("photos")!!.name("en")), rig.model.bundleDuplicates)
         rig.model.setBundle("school", true)
         rig.fake.removeSeparateConnections()
         rig.model.load(force = true)
@@ -372,6 +372,6 @@ class BundleModelTest {
     fun theNoticeAfterARecoveryNamesTheBundleAsTheAssistantsDo() = runBlocking {
         val rig = ready()
         rig.fake.addConnection(BundleCard.RESOURCE_ID, "chatgpt")
-        assertNotNull(rig.app.hub.ownConnections().singleOrNull { it.service == "Family Hub" && it.assistantName == "ChatGPT" })
+        assertNotNull(rig.app.hub.ownConnections().singleOrNull { it.service("en") == "Family Hub" && it.assistantName == "ChatGPT" })
     }
 }

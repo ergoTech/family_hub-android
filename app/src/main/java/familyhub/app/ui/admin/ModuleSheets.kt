@@ -197,7 +197,7 @@ fun SecretsSheet(hub: ActiveHub, model: ModulePageModel, module: AdminModule) {
             )
         },
     ) {
-        SheetText(stringResource(R.string.secrets_text, quoted(module.name, hub.locale)))
+        SheetText(stringResource(R.string.secrets_text, quoted(module.displayName(hub.language()), hub.locale)))
         val fields = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)
         if (module.secrets.isNotEmpty()) {
             module.secrets.forEach { name ->
@@ -280,7 +280,7 @@ fun RemoveSheet(hub: ActiveHub, model: ModulePageModel, module: AdminModule) {
     val wipe = model.wipe
     SheetFrame(
         model,
-        title = stringResource(R.string.module_remove, module.name),
+        title = stringResource(R.string.module_remove, module.displayName(hub.language())),
         button = {
             Button(
                 onClick = { hub.launch { model.remove() } },
@@ -298,7 +298,7 @@ fun RemoveSheet(hub: ActiveHub, model: ModulePageModel, module: AdminModule) {
             }
         },
     ) {
-        SheetText(stringResource(R.string.module_remove_text, quoted(module.name, hub.locale)))
+        SheetText(stringResource(R.string.module_remove_text, quoted(module.displayName(hub.language()), hub.locale)))
         SheetHeader(stringResource(R.string.module_remove_data))
         Column(Modifier.selectableGroup()) {
             Choice(model, false, R.string.module_remove_keep, R.string.module_remove_keep_text)

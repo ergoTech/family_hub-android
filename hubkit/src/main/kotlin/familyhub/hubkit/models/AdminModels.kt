@@ -1,5 +1,6 @@
 package familyhub.hubkit.models
 
+import familyhub.hubkit.tabs.moduleDisplayName
 import java.time.Instant
 
 // The superadmin's models: the answers and requests of `/api/admin/...`
@@ -58,9 +59,14 @@ data class AdminModule(
     val enabledIn: Int,
     /** The secret names its manifest declares, never the values. */
     val secrets: List<String> = emptyList(),
+    /** The manifest's tab title per language; empty for a module without a tab. */
+    val title: Map<String, String> = emptyMap(),
     /** Its manifest declares workers: only then are its sessions asked for. */
     val workers: Boolean = false,
-)
+) {
+    /** The name the screens show ([moduleDisplayName]). */
+    fun displayName(language: String): String = moduleDisplayName(name, title, language)
+}
 
 /** `GET /api/admin/modules/kept`: a module removed with its data kept, and how many families still hold it. */
 data class KeptModule(val id: String, val keptIn: Int)

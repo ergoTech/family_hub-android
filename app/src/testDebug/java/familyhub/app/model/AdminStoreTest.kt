@@ -208,7 +208,7 @@ class AdminStoreTest {
         store.refreshModules()
         store.run(AdminStore.Action.Rollback, store.moduleOf("school"))
         val reason = app.reasons.first()
-        assertTrue(reason, reason.contains(app.hub.text(familyhub.app.R.string.stepup_action_rollback, "“School Diary”")))
+        assertTrue(reason, reason.contains(app.hub.text(familyhub.app.R.string.stepup_action_rollback, "“Diary”")))
     }
 
     @Test

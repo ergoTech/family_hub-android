@@ -255,7 +255,7 @@ private fun WatchedSection(hub: ActiveHub, store: AdminStore, model: AlertsModel
                     )
                 }
                 modules.forEach { module ->
-                    WatchRow(hub, store, model, module.id, module.name, missing = false, watched = module.id in telegram.watched)
+                    WatchRow(hub, store, model, module.id, module.displayName(hub.language()), missing = false, watched = module.id in telegram.watched)
                 }
                 missing.forEach { id -> WatchRow(hub, store, model, id, id, missing = true, watched = true) }
             }
