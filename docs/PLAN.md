@@ -194,7 +194,7 @@ API-шляхи наведено за `ios/HubKit/Sources/HubKit/Client/HubClient
 | ActiveHubView: станів п'ять (starting, connecting, problem, signedOut, ready) | `RootView.swift:64-102` | `GET /.well-known/family-hub` (`Discovery/Discovery.swift:218`), `GET /api/me` (HC:287) | той самий автомат станів | 1:1 |
 | O1 Welcome: «Ваші хаби», «Сканувати», «Вставити», «Вже маю вхід» | `ios/FamilyHub/UI/Onboarding/OnboardingStack.swift:50-90` | — | «Ваші хаби» беремо з локальних ключів Keystore: iCloud немає (D6) | адапт. |
 | O1a: адреса хаба | `OnboardingStack.swift:158-192`; `ios/FamilyHub/Model/HubAddress.swift:20-36` | — | `KeyboardType.Uri`; той самий парсер | 1:1 |
-| O2: QR-сканер (VisionKit) | `ios/FamilyHub/UI/Onboarding/ScannerSheet.swift:8-167` | — | CameraX 1.7.0 + ML Kit bundled 17.3.0 | адапт. |
+| O2: QR-сканер (VisionKit) | `ios/FamilyHub/UI/Onboarding/ScannerSheet.swift:8-167` | — | CameraX 1.7.0 + декодер ZXing 3.5.4 | адапт. |
 | O2b: вставка після `familyhub://open` | `OnboardingStack.swift:201-234` | — | кнопка «Вставити» читає буфер обміну лише після натискання; після використання `clearPrimaryClip()` | адапт. |
 | O3–O6 LinkFlow: welcome, name, family, passkey, done; види invite, owner, device, recovery | `ios/FamilyHub/UI/Onboarding/LinkFlowView.swift:5-111` | `POST /api/auth/token` (HC:229), `register/begin` і `/finish` (HC:243-251) | 1:1. **На Android це шлях для хаба з атестацією** (T9.3: сторінка спалила б посилання до перевірки атестації) і без `app_connect`; хаб з `app_connect` без атестації відкриває `/join` у Custom Tab (T9.1) | 1:1 |
 | Повноекранні проблеми G3, G4–G4c | `LinkFlowView.swift:248-398` | discovery | 1:1; є ще «немає блокування екрана» після App connect | 1:1 |
@@ -485,8 +485,8 @@ Play Integrity standard для цього не підходить: токен р
 - Firebase додаємо лише на етапі 7, коли відомо, хто тримає relay.
 - З T7.3 (грудень 2026) у застосунку є Firebase Cloud Messaging і нічого більше з Firebase. Телефон без Google Play services
   працює без пушів.
-- Сканер QR — ML Kit bundled: моделі всередині, Play services не потрібні
-  (https://developers.google.com/ml-kit/vision/barcode-scanning/android).
+- Сканер QR — декодер ZXing усередині застосунку, Play services не потрібні. До 29.12.2026 був ML Kit bundled; замінили,
+  бо він передавав телеметрію службі Play services (https://developers.google.com/ml-kit/android-data-disclosure).
 
 **D3. Wear OS.**
 - Сповіщення телефона дзеркаляться на годинник без коду
@@ -547,7 +547,7 @@ Play Integrity standard для цього не підходить: токен р
 | kotlinx.coroutines, kotlinx.serialization | 1.11.0, 1.13.0 | GitHub releases Kotlin/* |
 | OkHttp | 5.5.1 | https://repo1.maven.org/maven2/com/squareup/okhttp3/okhttp/ |
 | androidx.biometric (+ `biometric-compose`) | 1.4.0 (2026-12-02) | https://developer.android.com/jetpack/androidx/releases/biometric |
-| CameraX, ML Kit barcode (bundled) | 1.7.0, 17.3.0 | https://developer.android.com/jetpack/androidx/releases/camera; https://developers.google.com/ml-kit/vision/barcode-scanning/android |
+| CameraX, ZXing core | 1.7.0, 3.5.4 | https://developer.android.com/jetpack/androidx/releases/camera; https://github.com/zxing/zxing |
 | DataStore | 1.3.0 | https://developer.android.com/jetpack/androidx/releases/datastore |
 | AppCompat (мова додатка до API 33) | 1.8.0 | https://developer.android.com/guide/topics/resources/app-languages |
 | Tink (лише HPKE для конвертів, етап 8) | `tink-android` 1.24.0 | https://github.com/tink-crypto/tink-java/releases/tag/v1.24.0 |
