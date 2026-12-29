@@ -33,6 +33,8 @@ import familyhub.hubkit.models.AccountRef
 import familyhub.hubkit.models.AdminAccount
 import familyhub.hubkit.models.AdminAccountCreated
 import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.AdminWorkers
+import familyhub.hubkit.models.WorkerState
 import familyhub.hubkit.models.AdminOwner
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
@@ -1639,6 +1641,60 @@ class FakeHub(
         db = db.copy(push = db.push.copy(elements = catalog.elements.start("school", sample)))
     }
 
+    /**
+     * The sample of the sessions admin (`offerWorkers` of the iOS FakeHub): [module] declares workers, with three
+     * sessions of two families (one held, one stopping), or with none.
+     */
+    fun offerWorkers(running: Boolean, module: String = "school") = synchronized(lock) {
+        db = db.copy(push = db.push.copy(workers = MWorkers.sample(module, running, now())))
+    }
+
+    /** The worker stops the fake hub received, oldest first. */
+    fun stoppedWorkers(): List<String> = synchronized(lock) { db.push.stoppedWorkers }
+
+    /** A test takes a session away, as when the module deleted its worker. */
+    fun dropWorker(id: String) = synchronized(lock) {
+        val w = db.push.workers ?: return@synchronized
+        db = db.copy(push = db.push.copy(workers = w.copy(workers = w.workers.filter { it.id != id })))
+    }
+
+    private fun workersOf(moduleId: String): MWorkers =
+        db.push.workers?.takeIf { w -> w.module == moduleId && db.modules.any { it.id == moduleId } }
+            ?: throw fail(404, "not_found", "the module declares no workers")
+
+    override suspend fun adminWorkers(moduleId: String): AdminWorkers {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true)
+            workersOf(moduleId).view()
+        }
+    }
+
+    override suspend fun setWorkerLimit(moduleId: String, limit: Int): AdminWorkers {
+        gate()
+        return synchronized(lock) {
+            viewer(superadmin = true, stepUp = true)
+            val w = workersOf(moduleId)
+            if (limit !in 1..w.max) throw fail(400, "invalid", "the limit must be 1 to ${w.max}")
+            val next = w.copy(limit = limit)
+            db = db.copy(push = db.push.copy(workers = next))
+            audit("module.workers.limit", target = moduleId)
+            next.view()
+        }
+    }
+
+    override suspend fun stopWorker(moduleId: String, id: String) {
+        gate()
+        synchronized(lock) {
+            viewer(superadmin = true, stepUp = true)
+            val w = workersOf(moduleId)
+            if (w.workers.none { it.id == id }) throw fail(404, "not_found", "no such worker")
+            val next = w.copy(workers = w.workers.map { if (it.id == id) it.copy(state = WorkerState.Stopping) else it })
+            db = db.copy(push = db.push.copy(workers = next, stoppedWorkers = db.push.stoppedWorkers + id))
+            audit("module.worker.stop", target = moduleId)
+        }
+    }
+
     private fun tabSections(v: MPerson, id: String): List<TabSection> =
         tasksOf(id)?.let(catalog.tasks::sections) ?: db.push.tabs["${v.id} $id"] ?: catalog.tabSections(id, now()).also {
             db = db.copy(push = db.push.copy(tabs = db.push.tabs + ("${v.id} $id" to it)))
@@ -2381,6 +2437,7 @@ class FakeHub(
         tag = m.tag, state = m.state, deployedAt = m.deployedAt,
         visibility = ModuleVisibility(m.visibleToAll, if (m.visibleToAll) emptyList() else m.visibleTo),
         enabledIn = db.switches.count { it.module == m.id && it.enabled }, secrets = m.manifest.secrets,
+        workers = db.push.workers?.module == m.id,
     )
 
     override suspend fun adminModules(): List<AdminModule> {

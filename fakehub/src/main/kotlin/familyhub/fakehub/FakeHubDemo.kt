@@ -820,6 +820,7 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
             allowlist = known.keys.map { "$it@main,stable" },
             push = PushState.seed(now).copy(
                 tasks = reminders(now), tasksModule = "reminders", elements = elements.start("browser", FakeHub.ElementsSample.Handoff),
+                workers = MWorkers.demo("browser", tr("Our Family"), tr("Hilltop Family"), now),
             ),
         )
     }

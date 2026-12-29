@@ -23,6 +23,8 @@ import familyhub.hubkit.models.AdminJson
 import familyhub.hubkit.models.AdminModule
 import familyhub.hubkit.models.AdminModuleJson
 import familyhub.hubkit.models.AdminModulesJson
+import familyhub.hubkit.models.AdminWorkers
+import familyhub.hubkit.models.AdminWorkersJson
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AllowlistJson
 import familyhub.hubkit.models.AuditEntry
@@ -687,6 +689,17 @@ class HubClient(
     override suspend fun setVisibility(moduleId: String, visibility: ModuleVisibility): AdminModule = call(
         AdminModuleJson, "PUT", "/api/admin/modules/${seg(moduleId)}/visibility", body = AdminJson.writeVisibility(visibility),
     )
+
+    override suspend fun adminWorkers(moduleId: String): AdminWorkers =
+        call(AdminWorkersJson, "GET", "/api/admin/modules/${seg(moduleId)}/workers")
+
+    override suspend fun setWorkerLimit(moduleId: String, limit: Int): AdminWorkers = call(
+        AdminWorkersJson, "PUT", "/api/admin/modules/${seg(moduleId)}/workers",
+        body = JsonObject(mapOf("limit" to JsonPrimitive(limit))),
+    )
+
+    override suspend fun stopWorker(moduleId: String, id: String) =
+        perform("POST", "/api/admin/modules/${seg(moduleId)}/workers/${seg(id)}/stop")
 
     override suspend fun job(id: String): DeployerJob = call(DeployerJobJson, "GET", "/api/admin/jobs/${seg(id)}")
 

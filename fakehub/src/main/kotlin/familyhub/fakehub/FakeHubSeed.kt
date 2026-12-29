@@ -479,6 +479,10 @@ internal data class PushState(
     val tasks: List<MTask>? = null,
     /** The module whose tab shows [tasks]. */
     val tasksModule: String = "school",
+    /** The one module that declares workers, with its sessions; null: no module declares any. */
+    val workers: MWorkers? = null,
+    /** The ids of the workers the superadmin stopped, oldest first. */
+    val stoppedWorkers: List<String> = emptyList(),
 ) {
     companion object {
         /**
