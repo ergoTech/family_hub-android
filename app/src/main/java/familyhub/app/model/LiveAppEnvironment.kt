@@ -112,6 +112,8 @@ class LiveAppEnvironment(context: Context) : AppEnvironment {
     /** The process's: a push token may change with no screen of the app open. */
     override val phone: PhoneDevice = AppPushes.phone(this.context)
 
+    override val taps: PushTaps = AppPushes.taps(this.context)
+
     override val notifications: NotificationPermission = LiveNotificationPermission(this.context)
 
     override fun authenticator(relyingParty: RelyingParty): AppAuthenticator =

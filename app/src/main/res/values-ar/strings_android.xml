@@ -29,6 +29,8 @@
     <string name="android_notify_later">ستتوفر الإشعارات والمكالمات على Android لاحقًا. في الوقت الحالي، افتح التطبيق لعرض التأكيدات.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">إشعار جديد</string>
+    <string name="android_push_channel_urgent">إشعارات عاجلة</string>
+    <string name="android_push_channel_quiet">إشعارات صامتة</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">وافق على جهاز iPhone في تطبيق Family Hub.</string>

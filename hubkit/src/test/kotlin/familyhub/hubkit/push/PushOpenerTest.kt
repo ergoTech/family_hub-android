@@ -98,6 +98,32 @@ class PushOpenerTest {
         )
     }
 
+    /** `aPushKeepsOnlyAWellFormedLiveSession` of `fh:ios/HubKit/Tests/HubKitTests/Live/LiveWireTests.swift` (v1.23.0). */
+    @Test
+    fun aPushKeepsOnlyAWellFormedLiveSession() {
+        fun live(value: String) = open(alert("live" to value)).payload
+        assertEquals("l-0123456789abcdef", live("l-0123456789abcdef").live)
+        assertNull(live("l-../../admin").live)
+        assertNull(live("").live)
+        val written = PushPayloadJson.write(live("l-0123456789abcdef")).decodeToString()
+        assertEquals("l-0123456789abcdef", open(written).payload.live)
+    }
+
+    /** The two keys only an Android phone's push has (`fh:docs/PUSH.md`, "Android"), written after the hub's others. */
+    @Test
+    fun quietAndCollapseAreReadAndLeftOutWhenTheyDoNotApply() {
+        val plain = open(alert()).payload
+        assertFalse(plain.quiet)
+        assertNull(plain.collapse)
+        val group = "0123456789abcdef0123456789abcdef"
+        val read = open(alert("quiet" to true, "collapse" to group)).payload
+        assertTrue(read.quiet)
+        assertEquals(group, read.collapse)
+        val written = PushPayloadJson.write(read).decodeToString()
+        assertTrue(written, written.endsWith(""","quiet":true,"collapse":"$group"}"""))
+        assertFalse(PushPayloadJson.write(plain).decodeToString().contains("quiet"))
+    }
+
     @Test
     fun aCallOpensWithItsCall() {
         val opened = open(call())

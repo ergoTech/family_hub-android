@@ -15,6 +15,8 @@ import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.ModuleAlert
 import familyhub.hubkit.models.ModuleState
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.push.PushOpener
+import familyhub.hubkit.push.PushSeenStore
 import familyhub.hubkit.snapshot.SnapshotStore
 import kotlinx.coroutines.Dispatchers
 import java.time.Instant
@@ -115,6 +117,9 @@ interface AppEnvironment {
     /** This phone as a device of the hubs, for their pushes and confirmations; null: it is on none (the demo). */
     val phone: PhoneDevice? get() = null
 
+    /** What a tapped notification is checked with; null where no tap is taken (the demo, most tests). */
+    val taps: PushTaps? get() = null
+
     /** The system's permission to show notifications; null where the app never asks for it (the demo, most tests). */
     val notifications: NotificationPermission? get() = null
 
@@ -130,6 +135,9 @@ interface AppEnvironment {
      */
     fun text(@StringRes id: Int, vararg args: Any): String
 }
+
+/** A tapped notification's push is opened again with [opener]; [seen] keeps the taps acted on. */
+class PushTaps(val opener: PushOpener, val seen: PushSeenStore)
 
 /** The system's permission to show notifications (`POST_NOTIFICATIONS`, Android 13 and newer), asked for once. */
 interface NotificationPermission {
