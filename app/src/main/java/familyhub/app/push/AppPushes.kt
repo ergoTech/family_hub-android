@@ -7,6 +7,7 @@ import androidx.fragment.app.FragmentActivity
 import familyhub.app.BuildConfig
 import familyhub.app.model.LiveHubAccess
 import familyhub.app.model.PhoneDevice
+import familyhub.app.model.PushTaps
 import familyhub.hubkit.android.AndroidClient
 import familyhub.hubkit.android.DeviceKeySupport
 import familyhub.hubkit.android.KeystorePushEntryStore
@@ -15,10 +16,13 @@ import familyhub.hubkit.android.OwnerPrompt
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.discovery.DiscoveryVerdict
+import familyhub.hubkit.push.FilePushSeenStore
 import familyhub.hubkit.push.PublicNotifyClient
 import familyhub.hubkit.push.PushOpener
+import familyhub.hubkit.push.PushSeenStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.lang.ref.WeakReference
 import java.util.Locale
 
@@ -49,8 +53,28 @@ object AppPushes {
     /** The pushes of the app, opened and handed to the one place that shows them. */
     fun inbox(context: Context): PushInbox {
         val app = context.applicationContext
-        return PushInbox(PushOpener(KeystorePushEntryStore.of(app), app.packageName), PushNotifications(app))
+        return PushInbox(opener(app), PushNotifications(app, seen(app, SHOWN)))
     }
+
+    /** What a tapped notification is checked with: the push opened again, and the list of the taps acted on. */
+    fun taps(context: Context): PushTaps {
+        val app = context.applicationContext
+        return PushTaps(opener(app), seen(app, TAPPED))
+    }
+
+    private fun opener(app: Context) = PushOpener(KeystorePushEntryStore.of(app), app.packageName)
+
+    /** One store per file in a process: two on the same file would not share a lock. */
+    private val lists = HashMap<File, PushSeenStore>()
+
+    @Synchronized
+    private fun seen(app: Context, name: String): PushSeenStore {
+        val file = File(app.noBackupFilesDir, "push/$name.json")
+        return lists.getOrPut(file) { FilePushSeenStore(file) }
+    }
+
+    private const val SHOWN = "alerts-seen"
+    private const val TAPPED = "taps-seen"
 
     /**
      * The app's language. In a process without an activity AppCompat knows none, and `Locale.getDefault()` is the

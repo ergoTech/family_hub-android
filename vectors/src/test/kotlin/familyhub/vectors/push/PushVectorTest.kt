@@ -154,15 +154,17 @@ class PushVectorTest {
         assertEquals("Zx9Yw8Vu7Ts6Rq5Po4Nm3Lk2Ji1Hg0Fe_Dc-Ba9Zy8X", opened.call!!.cap)
     }
 
-    /** Its `live`, the screen a tap opens, is read with the viewer (T10.5): until then it is an alert like any other. */
+    /** `theVectorsLiveSessionOpens` of `fh:ios/HubKit/Tests/HubKitTests/Live/LiveWireTests.swift` (v1.23.0). */
     @Test
-    fun theAlertWithALiveScreenReadsAsAnAlert() {
+    fun theVectorsLiveSessionOpens() {
         assertEquals("alert with a live session", cases[3].name)
         val opened = open(cases[3])
         assertEquals(PushKind.ALERT, opened.payload.kind)
         assertNull(opened.call)
         assertEquals("browser", opened.payload.module)
         assertNull(opened.payload.url)
+        val plain = HubJson.parse(cases[3].payload).jsonObject
+        assertEquals(plain.string("live"), opened.payload.live)
         assertEquals(1_765_357_400_000, opened.payload.t0)
     }
 

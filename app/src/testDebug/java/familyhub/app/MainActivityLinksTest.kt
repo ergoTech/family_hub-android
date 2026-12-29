@@ -4,17 +4,25 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Looper
+import familyhub.app.push.NotificationTap
+import familyhub.hubkit.push.PushDeviceEntry
+import familyhub.hubkit.push.PushKind
+import familyhub.hubkit.push.PushPayload
+import familyhub.hubkit.push.PushSeal
 import androidx.test.core.app.ApplicationProvider
 import familyhub.app.model.OnboardingStep
 import familyhub.app.model.SignInFlow
 import familyhub.hubkit.client.HubOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /** The intents the manifest lets in: `familyhub://open`, `familyhub://connect` and a link shared as text. The app has no hub (`signed-out`). */
 @RunWith(RobolectricTestRunner::class)
@@ -76,6 +84,48 @@ class MainActivityLinksTest {
 
             val flow = (path(activity).single() as OnboardingStep.SignIn).flow
             assertEquals(SignInFlow.Footnote.StartAgain, flow.footnote)
+        }
+    }
+
+    /** A notification's intent, as a cold start and as a tap on the running app, sealed to the fake launch's entry. */
+    private fun tap(url: String, id: String, key: ByteArray? = null): Intent {
+        val hub = HubOrigin.parse("https://hub.example.org")!!
+        val entry = DebugLaunch.pushEntries.entry(hub, "per_alice")
+            ?: PushDeviceEntry.make(hub, "per_alice").also(DebugLaunch.pushEntries::save)
+        val sealed = PushSeal.seal(
+            PushPayload(hub = hub.string, kind = PushKind.ALERT, id = id, url = url),
+            key ?: entry.sealKey, BuildConfig.APPLICATION_ID, entry.deviceId,
+        )
+        return NotificationTap.intent(
+            ApplicationProvider.getApplicationContext<Application>(),
+            mapOf("r" to entry.deviceId, "s" to sealed), id,
+        )
+    }
+
+    @Test
+    fun aTappedNotificationReachesTheModelAlsoFromAColdStart() {
+        launch(tap("https://shop.example.net/a", "ntf_cold")).use { controller ->
+            val model = controller.setup().get().app.model
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("https://shop.example.net/a", model.linking?.url)
+
+            model.linking = null
+            controller.newIntent(tap("https://shop.example.net/b", "ntf_warm"))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("https://shop.example.net/b", model.linking?.url)
+        }
+    }
+
+    /** The activity is exported: anybody can start it with such an intent, but nobody else can seal the push. */
+    @Test
+    fun aForgedNotificationIntentLeadsNowhere() {
+        val forged = tap("https://evil.example.net/x", "ntf_forged", key = ByteArray(32) { 1 })
+            .putExtra("url", "https://evil.example.net/x")
+        launch(forged).use { controller ->
+            val model = controller.setup().get().app.model
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNull(model.linking)
+            assertNull(model.opensLink)
         }
     }
 

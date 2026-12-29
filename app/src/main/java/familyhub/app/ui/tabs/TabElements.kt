@@ -246,7 +246,7 @@ internal fun ModuleTabLinks(model: ModuleTabModel, snackbar: SnackbarHostState) 
 }
 
 @Composable
-private fun OpenDialog(title: String, text: String, dismiss: () -> Unit, open: () -> Unit) {
+internal fun OpenDialog(title: String, text: String, dismiss: () -> Unit, open: () -> Unit) {
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(title) },

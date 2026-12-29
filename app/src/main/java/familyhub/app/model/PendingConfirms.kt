@@ -81,6 +81,17 @@ class PendingConfirms internal constructor(private val hub: ActiveHub, private v
         }
     }
 
+    /**
+     * The sheet of a tapped notification's confirmation, when the person's list still has it open; it is read now, as the
+     * one kept may be from before the push. Throws as [ActiveHub.call] does.
+     */
+    suspend fun openNotified(id: String) {
+        if (hub.document?.confirm != true) return
+        val list = hub.call { it.pendingConfirms() }
+        val at = now()
+        list.firstOrNull { it.id == id && it.id !in settled && it.expires?.isAfter(at) != false }?.let(::open)
+    }
+
     /** Closes the sheet. A request nobody decided stays open, and the banner keeps it. */
     fun closeSheet() {
         if (sheet == null) return

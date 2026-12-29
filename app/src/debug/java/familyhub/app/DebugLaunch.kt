@@ -7,6 +7,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.DemoLivePainter
 import familyhub.app.model.FakeAppEnvironment
+import familyhub.app.model.PushTaps
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.FakeLiveScript
 import familyhub.fakehub.Scenario
@@ -17,10 +18,13 @@ import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.push.InMemoryPushEntryStore
+import familyhub.hubkit.push.InMemoryPushSeenStore
+import familyhub.hubkit.push.PushOpener
 import familyhub.hubkit.snapshot.SnapshotStore
 import familyhub.hubkit.tabs.FormField
-import kotlinx.coroutines.delay
 import java.time.Duration
+import kotlinx.coroutines.delay
 
 /**
  * Debug launch extras, for previews by hand, UI checks and screenshots
@@ -70,6 +74,9 @@ import java.time.Duration
  * the other `fakeState`s and `screen`s, ...) join with those screens.
  */
 object DebugLaunch {
+    /** The device entries of the fake launch's taps: a test seals a push to one of them. */
+    internal val pushEntries = InMemoryPushEntryStore()
+
     const val EXTRA_HUB = "fakeHub"
     const val EXTRA_SECOND_HUB = "fakeSecondHub"
     const val EXTRA_SAVED = "fakeSaved"
@@ -135,6 +142,7 @@ object DebugLaunch {
         val env = FakeAppEnvironment(
             hubs = listOfNotNull(hub, second),
             snapshots = snapshots,
+            taps = PushTaps(PushOpener(pushEntries, BuildConfig.APPLICATION_ID), InMemoryPushSeenStore()),
             client = ::LoggedHub,
         )
         // After the environment took both as saved hubs: the record stays, the session goes.

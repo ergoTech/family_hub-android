@@ -29,6 +29,8 @@
     <string name="android_notify_later">Android 上的通知与来电将在稍后推出。目前请打开应用查看确认请求。</string>
     <string name="android_notify_switch_description">%1$s：%2$s</string>
     <string name="android_push_unreadable">新通知</string>
+    <string name="android_push_channel_urgent">紧急通知</string>
+    <string name="android_push_channel_quiet">静默通知</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">请在 iPhone 上的 Family Hub 应用中批准。</string>

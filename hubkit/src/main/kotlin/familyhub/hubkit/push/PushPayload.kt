@@ -2,6 +2,7 @@ package familyhub.hubkit.push
 
 import familyhub.hubkit.client.HubJson
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.live.LiveWire
 import familyhub.hubkit.models.bool
 import familyhub.hubkit.models.obj
 import familyhub.hubkit.models.optional
@@ -36,7 +37,7 @@ enum class PushKind(internal val wire: String) {
  * What a push says, once opened (`fh:docs/PUSH.md`, "The sealed payload"), version [VERSION]. Unknown fields are
  * ignored; empty ones are left out on the wire and null here.
  *
- * Ported from `fh:ios/HubKit/Sources/HubKit/Push/PushPayload.swift` (family-hub v1.11.0).
+ * Ported from `fh:ios/HubKit/Sources/HubKit/Push/PushPayload.swift` (family-hub v1.11.0); `live` of v1.23.0.
  */
 data class PushPayload(
     /** The hub's public URL. */
@@ -53,6 +54,11 @@ data class PushPayload(
     val speech: String? = null,
     /** https only: a tap opens it. */
     val url: String? = null,
+    /**
+     * An alert's live session of [module] for the same person (never with [url]): a tap opens its viewer. Only an id of
+     * the hub's form ([LiveWire.isSessionId]) is kept; anything else reads as none.
+     */
+    val live: String? = null,
     /** A time-sensitive alert. */
     val urgent: Boolean = false,
     /** A confirmation's short code, shown in the notification's body. */
@@ -65,6 +71,16 @@ data class PushPayload(
     val cap: String? = null,
     /** The public API: [hub] + `/api/notify/public/v1`. */
     val api: String? = null,
+    /**
+     * Android only (`fh:docs/PUSH.md`, "Android"): a hub alert that comes without a sound, which an iPhone's push says
+     * in its `aps`.
+     */
+    val quiet: Boolean = false,
+    /**
+     * Android only: the group of a hub alert, whose later alert takes the place of the earlier one; an iPhone's
+     * `apns-collapse-id`.
+     */
+    val collapse: String? = null,
 ) {
     /** What a call reads aloud on answer; null for a test (the app's own words). */
     val spokenText: String? get() = speech ?: title ?: body
@@ -172,12 +188,15 @@ internal object PushPayloadJson {
             body = root.text("body"),
             speech = root.text("speech"),
             url = root.text("url"),
+            live = root.text("live")?.takeIf(LiveWire::isSessionId),
             urgent = root.optional("urgent")?.bool() ?: false,
             code = root.text("code"),
             t0 = root.optional("t0")?.integer(),
             exp = root.optional("exp")?.integer(),
             cap = root.text("cap"),
             api = root.text("api"),
+            quiet = root.optional("quiet")?.bool() ?: false,
+            collapse = root.text("collapse"),
         )
     }
 
@@ -201,12 +220,15 @@ internal object PushPayloadJson {
         put("body", payload.body)
         put("speech", payload.speech)
         put("url", payload.url)
+        put("live", payload.live)
         if (payload.urgent) fields["urgent"] = JsonPrimitive(true)
         put("code", payload.code)
         payload.t0?.let { fields["t0"] = JsonPrimitive(it) }
         payload.exp?.let { fields["exp"] = JsonPrimitive(it) }
         put("cap", payload.cap)
         put("api", payload.api)
+        if (payload.quiet) fields["quiet"] = JsonPrimitive(true)
+        put("collapse", payload.collapse)
         return HubJson.json.encodeToString(JsonElement.serializer(), JsonObject(fields)).encodeToByteArray()
     }
 
