@@ -215,6 +215,9 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
 
+    // The hubs' calls as calls of the phone: a headset, a watch or a car answers them.
+    implementation(libs.androidx.core.telecom)
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)

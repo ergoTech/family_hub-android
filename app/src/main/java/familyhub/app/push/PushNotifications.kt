@@ -22,7 +22,7 @@ import java.time.Instant
  * (family-hub v1.23.0): the sender is always the hub's name of the module, never the module's own words.
  *
  * The channel says how loud one comes (`fh:docs/PUSH.md`, "Android"): [URGENT_CHANNEL] for `urgent` and for a call
- * (until T7.5 makes it ring), [QUIET_CHANNEL] for `quiet` and for a push that came already within 24 hours ([seen]),
+ * that could not ring or be read aloud, [QUIET_CHANNEL] for `quiet` and for a push that came already within 24 hours ([seen]),
  * [CHANNEL] for the rest. A module's notifications are one group. A hub alert with `collapse` takes the place of the
  * earlier one of its group.
  */
@@ -83,8 +83,9 @@ class PushNotifications(
                 val module = p.module?.let { ConfirmFormat.moduleLabel(p.moduleName, it) } ?: sender
                 titled(p.title, module, words.getString(R.string.push_confirm_body, p.code.orEmpty()))
             }
-            PushKind.ALERT, PushKind.CALL ->
-                titled(p.title, sender, listOfNotNull(p.subtitle, p.body).joinToString("\n"))
+            PushKind.ALERT -> titled(p.title, sender, listOfNotNull(p.subtitle, p.body).joinToString("\n"))
+            // What the call would have said, when it says more than its title.
+            PushKind.CALL -> titled(p.title, sender, listOfNotNull(p.subtitle, p.speech ?: p.body).joinToString("\n"))
         }
     }
 

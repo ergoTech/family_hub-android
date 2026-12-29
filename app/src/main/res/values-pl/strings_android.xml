@@ -31,6 +31,10 @@
     <string name="android_push_unreadable">Nowe powiadomienie</string>
     <string name="android_push_channel_urgent">Pilne powiadomienia</string>
     <string name="android_push_channel_quiet">Ciche powiadomienia</string>
+    <string name="android_call_answer">Odbierz</string>
+    <string name="android_call_decline">Odrzuć</string>
+    <string name="android_call_hang_up">Rozłącz</string>
+    <string name="android_call_channel_active">Trwające połączenia</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">Zatwierdź na iPhonie w aplikacji Family Hub.</string>
