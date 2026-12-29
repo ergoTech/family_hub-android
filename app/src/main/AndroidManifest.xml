@@ -88,13 +88,13 @@
                 android:value="true" />
         </service>
 
-        <!-- ML Kit (the QR scanner) uploads its usage to Google through the datatransport library (Firebase Messaging brings
-             the same one), which finds where to
-             send in this service's metadata. Without the service the library drops each event: the app queues and uploads
-             none, and scanning does not change. ML Kit's other report, its calls to Google Play services, stays
-             (docs/RELEASE.md, "Data safety"). -->
+        <!-- Firebase Messaging brings the datatransport library, which uploads usage events to Google and finds where to send
+             them in this service's metadata. Without the service the library drops each event: the app queues and uploads
+             none (docs/RELEASE.md, "Data safety"). Messaging brings the library for run time only, so lint, which looks for the
+             class among what the app compiles against, does not find it. -->
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:ignore="MissingClass"
             tools:node="remove" />
     </application>
 
