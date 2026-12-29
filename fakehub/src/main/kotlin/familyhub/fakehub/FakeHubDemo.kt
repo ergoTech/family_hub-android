@@ -822,6 +822,13 @@ internal class DemoData(private val words: DemoWords, private val zone: ZoneId =
                 tasks = reminders(now), tasksModule = "reminders", elements = elements.start("browser", FakeHub.ElementsSample.Handoff),
                 workers = MWorkers.demo("browser", tr("Our Family"), tr("Hilltop Family"), now),
             ),
+            // Not in the iOS demo, which has no tunnels: both are up here, so that the demo shows these screens too.
+            tunnels = FakeTunnels.demo(
+                now, browser.id to browser.name,
+                hub = listOf(school to true, photos to true, browser to false, bank to false, weather to true)
+                    .map { (module, on) -> Triple(module.id, module.name, on) },
+                people = listOf("per_alice" to "Alice", "per_sam" to "Sam"),
+            ),
         )
     }
 

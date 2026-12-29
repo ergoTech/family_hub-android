@@ -93,7 +93,7 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
             // Another hub starts from scratch: nothing of the last one's screens stays.
             val live = model.live
             CompositionLocalProvider(LocalBackOverPages provides if (live == null) null else model::backFromLive) {
-                key(hub.saved.origin) { ActiveHubView(model, hub) }
+                key(hub.saved.origin) { ActiveHubView(model, hub, camera) }
             }
             // A module's live screen, over the tabs: they stay as they were under it.
             live?.let { viewer -> key(viewer) { LiveViewer(viewer, hub, back = model::backFromLive, close = { model.closeLive() }) } }
@@ -179,7 +179,7 @@ private fun ModelDialog(model: AppModel, dialog: AppDialog) {
 
 /** The active hub by its state (`ActiveHubView`). */
 @Composable
-private fun ActiveHubView(model: AppModel, hub: ActiveHub) {
+private fun ActiveHubView(model: AppModel, hub: ActiveHub, camera: QrCamera) {
     // The tabs, and S1 with them, do not show: the way to the other saved hubs, when there are any; else the way to
     // remove this one, which leads to O1 (Android only: iOS leaves the person there).
     val alone = model.otherHubs(hub.saved.origin).isEmpty()
@@ -210,7 +210,7 @@ private fun ActiveHubView(model: AppModel, hub: ActiveHub) {
             // The session ended and signing in again did not happen (iOS's toast `session.expired`).
             if (state.expired) Expired(Modifier.align(Alignment.TopCenter))
         }
-        HubState.Ready -> Shell(model, hub)
+        HubState.Ready -> Shell(model, hub, camera)
     }
 }
 

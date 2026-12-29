@@ -76,6 +76,13 @@ import familyhub.hubkit.models.TelegramSettings
 import familyhub.hubkit.models.TelegramSettingsJson
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.TunnelCheck
+import familyhub.hubkit.models.TunnelCheckJson
+import familyhub.hubkit.models.TunnelJson
+import familyhub.hubkit.models.TunnelModuleUpdate
+import familyhub.hubkit.models.TunnelScope
+import familyhub.hubkit.models.TunnelState
+import familyhub.hubkit.models.TunnelStateJson
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.tabs.FormJson
 import familyhub.hubkit.tabs.FormRequest
@@ -147,6 +154,15 @@ class HubClient(
      * (`fh:internal/deployclient/deployclient.go`, `PlanTimeout`), so the usual read timeout would cut a slow one.
      */
     private val planHttp: OkHttpClient by lazy { this.http.newBuilder().readTimeout(PLAN_TIMEOUT_MINUTES, TimeUnit.MINUTES).build() }
+
+    /**
+     * The client of the tunnel's profile writes: the hub waits up to 45 seconds for the workers through the tunnel to go,
+     * then up to 10 for the deployer and 10 for the workers whose route changed (`fh:internal/tunnels/api.go`,
+     * `drainTimeout` and `syncTimeout`), longer than the usual read timeout.
+     */
+    private val tunnelHttp: OkHttpClient by lazy {
+        this.http.newBuilder().readTimeout(TUNNEL_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
+    }
 
     private val lock = Any()
     private var stored: StoredSession? = personId?.let {
@@ -620,6 +636,33 @@ class HubClient(
     private suspend fun decideConfirm(id: String, decision: ConfirmDecision) =
         perform("POST", "/api/me/confirms/${seg(id)}", body = obj("decision" to decision.wire))
 
+    override suspend fun tunnel(scope: TunnelScope): TunnelState = try {
+        call(TunnelStateJson, "GET", scope.path)
+    } catch (e: HubError) {
+        // A hub from before tunnels: its Go mux's plain-text 404 is not JSON, so it reads as `unreachable` with the
+        // status. It says there are no tunnels, not that the hub is down.
+        if (e.status == 404) throw HubError(HubErrorCode.NotFound, status = 404, cause = e) else throw e
+    }
+
+    override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState =
+        decode(TunnelStateJson, send("PUT", "${scope.path}/profile", body = obj("conf" to conf), client = tunnelHttp))
+
+    override suspend fun removeTunnel(scope: TunnelScope) {
+        send("DELETE", scope.path, client = tunnelHttp)
+    }
+
+    override suspend fun setTunnelKillSwitch(scope: TunnelScope, on: Boolean): TunnelState =
+        call(TunnelStateJson, "PUT", "${scope.path}/settings", body = JsonObject(mapOf("kill_switch" to JsonPrimitive(on))))
+
+    override suspend fun setTunnelModule(scope: TunnelScope, moduleId: String, update: TunnelModuleUpdate): TunnelState =
+        call(TunnelStateJson, "PUT", "${scope.path}/modules/${seg(moduleId)}", body = TunnelJson.body(update))
+
+    override suspend fun checkTunnel(scope: TunnelScope): TunnelCheck = call(TunnelCheckJson, "POST", "${scope.path}/check")
+
+    override suspend fun removeBrokenTunnel(account: String) {
+        send("DELETE", "${TunnelScope.Hub.path}/families/${seg(account)}", client = tunnelHttp)
+    }
+
     override suspend fun moduleIcons(): Map<String, String> = call(IconHashesJson, "GET", "/api/account/icons")
 
     override suspend fun moduleIcon(id: String, hash: String): ByteArray {
@@ -717,6 +760,7 @@ class HubClient(
     companion object {
         private const val HTTPS_PORT = 443
         private const val PLAN_TIMEOUT_MINUTES = 7L
+        private const val TUNNEL_TIMEOUT_SECONDS = 90L
         private val JSON = "application/json".toMediaType()
         private val EMPTY_OBJECT = "{}".encodeToByteArray()
 

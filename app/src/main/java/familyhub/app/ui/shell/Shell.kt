@@ -79,6 +79,7 @@ import familyhub.app.model.FamilyModel
 import familyhub.app.model.HubConnection
 import familyhub.app.model.LeaveModel
 import familyhub.app.model.ServicesModel
+import familyhub.app.model.TunnelModel
 import familyhub.app.ui.BAR_TEXT_SCALE
 import familyhub.app.ui.BarTitle
 import familyhub.app.ui.CappedText
@@ -129,6 +130,8 @@ import familyhub.app.ui.family.RecoveryScreen
 import familyhub.app.ui.family.SessionsScreen
 import familyhub.app.ui.family.recoveryPageKey
 import familyhub.app.ui.hubs.HubSettingsScreen
+import familyhub.app.ui.onboarding.CameraXQrCamera
+import familyhub.app.ui.onboarding.QrCamera
 import familyhub.app.ui.services.BundleScreen
 import familyhub.app.ui.services.ServiceScreen
 import familyhub.app.ui.services.ServicesRoot
@@ -142,11 +145,18 @@ import familyhub.app.ui.tabs.ModuleTabRoot
 import familyhub.app.ui.tabs.TabIconRes
 import familyhub.app.ui.tabs.moduleTabKey
 import familyhub.app.ui.tabs.rowPageKey
+import familyhub.app.ui.tunnel.TunnelEventsScreen
+import familyhub.app.ui.tunnel.TunnelLinks
+import familyhub.app.ui.tunnel.TunnelModuleScreen
+import familyhub.app.ui.tunnel.TunnelProfileScreen
+import familyhub.app.ui.tunnel.TunnelScanScreen
+import familyhub.app.ui.tunnel.TunnelScreen
 import familyhub.app.ui.warning
 import familyhub.hubkit.models.BundleCard
 import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.RecoveryLinkInfo
 import familyhub.hubkit.models.RecoveryState
+import familyhub.hubkit.models.TunnelScope
 import java.text.NumberFormat
 
 /** How dim the content is while the device has no network (`ShellView`'s `.opacity(0.55)`). */
@@ -224,6 +234,21 @@ private sealed interface TabRoute {
     /** F12 «Delete everything», in the Family tab. */
     data object Delete : TabRoute
 
+    /** «Family internet» in the Family tab, «Hub tunnel» in the Admin tab. */
+    data class Tunnel(val scope: TunnelScope) : TabRoute
+
+    /** Over it: a module's own settings. */
+    data class TunnelModule(val scope: TunnelScope, val id: String) : TabRoute
+
+    /** Over it: the profile, with its removal. */
+    data class TunnelProfile(val scope: TunnelScope) : TabRoute
+
+    /** Over it: every event. */
+    data class TunnelEvents(val scope: TunnelScope) : TabRoute
+
+    /** Over it: the scanner of «Upload profile». */
+    data class TunnelScan(val scope: TunnelScope) : TabRoute
+
     /** A page of the Family tab that a later task builds: a placeholder under its title. */
     data class Soon(val page: FamilyPage) : TabRoute
 
@@ -293,6 +318,11 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
                             "admin-telegram" -> this[tab] += TabRoute.AdminTelegram
                             "admin-allowlist" -> this[tab] += TabRoute.AdminAllowlist
                             "admin-audit" -> this[tab] += TabRoute.AdminAudit
+                            "tunnel" -> tunnel(parts)?.let { this[tab] += TabRoute.Tunnel(it) }
+                            "tunnel-module" -> if (parts.size == 3) tunnel(parts)?.let { this[tab] += TabRoute.TunnelModule(it, parts[2]) }
+                            "tunnel-profile" -> tunnel(parts)?.let { this[tab] += TabRoute.TunnelProfile(it) }
+                            "tunnel-events" -> tunnel(parts)?.let { this[tab] += TabRoute.TunnelEvents(it) }
+                            "tunnel-scan" -> tunnel(parts)?.let { this[tab] += TabRoute.TunnelScan(it) }
                             "person" -> if (parts.size == 3) this[tab] += TabRoute.Person(parts[1], parts[2])
                             "recovery" -> if (parts.size == 3) this[tab] += TabRoute.Recovery(parts[1], parts[2])
                             "service" -> if (parts.size >= 2) this[tab] += TabRoute.Service(parts.drop(1).joinToString("/"))
@@ -320,6 +350,8 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             },
         )
 
+        private fun tunnel(parts: List<String>): TunnelScope? = TunnelScope.entries.firstOrNull { it.wire == parts.getOrNull(1) }
+
         private fun TabRoute.savedKey(): String? = when (this) {
             TabRoute.Hub -> "hub"
             TabRoute.Appearance -> "appearance"
@@ -335,6 +367,11 @@ private class TabStacks(private val stacks: MutableMap<AppTab, SnapshotStateList
             TabRoute.AdminTelegram -> "admin-telegram"
             TabRoute.AdminAllowlist -> "admin-allowlist"
             TabRoute.AdminAudit -> "admin-audit"
+            is TabRoute.Tunnel -> "tunnel/${scope.wire}"
+            is TabRoute.TunnelModule -> "tunnel-module/${scope.wire}/$id"
+            is TabRoute.TunnelProfile -> "tunnel-profile/${scope.wire}"
+            is TabRoute.TunnelEvents -> "tunnel-events/${scope.wire}"
+            is TabRoute.TunnelScan -> "tunnel-scan/${scope.wire}"
             is TabRoute.Person -> "person/$id/$name"
             is TabRoute.Recovery -> "recovery/$id/$name"
             is TabRoute.Service -> "service/$id"
@@ -437,9 +474,11 @@ private fun TabIcon(item: ShellTab) {
 /**
  * The tabs (`fh:ios/FamilyHub/UI/Shell/ShellView.swift`): one per pinned module, then Services · Family · Admin
  * (the superadmin only), each with its own stack, and their badges.
+ *
+ * @param camera reads the QR code of a tunnel's profile.
  */
 @Composable
-fun Shell(model: AppModel, hub: ActiveHub) {
+fun Shell(model: AppModel, hub: ActiveHub, camera: QrCamera = CameraXQrCamera) {
     // While the shell is in front, the hub is read again: now, on every return, and on a timer for the superadmin.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(hub, lifecycle) {
@@ -683,6 +722,29 @@ fun Shell(model: AppModel, hub: ActiveHub) {
                                 )
                                 TabRoute.AdminAllowlist -> AllowlistScreen(hub, admin, back = { popIfTop(hub, stack, route) })
                                 TabRoute.AdminAudit -> AuditScreen(hub, AuditScope.Hub, back = { popIfTop(hub, stack, route) })
+                                is TabRoute.Tunnel -> TunnelScreen(
+                                    hub, route.scope, camera,
+                                    TunnelLinks(
+                                        openModule = { push(stack, TabRoute.TunnelModule(route.scope, it)) },
+                                        openProfile = { push(stack, TabRoute.TunnelProfile(route.scope)) },
+                                        openEvents = { push(stack, TabRoute.TunnelEvents(route.scope)) },
+                                        openScan = { push(stack, TabRoute.TunnelScan(route.scope)) },
+                                        back = { popIfTop(hub, stack, route) },
+                                    ),
+                                )
+                                is TabRoute.TunnelModule ->
+                                    TunnelModuleScreen(hub, route.scope, route.id, back = { popIfTop(hub, stack, route) })
+                                is TabRoute.TunnelProfile -> TunnelProfileScreen(
+                                    hub, route.scope, camera,
+                                    // In the page's place: what the hub says of the new profile is on the tunnel's page.
+                                    openScan = {
+                                        popIfTop(hub, stack, route)
+                                        push(stack, TabRoute.TunnelScan(route.scope))
+                                    },
+                                    close = { popIfTop(hub, stack, route) },
+                                )
+                                is TabRoute.TunnelEvents -> TunnelEventsScreen(hub, route.scope, back = { popIfTop(hub, stack, route) })
+                                is TabRoute.TunnelScan -> TunnelScanScreen(hub, route.scope, camera, close = { popIfTop(hub, stack, route) })
                                 is TabRoute.AdminModule -> ModulePage(
                                     hub, admin, route.id,
                                     update = { push(stack, TabRoute.Deploy(route.id)) },
@@ -756,6 +818,8 @@ private fun SnapshotStateList<TabRoute>.drop(hub: ActiveHub, from: Int) {
             is TabRoute.Kept -> hub.forget(keptSheetKey(route.id))
             TabRoute.AdminAlerts -> hub.forget(ALERTS_PAGE_KEY)
             TabRoute.AdminTelegram -> hub.forget(TELEGRAM_PAGE_KEY)
+            // Its model stays for the entry row; what it said of the last upload goes.
+            is TabRoute.Tunnel -> TunnelModel.of(hub, route.scope).left()
             else -> Unit
         }
     }
@@ -770,6 +834,7 @@ private fun FamilyDestination.toRoute(): TabRoute = when (this) {
     FamilyDestination.Audit -> TabRoute.Audit
     FamilyDestination.Leave -> TabRoute.Leave
     FamilyDestination.Delete -> TabRoute.Delete
+    FamilyDestination.Tunnel -> TabRoute.Tunnel(TunnelScope.Family)
     is FamilyDestination.Person -> TabRoute.Person(id, name)
     is FamilyDestination.Page -> when (page) {
         FamilyPage.Notify -> TabRoute.Notify
@@ -785,6 +850,7 @@ private fun AdminDestination.toRoute(): TabRoute = when (this) {
     AdminDestination.Alerts -> TabRoute.AdminAlerts
     AdminDestination.Allowlist -> TabRoute.AdminAllowlist
     AdminDestination.Audit -> TabRoute.AdminAudit
+    AdminDestination.Tunnel -> TabRoute.Tunnel(TunnelScope.Hub)
     is AdminDestination.Module -> TabRoute.AdminModule(id)
 }
 

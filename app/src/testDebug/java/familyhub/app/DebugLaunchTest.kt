@@ -7,6 +7,8 @@ import familyhub.app.model.FakeAppEnvironment
 import familyhub.app.model.assertNotAnswering
 import familyhub.fakehub.FakeHub
 import familyhub.hubkit.client.SessionCipher
+import familyhub.hubkit.models.TunnelPhase
+import familyhub.hubkit.models.TunnelScope
 import familyhub.hubkit.snapshot.HmacSnapshotNames
 import familyhub.hubkit.snapshot.SnapshotStore
 import familyhub.hubkit.tabs.TabActionRequest
@@ -101,6 +103,16 @@ class DebugLaunchTest {
         assertEquals(emptyList<Any>(), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "twin"))
         // Nobody to ask: the launch still works.
         assertNotNull(launch(DebugLaunch.EXTRA_HUB to "signed-out", DebugLaunch.EXTRA_CONFIRM to "banner"))
+    }
+
+    @Test
+    fun fakeTunnelOffersTheTunnelsOfItsSamples() {
+        fun phases(vararg extras: Pair<String, String>) = env(launch(DebugLaunch.EXTRA_HUB to "default", *extras)).hubs.single()
+            .let { hub -> TunnelScope.entries.map { hub.tunnelState(it)?.phase } }
+        assertEquals(listOf(null, null), phases())
+        assertEquals(listOf(TunnelPhase.Up, null), phases(DebugLaunch.EXTRA_TUNNEL to "up"))
+        assertEquals(listOf(TunnelPhase.Empty, TunnelPhase.Down), phases(DebugLaunch.EXTRA_TUNNEL to "empty,hub-down"))
+        assertEquals(listOf(null, null), phases(DebugLaunch.EXTRA_TUNNEL to "sideways"))
     }
 
     @Test

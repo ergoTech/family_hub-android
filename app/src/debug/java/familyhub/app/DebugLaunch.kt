@@ -10,6 +10,7 @@ import familyhub.app.model.FakeAppEnvironment
 import familyhub.app.model.PushTaps
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.FakeLiveScript
+import familyhub.fakehub.FakeTunnelSample
 import familyhub.fakehub.Scenario
 import familyhub.hubkit.android.KeystoreSnapshotStore
 import familyhub.hubkit.client.HubApi
@@ -63,6 +64,9 @@ import kotlinx.coroutines.delay
  *   `fakeConfirm login`: a request that only a device with confirmation keys may approve waits there instead (iOS opens
  *   its sheet as from a tapped push; this app has no pushes yet, so the banner opens it). Its other kinds join with the
  *   pushes and this device's confirmation keys.
+ * - `fakeTunnel <sample>[,<sample>]`: the hub has a tunnel in that state ([FakeTunnelSample], by its wire name): `empty`,
+ *   `connecting`, `up`, `down-blocked`, `down-direct`, `error`, `unavailable`, `profile-error` for the family's, `hub`,
+ *   `hub-down`, `hub-empty` for the hub's (`-fakeTunnel` on iOS). Without it the fake hub is one with no tunnels.
  * - `fakeFresh YES`: the snapshots of the last `fakeHub` launch are deleted first, so the app starts as on its first
  *   launch.
  * - `screen family|hub|admin`: opens that tab once the hub has answered (`hub` opens the Family tab, whose hub row leads
@@ -92,6 +96,7 @@ object DebugLaunch {
     const val EXTRA_WORKERS = "fakeWorkers"
     const val EXTRA_TAB_PINS = "fakeTabPins"
     const val EXTRA_CONFIRM = "fakeConfirm"
+    const val EXTRA_TUNNEL = "fakeTunnel"
     const val EXTRA_FRESH = "fakeFresh"
     const val EXTRA_BREAK = "fakeBreak"
     const val EXTRA_BREAK_AFTER = "fakeBreakAfter"
@@ -141,6 +146,7 @@ object DebugLaunch {
         if (intent.getStringExtra(EXTRA_PEOPLE) == "YES") hub.offerPeoplePages()
         intent.getStringExtra(EXTRA_ELEMENTS)?.let { addElements(hub, it) }
         if (confirm != null) addConfirm(hub, confirm)
+        intent.getStringExtra(EXTRA_TUNNEL)?.split(',')?.forEach { addTunnel(hub, it) }
         intent.getStringExtra(EXTRA_WORKERS)?.let { addWorkers(hub, it) }
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(
@@ -185,6 +191,12 @@ object DebugLaunch {
     private fun addElements(hub: FakeHub, name: String) {
         val sample = FakeHub.ElementsSample.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
         if (sample == null) Log.w(TAG, "fakeElements '$name' is not handoff, running or empty: ignored") else hub.offerTabElements(sample)
+    }
+
+    /** `fakeTunnel`: a tunnel of its sample's scope. */
+    private fun addTunnel(hub: FakeHub, name: String) {
+        val sample = FakeTunnelSample.entries.firstOrNull { it.wire == name }
+        if (sample == null) Log.w(TAG, "fakeTunnel '$name' is no sample: ignored") else hub.offerTunnel(sample)
     }
 
     /** `fakeLive`: the script of a live screen of the browser sample, and the viewer on it as a tapped action opens it. */
