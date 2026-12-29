@@ -59,6 +59,7 @@ import familyhub.app.ui.onboarding.RemoveHubButton
 import familyhub.app.ui.onboarding.SignInView
 import familyhub.app.ui.onboarding.openInBrowser
 import familyhub.app.ui.shell.Shell
+import familyhub.app.ui.tabs.LocalQrCamera
 import familyhub.app.ui.tabs.OpenDialog
 
 /**
@@ -71,11 +72,17 @@ import familyhub.app.ui.tabs.OpenDialog
 fun AppRoot(model: AppModel, camera: QrCamera = CameraXQrCamera) {
     val demo = model.demo
     if (demo == null) {
-        CompositionLocalProvider(LocalNetworkMonitor provides model.env.network) { AppRootContent(model, camera) }
+        CompositionLocalProvider(LocalNetworkMonitor provides model.env.network, LocalQrCamera provides camera) {
+            AppRootContent(model, camera)
+        }
     } else {
         // The demo's model in place of the app's screens: nothing of the app's own is under them.
         key(demo) {
-            CompositionLocalProvider(LocalNetworkMonitor provides demo.env.network, LocalDemo provides demo) {
+            CompositionLocalProvider(
+                LocalNetworkMonitor provides demo.env.network,
+                LocalDemo provides demo,
+                LocalQrCamera provides camera,
+            ) {
                 DemoFrame(demo) { AppRootContent(demo, camera) }
             }
         }

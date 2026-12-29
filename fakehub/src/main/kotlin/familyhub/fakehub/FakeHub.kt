@@ -1989,6 +1989,7 @@ class FakeHub(
             }
             form = form.copy(fields = fields)
         }
+        form = form.copy(fields = form.fields.filterNot { "$moduleId $formId ${it.key}" in db.push.droppedFormFields })
         if (opener.action.isEmpty() || opener.section.isEmpty() != opener.row.isEmpty()) throw fail(400, "invalid", "bad ids")
         val actions = if (opener.section.isEmpty()) {
             docActions(moduleId)
@@ -2085,6 +2086,11 @@ class FakeHub(
     fun addFormField(module: String, form: String, field: FormField) = synchronized(lock) {
         val at = "$module $form"
         db = db.copy(push = db.push.copy(extraFormFields = db.push.extraFormFields + (at to (db.push.extraFormFields[at].orEmpty() + field))))
+    }
+
+    /** Takes a field off a module's form. */
+    fun removeFormField(module: String, form: String, key: String) = synchronized(lock) {
+        db = db.copy(push = db.push.copy(droppedFormFields = db.push.droppedFormFields + "$module $form $key"))
     }
 
     /** Every tab action that reached the hub so far, oldest first, the refused ones too. */
