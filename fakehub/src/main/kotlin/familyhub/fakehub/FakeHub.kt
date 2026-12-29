@@ -89,6 +89,11 @@ import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TelegramSettings
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.TunnelCheck
+import familyhub.hubkit.models.TunnelModuleUpdate
+import familyhub.hubkit.models.TunnelProblem
+import familyhub.hubkit.models.TunnelScope
+import familyhub.hubkit.models.TunnelState
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.push.CallPhase
 import familyhub.hubkit.push.CallState
@@ -115,6 +120,7 @@ import familyhub.hubkit.tabs.TabRow
 import familyhub.hubkit.tabs.TabActionStyle
 import familyhub.hubkit.tabs.TabSection
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonArrayBuilder
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
@@ -345,6 +351,25 @@ class FakeHub(
                 },
             )
         }
+
+    /** Seeds a tunnel in one of the mock-ups' states; its scope answers from now on. */
+    fun offerTunnel(sample: FakeTunnelSample) = synchronized(lock) {
+        db = db.copy(tunnels = db.tunnels + (sample.scope to FakeTunnels.sample(sample, now())))
+    }
+
+    /** Replaces the state of a tunnel already offered (tests: a hub that changed meanwhile). */
+    fun changeTunnel(scope: TunnelScope, change: (TunnelState) -> TunnelState) = synchronized(lock) {
+        db.tunnels[scope]?.let { t -> db = db.copy(tunnels = db.tunnels + (scope to t.copy(state = change(t.state)))) }
+    }
+
+    /**
+     * The tunnel writes the fake hub took, oldest first (`profile`, `remove`, `settings kill_switch=…`, `module <id> on=…
+     * kill_switch=… lan=…`, `check`, `broken <account>`): never a profile's text.
+     */
+    fun tunnelWrites(): List<String> = synchronized(lock) { db.tunnelWrites }
+
+    /** The tunnel of a scope as the fake hub keeps it (tests). */
+    fun tunnelState(scope: TunnelScope): TunnelState? = synchronized(lock) { db.tunnels[scope]?.state }
 
     /** The scenario the hub was seeded with. */
     val scenario: Scenario get() = synchronized(lock) { db.scenario }
@@ -3272,7 +3297,121 @@ class FakeHub(
     private fun randomToken(): String =
         ByteArray(PUSH_TOKEN_BYTES).also(random::nextBytes).joinToString("") { "%02x".format(it) }
 
+    // Tunnels
+
+    private fun tunnelViewer(scope: TunnelScope, stepUp: Boolean = false) {
+        viewer(owner = scope == TunnelScope.Family, superadmin = scope == TunnelScope.Hub, stepUp = stepUp)
+    }
+
+    private fun keptTunnel(scope: TunnelScope): FakeTunnel =
+        FakeTunnels.settle(db.tunnels[scope] ?: throw fail(404, "not_found", "this hub has no tunnels"), now())
+
+    /** Keeps [tunnel]; [write] is its line of [tunnelWrites], null for a read. */
+    private fun keepTunnel(tunnel: FakeTunnel, write: String? = null): TunnelState {
+        db = db.copy(tunnels = db.tunnels + (tunnel.state.scope to tunnel), tunnelWrites = db.tunnelWrites + listOfNotNull(write))
+        return tunnel.state
+    }
+
+    override suspend fun tunnel(scope: TunnelScope): TunnelState {
+        gate()
+        return synchronized(lock) {
+            tunnelViewer(scope)
+            keepTunnel(keptTunnel(scope))
+        }
+    }
+
+    override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState {
+        gate()
+        return synchronized(lock) {
+            tunnelViewer(scope, stepUp = true)
+            val t = keptTunnel(scope)
+            if (!t.state.available) throw fail(503, "unavailable", "this server cannot run tunnels")
+            when (val parsed = FakeTunnels.parse(conf, now())) {
+                is FakeTunnels.Parsed.Refused -> throw HubError(
+                    HubErrorCode.Other("invalid_profile"), 400, "the profile is refused",
+                    details = buildJsonObject { putJsonArray("problems") { parsed.problems.forEach { addProblem(it) } } },
+                )
+                is FakeTunnels.Parsed.Taken -> {
+                    audit("tunnel.profile")
+                    keepTunnel(FakeTunnels.uploaded(t, parsed.profile, now()), "profile")
+                }
+            }
+        }
+    }
+
+    private fun JsonArrayBuilder.addProblem(problem: TunnelProblem) = addJsonObject {
+        put("code", problem.code)
+        put("line", problem.line)
+        put("message", problem.message)
+        put("warning", problem.warning)
+    }
+
+    override suspend fun removeTunnel(scope: TunnelScope) {
+        gate()
+        synchronized(lock) {
+            tunnelViewer(scope, stepUp = true)
+            keepTunnel(FakeTunnels.removed(keptTunnel(scope)), "remove")
+            audit("tunnel.remove")
+        }
+    }
+
+    override suspend fun setTunnelKillSwitch(scope: TunnelScope, on: Boolean): TunnelState {
+        gate()
+        return synchronized(lock) {
+            tunnelViewer(scope)
+            keepTunnel(FakeTunnels.withKillSwitch(keptTunnel(scope), on), "settings kill_switch=$on")
+        }
+    }
+
+    override suspend fun setTunnelModule(scope: TunnelScope, moduleId: String, update: TunnelModuleUpdate): TunnelState {
+        gate()
+        return synchronized(lock) {
+            tunnelViewer(scope)
+            val t = keptTunnel(scope)
+            val row = t.state.modules.firstOrNull { it.id == moduleId }
+                ?: throw fail(404, "not_found", "the tunnel may not route this module")
+            if (update.on && !row.on && !row.eligible) throw fail(400, "invalid", "this row can only be turned off")
+            if (update.opensHome(row)) tunnelViewer(scope, stepUp = true)
+            keepTunnel(
+                FakeTunnels.withModule(t, moduleId, update),
+                "module $moduleId on=${update.on} kill_switch=${update.killSwitch} lan=${update.lan}",
+            )
+        }
+    }
+
+    override suspend fun checkTunnel(scope: TunnelScope): TunnelCheck {
+        gate()
+        return synchronized(lock) {
+            tunnelViewer(scope)
+            val t = keptTunnel(scope)
+            if (!t.state.available) throw fail(503, "unavailable", "this server cannot run tunnels")
+            if (t.state.profile == null) throw fail(409, "no_profile", "no profile")
+            if (!t.state.applied) throw fail(409, "not_applied", "not applied yet")
+            val checked = FakeTunnels.checked(t, now()) ?: throw fail(429, "rate_limited", "6 checks a minute")
+            keepTunnel(checked, "check").check!!
+        }
+    }
+
+    override suspend fun removeBrokenTunnel(account: String) {
+        gate()
+        synchronized(lock) {
+            tunnelViewer(TunnelScope.Hub, stepUp = true)
+            val t = keptTunnel(TunnelScope.Hub)
+            val left = t.state.broken.filter { it.account != account }
+            if (left.size == t.state.broken.size) throw fail(404, "not_found", "no broken tunnel of this account")
+            keepTunnel(t.copy(state = t.state.copy(broken = left)), "broken $account")
+            audit("tunnel.broken.remove", target = account)
+        }
+    }
+
     companion object {
+        /** How long an uploaded profile stays `applying`. */
+        val TUNNEL_APPLY: Duration = FakeTunnels.APPLY
+
+        /** A WireGuard profile the fake hub takes, and one it refuses with three problems (lines 3, 6 and 11). */
+        val GOOD_TUNNEL_CONF: String = FakeTunnels.GOOD_CONF
+        val BAD_TUNNEL_CONF: String = FakeTunnels.BAD_CONF
+
         const val DEFAULT_ORIGIN = "https://hub.example.org"
 
         /** The address of the demo's hub. */

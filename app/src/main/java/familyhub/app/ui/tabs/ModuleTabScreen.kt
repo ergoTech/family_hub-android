@@ -370,9 +370,11 @@ internal fun ConfirmDialog(action: TabScreen.Action, dismiss: () -> Unit, confir
  * A badge: its words in the tone's text colour on the tone's soft fill (the web's `--*-text` tokens). The fill lies on the
  * card's colour, so the words read as well on a page's own background; in the light theme it is fainter than the web's,
  * whose words have too little contrast at this size.
+ *
+ * @param wraps a badge of several words that may take more lines in a narrow place, instead of losing its end.
  */
 @Composable
-fun TabBadgeView(badge: TabScreen.Badge, modifier: Modifier = Modifier) {
+fun TabBadgeView(badge: TabScreen.Badge, modifier: Modifier = Modifier, wraps: Boolean = false) {
     val colors = FamilyHubTheme.colors
     val text = if (badge.tone == TabTone.Accent) colors.accentTinted else badge.tone.color()
     val fill = when {
@@ -380,13 +382,14 @@ fun TabBadgeView(badge: TabScreen.Badge, modifier: Modifier = Modifier) {
         colors.isDark -> text.copy(alpha = 0.14f)
         else -> text.copy(alpha = 0.08f)
     }
+    val shape = if (wraps) RoundedCornerShape(12.dp) else RoundedCornerShape(50)
     Text(
         badge.text,
-        modifier = modifier.background(fill.compositeOver(colors.surface1), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 3.dp),
+        modifier = modifier.background(fill.compositeOver(colors.surface1), shape).padding(horizontal = 8.dp, vertical = 3.dp),
         color = text,
         style = MaterialTheme.typography.labelSmall.ownDirection(),
         fontWeight = FontWeight.SemiBold,
-        maxLines = readableLines(1),
+        maxLines = if (wraps) Int.MAX_VALUE else readableLines(1),
     )
 }
 

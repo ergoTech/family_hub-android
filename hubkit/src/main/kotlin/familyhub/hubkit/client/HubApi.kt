@@ -39,6 +39,10 @@ import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TelegramSettings
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.TunnelCheck
+import familyhub.hubkit.models.TunnelModuleUpdate
+import familyhub.hubkit.models.TunnelScope
+import familyhub.hubkit.models.TunnelState
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.push.NotifyKind
 import familyhub.hubkit.tabs.FormRequest
@@ -58,7 +62,7 @@ import familyhub.hubkit.tabs.TabPin
  * invites, people and
  * recovery links, passkeys (adding, renaming, removing), the device links and sessions, the audit logs, the account's
  * deletion, the family's modules, their icons, the "all in one" connector, the tab pins and the module tabs, the list of
- * open confirmations, the person's notification switches and the superadmin's routes
+ * open confirmations, the person's notification switches, the tunnels and the superadmin's routes
  * (`/api/admin/...`, but the system's log) exist yet; the rest of the iOS interface (other writes, pushes)
  * joins with the tasks that need it.
  */
@@ -432,4 +436,37 @@ interface HubApi {
 
     /** `POST /api/me/confirms/{id}` with `{"decision": "denied"}`: any confirmation, with no step-up; refused as [approveConfirm]. */
     suspend fun denyConfirm(id: String)
+
+    // Tunnels (`fh:docs/DESIGN.md` §8.12): the family's for its owner, the hub's for the superadmin
+
+    /** `GET …/tunnel`: the whole card. A hub from before tunnels has no such route: [HubErrorCode.NotFound]. */
+    suspend fun tunnel(scope: TunnelScope): TunnelState
+
+    /**
+     * `PUT …/tunnel/profile` (step-up): the text of a WireGuard profile, with its private key in it: the caller keeps no
+     * copy, and nothing logs it. `400 invalid_profile` carries the problems (`TunnelProblem.of`). The hub may take up to
+     * 45 seconds.
+     */
+    suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState
+
+    /** `DELETE …/tunnel` (step-up): the profile, the ticks and the settings. */
+    suspend fun removeTunnel(scope: TunnelScope)
+
+    /** `PUT …/tunnel/settings`: the general kill switch. */
+    suspend fun setTunnelKillSwitch(scope: TunnelScope, on: Boolean): TunnelState
+
+    /**
+     * `PUT …/tunnel/modules/{id}`: the row, whole. Step-up only for one that opens the home network
+     * ([TunnelModuleUpdate.opensHome]).
+     */
+    suspend fun setTunnelModule(scope: TunnelScope, moduleId: String, update: TunnelModuleUpdate): TunnelState
+
+    /**
+     * `POST …/tunnel/check`: the address the tunnel exits with, now. `409 no_profile` or `not_applied`, `429
+     * rate_limited` past 6 a minute.
+     */
+    suspend fun checkTunnel(scope: TunnelScope): TunnelCheck
+
+    /** `DELETE /api/admin/tunnel/families/{account}` (superadmin, step-up): a family's tunnel the hub left out. */
+    suspend fun removeBrokenTunnel(account: String)
 }

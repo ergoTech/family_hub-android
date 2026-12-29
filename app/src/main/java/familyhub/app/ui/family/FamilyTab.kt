@@ -51,6 +51,7 @@ import familyhub.app.appearance.AppearanceSetting
 import familyhub.app.model.ActionDroppedException
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.FamilyModel
+import familyhub.app.model.TunnelModel
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AdaptiveListItem
 import familyhub.app.ui.AppFormat
@@ -61,6 +62,7 @@ import familyhub.app.ui.failure
 import familyhub.app.ui.onboarding.HubRow
 import familyhub.app.ui.onboarding.errorText
 import familyhub.app.ui.services.ViewUrlOpener
+import familyhub.app.ui.tunnel.TunnelEntryRow
 import familyhub.app.ui.warning
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
@@ -70,6 +72,7 @@ import familyhub.hubkit.models.Member
 import familyhub.hubkit.models.PendingRecovery
 import familyhub.hubkit.models.Role as PersonRole
 import familyhub.hubkit.models.SelfDelete
+import familyhub.hubkit.models.TunnelScope
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -110,6 +113,9 @@ sealed interface FamilyDestination {
     /** F12 «Delete everything». */
     data object Delete : FamilyDestination
 
+    /** «Family internet», the owner's. */
+    data object Tunnel : FamilyDestination
+
     /** A page this build has not made yet. */
     data class Page(val page: FamilyPage) : FamilyDestination
 }
@@ -123,6 +129,9 @@ sealed interface FamilyDestination {
 @Composable
 fun FamilyRoot(hub: ActiveHub, family: FamilyModel, open: (FamilyDestination) -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(family, hub.refreshEpoch, family.staleness) { family.loadOnce(hub.refreshEpoch) }
+    // The hub gives the family's tunnel to its owner only.
+    val owner = hub.isOwner
+    LaunchedEffect(hub, hub.refreshEpoch, owner) { if (owner) TunnelModel.of(hub, TunnelScope.Family).loadOnce(hub.refreshEpoch) }
     // The relative times and the banner's end follow the clock, once a minute.
     val now by produceState(Instant.now()) {
         while (true) {
@@ -182,6 +191,7 @@ fun FamilyScreen(
                 pulling = true
                 scope.launch {
                     try {
+                        if (hub.isOwner) launch { TunnelModel.of(hub, TunnelScope.Family).load() }
                         family.load()
                     } finally {
                         pulling = false
@@ -263,11 +273,17 @@ private fun FamilyList(
             )
         }
         PeopleSection(hub, family, now, locale, open, revoke, retry)
-        if (hub.document?.push == true) {
+        val push = hub.document?.push == true
+        // Only once the hub answered for it: an older hub has no tunnels, and no row.
+        val tunnel = if (owner) TunnelModel.of(hub, TunnelScope.Family).takeIf { it.state != null } else null
+        if (push || tunnel != null) {
             Section {
-                TileRow(R.drawable.ic_bell, Color(0xFFFF3B30), stringResource(R.string.push_title)) {
-                    open(FamilyDestination.Page(FamilyPage.Notify))
+                if (push) {
+                    TileRow(R.drawable.ic_bell, Color(0xFFFF3B30), stringResource(R.string.push_title)) {
+                        open(FamilyDestination.Page(FamilyPage.Notify))
+                    }
                 }
+                if (tunnel != null) TunnelEntryRow(tunnel, open = { open(FamilyDestination.Tunnel) })
             }
         }
         Section(header = stringResource(R.string.account_security)) {

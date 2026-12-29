@@ -41,6 +41,10 @@ import familyhub.hubkit.models.StepUp
 import familyhub.hubkit.models.TelegramSettings
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.TunnelCheck
+import familyhub.hubkit.models.TunnelModuleUpdate
+import familyhub.hubkit.models.TunnelScope
+import familyhub.hubkit.models.TunnelState
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.push.NotifyKind
 import kotlinx.coroutines.runBlocking
@@ -82,6 +86,14 @@ class ModuleIconsTest {
         override suspend fun pendingConfirms(): List<PendingConfirm> = error("not used")
         override suspend fun approveConfirm(id: String) = error("not used")
         override suspend fun denyConfirm(id: String) = error("not used")
+        override suspend fun tunnel(scope: TunnelScope): TunnelState = error("not used")
+        override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState = error("not used")
+        override suspend fun removeTunnel(scope: TunnelScope) = error("not used")
+        override suspend fun setTunnelKillSwitch(scope: TunnelScope, on: Boolean): TunnelState = error("not used")
+        override suspend fun setTunnelModule(scope: TunnelScope, moduleId: String, update: TunnelModuleUpdate): TunnelState =
+            error("not used")
+        override suspend fun checkTunnel(scope: TunnelScope): TunnelCheck = error("not used")
+        override suspend fun removeBrokenTunnel(account: String) = error("not used")
         override suspend fun discovery(): DiscoveryFetch = error("not used")
         override suspend fun tokenInfo(token: String): TokenInfo = error("not used")
 

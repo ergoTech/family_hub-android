@@ -50,6 +50,7 @@ import familyhub.app.model.AdminStore
 import familyhub.app.model.ModuleAlerts
 import familyhub.app.model.quoted
 import familyhub.app.model.words
+import familyhub.app.model.TunnelModel
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppFormat
 import familyhub.app.ui.BarTitle
@@ -62,12 +63,14 @@ import familyhub.app.ui.family.Section
 import familyhub.app.ui.family.TileRow
 import familyhub.app.ui.family.Trailing
 import familyhub.app.ui.family.color
+import familyhub.app.ui.tunnel.TunnelEntryRow
 import familyhub.app.ui.warning
 import familyhub.hubkit.icons.TileColor
 import familyhub.hubkit.icons.TilePalette
 import familyhub.hubkit.models.AdminAccount
 import familyhub.hubkit.models.AdminModule
 import familyhub.hubkit.models.ModuleState
+import familyhub.hubkit.models.TunnelScope
 import kotlinx.coroutines.launch
 
 /** Where a tap on the Admin tab's root goes (`AdminRoute` and `AdminSheet` of `AdminTab.swift`). */
@@ -83,6 +86,9 @@ sealed interface AdminDestination {
 
     /** A12. */
     data object Allowlist : AdminDestination
+
+    /** «Hub tunnel». */
+    data object Tunnel : AdminDestination
 
     /** A13. */
     data object Audit : AdminDestination
@@ -111,13 +117,21 @@ fun AdminRoot(
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(store, hub.refreshEpoch) { store.loadOnce(hub.refreshEpoch) }
-    AdminScreen(store, goHome, open, modifier)
+    val tunnel = remember(hub) { TunnelModel.of(hub, TunnelScope.Hub) }
+    LaunchedEffect(tunnel, hub.refreshEpoch) { tunnel.loadOnce(hub.refreshEpoch) }
+    AdminScreen(store, goHome, open, modifier, tunnel)
 }
 
 /** A1 drawn from [store]; [AdminRoot] reads, and a test holds the store in the state it wants. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AdminScreen(store: AdminStore, goHome: () -> Unit, open: (AdminDestination) -> Unit, modifier: Modifier = Modifier) {
+fun AdminScreen(
+    store: AdminStore,
+    goHome: () -> Unit,
+    open: (AdminDestination) -> Unit,
+    modifier: Modifier = Modifier,
+    tunnel: TunnelModel? = null,
+) {
     val scope = rememberCoroutineScope()
     var pulling by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -157,6 +171,7 @@ fun AdminScreen(store: AdminStore, goHome: () -> Unit, open: (AdminDestination) 
                     pulling = true
                     scope.launch {
                         try {
+                            if (tunnel != null) launch { tunnel.load() }
                             store.refreshAll()
                         } finally {
                             pulling = false
@@ -165,14 +180,14 @@ fun AdminScreen(store: AdminStore, goHome: () -> Unit, open: (AdminDestination) 
                 },
                 modifier = Modifier.padding(padding).fillMaxSize(),
             ) {
-                AdminList(store, open)
+                AdminList(store, tunnel, open)
             }
         }
     }
 }
 
 @Composable
-private fun AdminList(store: AdminStore, open: (AdminDestination) -> Unit) {
+private fun AdminList(store: AdminStore, tunnel: TunnelModel?, open: (AdminDestination) -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val tags = remember { AppLanguage.tags(context) }
@@ -181,7 +196,7 @@ private fun AdminList(store: AdminStore, open: (AdminDestination) -> Unit) {
         FamiliesSection(store, locale, open, retry = { scope.launch { store.refreshAccounts() } })
         ModulesSection(store, open, retry = { scope.launch { store.refreshModules() } })
         KeptSection(store, open)
-        SystemSection(store, open)
+        SystemSection(store, tunnel, open)
     }
 }
 
@@ -336,7 +351,7 @@ private fun KeptSection(store: AdminStore, open: (AdminDestination) -> Unit) {
 // System
 
 @Composable
-private fun SystemSection(store: AdminStore, open: (AdminDestination) -> Unit) {
+private fun SystemSection(store: AdminStore, tunnel: TunnelModel?, open: (AdminDestination) -> Unit) {
     Section(header = stringResource(R.string.admin_system)) {
         val alertCount = store.alerts?.size ?: 0
         TileRow(
@@ -347,6 +362,8 @@ private fun SystemSection(store: AdminStore, open: (AdminDestination) -> Unit) {
             R.drawable.ic_check_circle, TileColor.Green.color(), stringResource(R.string.allowlist_title),
             value = store.allowlist?.patterns?.size?.toString(),
         ) { open(AdminDestination.Allowlist) }
+        // Only once the hub answered for it: an older hub has no tunnels, and no row.
+        if (tunnel?.state != null) TunnelEntryRow(tunnel, open = { open(AdminDestination.Tunnel) })
         TileRow(R.drawable.ic_history, TileColor.Teal.color(), stringResource(R.string.audit_admin_title)) {
             open(AdminDestination.Audit)
         }

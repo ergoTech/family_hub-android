@@ -3,9 +3,7 @@ package familyhub.app.ui.live
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -81,6 +79,7 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.theme.accentFilledButtonColors
 import familyhub.app.ui.CappedText
 import familyhub.app.ui.HapticOnce
+import familyhub.app.ui.SecureWindow
 import familyhub.app.ui.onboarding.LocalPasteboard
 import familyhub.app.ui.ownDirection
 import familyhub.app.ui.rowStart
@@ -141,16 +140,6 @@ fun LiveViewer(model: LiveViewerModel, hub: ActiveHub, back: () -> Unit, close: 
 
 private val COMPACT_HEIGHT = 480.dp
 private val WIDE = 600.dp
-
-/** The window shows in no screenshot, recording or list of recent apps while this is on screen. */
-@Composable
-private fun SecureWindow() {
-    val window = LocalActivity.current?.window ?: return
-    DisposableEffect(window) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
-}
 
 // The bars
 

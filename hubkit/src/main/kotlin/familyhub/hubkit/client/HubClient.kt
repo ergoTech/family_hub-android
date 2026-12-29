@@ -74,6 +74,13 @@ import familyhub.hubkit.models.TelegramSettings
 import familyhub.hubkit.models.TelegramSettingsJson
 import familyhub.hubkit.models.TelegramUpdate
 import familyhub.hubkit.models.TokenInfo
+import familyhub.hubkit.models.TunnelCheck
+import familyhub.hubkit.models.TunnelCheckJson
+import familyhub.hubkit.models.TunnelJson
+import familyhub.hubkit.models.TunnelModuleUpdate
+import familyhub.hubkit.models.TunnelScope
+import familyhub.hubkit.models.TunnelState
+import familyhub.hubkit.models.TunnelStateJson
 import familyhub.hubkit.models.WebAuthnOptions
 import familyhub.hubkit.tabs.FormJson
 import familyhub.hubkit.tabs.FormRequest
@@ -617,6 +624,30 @@ class HubClient(
 
     private suspend fun decideConfirm(id: String, decision: ConfirmDecision) =
         perform("POST", "/api/me/confirms/${seg(id)}", body = obj("decision" to decision.wire))
+
+    override suspend fun tunnel(scope: TunnelScope): TunnelState = try {
+        call(TunnelStateJson, "GET", scope.path)
+    } catch (e: HubError) {
+        // A hub from before tunnels: its Go mux's plain-text 404 is not JSON, so it reads as `unreachable` with the
+        // status. It says there are no tunnels, not that the hub is down.
+        if (e.status == 404) throw HubError(HubErrorCode.NotFound, status = 404, cause = e) else throw e
+    }
+
+    override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState =
+        call(TunnelStateJson, "PUT", "${scope.path}/profile", body = obj("conf" to conf))
+
+    override suspend fun removeTunnel(scope: TunnelScope) = perform("DELETE", scope.path)
+
+    override suspend fun setTunnelKillSwitch(scope: TunnelScope, on: Boolean): TunnelState =
+        call(TunnelStateJson, "PUT", "${scope.path}/settings", body = JsonObject(mapOf("kill_switch" to JsonPrimitive(on))))
+
+    override suspend fun setTunnelModule(scope: TunnelScope, moduleId: String, update: TunnelModuleUpdate): TunnelState =
+        call(TunnelStateJson, "PUT", "${scope.path}/modules/${seg(moduleId)}", body = TunnelJson.body(update))
+
+    override suspend fun checkTunnel(scope: TunnelScope): TunnelCheck = call(TunnelCheckJson, "POST", "${scope.path}/check")
+
+    override suspend fun removeBrokenTunnel(account: String) =
+        perform("DELETE", "${TunnelScope.Hub.path}/families/${seg(account)}")
 
     override suspend fun moduleIcons(): Map<String, String> = call(IconHashesJson, "GET", "/api/account/icons")
 

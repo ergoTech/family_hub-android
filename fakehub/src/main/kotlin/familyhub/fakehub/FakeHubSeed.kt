@@ -16,6 +16,7 @@ import familyhub.hubkit.models.SessionKind
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupScope
 import familyhub.hubkit.models.SetupStep
+import familyhub.hubkit.models.TunnelScope
 import familyhub.hubkit.push.CallPhase
 import familyhub.hubkit.push.NotifyKind
 import familyhub.hubkit.tabs.ModuleTab
@@ -357,6 +358,10 @@ internal data class State(
     val auditSeq: Int = AUDIT_SEQ_START,
     /** The module whose erase fails once, on the next «Delete everything» (the scenario [Scenario.DeleteFails]). */
     val failDeleteOnce: String? = null,
+    /** The tunnels the hub offers: a scope that has none answers 404, as a hub without tunnels. */
+    val tunnels: Map<TunnelScope, FakeTunnel> = emptyMap(),
+    /** The tunnel writes the hub took, oldest first. */
+    val tunnelWrites: List<String> = emptyList(),
 )
 
 /** The first number of [State.auditSeq]. */
