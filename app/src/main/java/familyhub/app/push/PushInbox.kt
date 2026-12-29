@@ -9,8 +9,12 @@ import java.time.Instant
 
 /** Shows what the opened pushes say: the one place every push of the app goes to. */
 interface PushHandler {
-    /** An opened and checked push that is still worth showing. It ends in something the person sees. */
-    fun show(push: OpenedPush)
+    /**
+     * An opened and checked push that is still worth showing. It ends in something the person sees.
+     *
+     * @param sealed the push's `r` and `s` as they came: a tap opens them again and trusts nothing else.
+     */
+    fun show(push: OpenedPush, sealed: Map<String, String>)
 
     /** A push of one of this phone's hubs whose content the app cannot read: the app's own words. */
     fun showUnreadable()
@@ -42,7 +46,7 @@ class PushInbox(
             Log.i(TAG, "a push came past its exp")
             return
         }
-        handler.show(push)
+        handler.show(push, data.filterKeys { it == "r" || it == "s" })
     }
 
     /** The hub sealed it with this phone's key and said something this version cannot read, or the key cannot be read now. */

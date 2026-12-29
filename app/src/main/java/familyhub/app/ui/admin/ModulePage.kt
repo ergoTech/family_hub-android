@@ -119,6 +119,11 @@ fun ModulePage(
     LaunchedEffect(store, hub.refreshEpoch) { store.loadOnce(hub.refreshEpoch) }
     // Read again after a job, which drops every release check.
     LaunchedEffect(store, id, id in store.releases) { store.loadRelease(id) }
+    // Only a module with workers is asked for its sessions; a job that changed it has them read again.
+    val module = model.module
+    LaunchedEffect(model, hub.refreshEpoch, module?.workers, module?.commit, module?.state) {
+        if (module?.workers == true) model.sessions.load()
+    }
     val context = LocalContext.current
     val resources = LocalResources.current
     val removed = model.removed
@@ -180,6 +185,7 @@ fun ModuleContent(
                         store.refreshModules()
                         store.refreshAlerts()
                         refreshQuietly(store, model.id)
+                        if (model.module?.workers == true) model.sessions.load()
                     } finally {
                         pulling = false
                     }
@@ -214,6 +220,7 @@ fun ModuleContent(
             null -> Unit
         }
     }
+    if (module?.workers == true) WorkersDialogs(hub, model.sessions)
     model.job?.let { run ->
         JobSheet(
             hub, store, run.job, run.moduleName,
@@ -248,6 +255,7 @@ private fun Module(
     Alerts(hub, store.alerts(module.id))
     Source(hub, module, now)
     Access(model, module)
+    if (module.workers) WorkersSection(model.sessions, now)
     Manage(hub, store, model, module, update)
     Section(footer = stringResource(R.string.module_remove_footer)) {
         TileRow(

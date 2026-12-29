@@ -47,10 +47,12 @@ class FamilyApp private constructor(
             conditions: FakeHub.Conditions = FakeHub.Conditions(),
             /** The hub's client: the fake hub itself, unless a test wraps it. */
             client: (FakeHub) -> HubApi = { it },
+            /** What a tapped notification is checked with. */
+            taps: PushTaps? = null,
         ): FamilyApp = runBlocking {
             val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
             val fake = FakeHub(scenario, conditions, now = now, stepUpFresh = false)
-            val env = FakeAppEnvironment(listOf(fake) + others, language = { "en" }, client = client)
+            val env = FakeAppEnvironment(listOf(fake) + others, language = { "en" }, client = client, taps = taps)
             val viewer = fake.viewerId() ?: error("a scenario with a viewer")
             val document = (fake.discovery() as DiscoveryFetch.Document).document
             val authenticator = env.authenticator(RelyingParty.of(document))

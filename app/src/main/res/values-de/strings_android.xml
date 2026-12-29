@@ -29,6 +29,8 @@
     <string name="android_notify_later">Mitteilungen und Anrufe auf Android kommen später. Öffne bis dahin die App, um Bestätigungen zu sehen.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">Neue Mitteilung</string>
+    <string name="android_push_channel_urgent">Dringende Benachrichtigungen</string>
+    <string name="android_push_channel_quiet">Stumme Benachrichtigungen</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">Bestätige auf deinem iPhone in der Family-Hub-App.</string>

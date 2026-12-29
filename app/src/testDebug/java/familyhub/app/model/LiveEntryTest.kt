@@ -23,8 +23,7 @@ import java.io.File
 
 /**
  * The one way into the viewer and the viewer on the fake hub's module: `LiveEntryTests`
- * (`fh:ios/FamilyHubTests/Live/LiveEntryTests.swift`, family-hub v1.22.0) without its cases of a push, which come with
- * T7.4; two viewers of one session; and that nothing of a screen is kept.
+ * (`fh:ios/FamilyHubTests/Live/LiveEntryTests.swift`, family-hub v1.22.0), its cases of a push in [NotificationTapTest]; two viewers of one session; and that nothing of a screen is kept.
  */
 @RunWith(RobolectricTestRunner::class)
 class LiveEntryTest {

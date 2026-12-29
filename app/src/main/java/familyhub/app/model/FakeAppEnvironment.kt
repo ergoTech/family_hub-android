@@ -58,6 +58,8 @@ class FakeAppEnvironment(
     override val attester: AppAttester = FakeAppAttester(),
     /** This phone as a device of the hubs; none by default, and never in the demo. */
     override val phone: PhoneDevice? = null,
+    /** What a tapped notification is checked with; none by default. */
+    override val taps: PushTaps? = null,
     /** The permission to show notifications; never asked for by default, nor in the demo. */
     override val notifications: NotificationPermission? = null,
     /** The hubs' clients: the fake hub itself, unless the debug launch wraps it. */

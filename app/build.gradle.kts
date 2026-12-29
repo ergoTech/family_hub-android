@@ -220,13 +220,12 @@ dependencies {
     implementation(libs.androidx.appcompat)
     // Custom Tabs: the browser-key step's device link opens in the browser, over the app (C4).
     implementation(libs.androidx.browser)
-    // The QR scanner (O2): CameraX for the preview and frames, ML Kit's bundled model (no Play services download).
+    // The QR scanner (O2): CameraX for the preview and frames, ZXing below for reading them.
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
-    implementation(libs.mlkit.barcode.scanning)
-    // The QR codes of one-time links (F2, F4): ZXing's encoder, pure Java.
+    // ZXing, pure Java: the decoder of the scanner and the encoder of one-time links' QR codes (F2, F4).
     implementation(libs.zxing.core)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)

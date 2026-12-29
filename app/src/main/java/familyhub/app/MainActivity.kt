@@ -29,6 +29,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.LiveAppEnvironment
 import familyhub.app.model.SavedStep
 import familyhub.app.model.SavedUi
+import familyhub.app.push.NotificationTap
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import kotlinx.coroutines.launch
@@ -130,11 +131,15 @@ class MainActivity : AppCompatActivity() {
      * `familyhub://open?…` (a hub's page), `familyhub://connect?…` (its answer to app connect) and a link another app
      * shared as text (Chrome's «Share»). The token of a `familyhub://` link is never read: the scheme can be claimed by
      * any app. Nothing of the intent is logged.
+     *
+     * A tapped notification ([NotificationTap]) comes this way too. Any app can send such an intent, as the activity is
+     * exported: it carries only a sealed push, which the model opens with this phone's key before it goes anywhere.
      */
     private fun handleLink(intent: Intent) {
         // The app brought back from the recents list gets its old launch intent again: not a new link.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         when (intent.action) {
+            NotificationTap.ACTION -> NotificationTap.sealed(intent)?.let(app.model::tapNotification)
             Intent.ACTION_VIEW -> intent.dataString?.let(app.model::openAppLink)
             Intent.ACTION_SEND -> if (intent.type == "text/plain") {
                 intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let(app.model::receiveShared)

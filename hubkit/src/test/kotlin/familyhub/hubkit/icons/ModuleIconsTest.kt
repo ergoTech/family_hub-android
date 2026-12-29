@@ -7,6 +7,7 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.models.AdminWorkers
 import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AdminAccount
@@ -83,6 +84,9 @@ class ModuleIconsTest {
             error("not used")
         override suspend fun submitForm(moduleId: String, formId: String, language: String, request: FormRequest): TabActionResult =
             error("not used")
+        override suspend fun adminWorkers(moduleId: String): AdminWorkers = error("not used")
+        override suspend fun setWorkerLimit(moduleId: String, limit: Int): AdminWorkers = error("not used")
+        override suspend fun stopWorker(moduleId: String, id: String) = error("not used")
         override suspend fun pendingConfirms(): List<PendingConfirm> = error("not used")
         override suspend fun approveConfirm(id: String) = error("not used")
         override suspend fun denyConfirm(id: String) = error("not used")

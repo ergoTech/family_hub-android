@@ -10,6 +10,7 @@ import familyhub.hubkit.models.AccountConnection
 import familyhub.hubkit.models.AdminAccount
 import familyhub.hubkit.models.AdminAccountCreated
 import familyhub.hubkit.models.AdminModule
+import familyhub.hubkit.models.AdminWorkers
 import familyhub.hubkit.models.Allowlist
 import familyhub.hubkit.models.AuditEntry
 import familyhub.hubkit.models.BundleCard
@@ -399,6 +400,17 @@ interface HubApi {
 
     /** `PUT /api/admin/modules/{id}/visibility` (step-up). */
     suspend fun setVisibility(moduleId: String, visibility: ModuleVisibility): AdminModule
+
+    // Superadmin: a module's workers (the hub's `internal/workers`)
+
+    /** `GET /api/admin/modules/{id}/workers`; `404` for a module that declares none. */
+    suspend fun adminWorkers(moduleId: String): AdminWorkers
+
+    /** `PUT /api/admin/modules/{id}/workers` (step-up): how many run at once, 1..max. */
+    suspend fun setWorkerLimit(moduleId: String, limit: Int): AdminWorkers
+
+    /** `POST /api/admin/modules/{id}/workers/{wid}/stop` (step-up): the worker goes within the grace (`202`). */
+    suspend fun stopWorker(moduleId: String, id: String)
 
     /** `GET /api/admin/jobs/{id}`. */
     suspend fun job(id: String): DeployerJob
