@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
+import android.util.Size
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,10 +16,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
@@ -64,11 +66,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.mlkit.vision.barcode.BarcodeScanner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import familyhub.app.R
 import familyhub.app.model.AppModel
 import familyhub.app.model.ScanResult
@@ -93,9 +90,12 @@ interface QrCamera {
     fun Preview(modifier: Modifier, onUnavailable: () -> Unit, onCode: (String) -> Unit)
 }
 
-/** CameraX's preview and analysis, with ML Kit's bundled model, QR codes only (PLAN 6.1). */
+/** CameraX's preview and analysis, with ZXing's decoder, QR codes only (PLAN 6.1). */
 object CameraXQrCamera : QrCamera {
     private const val TAG = "CameraXQrCamera"
+
+    // The frames that are read. CameraX's default, 640 by 480, leaves a long link's code few pixels for each module.
+    private val ANALYSIS_SIZE = Size(1280, 960)
 
     override fun isAvailable(context: Context): Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
@@ -110,9 +110,6 @@ object CameraXQrCamera : QrCamera {
         DisposableEffect(lifecycleOwner, previewView) {
             val mainExecutor = ContextCompat.getMainExecutor(context)
             val analysisExecutor = Executors.newSingleThreadExecutor()
-            val scanner = BarcodeScanning.getClient(
-                BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
-            )
             val future = ProcessCameraProvider.getInstance(context)
             var provider: ProcessCameraProvider? = null
             var camera: Camera? = null
@@ -126,11 +123,21 @@ object CameraXQrCamera : QrCamera {
                         val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
                         val analysis = ImageAnalysis.Builder()
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .setResolutionSelector(
+                                ResolutionSelector.Builder()
+                                    .setResolutionStrategy(
+                                        ResolutionStrategy(
+                                            ANALYSIS_SIZE,
+                                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                                        ),
+                                    )
+                                    .build(),
+                            )
                             .build()
                         // A code read after the screen went away (the callback is asynchronous) is dropped.
                         analysis.setAnalyzer(
                             analysisExecutor,
-                            QrAnalyzer(scanner) { code -> mainExecutor.execute { if (!disposed) currentOnCode(code) } },
+                            QrAnalyzer { code -> mainExecutor.execute { if (!disposed) currentOnCode(code) } },
                         )
                         // The back camera; a device that has only a front one (a tablet, a Chromebook) uses that.
                         val selector = when {
@@ -163,8 +170,6 @@ object CameraXQrCamera : QrCamera {
                 disposed = true
                 camera?.cameraInfo?.cameraState?.removeObservers(lifecycleOwner)
                 provider?.unbindAll()
-                // After the frame in flight: closing the scanner under it would fail it.
-                analysisExecutor.execute { scanner.close() }
                 analysisExecutor.shutdown()
             }
         }
@@ -173,24 +178,31 @@ object CameraXQrCamera : QrCamera {
 }
 
 /**
- * Reads each frame with ML Kit and hands over the text of every QR code in it. `ImageProxy.image` is CameraX's
- * opt-in API, the one ML Kit's `InputImage` needs; lint wants the androidx opt-in, the compiler the Kotlin one.
+ * Hands over the text of a QR code in each frame that has one. Every frame is closed, whatever the decoder does with
+ * it: CameraX sends no next one before that.
  */
-@androidx.annotation.OptIn(ExperimentalGetImage::class)
-@OptIn(ExperimentalGetImage::class)
-private class QrAnalyzer(
-    private val scanner: BarcodeScanner,
+internal class QrAnalyzer(
+    private val decoder: QrDecoder = QrDecoder(),
     private val onCode: (String) -> Unit,
 ) : ImageAnalysis.Analyzer {
     override fun analyze(image: ImageProxy) {
-        val media = image.image
-        if (media == null) {
+        val code = try {
+            // The first plane of CameraX's default format, YUV_420_888, is the luminance.
+            val plane = image.planes[0]
+            val crop = image.cropRect
+            decoder.decode(plane.buffer, plane.rowStride, plane.pixelStride, crop.left, crop.top, crop.width(), crop.height())
+        } catch (e: Exception) {
+            // ZXing's own failures are a null; anything else would take the app down from this thread. Never log a code.
+            Log.w(TAG, "A frame could not be read: ${e.javaClass.simpleName}")
+            null
+        } finally {
             image.close()
-            return
         }
-        scanner.process(InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees))
-            .addOnSuccessListener { codes -> codes.firstNotNullOfOrNull { it.rawValue }?.let(onCode) }
-            .addOnCompleteListener { image.close() }
+        code?.let(onCode)
+    }
+
+    private companion object {
+        const val TAG = "QrAnalyzer"
     }
 }
 

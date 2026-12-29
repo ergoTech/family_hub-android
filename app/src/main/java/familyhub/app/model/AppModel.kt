@@ -18,11 +18,16 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.links.HubAddress
 import familyhub.hubkit.links.HubLink
+import familyhub.hubkit.links.LinkHost
 import familyhub.hubkit.links.LinkInput
 import familyhub.hubkit.live.LiveConnection
 import familyhub.hubkit.live.LiveWire
 import familyhub.hubkit.models.SignedIn
+import familyhub.hubkit.push.PushKind
+import familyhub.hubkit.push.PushOpenException
+import familyhub.hubkit.push.PushSeen
 import familyhub.hubkit.snapshot.SnapshotStore
+import familyhub.hubkit.tabs.TabLinks
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +44,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -156,9 +162,18 @@ class AppModel(
     var farewellIsPerson: Boolean by mutableStateOf(false)
         private set
 
+    private var shownOverlay: Onboarding? by mutableStateOf(null)
+
     /** A link's step over the tabs, while the app has a hub; null when there is none. */
-    var overlay: Onboarding? by mutableStateOf(null)
-        private set
+    var overlay: Onboarding?
+        get() = shownOverlay
+        private set(value) {
+            shownOverlay = value
+            if (value == null) overlayClosed?.complete(Unit)
+        }
+
+    /** Completed when [overlay] closes: a tapped notification waits for it. */
+    private var overlayClosed: CompletableDeferred<Unit>? = null
 
     /**
      * The demo's model while «Try the demo» runs (`AppModel.demo` on iOS): a second model on [demoEnvironment], whose
@@ -400,7 +415,7 @@ class AppModel(
 
     /**
      * The one way into a live screen (`AppModel.openLive` on iOS): a tab's `live` action and an answer that names a
-     * session come here, and a tapped notification with `live` will (T7.4). It may come before the hub is in use, as
+     * session come here, and a tapped notification with `live` ([openNotification]). It may come before the hub is in use, as
      * from a tap that starts the app. The viewer opens only on a hub whose discovery, read in this run, says `live`;
      * anywhere else, and for ids of another shape, the module's own tab does.
      *
@@ -484,6 +499,102 @@ class AppModel(
             // The superadmin lost the role: the Admin tab goes, Services takes its place (ShellView).
             current == AppTab.Admin && !hub.isSuperadmin -> tab = AppTab.Services
         }
+    }
+
+    // Tapped notifications (`PushCenter.openNotification` of `fh:ios/FamilyHub/Push/PushCenter.swift`, v1.23.0)
+
+    /** A notification's link for the browser, to be opened at once by the screen, which [consumeOpensLink]s it. */
+    var opensLink: String? by mutableStateOf(null)
+        private set
+
+    /** A notification's link outside its hub's module: its host is shown, and the person decides. */
+    var linking: ModuleTabModel.PendingLink? by mutableStateOf(null)
+
+    fun consumeOpensLink(url: String) {
+        if (opensLink == url) opensLink = null
+    }
+
+    /** A notification was tapped; [sealed] is its push's `r` and `s`. */
+    fun tapNotification(sealed: Map<String, String>): Job = scope.launch { openNotification(sealed) }
+
+    /**
+     * Goes where a tapped notification leads. Its push is opened again with this phone's key and only what it says is
+     * used, so that another app, which can start the exported activity, leads nowhere; a push that does not open, a test,
+     * a call (T7.5) or one already acted on just leaves the app open. Then: a confirmation's sheet; a `live` session's
+     * viewer; the link (at once under the module's own public path on its hub, else after the person saw the host); the
+     * module on its hub. Another saved hub becomes the active one first.
+     */
+    internal suspend fun openNotification(sealed: Map<String, String>) {
+        val taps = env.taps ?: return
+        val now = env.now()
+        val push = withContext(env.keyContext) {
+            try {
+                taps.opener.open(sealed).takeIf {
+                    (it.payload.kind == PushKind.ALERT || it.payload.kind == PushKind.CONFIRM) &&
+                        taps.seen.markFirst(it.seenKey, now.plus(PushSeen.ALERT_WINDOW), now)
+                }
+            } catch (_: PushOpenException) {
+                null
+            }
+        } ?: return
+        // An earlier tap that still waits gives way to this one; only a tap that opened does that.
+        overlayClosed?.cancel()
+        leaveDemo()
+        val payload = push.payload
+        val module = payload.module
+        val live = payload.live
+        val url = payload.url
+        val host = url?.let(LinkHost::ascii)
+        val confirm = push.confirm
+        when {
+            confirm != null -> onHub(push.origin) { hub ->
+                try {
+                    hub.confirms.openNotified(confirm.id)
+                } catch (_: ActionDroppedException) {
+                } catch (_: HubError) {
+                } catch (_: HubCallException) {
+                }
+            }
+            live != null && module != null -> onHub(push.origin) { openLive(module, live, payload.moduleName) }
+            url != null && host != null ->
+                if (module != null && TabLinks.opensAtOnce(url, push.origin, module)) {
+                    opensLink = url
+                } else {
+                    linking = ModuleTabModel.PendingLink(host, url)
+                }
+            module != null -> onHub(push.origin) {
+                closeLive()
+                openModule(module)
+            }
+        }
+    }
+
+    /**
+     * Runs [go] once the hub at [origin] is the active one and in use; not at all on a hub that is not saved here, or that
+     * shows its sign-in or a problem instead.
+     *
+     * A step over the tabs is closed by the tap, as a new link closes it, but not one that holds a one-time link, which
+     * would be lost with it: the tap waits for the person to close that one.
+     */
+    private suspend fun onHub(origin: HubOrigin, go: suspend (ActiveHub) -> Unit) {
+        while (overlay?.steps?.any { it is OnboardingStep.Link || it is OnboardingStep.WebOnly } == true) {
+            val closed = CompletableDeferred<Unit>().also { overlayClosed = it }
+            closed.await()
+            // The overlay closes in the middle of what closes it (a flow that adopts its hub, a switch of hubs): the tap
+            // goes on once that is done, or it would be undone.
+            yield()
+        }
+        val saved = savedHub(origin) ?: return
+        activate(saved)
+        val hub = active ?: return
+        try {
+            hub.untilReady()
+        } catch (_: ActionDroppedException) {
+            return
+        } catch (_: HubError) {
+            return
+        }
+        if (active === hub && overlay == null) go(hub)
     }
 
     // Dialogs (`Presenter` on iOS)

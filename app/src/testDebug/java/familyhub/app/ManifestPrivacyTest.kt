@@ -12,14 +12,13 @@ import org.robolectric.RuntimeEnvironment
 
 /**
  * The parts of the Play answers about data (docs/RELEASE.md) that the merged manifest decides, where a library adds its
- * own components and permissions. It does not see what a library does in code: ML Kit still reports its calls to Google
- * Play services.
+ * own components and permissions. It does not see what a library does in code.
  */
 @RunWith(RobolectricTestRunner::class)
 class ManifestPrivacyTest {
     private val context: Context = RuntimeEnvironment.getApplication()
 
-    /** The datatransport library (ML Kit, Firebase) finds where to send events in `backend:…` metadata of a service. */
+    /** The datatransport library (Firebase Messaging) finds where to send events in `backend:…` metadata of a service. */
     @Test
     fun noServiceNamesABackendForUsageEvents() {
         val services = context.packageManager

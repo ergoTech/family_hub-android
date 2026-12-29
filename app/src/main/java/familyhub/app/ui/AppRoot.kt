@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +57,9 @@ import familyhub.app.ui.onboarding.OtherHubButton
 import familyhub.app.ui.onboarding.QrCamera
 import familyhub.app.ui.onboarding.RemoveHubButton
 import familyhub.app.ui.onboarding.SignInView
+import familyhub.app.ui.onboarding.openInBrowser
 import familyhub.app.ui.shell.Shell
+import familyhub.app.ui.tabs.OpenDialog
 
 /**
  * The app's root (`fh:ios/FamilyHub/App/RootView.swift`): the onboarding when the app has no hub, else the active
@@ -107,6 +110,25 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
     if (model.showsFarewell) FarewellScreen(person = model.farewellIsPerson, close = model::closeFarewell)
     model.notice?.let { RecoveryNoticeSheet(it) }
     model.dialog?.let { ModelDialog(model, it) }
+    NotificationLinks(model)
+}
+
+/** A tapped notification's link: the browser at once, or the question that shows its host first, as a tab's links do. */
+@Composable
+private fun NotificationLinks(model: AppModel) {
+    val context = LocalContext.current
+    val url = model.opensLink
+    LaunchedEffect(url) {
+        if (url == null) return@LaunchedEffect
+        model.consumeOpensLink(url)
+        openInBrowser(context, url)
+    }
+    model.linking?.let { link ->
+        OpenDialog(
+            stringResource(R.string.ios_tabs_link_title), stringResource(R.string.ios_tabs_link_message, link.host),
+            dismiss = { model.linking = null }, open = { openInBrowser(context, link.url) },
+        )
+    }
 }
 
 /**

@@ -7,6 +7,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.AppTab
 import familyhub.app.model.DemoLivePainter
 import familyhub.app.model.FakeAppEnvironment
+import familyhub.app.model.PushTaps
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.FakeLiveScript
 import familyhub.fakehub.Scenario
@@ -17,10 +18,13 @@ import familyhub.hubkit.models.Account
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.push.InMemoryPushEntryStore
+import familyhub.hubkit.push.InMemoryPushSeenStore
+import familyhub.hubkit.push.PushOpener
 import familyhub.hubkit.snapshot.SnapshotStore
 import familyhub.hubkit.tabs.FormField
-import kotlinx.coroutines.delay
 import java.time.Duration
+import kotlinx.coroutines.delay
 
 /**
  * Debug launch extras, for previews by hand, UI checks and screenshots
@@ -51,6 +55,8 @@ import java.time.Duration
  * - `fakeLive control|watch|handoff|silent|drops|<close code>`, with `fakeElements`: the browser sample's live screen opens
  *   at once and follows that script ([FakeLiveScript]); a close code (`4001`, `4008 idle`, ...) ends it 2 s after its first
  *   picture (`-fakeLive` on iOS).
+ * - `fakeWorkers running|empty`: the school module declares workers, with three sessions of two families or none
+ *   (`-fakeWorkers` on iOS).
  * - `fakeTabPins all|empty|none`: the fake hub's tab pins: `all` (the default) pins every module's tab at first; `empty`
  *   is a hub with pins where nothing is pinned yet; `none` is an older hub without pins.
  * - `fakeConfirm banner`: the fake hub says `confirm`, and the school module's "Send the message?" waits in the banner.
@@ -70,6 +76,9 @@ import java.time.Duration
  * the other `fakeState`s and `screen`s, ...) join with those screens.
  */
 object DebugLaunch {
+    /** The device entries of the fake launch's taps: a test seals a push to one of them. */
+    internal val pushEntries = InMemoryPushEntryStore()
+
     const val EXTRA_HUB = "fakeHub"
     const val EXTRA_SECOND_HUB = "fakeSecondHub"
     const val EXTRA_SAVED = "fakeSaved"
@@ -80,6 +89,7 @@ object DebugLaunch {
     const val EXTRA_PEOPLE = "fakePeople"
     const val EXTRA_ELEMENTS = "fakeElements"
     const val EXTRA_LIVE = "fakeLive"
+    const val EXTRA_WORKERS = "fakeWorkers"
     const val EXTRA_TAB_PINS = "fakeTabPins"
     const val EXTRA_CONFIRM = "fakeConfirm"
     const val EXTRA_FRESH = "fakeFresh"
@@ -131,10 +141,12 @@ object DebugLaunch {
         if (intent.getStringExtra(EXTRA_PEOPLE) == "YES") hub.offerPeoplePages()
         intent.getStringExtra(EXTRA_ELEMENTS)?.let { addElements(hub, it) }
         if (confirm != null) addConfirm(hub, confirm)
+        intent.getStringExtra(EXTRA_WORKERS)?.let { addWorkers(hub, it) }
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(
             hubs = listOfNotNull(hub, second),
             snapshots = snapshots,
+            taps = PushTaps(PushOpener(pushEntries, BuildConfig.APPLICATION_ID), InMemoryPushSeenStore()),
             client = ::LoggedHub,
         )
         // After the environment took both as saved hubs: the record stays, the session goes.
@@ -157,6 +169,15 @@ object DebugLaunch {
             val label = mapOf("en" to "Extra $n")
             hub.addSetupField("school", "extra$n", label)
             hub.addFormField("school", "portal_login", FormField("extra$n", LocalizedText(label), SetupFieldType.Text))
+        }
+    }
+
+    /** `fakeWorkers`: sessions on the school module's admin page. */
+    private fun addWorkers(hub: FakeHub, name: String) {
+        if (name == "running" || name == "empty") {
+            hub.offerWorkers(running = name == "running")
+        } else {
+            Log.w(TAG, "fakeWorkers '$name' is not running or empty: ignored")
         }
     }
 
