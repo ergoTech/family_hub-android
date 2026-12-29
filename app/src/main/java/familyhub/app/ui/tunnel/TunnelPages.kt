@@ -162,6 +162,7 @@ private fun ModuleSettings(words: TunnelWords, model: TunnelModel, row: TunnelMo
         ) { on -> model.setModule(row, TunnelModuleUpdate(row.on, row.killSwitch, on)) }
     }
     options.firstOrNull { it.id == asking }?.let { option ->
+        if (row.sessions.isEmpty()) return NothingToEnd { asking = null }
         EndSessionsDialog(
             words.endSessions(row.sessions),
             confirm = {

@@ -60,6 +60,14 @@ class TunnelScreenshotTest {
     fun refusedLargeType() = capture(TunnelPageCase.Refused, "tunnel_refused_large_type")
 
     @Test
+    @Config(qualifiers = "+h800dp")
+    fun refusedWithNote() = capture(TunnelPageCase.RefusedWithNote, "tunnel_refused_note")
+
+    @Test
+    @Config(qualifiers = "+h1700dp", fontScale = 2f)
+    fun refusedWithNoteLargeType() = capture(TunnelPageCase.RefusedWithNote, "tunnel_refused_note_large_type")
+
+    @Test
     fun connecting() = capture(TunnelPageCase.Connecting, "tunnel_connecting")
 
     @Test

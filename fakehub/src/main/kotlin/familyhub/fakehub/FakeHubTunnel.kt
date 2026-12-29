@@ -235,6 +235,7 @@ internal object FakeTunnels {
     sealed interface Parsed {
         class Taken(val profile: TunnelProfile) : Parsed
 
+        /** [problems] as the hub lists them: by line, the warnings among the refusals. */
         class Refused(val problems: List<TunnelProblem>) : Parsed
     }
 
@@ -294,7 +295,7 @@ internal object FakeTunnels {
         if (problems.isEmpty() && (address.isEmpty() || host.isEmpty() || !full)) {
             problems += TunnelProblem("conf_missing_key", message = "a key is missing")
         }
-        if (problems.isNotEmpty()) return Parsed.Refused(problems.sortedBy { it.line })
+        if (problems.isNotEmpty()) return Parsed.Refused((problems + warnings).sortedBy { it.line })
         return Parsed.Taken(TunnelProfile(address, host, port, "xTIBA5rb", preshared, warnings, now))
     }
 

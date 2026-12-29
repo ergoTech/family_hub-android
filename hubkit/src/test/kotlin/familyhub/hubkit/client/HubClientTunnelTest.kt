@@ -25,6 +25,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /**
  * The tunnel card's API (`fh:docs/DESIGN.md` §8.12): the state's decoding, the problems of a refused upload and the
@@ -40,6 +41,33 @@ class HubClientTunnelTest {
     private fun client() = hub.client(signedIn = true)
 
     private fun decode(json: String): TunnelState = HubJson.decode(TunnelStateJson, json.encodeToByteArray())
+
+    /** The hub may wait 45 seconds for the workers through the tunnel, then 10 and 10 more. */
+    @Test
+    fun theProfilesWritesWaitLongerThanTheHubMayTake() = runBlocking {
+        val timeouts = mutableMapOf<String, Int>()
+        val base = hub.http.newBuilder().addInterceptor { chain ->
+            timeouts[chain.request().run { "$method ${url.encodedPath}" }] = chain.readTimeoutMillis()
+            chain.proceed(chain.request())
+        }.build()
+        val store = InMemorySessionStore()
+        store.save(StoredSession(hub.origin, "per_a", "ses_a", tokenA, Instant.now().plusSeconds(3600)))
+        val client = HubClient(hub.origin, "X-Family-Hub", testIdentity, store, personId = "per_a", http = base)
+        listOf(json(200, HUB_JSON), noContent(), noContent(), json(200, HUB_JSON)).forEach(hub::enqueue)
+        client.uploadTunnelProfile(TunnelScope.Hub, "[Interface]")
+        client.removeTunnel(TunnelScope.Hub)
+        client.removeBrokenTunnel("acc_7q2mxk")
+        client.tunnel(TunnelScope.Hub)
+        assertEquals(
+            mapOf(
+                "PUT /api/admin/tunnel/profile" to 90_000,
+                "DELETE /api/admin/tunnel" to 90_000,
+                "DELETE /api/admin/tunnel/families/acc_7q2mxk" to 90_000,
+                "GET /api/admin/tunnel" to 60_000,
+            ),
+            timeouts,
+        )
+    }
 
     // Decoding
 
@@ -170,13 +198,15 @@ class HubClientTunnelTest {
                 400,
                 """{"error": "invalid_profile", "message": "refused", "problems": [
                     {"code": "conf_bad_address", "line": 3, "message": "x", "warning": false},
-                    {"code": "conf_missing_section", "message": "y"}]}""",
+                    {"code": "conf_missing_section", "message": "y"},
+                    {"code": "conf_dns_ignored", "line": 4, "message": "z", "warning": true}]}""",
             ),
         )
         val error = hubError { client().uploadTunnelProfile(TunnelScope.Family, CONF) }
         val problems = TunnelProblem.of(error)
-        assertEquals(listOf("conf_bad_address", "conf_missing_section"), problems?.map { it.code })
-        assertEquals(listOf(3, 0), problems?.map { it.line })
+        assertEquals(listOf("conf_bad_address", "conf_missing_section", "conf_dns_ignored"), problems?.map { it.code })
+        assertEquals(listOf(3, 0, 4), problems?.map { it.line })
+        assertEquals("a warning is told apart", listOf(false, false, true), problems?.map { it.warning })
         assertNull(TunnelProblem.of(HubError(HubErrorCode.Invalid)))
         assertNull(TunnelProblem.of(IllegalStateException()))
     }

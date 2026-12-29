@@ -161,6 +161,10 @@ internal fun TunnelMessages(model: TunnelModel, snackbar: SnackbarHostState) {
 internal fun EndSessionsDialog(question: TunnelQuestion, confirm: () -> Unit, cancel: () -> Unit) =
     TunnelQuestionDialog(question, stringResource(R.string.tunnel_confirm_end_button), confirm, cancel)
 
+/** The sessions a question was about ended while it was open: it goes, and nothing is changed without a new tap. */
+@Composable
+internal fun NothingToEnd(close: () -> Unit) = LaunchedEffect(Unit) { close() }
+
 /** A question whose [action] takes something away. */
 @Composable
 internal fun TunnelQuestionDialog(question: TunnelQuestion, action: String, confirm: () -> Unit, cancel: () -> Unit) {

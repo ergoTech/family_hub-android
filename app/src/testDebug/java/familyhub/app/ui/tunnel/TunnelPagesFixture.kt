@@ -27,6 +27,9 @@ internal enum class TunnelPageCase(val sample: FakeTunnelSample) {
     Working(FakeTunnelSample.Up),
     Empty(FakeTunnelSample.Empty),
     Refused(FakeTunnelSample.Empty),
+
+    /** One reason, and a note of a line the hub only leaves out. */
+    RefusedWithNote(FakeTunnelSample.Empty),
     Connecting(FakeTunnelSample.Connecting),
     DownDirect(FakeTunnelSample.DownDirect),
     Error(FakeTunnelSample.Error),
@@ -70,8 +73,13 @@ internal fun drawnTunnelPage(case: TunnelPageCase, scope: CoroutineScope): Drawn
         icons.loadList()
         icons.hashes.orEmpty().keys.forEach { icons.loadIcon(it) }
     }
-    if (case == TunnelPageCase.Refused || case == TunnelPageCase.RefusedReplacement) {
-        model.upload(FakeHub.BAD_TUNNEL_CONF)
+    val refused = when (case) {
+        TunnelPageCase.Refused, TunnelPageCase.RefusedReplacement -> FakeHub.BAD_TUNNEL_CONF
+        TunnelPageCase.RefusedWithNote -> NARROW_TUNNEL_CONF
+        else -> null
+    }
+    if (refused != null) {
+        model.upload(refused)
         shadowOf(Looper.getMainLooper()).idle()
         checkNotNull(model.problems)
     }
@@ -82,7 +90,7 @@ internal fun drawnTunnelPage(case: TunnelPageCase, scope: CoroutineScope): Drawn
     return when (case) {
         TunnelPageCase.Working -> page(R.string.tunnel_up)
         TunnelPageCase.Empty -> page(R.string.tunnel_upload)
-        TunnelPageCase.Refused, TunnelPageCase.RefusedReplacement -> page(R.string.tunnel_problems_title)
+        TunnelPageCase.Refused, TunnelPageCase.RefusedWithNote, TunnelPageCase.RefusedReplacement -> page(R.string.tunnel_problems_title)
         TunnelPageCase.Connecting -> page(R.string.tunnel_connecting)
         TunnelPageCase.DownDirect, TunnelPageCase.HubDown -> page(R.string.tunnel_down)
         TunnelPageCase.Error -> page(R.string.tunnel_error_title)

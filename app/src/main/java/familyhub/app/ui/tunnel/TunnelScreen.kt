@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -291,7 +292,8 @@ private fun UploadCard(words: TunnelWords, problems: List<TunnelProblem>?, busy:
                 } else {
                     FilledTonalButton(
                         onClick = { if (!busy) choosing = true },
-                        modifier = button.fillMaxWidth().heightIn(min = 52.dp),
+                        // Drawn as it was, with its progress; a screen reader hears that it does nothing now.
+                        modifier = button.fillMaxWidth().heightIn(min = 52.dp).semantics { if (busy) disabled() },
                     ) {
                         if (busy) SmallProgress() else Icon(painterResource(R.drawable.ic_upload), null, Modifier.size(20.dp))
                         Text(
@@ -310,12 +312,35 @@ private fun UploadCard(words: TunnelWords, problems: List<TunnelProblem>?, busy:
 @Composable
 private fun SmallProgress() = CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
 
-/** A refused upload's problems: the title with its glyph, and a line per problem. Said aloud when it appears. */
+/**
+ * A refused upload's problems: the reasons in the red box, said aloud when it appears, then what the hub only noted of the
+ * profile, under a header of its own and outside the box, so that neither the eye nor TalkBack takes a note for a reason.
+ */
 @Composable
 private fun ProblemsBox(words: TunnelWords, problems: List<TunnelProblem>, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Refusals(words.refusals(problems))
+        val notes = words.notes(problems)
+        if (notes.isNotEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().testTag("tunnel.problems.notes").semantics(mergeDescendants = true) {}.padding(horizontal = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val color = FamilyHubTheme.colors.label2
+                val style = MaterialTheme.typography.bodyMedium
+                Text(stringResource(R.string.tunnel_profile_notes), style = style, fontWeight = FontWeight.SemiBold, color = color)
+                notes.forEach { Text(it, style = style, color = color) }
+            }
+        }
+    }
+}
+
+/** The title with its glyph, and a line per reason. */
+@Composable
+private fun Refusals(reasons: List<String>) {
     val colors = FamilyHubTheme.colors
     Column(
-        modifier
+        Modifier
             .fillMaxWidth()
             .testTag("tunnel.problems")
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
@@ -333,7 +358,7 @@ private fun ProblemsBox(words: TunnelWords, problems: List<TunnelProblem>, modif
                 color = colors.dangerText,
             )
         }
-        problems.forEach { Text(words.problem(it), style = MaterialTheme.typography.bodyMedium) }
+        reasons.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -485,6 +510,7 @@ private fun ModulesSection(hub: ActiveHub, words: TunnelWords, model: TunnelMode
         }
     }
     val asked = state.modules.firstOrNull { it.id == asking } ?: return
+    if (asked.sessions.isEmpty()) return NothingToEnd { asking = null }
     EndSessionsDialog(
         words.endSessions(asked.sessions),
         confirm = {
@@ -613,8 +639,10 @@ private fun GeneralSection(words: TunnelWords, model: TunnelModel, state: Tunnel
         ) { on -> if (state.endedByGeneralKillSwitch(on).isEmpty()) model.setKillSwitch(on) else asking = on }
     }
     asking?.let { on ->
+        val ended = state.endedByGeneralKillSwitch(on)
+        if (ended.isEmpty()) return NothingToEnd { asking = null }
         EndSessionsDialog(
-            words.endSessions(state.endedByGeneralKillSwitch(on)),
+            words.endSessions(ended),
             confirm = {
                 asking = null
                 model.setKillSwitch(on)

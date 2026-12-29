@@ -37,6 +37,8 @@ import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -317,6 +319,43 @@ class TunnelCardTest {
         assertNull(words.warning("conf_new"))
     }
 
+    /** A warning among a refusal's problems is a note, never a broken rule, also one of a newer hub. */
+    @Test
+    fun aRefusalsWarningsAreNotesNotReasons() {
+        val reason = TunnelProblem("conf_not_full_tunnel", 10)
+        val dns = TunnelProblem("conf_dns_ignored", 4, "DNS is not used", warning = true)
+        val narrow = s(R.string.tunnel_problems_line, 10, s(R.string.tunnel_code_conf_not_full_tunnel))
+
+        assertEquals(listOf(narrow), words.refusals(listOf(dns, reason)))
+        assertEquals(listOf(s(R.string.tunnel_problems_line, 4, s(R.string.tunnel_warn_conf_dns_ignored))), words.notes(listOf(dns, reason)))
+
+        assertEquals(listOf(narrow), words.refusals(listOf(reason)))
+        assertEquals(emptyList<String>(), words.notes(listOf(reason)))
+
+        val unknown = TunnelProblem("conf_new", 5, "MTU is lowered", warning = true)
+        assertEquals(listOf(narrow), words.refusals(listOf(unknown, reason)))
+        assertEquals("the hub's words, as on the web", listOf(s(R.string.tunnel_problems_line, 5, "MTU is lowered")), words.notes(listOf(unknown)))
+        assertEquals("the profile as a whole", listOf("MTU is lowered"), words.notes(listOf(unknown.copy(line = 0))))
+        assertEquals("nothing to say", emptyList<String>(), words.notes(listOf(unknown.copy(message = ""))))
+    }
+
+    @Test
+    fun aRefusalOfWarningsAloneStillHasAReason() {
+        val dns = TunnelProblem("conf_dns_ignored", 4, "DNS is not used", warning = true)
+        val (_, model) = card(FakeTunnelSample.Empty, client = { fake ->
+            object : HubApi by fake {
+                override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState = throw HubError(
+                    HubErrorCode.Other("invalid_profile"), 400, "refused",
+                    details = Json.parseToJsonElement(
+                        """{"problems":[{"code":"conf_dns_ignored","line":4,"message":"DNS is not used","warning":true}]}""",
+                    ).jsonObject,
+                )
+            }
+        })
+        model.upload(FakeHub.GOOD_TUNNEL_CONF)
+        assertEquals(listOf(TunnelProblem(TunnelProblem.PARSE), dns), model.problems)
+    }
+
     @Test
     fun timesAreWarsawsAndEventsDayRelative() {
         assertEquals("12:20", words.clock(NOW))
@@ -557,6 +596,41 @@ class TunnelCardTest {
         assertEquals(false, model.state?.killSwitch)
         gate.complete(Unit)
         assertEquals(false, model.state?.killSwitch)
+    }
+
+    /** A process made again reads the state and sends the chosen file at once: a refusal still leaves a page to say it on. */
+    @Test
+    fun aRefusedUploadDuringTheFirstReadStillGetsAState() {
+        for (readEndsFirst in listOf(true, false)) {
+            val read = CompletableDeferred<Unit>()
+            val upload = CompletableDeferred<Unit>()
+            var reads = 0
+            val app = FamilyApp.make(Scenario.Default, client = { fake ->
+                object : HubApi by fake {
+                    override suspend fun tunnel(scope: TunnelScope): TunnelState {
+                        val answer = fake.tunnel(scope)
+                        if (reads++ == 0) read.await()
+                        return answer
+                    }
+
+                    override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState {
+                        upload.await()
+                        return fake.uploadTunnelProfile(scope, conf)
+                    }
+                }
+            }).also { apps += it }
+            app.fake.offerTunnel(FakeTunnelSample.Empty)
+            val model = TunnelModel.of(app.hub, TunnelScope.Family)
+            app.hub.launch { model.load() }
+            model.upload(FakeHub.BAD_TUNNEL_CONF)
+            for (gate in if (readEndsFirst) listOf(read, upload) else listOf(upload, read)) {
+                assertNull(model.state)
+                gate.complete(Unit)
+            }
+            assertEquals(3, model.problems?.size)
+            assertEquals(TunnelPhase.Empty, model.state?.phase)
+            assertEquals(2, reads)
+        }
     }
 
     /** The entry row's read happens once for each time the hub answered again. */

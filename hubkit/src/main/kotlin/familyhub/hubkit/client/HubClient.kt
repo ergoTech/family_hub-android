@@ -153,6 +153,15 @@ class HubClient(
      */
     private val planHttp: OkHttpClient by lazy { this.http.newBuilder().readTimeout(PLAN_TIMEOUT_MINUTES, TimeUnit.MINUTES).build() }
 
+    /**
+     * The client of the tunnel's profile writes: the hub waits up to 45 seconds for the workers through the tunnel to go,
+     * then up to 10 for the deployer and 10 for the workers whose route changed (`fh:internal/tunnels/api.go`,
+     * `drainTimeout` and `syncTimeout`), longer than the usual read timeout.
+     */
+    private val tunnelHttp: OkHttpClient by lazy {
+        this.http.newBuilder().readTimeout(TUNNEL_TIMEOUT_SECONDS, TimeUnit.SECONDS).build()
+    }
+
     private val lock = Any()
     private var stored: StoredSession? = personId?.let {
         // As Swift's `try?`: a store that cannot be read is no session. A token that is not well formed could not
@@ -634,9 +643,11 @@ class HubClient(
     }
 
     override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState =
-        call(TunnelStateJson, "PUT", "${scope.path}/profile", body = obj("conf" to conf))
+        decode(TunnelStateJson, send("PUT", "${scope.path}/profile", body = obj("conf" to conf), client = tunnelHttp))
 
-    override suspend fun removeTunnel(scope: TunnelScope) = perform("DELETE", scope.path)
+    override suspend fun removeTunnel(scope: TunnelScope) {
+        send("DELETE", scope.path, client = tunnelHttp)
+    }
 
     override suspend fun setTunnelKillSwitch(scope: TunnelScope, on: Boolean): TunnelState =
         call(TunnelStateJson, "PUT", "${scope.path}/settings", body = JsonObject(mapOf("kill_switch" to JsonPrimitive(on))))
@@ -646,8 +657,9 @@ class HubClient(
 
     override suspend fun checkTunnel(scope: TunnelScope): TunnelCheck = call(TunnelCheckJson, "POST", "${scope.path}/check")
 
-    override suspend fun removeBrokenTunnel(account: String) =
-        perform("DELETE", "${TunnelScope.Hub.path}/families/${seg(account)}")
+    override suspend fun removeBrokenTunnel(account: String) {
+        send("DELETE", "${TunnelScope.Hub.path}/families/${seg(account)}", client = tunnelHttp)
+    }
 
     override suspend fun moduleIcons(): Map<String, String> = call(IconHashesJson, "GET", "/api/account/icons")
 
@@ -735,6 +747,7 @@ class HubClient(
     companion object {
         private const val HTTPS_PORT = 443
         private const val PLAN_TIMEOUT_MINUTES = 7L
+        private const val TUNNEL_TIMEOUT_SECONDS = 90L
         private val JSON = "application/json".toMediaType()
         private val EMPTY_OBJECT = "{}".encodeToByteArray()
 

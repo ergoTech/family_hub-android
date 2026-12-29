@@ -38,6 +38,9 @@ internal val PROFILE_SECRETS: List<String> =
         .filter { it.substringBefore('=').trim() in setOf("PrivateKey", "PresharedKey") }
         .map { it.substringAfter('=').trim() }.distinct() + listOf("PrivateKey", "[Interface]", "PostUp")
 
+/** A good profile but for its AllowedIPs (line 10); its DNS (line 4) is only noted. */
+internal val NARROW_TUNNEL_CONF: String = FakeHub.GOOD_TUNNEL_CONF.replace("0.0.0.0/0", "10.0.0.0/8")
+
 /** Every byte the system would keep of this state, as text in both ways a parcel writes strings. */
 internal fun Bundle.keptText(): String {
     val parcel = Parcel.obtain()

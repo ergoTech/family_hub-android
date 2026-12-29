@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -236,6 +237,22 @@ class TunnelScreenTest {
         node("tunnel.module.browser").assertIsOff()
     }
 
+    /** The sessions ended while the question was up: it goes, with nothing sent, and the next tap needs none. */
+    @Test
+    fun aQuestionWithNoSessionsLeftGoesAway() {
+        open(FakeTunnelSample.Up)
+        node("tunnel.module.browser").performClick()
+        compose.settleUntil("the question") { compose.shows("tunnel.confirm") }
+        fake.changeTunnel(TunnelScope.Family) { s -> s.copy(modules = s.modules.map { it.copy(sessions = emptyList()) }) }
+        val card = TunnelModel.of(model.active!!, TunnelScope.Family)
+        compose.runOnUiThread { model.active!!.launch { card.load() } }
+        compose.settleUntil("no question") { !compose.shows("tunnel.confirm") }
+        assertEquals(emptyList<String>(), fake.tunnelWrites())
+        node("tunnel.module.browser").assertIsOn().performClick()
+        compose.settleUntil("off") { fake.tunnelWrites().isNotEmpty() }
+        node("tunnel.module.browser").assertIsOff()
+    }
+
     // The hub's
 
     @Test
@@ -333,6 +350,22 @@ class TunnelScreenTest {
         val problems = words("tunnel.problems")
         assertTrue(problems, listOf(3, 6, 11).all { problems.contains("Line $it") })
         node("tunnel.upload").assertTextContains(text(R.string.tunnel_upload_another))
+        assertFalse("reasons only: no notes", compose.shows("tunnel.problems.notes"))
+    }
+
+    /** The hub lists its warnings among the refusals: a line that is fine must not read as one that breaks a rule. */
+    @Test
+    fun aRefusalsNoteStandsApartFromItsReason() {
+        open(FakeTunnelSample.Empty)
+        scan(NARROW_TUNNEL_CONF)
+        compose.settleUntil("the problems") { compose.shows("tunnel.problems") }
+        val reason = text(R.string.tunnel_problems_line, 10, text(R.string.tunnel_code_conf_not_full_tunnel))
+        val note = text(R.string.tunnel_problems_line, 4, text(R.string.tunnel_warn_conf_dns_ignored))
+        // Two nodes, so TalkBack reads each with its own title.
+        assertEquals("${text(R.string.tunnel_problems_title)} $reason", words("tunnel.problems"))
+        assertEquals("${text(R.string.tunnel_profile_notes)} $note", words("tunnel.problems.notes"))
+        val box = node("tunnel.problems").fetchSemanticsNode().boundsInRoot
+        assertTrue("the reasons come first", node("tunnel.problems.notes").fetchSemanticsNode().boundsInRoot.top >= box.bottom)
     }
 
     @Test
@@ -459,6 +492,34 @@ class TunnelScreenTest {
         pick(FakeHub.GOOD_TUNNEL_CONF.encodeToByteArray())
         compose.settleUntil("taken") { compose.shows("tunnel.status") }
         assertTheProfileIsNowhere()
+    }
+
+    /** «Upload another profile» does nothing while one is on its way, and says so. */
+    @Test
+    fun theSecondUploadsButtonIsDisabledWhileOneIsOnItsWay() {
+        val gate = CompletableDeferred<Unit>()
+        var uploads = 0
+        show(AppTab.Family, FakeTunnelSample.Empty, client = { hub ->
+            object : HubApi by hub {
+                override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState {
+                    if (uploads++ > 0) gate.await()
+                    return hub.uploadTunnelProfile(scope, conf)
+                }
+            }
+        })
+        compose.settleUntil("the entry row") { compose.shows("tunnel.entry.family") }
+        node("tunnel.entry.family").performScrollTo().performClick()
+        compose.settleUntil("the card") { compose.shows("tunnel.upload") }
+        val card = TunnelModel.of(model.active!!, TunnelScope.Family)
+        compose.runOnUiThread { card.upload(FakeHub.BAD_TUNNEL_CONF) }
+        compose.settleUntil("the problems") { compose.shows("tunnel.problems") }
+        node("tunnel.upload").assertIsEnabled()
+        compose.runOnUiThread { card.upload(FakeHub.BAD_TUNNEL_CONF) }
+        compose.settleUntil("on its way") { card.uploading }
+        node("tunnel.upload").assertIsNotEnabled()
+        gate.complete(Unit)
+        compose.settleUntil("answered") { !card.uploading }
+        node("tunnel.upload").assertIsEnabled()
     }
 
     /** On its way to the hub, while the app holds the text: the state saved then has none of it. */

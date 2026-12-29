@@ -91,6 +91,10 @@ class TunnelModel(val scope: TunnelScope, private val hub: ActiveHub) {
     private var writing = 0
     private var overlapped = false
 
+    // A read whose answer was not taken because of a write: the write's end reads again, for a refused or a cancelled one
+    // brings no state itself.
+    private var missed = false
+
     /** The deployer has not caught up yet: read again soon. */
     val needsQuickRead: Boolean get() = state?.let { !it.applied || it.phase == TunnelPhase.Applying } ?: false
 
@@ -129,7 +133,10 @@ class TunnelModel(val scope: TunnelScope, private val hub: ActiveHub) {
         val before = writes
         try {
             val fresh = hub.call { it.tunnel(scope) }
-            if (before != writes) return
+            if (before != writes) {
+                if (writing > 0) missed = true else load()
+                return
+            }
             unsupported = false
             loadError = null
             if (fresh != state) state = fresh
@@ -191,7 +198,10 @@ class TunnelModel(val scope: TunnelScope, private val hub: ActiveHub) {
         write(
             stepUp = hub.text(R.string.tunnel_stepup_upload),
             refused = { e ->
-                TunnelProblem.of(e)?.let { list -> problems = list.ifEmpty { listOf(TunnelProblem(TunnelProblem.PARSE)) } } != null
+                TunnelProblem.of(e)?.let { list ->
+                    // Always a reason: warnings alone do not say why.
+                    problems = if (list.any { !it.warning }) list else listOf(TunnelProblem(TunnelProblem.PARSE)) + list
+                } != null
             },
             body = { it.uploadTunnelProfile(scope, file.conf) },
         ) {
@@ -312,8 +322,9 @@ class TunnelModel(val scope: TunnelScope, private val hub: ActiveHub) {
         } finally {
             writes++
             writing--
-            if (writing == 0 && overlapped) {
+            if (writing == 0 && (overlapped || missed)) {
                 overlapped = false
+                missed = false
                 again = true
             }
         }

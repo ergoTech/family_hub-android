@@ -59,6 +59,12 @@ class FakeHubTunnelTest {
         hub.grantStepUp()
         val refused = error { hub.uploadTunnelProfile(family, FakeHub.BAD_TUNNEL_CONF) }
         assertEquals(listOf(3, 6, 11), TunnelProblem.of(refused)?.map { it.line })
+        val narrow = error { hub.uploadTunnelProfile(family, FakeHub.GOOD_TUNNEL_CONF.replace("0.0.0.0/0", "10.0.0.0/8")) }
+        assertEquals(
+            "the warnings are among the problems",
+            listOf("conf_dns_ignored" to true, "conf_not_full_tunnel" to false),
+            TunnelProblem.of(narrow)?.map { it.code to it.warning },
+        )
         val s = hub.uploadTunnelProfile(family, FakeHub.GOOD_TUNNEL_CONF)
         assertEquals(TunnelPhase.Applying, s.phase)
         assertFalse(s.applied)

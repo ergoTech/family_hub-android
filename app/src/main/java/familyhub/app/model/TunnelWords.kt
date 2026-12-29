@@ -285,8 +285,23 @@ class TunnelWords(
                 else -> R.string.tunnel_code_other
             },
         )
-        if (problem.line > 0) return text(R.string.tunnel_problems_line, problem.line, reason)
-        return reason.replaceFirstChar { it.titlecase(locale) }
+        return atLine(problem, reason) ?: reason.replaceFirstChar { it.titlecase(locale) }
+    }
+
+    /** «Line 3: …»; null for the profile as a whole. */
+    private fun atLine(problem: TunnelProblem, words: String): String? =
+        if (problem.line > 0) text(R.string.tunnel_problems_line, problem.line, words) else null
+
+    /** Why the hub refused an upload: its [problems] without the warnings, which it lists among them. */
+    fun refusals(problems: List<TunnelProblem>): List<String> = problems.filterNot { it.warning }.map(::problem)
+
+    /**
+     * What a refused upload's [problems] only note (`warning` of `fh:docs/DESIGN.md` §8.12): nothing the profile breaks.
+     * A note this app has no words for is the hub's own English ones, as on the web; one without any is not drawn.
+     */
+    fun notes(problems: List<TunnelProblem>): List<String> = problems.filter { it.warning }.mapNotNull { note ->
+        val words = warning(note.code) ?: note.message.trim().ifEmpty { null } ?: return@mapNotNull null
+        atLine(note, words) ?: words
     }
 
     /** A profile's note; null for a code this app does not know (not drawn). */
