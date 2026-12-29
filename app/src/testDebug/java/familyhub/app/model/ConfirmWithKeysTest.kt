@@ -390,6 +390,32 @@ class ConfirmWithKeysTest {
         assertTrue("only keys approve it", device.checked != null)
     }
 
+    /** The same by its push: the list says that the session may approve it. One it may not still says that the keys are gone. */
+    @Test
+    fun aTappedPushWithLostKeysGoesThroughTheSessionWhenItMay() = runBlocking {
+        val app = phone()
+        val device = app.record()!!.deviceId
+        app.software.lost += app.record()!!.alias
+        app.fake.addConfirm("cf_any", "Log in?")
+        app.confirms.openNotified(PushConfirmRef(app.origin, "cf_any", device, "cap", "school", null))
+        val open = app.confirms.sheet!!
+        assertEquals(Phase.Ready, open.phase)
+        assertTrue("through the session", open.checked == null && open.canApprove)
+        app.confirms.closeSheet()
+
+        val sheet = app.ask(FakeConfirmKind.PLAIN)
+        assertTrue("only keys approve it", sheet.checked != null)
+        sheet.approve()
+        assertEquals(Phase.Failed(Problem.KEYS_GONE), sheet.phase)
+        app.confirms.closeSheet()
+
+        val context = app.confirms.answerContext("school")
+        val named = app.fake.askConfirm(FakeConfirmKind.PLAIN)!!
+        assertFalse("left to the banner", app.confirms.openAnswered(named, context))
+        app.software.lost.clear()
+        assertTrue(app.confirms.openAnswered(named, context))
+    }
+
     /** A new fingerprint was enrolled: the sheet says that the keys are gone, and does not throw them away by itself. */
     @Test
     fun keysThatWorkNoMoreAreSaid() = runBlocking {

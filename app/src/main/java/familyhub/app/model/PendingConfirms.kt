@@ -102,14 +102,25 @@ class PendingConfirms internal constructor(private val hub: ActiveHub, private v
     /**
      * The sheet of a tapped notification's confirmation. With the keys of the device it was sent to, the push itself says
      * how to read it; otherwise the person's list does, when it still has it open; it is read now, as the one kept may be
-     * from before the push. Throws as [ActiveHub.call] does.
+     * from before the push. Keys that work no more leave a request the session may approve to the session. Throws as
+     * [ActiveHub.call] does.
      */
     suspend fun openNotified(ref: PushConfirmRef) {
         if (hub.document?.confirm != true || ref.id in settled) return
-        if (phone?.confirmKeys(ref.device) != null) return open(ref.id) { sheetOf(null, ref) }
+        val keys = phone?.confirmKeys(ref.device) != null
+        if (keys && !keysLost()) return open(ref.id) { sheetOf(null, ref) }
         val list = hub.call { it.pendingConfirms() }
         val at = now()
-        list.firstOrNull { it.id == ref.id && it.id !in settled && it.expires?.isAfter(at) != false }?.let(::open)
+        val listed = list.firstOrNull { it.id == ref.id && it.id !in settled && it.expires?.isAfter(at) != false }
+        if (keys && listed?.approvable != true) return open(ref.id) { sheetOf(null, ref) }
+        listed?.let(::open)
+    }
+
+    /** This phone's keys for the person work no more. */
+    private suspend fun keysLost(): Boolean {
+        val origin = hub.origin ?: return false
+        val person = hub.me?.person?.id ?: return false
+        return phone?.keys(origin, person) == PhoneDevice.Keys.Lost
     }
 
     /** Closes the sheet. A request nobody decided stays open, and the banner keeps it. */
@@ -135,13 +146,14 @@ class PendingConfirms internal constructor(private val hub: ActiveHub, private v
     /**
      * An action or a form answered with the confirmation [id] it just asked for: its sheet opens over the tab at once (R7),
      * never while another is being decided. False when it does not pass R1–R4 or cannot be read: the toast and the banner say
-     * it instead. Never throws but a cancellation.
+     * it instead, as with keys that work no more. Never throws but a cancellation.
      */
     suspend fun openAnswered(id: String, context: AnswerContext): Boolean {
         if (hub.document?.confirm != true || sheet?.isDeciding == true) return false
         val origin = hub.origin ?: return false
         val me = hub.me ?: return false
         val device = phone?.confirmKeys(origin, me.person.id)?.deviceId ?: return false
+        if (keysLost()) return false
         val document = try {
             hub.call { it.confirmDocument(id, device) }
         } catch (e: CancellationException) {
