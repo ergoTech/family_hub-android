@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -436,7 +437,9 @@ private fun FrameArea(
     }
     LiveKeyField(
         up = model.keyboard, focus = model.focus, onText = model::type, onKey = model::press, onPaste = { paste?.invoke() }, onHide = model::hideKeyboard,
-        modifier = Modifier.align(Alignment.TopStart).size(1.dp),
+        // Its size whatever is left between the bars: on a phone on its side the keyboard may leave no height at all, and
+        // Android takes the focus, and so the typing, from a view of no size.
+        modifier = Modifier.align(Alignment.TopStart).requiredSize(1.dp),
     )
     if (model.showsStick) {
         LiveScrollStick(
