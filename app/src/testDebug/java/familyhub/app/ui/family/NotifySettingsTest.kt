@@ -1,5 +1,6 @@
 package familyhub.app.ui.family
 
+import familyhub.app.ui.offTheBar
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsOff
@@ -86,8 +87,9 @@ class NotifySettingsTest {
         compose.waitForIdle()
     }
 
+    /** As the page names it: the diary has a tab, so it goes by the tab's label, not by the settings' name. */
     private fun moduleName(rig: Rig, id: String): String =
-        runBlocking { rig.fake.notifySettings() }.modules.first { it.id == id }.name
+        if (id == "school") "Diary" else runBlocking { rig.fake.notifySettings() }.modules.first { it.id == id }.name
 
     /** The switch row of [kind] of the module [id], as a screen reader names it. */
     private fun row(rig: Rig, id: String, @StringRes kind: Int) =
@@ -98,7 +100,7 @@ class NotifySettingsTest {
         val rig = rig()
         open(rig)
         compose.onNodeWithText(text(R.string.android_notify_later)).assertExists()
-        compose.onNodeWithText(moduleName(rig, "school")).assertExists()
+        compose.onNode(offTheBar(moduleName(rig, "school"))).assertExists()
         row(rig, "school", R.string.push_alerts).assertIsOn()
         row(rig, "school", R.string.push_calls).assertIsOn()
         // The seed turned the album's alerts off, and the album declares no calls.

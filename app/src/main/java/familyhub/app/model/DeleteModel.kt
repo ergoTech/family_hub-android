@@ -12,14 +12,19 @@ import kotlinx.coroutines.CancellationException
 
 /** Why «Delete everything» did not finish: a module of the family failed, and the family is still there. */
 sealed interface DeleteFailure {
-    /** The module's name for the person: as the family's list names it, else its id. */
-    val module: String
+    val id: String
+
+    /** The family's module with this [id], when its list has it. */
+    val module: AccountModule?
+
+    /** The module's name for the person, in [language]: as the family's list names it, else its id. */
+    fun name(language: String): String = module?.displayName(language) ?: id
 
     /** The module did not answer or refused to erase the family's data. */
-    data class Upstream(override val module: String) : DeleteFailure
+    data class Upstream(override val id: String, override val module: AccountModule? = null) : DeleteFailure
 
     /** The module is not installed (any more) but may still hold the family's data (`reason` `not_deployed`). */
-    data class NotDeployed(override val module: String) : DeleteFailure
+    data class NotDeployed(override val id: String, override val module: AccountModule? = null) : DeleteFailure
 }
 
 /**
@@ -96,8 +101,9 @@ class DeleteModel(private val hub: ActiveHub, family: FamilyModel) {
             throw e
         } catch (e: HubError) {
             if (e.code == HubErrorCode.Upstream) {
-                val module = modules.firstOrNull { it.id == e.module }?.name ?: e.module.orEmpty()
-                failure = if (e.reason == NOT_DEPLOYED) DeleteFailure.NotDeployed(module) else DeleteFailure.Upstream(module)
+                val id = e.module.orEmpty()
+                val module = modules.firstOrNull { it.id == id }
+                failure = if (e.reason == NOT_DEPLOYED) DeleteFailure.NotDeployed(id, module) else DeleteFailure.Upstream(id, module)
             } else {
                 error = e
             }

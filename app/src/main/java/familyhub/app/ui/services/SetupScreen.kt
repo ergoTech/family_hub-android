@@ -79,7 +79,7 @@ fun SetupScreen(hub: ActiveHub, services: ServicesModel, id: String, back: () ->
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { BarTitle(card?.let { stringResource(R.string.setup_title, it.name) }.orEmpty()) },
+                title = { BarTitle(card?.let { stringResource(R.string.setup_title, it.name(hub.language())) }.orEmpty()) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -283,7 +283,7 @@ private fun ClearSection(hub: ActiveHub, services: ServicesModel, model: SetupMo
     }
 }
 
-private fun quoted(model: SetupModel, hub: ActiveHub): String = ServicesFormat.quote(model.card.name, hub.language())
+private fun quoted(model: SetupModel, hub: ActiveHub): String = ServicesFormat.quote(model.card.name(hub.language()), hub.language())
 
 @Composable
 private fun ClearRow(title: String, color: androidx.compose.ui.graphics.Color, busy: Boolean, tag: String, onClick: () -> Unit) {

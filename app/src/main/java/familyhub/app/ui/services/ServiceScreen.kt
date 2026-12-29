@@ -117,7 +117,7 @@ fun ServiceScreen(
     // A service the person does not see (a member, and the owner switched it off) is not found, as on iOS.
     val card = model.cards.firstOrNull { it.id == id }
     val leavesPage = { flash: ServicesModel.Flash -> flash is ServicesModel.Flash.SignedOut && (card == null || card.isBare) }
-    ConnectPage(hub, model, id, card?.name.orEmpty(), back, modifier, leavesPage) { connector, snackbar ->
+    ConnectPage(hub, model, id, card?.name(hub.language()).orEmpty(), back, modifier, leavesPage) { connector, snackbar ->
         when {
             card != null -> ServicePage(hub, model, connector, card, openScreen, openSetup, back, snackbar)
             model.account != null -> NotFound(home)
@@ -275,7 +275,7 @@ private fun ServiceHeader(hub: ActiveHub, card: ServiceCard, model: ServicesMode
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ModuleTile(hub, card.id, size = TileSize.Header, dimmed = !card.enabled)
-        Text(card.name, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Text(card.name(hub.language()), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         if (look != null) StatusCapsule(look)
         val leaving = card.leaving
         if (card.isBare && leaving != null) {
@@ -552,7 +552,7 @@ private fun ConnectionRow(hub: ActiveHub, model: ServicesModel, connection: Acco
                     if (site) {
                         stringResource(R.string.connect_site_revoke_confirm, ServicesFormat.quote(name, hub.language()))
                     } else {
-                        stringResource(R.string.connect_revoke_confirm, name, ServicesFormat.quote(card.name, hub.language()))
+                        stringResource(R.string.connect_revoke_confirm, name, ServicesFormat.quote(card.name(hub.language()), hub.language()))
                     },
                 )
             },
@@ -593,7 +593,7 @@ private fun SetupSection(model: ServicesModel, card: ServiceCard, open: () -> Un
     Section {
         AdaptiveListItem(
             headlineContent = {
-                Text(if (card.isPersonal) stringResource(R.string.connect_setup_mine, card.name) else stringResource(R.string.connect_setup))
+                Text(if (card.isPersonal) stringResource(R.string.connect_setup_mine, card.name(model.hub.language())) else stringResource(R.string.connect_setup))
             },
             // Under the title: beside it, «Needs setup» leaves a narrow screen no room for the title in some languages.
             supportingContent = setup.configured?.let { configured ->
@@ -667,7 +667,7 @@ private fun LeaveSection(model: ServicesModel, card: ServiceCard, back: () -> Un
         val language = model.hub.language()
         AlertDialog(
             onDismissRequest = { asks = false },
-            title = { Text(stringResource(R.string.setup_signout_confirm, ServicesFormat.quote(card.name, language))) },
+            title = { Text(stringResource(R.string.setup_signout_confirm, ServicesFormat.quote(card.name(language), language))) },
             text = { DialogText(stringResource(R.string.setup_signout_text_off)) },
             confirmButton = {
                 TextButton(

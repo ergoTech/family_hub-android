@@ -132,7 +132,7 @@ class ServicesModelTest {
     @Test
     fun theOwnerSeesTheFamilysServicesWorking() {
         val (model, _) = ready()
-        assertEquals(listOf("photos", "school"), model.cards.map { it.id })
+        assertEquals(listOf("school", "photos"), model.cards.map { it.id })
         for (card in model.cards) {
             assertEquals(ServiceLook.Ok, model.look(card))
             assertNull(model.detail(card))

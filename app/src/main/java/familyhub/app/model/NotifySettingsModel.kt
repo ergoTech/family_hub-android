@@ -25,6 +25,9 @@ import kotlinx.coroutines.CancellationException
  */
 @Stable
 class NotifySettingsModel(private val hub: ActiveHub) {
+    /** The name of [module] on the page: as its tab shows it, else the manifest's, which the settings carry. */
+    fun name(module: NotifyModule): String = hub.moduleName(module.id, fallback = module.name)
+
     /** What the hub last said; null until the first read. */
     var settings: NotifySettings? by mutableStateOf(null)
         private set

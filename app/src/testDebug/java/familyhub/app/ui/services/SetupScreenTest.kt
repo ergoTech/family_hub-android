@@ -1,5 +1,6 @@
 package familyhub.app.ui.services
 
+import familyhub.app.ui.offTheBar
 import android.content.Context
 import android.view.View
 import androidx.annotation.StringRes
@@ -94,7 +95,7 @@ class SetupScreenTest {
     }
 
     /** Frames, with the looper let go, until [label] is shown (at most five seconds): the hub answers off the UI thread. */
-    private fun settleUntil(label: String) = settleUntil("\"$label\"") { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+    private fun settleUntil(label: String) = settleUntil("\"$label\"") { compose.onAllNodes(offTheBar(label)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun settleUntil(what: String, done: () -> Boolean) {
         val end = System.currentTimeMillis() + 5_000
@@ -109,7 +110,7 @@ class SetupScreenTest {
 
     private fun tap(label: String) {
         settleUntil(label)
-        val node = compose.onNodeWithText(label)
+        val node = compose.onNode(offTheBar(label))
         try {
             node.performScrollTo()
         } catch (_: AssertionError) {
@@ -127,7 +128,7 @@ class SetupScreenTest {
         onAllNodes(hasTestTag(name)).fetchSemanticsNodes().isNotEmpty()
 
     /** The setup page of the school diary, from the Services tab. */
-    private fun openSetup(service: String = "School Diary", row: String = text(R.string.connect_setup)) {
+    private fun openSetup(service: String = "Diary", row: String = text(R.string.connect_setup)) {
         tap(service)
         tap(row)
         settleUntilTag("setup.submit")
@@ -155,7 +156,7 @@ class SetupScreenTest {
 
         openSetup()
 
-        settleUntil(text(R.string.setup_title, "School Diary"))
+        settleUntil(text(R.string.setup_title, "Diary"))
         compose.onNodeWithText(text(R.string.setup_text)).assertExists()
         // The module's own error, in the hub's words.
         compose.onNodeWithText(text(R.string.setup_error_invalid_credentials)).assertExists()
@@ -221,7 +222,7 @@ class SetupScreenTest {
             }
         }
         open(Scenario.Trouble, client = { Helped(it) })
-        tap("School Diary")
+        tap("Diary")
         tap(text(R.string.connect_setup))
         settleUntilTag("field.login")
 
@@ -245,7 +246,7 @@ class SetupScreenTest {
         }
         open(Scenario.Trouble, client = { Newer(it) })
 
-        tap("School Diary")
+        tap("Diary")
         tap(text(R.string.connect_setup))
 
         settleUntil(text(R.string.ios_tabs_form_update_title))

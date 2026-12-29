@@ -15,8 +15,8 @@ import java.util.Locale
 /** One row of the free-form secrets form. */
 data class SecretRow(val name: String = "", val value: String = "")
 
-/** A job the module's page started, with the module's name as it was then (a removal takes the module away). */
-data class ModuleJob(val job: DeployerJob, val moduleName: String)
+/** A job the module's page started, with the module as it was then (a removal takes the module away). */
+data class ModuleJob(val job: DeployerJob, val module: AdminModule)
 
 /** What lies over the module's page: A7, A8 or A9. */
 enum class ModuleSheet { Visibility, Secrets, Remove }
@@ -54,8 +54,8 @@ class ModulePageModel(val id: String, private val hub: ActiveHub, private val st
     /** The job over the page; closing its sheet never stops the job. */
     var job: ModuleJob? by mutableStateOf(null)
 
-    /** The module's name once it was removed: the page says so and leaves. */
-    var removed: String? by mutableStateOf(null)
+    /** The module once it was removed: the page says so and leaves. */
+    var removed: AdminModule? by mutableStateOf(null)
         private set
 
     /** Words for the page's snackbar. */
@@ -144,7 +144,7 @@ class ModulePageModel(val id: String, private val hub: ActiveHub, private val st
     /** Start, stop or roll back, after the person's «yes»: step-up, then the job. */
     suspend fun run(action: AdminStore.Action) {
         val module = module ?: return
-        write { job = ModuleJob(store.run(action, module), module.name) }
+        write { job = ModuleJob(store.run(action, module), module) }
     }
 
     /** A9: removes the module with the picked choice; with no choice it does nothing. */
@@ -156,17 +156,17 @@ class ModulePageModel(val id: String, private val hub: ActiveHub, private val st
         write {
             val started = store.remove(module, choice)
             if (started != null) {
-                job = ModuleJob(started, module.name)
+                job = ModuleJob(started, module)
             } else {
                 store.jobEnded()
-                removed(module.name)
+                removed(module)
             }
         }
     }
 
     /** The module is gone: the page leaves. */
-    fun removed(name: String) {
-        removed = name
+    fun removed(module: AdminModule) {
+        removed = module
     }
 
     suspend fun saveVisibility() {

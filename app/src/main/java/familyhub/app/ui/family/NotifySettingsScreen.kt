@@ -146,7 +146,8 @@ private fun Services(model: NotifySettingsModel, modules: List<NotifyModule>, sc
             header = if (index == 0) stringResource(R.string.push_services) else null,
             footer = if (index == modules.lastIndex) stringResource(R.string.push_services_footer) else null,
         ) {
-            ModuleTitle(module.name)
+            val name = model.name(module)
+            ModuleTitle(name)
             val kinds = listOf(
                 NotifyKind.ALERT to R.string.push_alerts,
                 NotifyKind.CALL to R.string.push_calls,
@@ -155,7 +156,7 @@ private fun Services(model: NotifySettingsModel, modules: List<NotifyModule>, sc
             kinds.filter { (kind, _) -> module.declares(kind) }.forEach { (kind, label) ->
                 val hint = if (kind == NotifyKind.CONFIRM) stringResource(R.string.push_confirms_hint) else null
                 // The words a screen reader says: the service, the kind, and the hint (a description replaces the texts).
-                val named = stringResource(R.string.android_notify_switch_description, module.name, stringResource(label))
+                val named = stringResource(R.string.android_notify_switch_description, name, stringResource(label))
                 SwitchRow(
                     title = stringResource(label),
                     hint = hint,

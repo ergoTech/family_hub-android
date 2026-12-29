@@ -1,5 +1,6 @@
 package familyhub.app.ui.admin
 
+import familyhub.app.ui.offTheBar
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertCountEquals
@@ -186,7 +187,7 @@ class AdminSystemTest {
     fun aWatchSwitchSavesTheWatchedModules() {
         open(R.string.alerts_title)
 
-        val school = compose.onNode(isToggleable() and hasText("School Diary"))
+        val school = compose.onNode(isToggleable() and hasText("Diary"))
         school.assertIsOn()
         school.performClick()
         compose.waitForIdle()
@@ -201,7 +202,7 @@ class AdminSystemTest {
 
         compose.onNodeWithText(text(R.string.alerts_footer)).assertExists()
         // The same module has a switch above: the alert's row is the one that is not toggleable.
-        compose.onNode(hasText("School Diary") and hasClickAction() and !isToggleable()).performScrollTo().performClick()
+        compose.onNode(offTheBar("Diary") and hasClickAction() and !isToggleable()).performScrollTo().performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText(text(R.string.module_source)).assertExists()

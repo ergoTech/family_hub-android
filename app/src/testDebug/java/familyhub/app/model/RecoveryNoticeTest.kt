@@ -29,7 +29,7 @@ class RecoveryNoticeTest {
         val lines = app.hub.ownConnections()
         assertEquals(1, lines.size)
         assertEquals("Claude", lines.first().assistantName)
-        assertTrue(lines.first().service.isNotEmpty())
+        assertTrue(lines.first().service("en").isNotEmpty())
     }
 
     @Test

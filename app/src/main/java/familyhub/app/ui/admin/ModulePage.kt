@@ -124,7 +124,7 @@ fun ModulePage(
     val removed = model.removed
     LaunchedEffect(removed) {
         if (removed != null) {
-            val words = resources.getString(R.string.module_removed, quoted(removed, hub.locale))
+            val words = resources.getString(R.string.module_removed, quoted(removed.displayName(hub.language()), hub.locale))
             Toast.makeText(context, words, Toast.LENGTH_LONG).show()
             home()
         }
@@ -162,7 +162,7 @@ fun ModuleContent(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { BarTitle(module?.name.orEmpty()) },
+                title = { BarTitle(module?.displayName(hub.language()).orEmpty()) },
                 navigationIcon = {
                     IconButton(onClick = back) {
                         Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.ios_back))
@@ -216,9 +216,9 @@ fun ModuleContent(
     }
     model.job?.let { run ->
         JobSheet(
-            hub, store, run.job, run.moduleName,
+            hub, store, run.job, run.module.displayName(hub.language()),
             close = { model.job = null },
-            onSucceeded = { model.removed(run.moduleName) },
+            onSucceeded = { model.removed(run.module) },
         )
     }
     model.error?.let { ErrorDialog(it, dismiss = { model.error = null }) }
@@ -252,7 +252,7 @@ private fun Module(
     Section(footer = stringResource(R.string.module_remove_footer)) {
         TileRow(
             R.drawable.ic_delete, FamilyHubTheme.colors.danger,
-            stringResource(R.string.module_remove, module.name),
+            stringResource(R.string.module_remove, module.displayName(hub.language())),
             titleColor = MaterialTheme.colorScheme.error, chevron = false,
         ) { if (!model.busy) model.openRemove() }
     }
@@ -266,7 +266,7 @@ private fun Header(hub: ActiveHub, module: AdminModule) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ModuleTile(hub, module.id, size = TileSize.Header)
-        Text(module.name, style = MaterialTheme.typography.headlineSmall.ownDirection(), textAlign = TextAlign.Center)
+        Text(module.displayName(hub.language()), style = MaterialTheme.typography.headlineSmall.ownDirection(), textAlign = TextAlign.Center)
         StateCapsule(module.state)
         Text(
             AppFormat.join(
@@ -306,7 +306,7 @@ private fun FailedCard(hub: ActiveHub, model: ModulePageModel, module: AdminModu
             Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.danger)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    stringResource(R.string.module_failed_title, quoted(module.name, hub.locale)),
+                    stringResource(R.string.module_failed_title, quoted(module.displayName(hub.language()), hub.locale)),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
@@ -510,7 +510,7 @@ private fun NotFound(home: () -> Unit) {
 /** The «yes» before a start, a stop or a rollback. */
 @Composable
 private fun Confirm(hub: ActiveHub, model: ModulePageModel, module: AdminModule, action: AdminStore.Action) {
-    val name = quoted(module.name, hub.locale)
+    val name = quoted(module.displayName(hub.language()), hub.locale)
     val (title, text, words) = when (action) {
         AdminStore.Action.Start ->
             Triple(R.string.module_start_confirm, R.string.module_start_text, R.string.module_start)

@@ -4,6 +4,7 @@ import familyhub.app.R
 import familyhub.fakehub.DemoWords
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
+import familyhub.hubkit.tabs.ModuleTab
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
@@ -246,6 +247,15 @@ class AssistantConnectTest {
     }
 
     // Claude
+
+    @Test
+    fun theConnectorKeepsTheManifestsNameWhenTheTabIsCalledOtherwise() = runBlocking {
+        val r = rig()
+        val titled = ServiceCard(card.module!!.copy(tab = ModuleTab(mapOf("en" to "Diary", "uk" to "Щоденник"), "school")))
+        assertEquals("Щоденник", titled.name("uk"))
+        r.connector.connect(AssistantKind.Claude, titled)
+        assertEquals(listOf(claudeLink), r.opener.opened)
+    }
 
     @Test
     fun claudeCopiesSilently() = runBlocking {

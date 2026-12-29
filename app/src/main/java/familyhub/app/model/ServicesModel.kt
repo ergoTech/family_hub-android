@@ -160,7 +160,7 @@ class ServicesModel(
     val allCards: List<ServiceCard> get() = account?.let(ServiceCard::cards).orEmpty()
 
     /** C1's rows. */
-    val cards: List<ServiceCard> get() = ServiceCard.shown(allCards, owner)
+    val cards: List<ServiceCard> get() = ServiceCard.shown(allCards, owner, hub.locale)
 
     /** The card of a service, null when the account no longer has it. */
     fun card(id: String): ServiceCard? = allCards.firstOrNull { it.id == id }
@@ -240,6 +240,10 @@ class ServicesModel(
             return bundle?.modules.orEmpty().sortedWith(compareBy({ order[it.id] ?: Int.MAX_VALUE }, { it.name }))
         }
 
+    /** A service of the bundle named as its card is (by its tab), else by the name the bundle sent. */
+    fun bundleName(module: BundleModule): String =
+        cards.firstOrNull { it.id == module.id && !it.isBare }?.name(hub.language()) ?: module.name
+
     /** The bundle as the card its connect section draws: its address, and the name it has in the assistants. */
     val bundleServiceCard: ServiceCard?
         get() = bundle?.let {
@@ -261,7 +265,7 @@ class ServicesModel(
                 .filter { !it.isSite && !isOthers(it) && !it.resource.isBundle }
                 .map { it.resource.id }
                 .toSet()
-            return cards.filter { it.id in ticked && it.id in separate }.map { it.name }
+            return cards.filter { it.id in ticked && it.id in separate }.map { it.name(hub.language()) }
         }
 
     // Reading
@@ -429,7 +433,7 @@ class ServicesModel(
         val before = account!!.modules[index].enabled
         replace(card.id) { it.copy(enabled = on) }
         switchingIds += card.id
-        val name = quote(card.name)
+        val name = quote(card.name(hub.language()))
         try {
             hub.call(stepUp = hub.text(if (on) R.string.stepup_action_enable else R.string.stepup_action_disable, name)) {
                 it.setModuleEnabled(card.id, on)
@@ -455,7 +459,7 @@ class ServicesModel(
      */
     suspend fun setAccess(card: ServiceCard, access: ModuleAccess): Boolean {
         val stored = try {
-            hub.call(stepUp = hub.text(R.string.stepup_action_access, quote(card.name))) { it.setModuleAccess(card.id, access) }
+            hub.call(stepUp = hub.text(R.string.stepup_action_access, quote(card.name(hub.language())))) { it.setModuleAccess(card.id, access) }
         } catch (_: ActionDroppedException) {
             return false
         } catch (e: CancellationException) {
@@ -526,7 +530,7 @@ class ServicesModel(
     }
 
     private suspend fun writeBundle(id: String, on: Boolean) {
-        val name = bundle?.modules?.firstOrNull { it.id == id }?.name ?: return
+        val name = bundle?.modules?.firstOrNull { it.id == id }?.let(::bundleName) ?: return
         val action = if (on) hub.text(R.string.stepup_action_bundle_add, quote(name)) else null
         try {
             // The complete list is sent, so it is made from the card as the hub has it then, and once more after the
@@ -574,7 +578,7 @@ class ServicesModel(
      * every one of them "" with step-up. True when it went through.
      */
     suspend fun leave(card: ServiceCard): Boolean {
-        val name = quote(card.name)
+        val name = quote(card.name(hub.language()))
         try {
             val state = hub.call { it.setup(card.id) }
             val values = state.fields.associate { it.key to "" }

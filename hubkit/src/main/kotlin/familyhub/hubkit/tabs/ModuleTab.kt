@@ -28,3 +28,11 @@ data class ModuleTab(
         return title["en"] ?: title.keys.minOrNull()?.let { title[it] } ?: ""
     }
 }
+
+/**
+ * A module's name for the person, wherever the app shows one (family-hub v1.18.0; `displayName` of the Swift models):
+ * its tab's [title] in [language] ([ModuleTab.label]), else the [manifestName], which is all a module without a tab has.
+ * The connector in an assistant keeps the manifest's name and does not come here.
+ */
+fun moduleDisplayName(manifestName: String, title: Map<String, String>?, language: String): String =
+    title?.let { ModuleTab(it, icon = "").label(language) }.orEmpty().ifEmpty { manifestName }

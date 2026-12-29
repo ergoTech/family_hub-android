@@ -381,7 +381,7 @@ class LogSessionsAndDeleteTest {
         compose.waitForIdle()
         tapButton(text(R.string.delete_button))
 
-        assertShown(text(R.string.delete_upstream, "School Diary"))
+        assertShown(text(R.string.delete_upstream, "Diary"))
         assertFalse(model.showsFarewell)
         button(text(R.string.offline_retry)).assertExists()
         tapButton(text(R.string.offline_retry))

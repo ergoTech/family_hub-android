@@ -143,7 +143,7 @@ private fun DeleteForm(hub: ActiveHub, model: DeleteModel, modifier: Modifier) {
             Section(header = stringResource(R.string.delete_modules)) {
                 modules.forEach { module ->
                     TwoLineRow(
-                        title = module.name,
+                        title = module.displayName(hub.language()),
                         subtitle = stringResource(R.string.delete_module_data),
                         leading = { IconTile(R.drawable.ic_tab_module, TilePalette.color(module.id).color()) },
                     )
@@ -163,7 +163,7 @@ private fun DeleteForm(hub: ActiveHub, model: DeleteModel, modifier: Modifier) {
         }
         model.failure?.let { failure ->
             Section {
-                Text(deleteFailureText(failure), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                Text(deleteFailureText(failure, hub.language()), modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -198,7 +198,7 @@ private fun DeleteForm(hub: ActiveHub, model: DeleteModel, modifier: Modifier) {
 
 /** What a module's failure says: it did not answer, or it is not installed and may hold the family's data. */
 @Composable
-fun deleteFailureText(failure: DeleteFailure): String = when (failure) {
-    is DeleteFailure.Upstream -> stringResource(R.string.delete_upstream, failure.module)
-    is DeleteFailure.NotDeployed -> stringResource(R.string.delete_not_deployed, failure.module)
+fun deleteFailureText(failure: DeleteFailure, language: String): String = when (failure) {
+    is DeleteFailure.Upstream -> stringResource(R.string.delete_upstream, failure.name(language))
+    is DeleteFailure.NotDeployed -> stringResource(R.string.delete_not_deployed, failure.name(language))
 }

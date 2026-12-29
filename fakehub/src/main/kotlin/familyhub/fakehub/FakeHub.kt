@@ -2381,6 +2381,7 @@ class FakeHub(
         tag = m.tag, state = m.state, deployedAt = m.deployedAt,
         visibility = ModuleVisibility(m.visibleToAll, if (m.visibleToAll) emptyList() else m.visibleTo),
         enabledIn = db.switches.count { it.module == m.id && it.enabled }, secrets = m.manifest.secrets,
+        title = tabOf(m.id)?.title.orEmpty(),
     )
 
     override suspend fun adminModules(): List<AdminModule> {

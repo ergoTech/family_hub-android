@@ -39,7 +39,7 @@ class DemoScenarios : AppScenario() {
         openTab("Diary")
         shown("Parent meeting")
         openTab(text(R.string.tab_connect))
-        listOf("Bank", "Photo Album", "School Diary").forEach { shown(it, "the demo family's services").performScrollTo() }
+        listOf("Bank", "Photo Album", "Diary").forEach { shown(row(it), "the demo family's services").performScrollTo() }
         openTab(text(R.string.tab_account))
         shown("Sam", "the people of the family")
         openTab(text(R.string.tab_admin))
@@ -50,7 +50,7 @@ class DemoScenarios : AppScenario() {
     fun chatGPTShowsItsSheetAndClaudeExplainsItself() {
         enterDemo()
         openTab(text(R.string.tab_connect))
-        tap("School Diary")
+        tap(row("Diary") and hasClickAction())
         tap(text(R.string.ios_services_connect_title))
 
         tap(text(R.string.connect_chatgpt))

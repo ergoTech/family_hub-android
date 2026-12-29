@@ -85,7 +85,8 @@ class DeleteModelTest {
         assertEquals(0, told)
         assertTrue(delete.isRetry)
         // The failure names the service as the family's list knows it.
-        assertEquals(DeleteFailure.Upstream("School Diary"), delete.failure)
+        assertTrue(delete.failure is DeleteFailure.Upstream)
+        assertEquals("Diary", delete.failure?.name("en"))
         assertEquals("Our Family", app.fake.account().name)
         delete.delete()
         assertEquals(1, told)
