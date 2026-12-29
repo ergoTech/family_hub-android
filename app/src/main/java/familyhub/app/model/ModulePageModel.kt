@@ -62,6 +62,9 @@ class ModulePageModel(val id: String, private val hub: ActiveHub, private val st
     @get:StringRes
     var flash: Int? by mutableStateOf(null)
 
+    /** The sessions of a module that declares workers. */
+    val sessions = WorkersModel(id, hub) { flash = it }
+
     // A7
 
     var visibleToAll: Boolean by mutableStateOf(false)

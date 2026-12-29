@@ -33,6 +33,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,17 +71,29 @@ const val SECRET_NAME_TAG = "module.secret.name"
 const val SECRET_VALUE_TAG = "module.secret.value"
 
 /** A sheet with its title, a «Close», the content scrolling and the button under it. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SheetFrame(
     model: ModulePageModel,
     title: String,
     button: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
+) = SheetFrame(title, model.busy, model::dismissSheet, button, content)
+
+/** The same for a sheet of the page with its own state. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SheetFrame(
+    title: String,
+    busy: Boolean,
+    dismiss: () -> Unit,
+    button: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
+    // The sheet keeps the first lambda of its state, so it reads the latest [busy] through this.
+    val writing by rememberUpdatedState(busy)
     ModalBottomSheet(
-        onDismissRequest = model::dismissSheet,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !model.busy }),
+        onDismissRequest = dismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !writing }),
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -88,7 +102,7 @@ private fun SheetFrame(
                     modifier = Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                 )
-                IconButton(onClick = model::dismissSheet, enabled = !model.busy) {
+                IconButton(onClick = dismiss, enabled = !busy) {
                     Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.common_close))
                 }
             }
@@ -102,7 +116,7 @@ private fun SheetFrame(
 }
 
 @Composable
-private fun SheetText(text: String, modifier: Modifier = Modifier) {
+internal fun SheetText(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),

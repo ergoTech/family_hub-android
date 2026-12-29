@@ -58,6 +58,8 @@ data class AdminModule(
     val enabledIn: Int,
     /** The secret names its manifest declares, never the values. */
     val secrets: List<String> = emptyList(),
+    /** Its manifest declares workers: only then are its sessions asked for. */
+    val workers: Boolean = false,
 )
 
 /** `GET /api/admin/modules/kept`: a module removed with its data kept, and how many families still hold it. */

@@ -40,6 +40,7 @@ internal object AdminJson {
             visibility = visibility(o.required("visibility")),
             enabledIn = o.count("enabled_in"),
             secrets = o.list("secrets") { it.str() },
+            workers = o.optional("workers")?.bool() ?: false,
         )
     }
 
@@ -259,6 +260,7 @@ internal object AdminJson {
             put("visibility", writeVisibility(m.visibility))
             put("enabled_in", JsonPrimitive(m.enabledIn))
             put("secrets", strings(m.secrets))
+            if (m.workers) put("workers", JsonPrimitive(true))
         },
     )
 
