@@ -1,6 +1,10 @@
 package familyhub.fakehub
 
+import familyhub.hubkit.confirm.ConfirmAnswerBody
+import familyhub.hubkit.confirm.ConfirmEnvelope
+import familyhub.hubkit.confirm.ConfirmItem
 import familyhub.hubkit.confirm.DeviceKeysWire
+import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.models.DeviceRegistration
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.LocalizedText
@@ -438,30 +442,42 @@ internal data class MCall(
 )
 
 /**
- * A module's confirmation of a person, as `GET /api/me/confirms` lists it while it is open. [web] is what the hub
- * says about the web app's right to approve it (`requires: any` and no bundle). [state] is its result once it has one
- * (`approved`, `denied`, `no_devices`, …), null while it is open.
+ * A module's confirmation of a person (`MConfirm` of `fh:ios/HubKit/Sources/HubKit/Fakes/FakeHubConfirm.swift`). [web] is
+ * what the hub says about the web app's right to approve it (`requires: any` and no bundle). [state] is its result once it
+ * has one (`approved`, `denied`, `no_devices`, …), null while it is open.
  */
 internal data class MConfirm(
     val id: String,
     val person: String,
     val module: String,
     val moduleName: String,
-    val title: String,
-    val lines: List<String>,
-    val code: String,
-    val requires: String,
-    val createdAt: Instant,
+    /** The module's item exactly as the hub took it. */
+    val item: ConfirmItem,
+    val takenAt: Instant,
     val expiresAt: Instant,
     val web: Boolean,
-    val receiverName: String?,
-    val receiverFingerprint: String?,
+    /** What the list shows of the receiver of its bundle, its mint or its pairing. */
+    val receiver: PendingConfirm.Receiver?,
+    /** Device id → its capability. */
+    val caps: Map<String, String> = emptyMap(),
+    /** Its push broke through Do Not Disturb. */
+    val urgent: Boolean = false,
     val state: String? = null,
+    /** The phone's answer that decided it. */
+    val answer: ConfirmAnswerBody? = null,
+    /** What the receiver opened from the answer's envelope. */
+    val envelope: ConfirmEnvelope? = null,
 )
 
 /** The part of the fake hub's state that belongs to pushes (`PushState` of `FakeHubPush.swift`). */
 internal data class PushState(
     val confirms: List<MConfirm> = emptyList(),
+    /** The receiver of the fake module's confirmations. */
+    val receiver: FakeReceiver = FakeReceiver(),
+    /** The person's phone, for the bundles the fake module names. */
+    val phone: PhoneSealer? = null,
+    /** How many confirmations the fake module asked for. */
+    val asked: Int = 0,
     val devices: List<MDevice> = emptyList(),
     val switches: List<MNotifySwitch> = emptyList(),
     val calls: List<MCall> = emptyList(),

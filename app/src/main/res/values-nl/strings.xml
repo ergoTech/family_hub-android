@@ -433,8 +433,8 @@
     <string name="confirm_done_open">Dit apparaat kon de opgeslagen gegevens niet openen. Vul het formulier opnieuw in.</string>
     <!-- A pairing was approved: this device trusts the other one now. Placeholder: the other device's name, e.g. "macbook-pro". -->
     <string name="confirm_done_paired">„%s” is gekoppeld aan dit apparaat.</string>
-    <!-- A service asked this iPhone to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent. -->
-    <string name="confirm_done_rules">Deze\u00a0iPhone kan geen wachtwoord maken dat aan de regels van deze site voldoet.</string>
+    <!-- A service asked this device to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent. -->
+    <string name="confirm_done_rules">Dit apparaat kan geen wachtwoord maken dat aan de regels van deze site voldoet.</string>
     <!-- The confirmation was approved and the data sealed for its receiver. Placeholder: the receiver's name. -->
     <string name="confirm_done_sent">Goedgekeurd en verzonden naar %s.</string>
     <!-- The approved data does not fit the limit of what can be sent; refused. -->
@@ -455,8 +455,8 @@
     <string name="confirm_keysgone">De vingerafdrukken of de gezichtsontgrendeling op dit apparaat zijn gewijzigd, dus de bevestigingssleutels ervan werken niet meer. Zet bevestigingen opnieuw aan via Gezin → Meldingen en oproepen.</string>
     <!-- The confirmation could not be fetched from the hub. -->
     <string name="confirm_loadfailed">Het verzoek kon niet worden geladen.</string>
-    <!-- Section header on the confirmation sheet when a service asks this iPhone to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this iPhone will make, which are saved encrypted to this iPhone's own key. Short. -->
-    <string name="confirm_mint_header">Wordt bewaard, verzegeld voor deze\u00a0iPhone</string>
+    <!-- Section header on the confirmation sheet when a service asks this device to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this device will make, which are saved encrypted to this device's own key. Short. -->
+    <string name="confirm_mint_header">Wordt bewaard, verzegeld voor dit apparaat</string>
     <!-- On the confirmation sheet of a new login, beside a field name such as "password": this iPhone will generate that value itself after Face ID, with this many characters; it is never shown. Placeholder: the number of characters, 8 to 64. -->
     <plurals name="confirm_mint_made">
         <item quantity="one">%d teken, gemaakt op deze\u00a0iPhone</item>

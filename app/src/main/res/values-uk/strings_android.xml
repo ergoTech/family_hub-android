@@ -31,9 +31,13 @@
     <string name="android_push_unreadable">Нове сповіщення</string>
     <string name="android_push_channel_urgent">Термінові сповіщення</string>
     <string name="android_push_channel_quiet">Тихі сповіщення</string>
-    <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
-         app of the same name there. This device can only deny it. -->
-    <string name="android_confirm_on_iphone">Підтвердьте на iPhone в застосунку Family Hub.</string>
+    <string name="android_confirm_again">Ще раз, щоб надіслати дані: %s</string>
+    <plurals name="android_confirm_mint_made">
+        <item quantity="one">%d символ, створить цей пристрій</item>
+        <item quantity="few">%d символи, створить цей пристрій</item>
+        <item quantity="many">%d символів, створить цей пристрій</item>
+        <item quantity="other">%d символу, створить цей пристрій</item>
+    </plurals>
     <string name="android_confirm_unsupported">Підтвердження недоступні на цьому пристрої.</string>
     <string name="android_confirm_no_biometrics">Налаштуйте відбиток пальця або обличчя в налаштуваннях пристрою й спробуйте ще раз.</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):

@@ -111,7 +111,7 @@ class ConfirmSheetTest {
         assertTrue(countdown, Regex("Expires in (5:00|4:\\d\\d)").matches(countdown))
         compose.onNodeWithText(text(R.string.confirm_approve)).assertHasClickAction()
         compose.onNodeWithText(text(R.string.confirm_deny)).assertHasClickAction()
-        absent(R.string.android_confirm_on_iphone)
+        absent(R.string.confirm_nokeys)
     }
 
     @Test
@@ -164,7 +164,7 @@ class ConfirmSheetTest {
         absent(R.string.confirm_deny)
     }
 
-    /** 403 `device_required`: the sheet names the iPhone and keeps «Deny». */
+    /** 403 `device_required`: the sheet says who approves it and keeps «Deny». */
     @Test
     fun deviceRequired() {
         open { addConfirm("cf_1", "Log in?") }
@@ -172,7 +172,7 @@ class ConfirmSheetTest {
 
         tap(R.string.confirm_approve)
 
-        settleUntil(text(R.string.android_confirm_on_iphone))
+        settleUntil(text(R.string.confirm_nokeys))
         absent(R.string.confirm_approve)
         assertNull(fake.confirmState("cf_1"))
         tap(R.string.confirm_deny)
@@ -180,12 +180,12 @@ class ConfirmSheetTest {
     }
 
     @Test
-    fun aRequestForTheIphoneOffersOnlyDeny() {
+    fun aRequestForADeviceWithKeysOffersOnlyDeny() {
         open {
             addConfirm("cf_1", "Trust this computer?", requires = "device", receiver = "Mac (Paseo)" to "YWKM KTLR HZN7 PWC2")
         }
 
-        compose.onNodeWithText(text(R.string.android_confirm_on_iphone)).assertExists()
+        compose.onNodeWithText(text(R.string.confirm_nokeys)).assertExists()
         compose.onNodeWithText("Mac (Paseo)", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("YWKM KTLR HZN7 PWC2", useUnmergedTree = true).assertExists()
         absent(R.string.confirm_approve)

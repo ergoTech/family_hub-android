@@ -45,7 +45,7 @@ class NotifySettingsModel(private val hub: ActiveHub) {
 
     /** «Confirmations»: this phone's keys on a hub that takes them; null where the app offers none. */
     val confirmKeys: ConfirmKeysModel? =
-        hub.model.env.phone?.takeIf { it.offersKeys && hub.document?.confirm == true }?.let { ConfirmKeysModel(hub, it) }
+        hub.model.env.phone?.takeIf { hub.document?.confirm == true }?.let { ConfirmKeysModel(hub, it) }
 
     /** The hub has this phone's push token, so its notifications come here. */
     var phoneGetsPushes: Boolean by mutableStateOf(false)

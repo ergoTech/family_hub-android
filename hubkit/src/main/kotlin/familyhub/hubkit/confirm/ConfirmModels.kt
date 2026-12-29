@@ -4,16 +4,39 @@ import familyhub.hubkit.client.HubJson
 import java.time.Instant
 
 // The parts of a confirmation the phone hashes and signs (docs/CONTRACT.md "Confirmations"). Every string is kept
-// exactly as it came: the phone hashes it as written. Reading [ConfirmItem] and its parts from the hub's JSON is not
-// here yet; [PendingConfirm], the banner's list entry, is read by [ConfirmJson].
+// exactly as it came: the phone hashes it as written. ConfirmJson.kt reads them from the hub's JSON.
 //
-// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmModels.swift (family-hub v1.11.0; ConfirmTrust v1.16.0).
+// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmModels.swift (family-hub v1.23.0).
 
 /** What the phone answers; [wire] is the decision as the contract writes it. */
 enum class ConfirmDecision(val wire: String) {
     APPROVED("approved"),
     DENIED("denied"),
     FAILED("failed"),
+}
+
+/** Why the phone answers `denied` or `failed` on its own; [wire] is the reason as the contract writes it. */
+enum class ConfirmReason(val wire: String) {
+    /** The person did not trust the new receiver. */
+    UNTRUSTED("untrusted"),
+
+    /** The phone pinned another identity key for this receiver id. */
+    RECEIVER_CHANGED("receiver_changed"),
+
+    /** The receiver's short-lived key is expired, lives too long or is not signed by its identity. */
+    RECEIVER_KEY("receiver_key"),
+
+    /** The bundle did not open: not made by this phone, or for something else. */
+    OPEN("open"),
+
+    /** `expect` does not hold. */
+    MISMATCH("mismatch"),
+
+    /** The envelope or the minted bundle is above its limit. */
+    TOO_LARGE("too_large"),
+
+    /** A mint: no value fits its rules, or it breaks the phone's own checks. */
+    RULES("rules"),
 }
 
 /** The receiver of an envelope (`bundle.receiver`). */
@@ -56,7 +79,12 @@ data class ConfirmTrust(
     val name: String,
     /** The long-term ECDSA P-256 key, base64url of 65 bytes. */
     val identity: String,
-)
+) {
+    companion object {
+        /** What a registration lists under `confirm_features` when the app can pair a receiver. */
+        const val FEATURE = "trust"
+    }
+}
 
 /** A module's confirmation exactly as the hub took it (`item`): what the phone shows and hashes. */
 data class ConfirmItem(
@@ -75,7 +103,71 @@ data class ConfirmItem(
     val bundle: ConfirmBundleRef? = null,
     /** A receiver to pin: only with `requires: device`, never with a bundle. */
     val trust: ConfirmTrust? = null,
-)
+    /** Values for the phone to make: only with `requires: device`, never with a bundle or a trust. */
+    val mint: ConfirmMint? = null,
+    /** `confirm`: any other kind of item is none this phone decides. */
+    val kind: String = KIND,
+) {
+    /** When it expires; null when `expires_at` is not RFC 3339. */
+    val expires: Instant? get() = HubJson.parseTime(expiresAt)
+
+    /** When the module wrote it; null when `created_at` is not RFC 3339. */
+    val created: Instant? get() = HubJson.parseTime(createdAt)
+
+    companion object {
+        const val KIND = "confirm"
+    }
+}
+
+/**
+ * A confirmation as the phone reads it before it shows anything: by the push's capability (`GET confirms/{id}?cap=`), or
+ * by the session for one of its devices (`GET /api/me/confirms/{id}?device=`), which adds that device's [cap]. Once it is
+ * settled only [state] is there.
+ */
+class ConfirmDocument(
+    /** `open`, or how it ended: `approved`, `denied`, `failed`, `expired`, `no_devices`. */
+    val state: String,
+    /** The hub's public URL, as hashed. */
+    val hub: String? = null,
+    /** The hub's notification id. */
+    val id: String? = null,
+    val module: String? = null,
+    /** The hub's name of the module. */
+    val moduleName: String? = null,
+    val item: ConfirmItem? = null,
+    /** The device's capability, from the session route only. Never log it. */
+    val cap: String? = null,
+) {
+    val isOpen: Boolean get() = state == "open"
+
+    /** Never prints the capability or the item. */
+    override fun toString(): String = "ConfirmDocument($state, $id, $module)"
+}
+
+/** What the phone answers (`POST confirms/{id}/answer`). A denial it needs no key for has no [deviceKey] and [sig]. */
+class ConfirmAnswerBody(
+    val cap: String,
+    val device: String,
+    val decision: ConfirmDecision,
+    /** "" without one. */
+    val reason: String = "",
+    /** Unix milliseconds of the phone's clock. */
+    val decidedAt: Long,
+    /** The signing key's id. */
+    val deviceKey: String? = null,
+    /** The values for the receiver. */
+    val envelope: String? = null,
+    /** The bundle a mint made. */
+    val bundle: String? = null,
+    /** The signature over [ConfirmCrypto.decisionStatement], base64url of `r || s`. */
+    val sig: String? = null,
+) {
+    val isSigned: Boolean get() = sig != null
+
+    /** Never prints the capability, the envelope or the bundle. */
+    override fun toString(): String = "ConfirmAnswerBody(${decision.wire}, reason $reason, device $device, " +
+        "signed: $isSigned, envelope: ${envelope != null}, bundle: ${bundle != null})"
+}
 
 /**
  * One of the viewer's open confirmations (`GET /api/me/confirms`, docs/PUSH.md "Session routes"): what the banner shows.
@@ -110,6 +202,9 @@ data class PendingConfirm(
 
     /** When it expires; null when `expires_at` is not RFC 3339. */
     val expires: Instant? get() = HubJson.parseTime(expiresAt)
+
+    /** When the module wrote it; null when `created_at` is not RFC 3339. */
+    val created: Instant? get() = HubJson.parseTime(createdAt)
 
     /** How the app names the module wherever a confirmation shows: `Vault · vault`. */
     val moduleLabel: String get() = ConfirmFormat.moduleLabel(moduleName, module)

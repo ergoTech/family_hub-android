@@ -403,6 +403,11 @@ data class TabActionResult(
     val toast: String? = null,
     /** A live session of the module the action just made, to open instead of showing [toast]. */
     val live: String? = null,
+    /**
+     * The hub's id of a confirmation the module just asked for, to open instead of showing [toast] once the phone's own
+     * rules allow it (`fh:docs/CONTRACT.md`, "A confirmation in place").
+     */
+    val confirm: String? = null,
 )
 
 /** `GET /api/account/modules/{id}/tab/page?section=&row=`: one row's own screen (`fh:docs/CONTRACT.md`, "Row pages"). */

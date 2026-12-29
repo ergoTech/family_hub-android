@@ -433,8 +433,8 @@
     <string name="confirm_done_open">This device couldn\'t open the saved data. Fill in the form again.</string>
     <!-- A pairing was approved: this device trusts the other one now. Placeholder: the other device's name, e.g. "macbook-pro". -->
     <string name="confirm_done_paired">%s is paired with this device.</string>
-    <!-- A service asked this iPhone to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent. -->
-    <string name="confirm_done_rules">This iPhone can\'t make a password that fits this site\'s rules.</string>
+    <!-- A service asked this device to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent. -->
+    <string name="confirm_done_rules">This device can\'t make a password that fits this site\'s rules.</string>
     <!-- The confirmation was approved and the data sealed for its receiver. Placeholder: the receiver's name. -->
     <string name="confirm_done_sent">Approved and sent to %s.</string>
     <!-- The approved data does not fit the limit of what can be sent; refused. -->
@@ -455,8 +455,8 @@
     <string name="confirm_keysgone">The fingerprints or face unlock on this device changed, so its confirmation keys no longer work. Turn confirmations on again in Family → Notifications and calls.</string>
     <!-- The confirmation could not be fetched from the hub. -->
     <string name="confirm_loadfailed">Couldn\'t load the request.</string>
-    <!-- Section header on the confirmation sheet when a service asks this iPhone to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this iPhone will make, which are saved encrypted to this iPhone's own key. Short. -->
-    <string name="confirm_mint_header">To save, sealed to this iPhone</string>
+    <!-- Section header on the confirmation sheet when a service asks this device to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this device will make, which are saved encrypted to this device's own key. Short. -->
+    <string name="confirm_mint_header">To save, sealed to this device</string>
     <!-- On the confirmation sheet of a new login, beside a field name such as "password": this iPhone will generate that value itself after Face ID, with this many characters; it is never shown. Placeholder: the number of characters, 8 to 64. -->
     <plurals name="confirm_mint_made">
         <item quantity="one">%d character, made on this iPhone</item>

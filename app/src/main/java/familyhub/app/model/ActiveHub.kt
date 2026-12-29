@@ -74,6 +74,9 @@ class ActiveHub internal constructor(
     val saved: SavedHub,
     internal val model: AppModel,
 ) {
+    /** The hub's address; null for a saved one this version cannot read. */
+    internal val origin: HubOrigin? get() = HubOrigin.parse(saved.origin)
+
     var state: HubState by mutableStateOf(HubState.Starting)
         private set
 

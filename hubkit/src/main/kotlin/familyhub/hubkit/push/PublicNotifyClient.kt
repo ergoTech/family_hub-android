@@ -8,6 +8,12 @@ import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubJson
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.client.HubTransport
+import familyhub.hubkit.confirm.ConfirmAnswerBody
+import familyhub.hubkit.confirm.ConfirmDocument
+import familyhub.hubkit.confirm.ConfirmDocumentJson
+import familyhub.hubkit.confirm.json
+import java.util.concurrent.TimeUnit
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -16,7 +22,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.TimeUnit
 
 /**
  * The public notify API over HTTPS. The base URL is never configured: a device's updates go to the hub of its entry,
@@ -68,18 +73,31 @@ class PublicNotifyClient(
 
     override suspend fun callState(call: PushCall): CallState {
         val answer = send(request("GET", call.origin, "calls/${HubClient.seg(call.id)}", query = listOf("cap" to call.cap)))
+        return read(CallStateJson, answer, "CallState")
+    }
+
+    private fun <T> read(model: DeserializationStrategy<T>, answer: HubAnswer, name: String): T {
         if (!HubTransport.isJson(answer.headers)) throw HubError.unreachable(answer.status, "the hub answered without JSON")
         return try {
-            HubJson.decode(CallStateJson, answer.body)
+            HubJson.decode(model, answer.body)
         } catch (_: IllegalArgumentException) {
             // Neither the exception nor its message is kept: either may quote the body.
-            throw HubError.badAnswer(answer.status, "CallState: not the expected shape")
+            throw HubError.badAnswer(answer.status, "$name: not the expected shape")
         }
     }
 
     override suspend fun answer(call: PushCall) = decide(call, "answer")
 
     override suspend fun decline(call: PushCall) = decide(call, "decline")
+
+    override suspend fun confirmation(ref: PushConfirmRef): ConfirmDocument {
+        val path = "confirms/${HubClient.seg(ref.id)}"
+        return read(ConfirmDocumentJson, send(request("GET", ref.origin, path, query = listOf("cap" to ref.cap))), "ConfirmDocument")
+    }
+
+    override suspend fun answerConfirmation(ref: PushConfirmRef, answer: ConfirmAnswerBody) {
+        send(request("POST", ref.origin, "confirms/${HubClient.seg(ref.id)}/answer", body = answer.json()))
+    }
 
     private suspend fun decide(call: PushCall, verb: String) {
         val body = JsonObject(mapOf("cap" to JsonPrimitive(call.cap), "device" to JsonPrimitive(call.device)))

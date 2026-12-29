@@ -3,6 +3,8 @@ package familyhub.hubkit.client
 import familyhub.hubkit.auth.AppConnectToken
 import familyhub.hubkit.auth.KeyAttestation
 import familyhub.hubkit.confirm.ConfirmDecision
+import familyhub.hubkit.confirm.ConfirmDocument
+import familyhub.hubkit.confirm.ConfirmDocumentJson
 import familyhub.hubkit.confirm.ConfirmJson
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.Discovery
@@ -632,6 +634,9 @@ class HubClient(
     override suspend fun approveConfirm(id: String) = decideConfirm(id, ConfirmDecision.APPROVED)
 
     override suspend fun denyConfirm(id: String) = decideConfirm(id, ConfirmDecision.DENIED)
+
+    override suspend fun confirmDocument(id: String, device: String): ConfirmDocument =
+        call(ConfirmDocumentJson, "GET", "/api/me/confirms/${seg(id)}", query = listOf("device" to device))
 
     private suspend fun decideConfirm(id: String, decision: ConfirmDecision) =
         perform("POST", "/api/me/confirms/${seg(id)}", body = obj("decision" to decision.wire))

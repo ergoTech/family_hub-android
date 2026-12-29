@@ -445,8 +445,8 @@
     <string name="confirm_done_open">To urządzenie nie mogło otworzyć zapisanych danych. Wypełnij formularz ponownie.</string>
     <!-- A pairing was approved: this device trusts the other one now. Placeholder: the other device's name, e.g. "macbook-pro". -->
     <string name="confirm_done_paired">„%s” jest teraz sparowany z tym urządzeniem.</string>
-    <!-- A service asked this iPhone to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent. -->
-    <string name="confirm_done_rules">Ten\u00a0iPhone nie może utworzyć hasła zgodnego z zasadami tej strony.</string>
+    <!-- A service asked this device to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent. -->
+    <string name="confirm_done_rules">To urządzenie nie może utworzyć hasła zgodnego z zasadami tej strony.</string>
     <!-- The confirmation was approved and the data sealed for its receiver. Placeholder: the receiver's name. -->
     <string name="confirm_done_sent">Zatwierdzono i wysłano do: %s.</string>
     <!-- The approved data does not fit the limit of what can be sent; refused. -->
@@ -467,8 +467,8 @@
     <string name="confirm_keysgone">Odciski palców lub odblokowywanie twarzą na tym urządzeniu się zmieniły, więc jego klucze potwierdzeń już nie działają. Włącz potwierdzenia ponownie w Rodzina → Powiadomienia i połączenia.</string>
     <!-- The confirmation could not be fetched from the hub. -->
     <string name="confirm_loadfailed">Nie udało się wczytać prośby.</string>
-    <!-- Section header on the confirmation sheet when a service asks this iPhone to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this iPhone will make, which are saved encrypted to this iPhone's own key. Short. -->
-    <string name="confirm_mint_header">Do zapisania, zapieczętowane dla tego\u00a0iPhone\'a</string>
+    <!-- Section header on the confirmation sheet when a service asks this device to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this device will make, which are saved encrypted to this device's own key. Short. -->
+    <string name="confirm_mint_header">Do zapisania, zapieczętowane dla tego urządzenia</string>
     <!-- On the confirmation sheet of a new login, beside a field name such as "password": this iPhone will generate that value itself after Face ID, with this many characters; it is never shown. Placeholder: the number of characters, 8 to 64. -->
     <plurals name="confirm_mint_made">
         <item quantity="one">%d znak, wygeneruje ten\u00a0iPhone</item>

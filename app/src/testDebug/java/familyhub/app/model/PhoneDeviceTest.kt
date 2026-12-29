@@ -125,7 +125,7 @@ class PhoneDeviceTest {
         val registration = sent.single()
         assertEquals("org.example.familyhub", registration.bundle)
         assertEquals("uk", registration.lang)
-        assertEquals("no kind the app cannot answer", emptyList<String>(), registration.confirmFeatures)
+        assertEquals(listOf("trust", "mint"), registration.confirmFeatures)
         assertEquals("the device's own secret is kept", 43, entries.entries().single().secret!!.length)
         assertEquals("one prompt", 1, software.unlocks.size)
 

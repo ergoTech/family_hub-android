@@ -3,6 +3,8 @@ package familyhub.app.ui.family
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -14,9 +16,12 @@ import familyhub.app.model.PhoneDevice
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
+import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.confirm.DeviceKeyError
 import familyhub.hubkit.confirm.DeviceKeyring
 import familyhub.hubkit.confirm.InMemoryDeviceKeyStore
+import familyhub.hubkit.confirm.InMemoryReceiverPinStore
+import familyhub.hubkit.confirm.ReceiverPin
 import familyhub.hubkit.confirm.SoftwareDeviceKeys
 import familyhub.hubkit.push.InMemoryPushEntryStore
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 /** «Notifications and calls» → «Confirmations» through the whole app on a `FakeHub`, with software keys. */
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +49,7 @@ class ConfirmKeysSectionTest {
     private val software = SoftwareDeviceKeys()
     private val fake = FakeHub(conditions = FakeHub.Conditions(confirm = true), stepUpFresh = true)
     private var unavailable: DeviceKeyError? = null
+    private val receivers = InMemoryReceiverPinStore()
 
     @After
     fun tearDown() = scope.cancel()
@@ -56,6 +63,7 @@ class ConfirmKeysSectionTest {
             publicApi = fake,
             bundle = "org.example.app",
             language = { "en" },
+            receivers = receivers,
             availability = { unavailable },
             work = Dispatchers.Unconfined,
         )
@@ -108,6 +116,31 @@ class ConfirmKeysSectionTest {
         open()
         tap(R.string.confirm_settings_on)
         compose.onNodeWithText(text(R.string.android_confirm_no_biometrics)).assertExists()
+    }
+
+    /** Those of this hub alone, and forgotten only after the question. */
+    @Test
+    fun aTrustedReceiverIsListedAndForgotten() {
+        val origin = HubOrigin.parse(fake.origin)!!
+        fun pin(at: HubOrigin, name: String) =
+            ReceiverPin(at, "school", "rcv_$name", FakeHub.STRANGER_IDENTITY, name, Instant.parse("2027-01-15T08:00:00Z")).also(receivers::save)
+        val mac = pin(origin, "macbook")
+        pin(HubOrigin.parse("https://other.example.org")!!, "elsewhere")
+        open()
+        tap(R.string.confirm_settings_on)
+        compose.onNodeWithText("macbook").assertExists()
+        compose.onNodeWithText(mac.fingerprint).assertExists()
+        compose.onNodeWithText("elsewhere").assertDoesNotExist()
+
+        tap(R.string.confirm_receivers_forget)
+        tap(R.string.common_cancel)
+        assertEquals(listOf(mac), receivers.pins(origin))
+        tap(R.string.confirm_receivers_forget)
+        compose.onAllNodesWithText(text(R.string.confirm_receivers_forget)).onLast().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("macbook").assertDoesNotExist()
+        assertEquals(emptyList<ReceiverPin>(), receivers.pins(origin))
     }
 
     @Test

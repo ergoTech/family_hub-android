@@ -124,6 +124,22 @@ class KeystoreDeviceKeysTest {
         assertFalse("a closed window is not a lost key", keyring.provider.isLost(record))
     }
 
+    /**
+     * An approval with values for a receiver (T8.4): the key signs once a prompt, so a second prompt right after the first
+     * gives the second signature, and what the first one unlocked signs no more.
+     */
+    @Test
+    fun anApprovalForAReceiverTakesTwoPrompts() {
+        val record = enable()
+        val (envelope, decision) = "an envelope".encodeToByteArray() to "a decision".encodeToByteArray()
+        val first = onePrompt { keyring.provider.unlock(record, "Approve") }
+        ConfirmFormat.verify(record.signPublic, envelope, first.sign(envelope))
+        assertRefused(DeviceKeyError.FAILED) { first.sign(decision) }
+        val second = onePrompt { keyring.provider.unlock(record, "Once more, to send it") }
+        ConfirmFormat.verify(record.signPublic, decision, second.sign(decision))
+        assertRefused(DeviceKeyError.FAILED) { first.sign(decision) }
+    }
+
     /** The sealed prefill's prompt (T8.5) opens a bundle, and the Keystore still refuses a signature. */
     @Test
     fun theOpenersPromptDoesNotUnlockSign() {

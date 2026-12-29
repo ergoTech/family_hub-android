@@ -475,7 +475,7 @@ private fun TabIcon(item: ShellTab) {
  * The tabs (`fh:ios/FamilyHub/UI/Shell/ShellView.swift`): one per pinned module, then Services · Family · Admin
  * (the superadmin only), each with its own stack, and their badges.
  *
- * @param camera reads the QR code of a tunnel's profile.
+ * @param camera reads the QR code of a tunnel's profile and of a receiver to pair with.
  */
 @Composable
 fun Shell(model: AppModel, hub: ActiveHub, camera: QrCamera = CameraXQrCamera) {
@@ -758,7 +758,9 @@ fun Shell(model: AppModel, hub: ActiveHub, camera: QrCamera = CameraXQrCamera) {
             }
         }
     }
-    hub.confirms.sheet?.let { ConfirmSheet(it, launch = { block -> hub.launch(block) }, close = hub.confirms::closeSheet) }
+    hub.confirms.sheet?.let {
+        ConfirmSheet(it, launch = { block -> hub.launch(block) }, close = hub.confirms::closeSheet, camera = camera)
+    }
 }
 
 /**

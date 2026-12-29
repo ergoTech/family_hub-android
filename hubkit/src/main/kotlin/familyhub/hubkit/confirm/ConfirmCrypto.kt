@@ -5,11 +5,9 @@ import familyhub.hubkit.confirm.ConfirmFormat.utf8
 import java.time.Instant
 
 // The statements and hashes of confirmations, as Go's pkg/contract/confirm makes them (the Go name of each is in its
-// comment). No private key is made or kept here: signing and key agreement are the caller's keys. Sealing a form's
-// bundle joins with the forms that need it (T8.5).
+// comment). No private key is made or kept here: signing and key agreement are the caller's keys.
 //
-// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift (family-hub v1.11.0; the request tuple and opening
-// and sealing as of v1.16.0).
+// Ported from ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift (family-hub v1.23.0).
 
 /**
  * What the phone and the hub sign, hash and check. `hub` is always the hub's public URL, `module` the module's id.
@@ -79,19 +77,19 @@ object ConfirmCrypto {
         }
     }
 
+    /** A receiver's name: 1 to [MAX_RECEIVER_NAME] characters of clean text. */
+    internal fun isCleanName(name: String): Boolean =
+        name.codePointCount(0, name.length) <= MAX_RECEIVER_NAME && isCleanText(name)
+
     /**
-     * Go's `cleanText` for a receiver's name: 1 to [MAX_RECEIVER_NAME] characters, not blank, without control
-     * characters, line or paragraph separators and format characters (bidi controls, zero-width spaces) other than the
-     * zero-width joiner and non-joiner.
+     * Go's `cleanText`: not blank, without control characters, line or paragraph separators and format characters (bidi
+     * controls, zero-width spaces) other than the zero-width joiner and non-joiner.
      */
-    private fun isCleanName(name: String): Boolean {
-        val points = name.codePoints().toArray()
-        return points.size <= MAX_RECEIVER_NAME && name.isNotBlank() && points.none {
-            when (Character.getType(it).toByte()) {
-                Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SURROGATE -> true
-                Character.FORMAT -> it != ZERO_WIDTH_NON_JOINER && it != ZERO_WIDTH_JOINER
-                else -> false
-            }
+    internal fun isCleanText(text: String): Boolean = text.isNotBlank() && text.codePoints().toArray().none {
+        when (Character.getType(it).toByte()) {
+            Character.CONTROL, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SURROGATE -> true
+            Character.FORMAT -> it != ZERO_WIDTH_NON_JOINER && it != ZERO_WIDTH_JOINER
+            else -> false
         }
     }
 
@@ -100,7 +98,8 @@ object ConfirmCrypto {
 
     /**
      * `RequestTuple`: the hub, the module and every field of the item exactly as written. An item with trust adds,
-     * after the bundle's "0", "trust" and the trust's id, name and identity; an item without one adds nothing.
+     * after the bundle's "0", "trust" and the trust's id, name and identity; an item with a mint adds "mint" and the
+     * mint's fields there; an item with neither adds nothing.
      *
      * Trust next to a bundle (where the tuple would not cover it) or without `requires: device` is
      * [ConfirmError.FORMAT]. The hub refuses such an item; Go's tuple and the iPhone app's do not check it again. The
@@ -131,6 +130,7 @@ object ConfirmCrypto {
                     add(trust.name)
                     add(trust.identity)
                 }
+                item.mint?.let { addMint(it) }
                 return@buildList
             }
             add("1")
@@ -139,21 +139,45 @@ object ConfirmCrypto {
             addCounted(bundle.expect)
             add(bundle.context)
             add(bundle.show.toString())
-            val receiver = bundle.receiver
-            if (receiver == null) {
-                add("0")
-                return@buildList
-            }
-            add("1")
-            add(receiver.id)
-            add(receiver.name)
-            add(receiver.identity)
-            add(receiver.key)
-            add(receiver.keyExp.toString())
-            add(receiver.keyNonce)
-            add(receiver.keySig)
+            addReceiver(bundle.receiver)
         },
     )
+
+    /** "0", or "1" and the receiver's fields. */
+    private fun MutableList<String>.addReceiver(receiver: ConfirmReceiver?) {
+        if (receiver == null) {
+            add("0")
+            return
+        }
+        add("1")
+        add(receiver.id)
+        add(receiver.name)
+        add(receiver.identity)
+        add(receiver.key)
+        add(receiver.keyExp.toString())
+        add(receiver.keyNonce)
+        add(receiver.keySig)
+    }
+
+    /** A mint's part of the request tuple; each map is its count, then its entries in byte order of the keys. */
+    private fun MutableList<String>.addMint(mint: ConfirmMint) {
+        add("mint")
+        add(mint.form)
+        addCounted(mint.values)
+        add(mint.generate.size.toString())
+        for ((key, rule) in ConfirmFormat.sortedEntries(mint.generate)) {
+            add(key)
+            add(rule.length.toString())
+            add(rule.symbols)
+            add(rule.min.toString())
+            add(rule.max.toString())
+            add(rule.maxConsecutive.toString())
+            add(rule.pattern)
+        }
+        addCounted(mint.bound)
+        add(mint.context)
+        addReceiver(mint.receiver)
+    }
 
     /** `RequestHash`: the SHA-256 of [requestTuple], what the phone signs. */
     fun requestHash(hub: String, module: String, item: ConfirmItem): ByteArray =
@@ -163,6 +187,9 @@ object ConfirmCrypto {
      * `Decision.Statement`: the request hash (32 bytes), the decision, its reason ("" without one), the signing key's
      * id, when (Unix milliseconds) and the SHA-256 of the envelope; without an envelope (null or "", as in Go) that
      * field is empty.
+     *
+     * Every decision on an item with a mint ([mint], whatever the decision) is v2: another label, and the SHA-256 of the
+     * [bundle] (an empty field without one) at the end. Any other decision is v1.
      */
     fun decisionStatement(
         request: ByteArray,
@@ -171,10 +198,16 @@ object ConfirmCrypto {
         deviceKey: String,
         decidedAt: Long,
         envelope: String?,
-    ): ByteArray = ConfirmFormat.tuple(
-        utf8(Label.DECISION), request, utf8(decision.wire), utf8(reason), utf8(deviceKey), utf8(decidedAt.toString()),
-        if (envelope.isNullOrEmpty()) ByteArray(0) else ConfirmFormat.sha256(utf8(envelope)),
-    )
+        mint: Boolean = false,
+        bundle: String? = null,
+    ): ByteArray {
+        fun digest(text: String?) = if (text.isNullOrEmpty()) ByteArray(0) else ConfirmFormat.sha256(utf8(text))
+        val fields = listOf(
+            utf8(if (mint) Label.DECISION_V2 else Label.DECISION), request, utf8(decision.wire), utf8(reason),
+            utf8(deviceKey), utf8(decidedAt.toString()), digest(envelope),
+        )
+        return ConfirmFormat.tuple(*(if (mint) fields + digest(bundle) else fields).toTypedArray())
+    }
 
     /** `CheckExpect`: every expected value is the bundle's [bound] value of that key, exactly. */
     fun expectHolds(expect: Map<String, String>, bound: Map<String, String>): Boolean =
@@ -249,6 +282,40 @@ class DeviceBundle private constructor(
         internal const val MAX_PLAIN = 2048
         internal const val PADDING = 256
 
+        /**
+         * `SealBundle`: seals [values] and the [bound] texts to the phone's own key agreement key [agreeKey] (65 bytes)
+         * for [binding], and signs the bundle with its bundle key through [sign] (`r || s`). A form or a key that is no
+         * field's, no value at all or a NUL in one is [ConfirmError.FORMAT], a plaintext above the limit
+         * [ConfirmError.TOO_LARGE], before anything is signed; what [sign] throws passes through.
+         */
+        fun seal(
+            values: Map<String, String>,
+            bound: Map<String, String>,
+            agreeKey: ByteArray,
+            binding: BundleBinding,
+            sign: (ByteArray) -> ByteArray,
+        ): String {
+            if (!isKey(binding.form)) throw ConfirmException(ConfirmError.FORMAT)
+            val plain = ConfirmPlain.json(OpenedBundle(values, bound))
+            val kid = ConfirmFormat.kid(agreeKey)
+            val ciphertext = try {
+                if (plain.size > MAX_PLAIN) throw ConfirmException(ConfirmError.TOO_LARGE)
+                val padded = ConfirmPlain.pad(plain, PADDING)
+                try {
+                    Hpke.seal(agreeKey, info(binding, kid), padded)
+                } finally {
+                    padded.fill(0)
+                }
+            } finally {
+                plain.fill(0)
+            }
+            val signature = sign(statement(binding, kid, ciphertext))
+            return PREFIX + kid + "." + ConfirmFormat.encode(ciphertext) + "." + ConfirmFormat.encode(signature)
+        }
+
+        /** The key of a form or of a form's field: `^[a-z][a-z0-9_]{0,31}$`. */
+        fun isKey(text: String): Boolean = ConfirmPlain.KEY.matches(text)
+
         /** `ParseBundle`: checks the form and the sizes only; anything else is [ConfirmError.FORMAT]. */
         fun parse(value: String): DeviceBundle {
             if (value.length > MAX_LENGTH) throw ConfirmException(ConfirmError.FORMAT)
@@ -303,6 +370,11 @@ class ConfirmEnvelope(
     val devicePub: String = "",
     /** That key's signature over [statement], base64url of `r || s`. */
     val sig: String = "",
+    /**
+     * Set by the phone only on a mint's envelope, never on one opened from a stored bundle. It is signed: a receiver tells
+     * fresh values from stored ones by it, never by the module's [context].
+     */
+    val mint: Boolean = false,
 ) {
     /** `Envelope.Statement`: what the device signing key signs, for the receiver's short-lived key [keyKid]. */
     fun statement(hub: String, module: String, receiver: String, keyKid: String): ByteArray = ConfirmFormat.tuple(
@@ -318,6 +390,7 @@ class ConfirmEnvelope(
             addCounted(values)
             addCounted(bound)
             add(approvedAt.toString())
+            if (mint) add("mint")
         },
     )
 
@@ -325,7 +398,8 @@ class ConfirmEnvelope(
      * `SealEnvelope`: signs the envelope with the device signing key, whose public key is [signPub] (65 bytes) and
      * whose [sign] gives `r || s`, and seals it to the receiver's short-lived key [receiverKey] (65 bytes, checked by
      * [ConfirmCrypto.checkReceiverKey] before) for [receiver] of [module] on [hub]. [devicePub] and [sig] are set
-     * here. A plaintext above the limit is [ConfirmError.TOO_LARGE]; what [sign] throws passes through.
+     * here. A plaintext above the limit is [ConfirmError.TOO_LARGE] and [sign] is not called then, so a key that signs
+     * once can still sign the refusal; what [sign] throws passes through.
      */
     fun seal(
         receiverKey: ByteArray,
@@ -336,14 +410,18 @@ class ConfirmEnvelope(
         sign: (ByteArray) -> ByteArray,
     ): String {
         val kid = ConfirmFormat.kid(receiverKey)
-        val signature = sign(statement(hub, module, receiver, kid))
-        val signed = ConfirmEnvelope(
-            confirm, request, context, values, bound, approvedAt,
-            devicePub = ConfirmFormat.encode(signPub), sig = ConfirmFormat.encode(signature),
+        fun signed(signature: ByteArray) = ConfirmPlain.json(
+            ConfirmEnvelope(
+                confirm, request, context, values, bound, approvedAt,
+                devicePub = ConfirmFormat.encode(signPub), sig = ConfirmFormat.encode(signature), mint = mint,
+            ),
         )
-        val plain = ConfirmPlain.json(signed)
+        // Every signature is as long as this one, so the size is known before there is one.
+        val unsigned = signed(ByteArray(ConfirmFormat.SIGNATURE_LENGTH))
+        unsigned.fill(0)
+        if (unsigned.size > MAX_PLAIN) throw ConfirmException(ConfirmError.TOO_LARGE)
+        val plain = signed(sign(statement(hub, module, receiver, kid)))
         try {
-            if (plain.size > MAX_PLAIN) throw ConfirmException(ConfirmError.TOO_LARGE)
             val padded = ConfirmPlain.pad(plain, PADDING)
             val ciphertext = try {
                 Hpke.seal(receiverKey, info(hub, module, receiver, kid, confirm), padded)

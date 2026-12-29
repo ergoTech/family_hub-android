@@ -1,5 +1,7 @@
 package familyhub.app.ui.tabs
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -148,7 +151,7 @@ fun ModuleFormPage(form: ModuleFormModel, close: () -> Unit, submit: () -> Unit,
                             Modifier.padding(end = 16.dp).size(24.dp).semantics { contentDescription = word },
                             strokeWidth = 2.dp,
                         )
-                    } else if (form.form != null && form.isDrawable && !form.needsIPhone) {
+                    } else if (form.form != null && !form.pinsDropped && form.isDrawable && !form.needsIPhone) {
                         // The bar's words grow less than the content's, so the title keeps its room.
                         CappedText {
                             TextButton(
@@ -168,31 +171,39 @@ fun ModuleFormPage(form: ModuleFormModel, close: () -> Unit, submit: () -> Unit,
             when {
                 form.form == null && error != null -> CompactError(error, retry = { scope.launch { form.load() } })
                 form.form == null -> PlaceholderRows()
+                form.pinsDropped -> RefusedView(
+                    R.drawable.ic_warning, FamilyHubTheme.colors.warningText, R.string.ios_tabs_form_weakened_title,
+                    R.string.ios_tabs_form_pins_dropped_text, "form.pins_dropped",
+                )
                 !form.isDrawable -> UpdateAppView()
-                form.needsIPhone -> OnIPhoneView()
+                // A field sealed to the person's own device: only an iPhone can fill it for now.
+                form.needsIPhone -> RefusedView(
+                    R.drawable.ic_lock, MaterialTheme.colorScheme.onSurfaceVariant, R.string.android_form_iphone_title,
+                    R.string.android_form_iphone_text, "form.iphone",
+                )
                 else -> FormFields(form)
             }
         }
     }
 }
 
-/** A form with a field sealed to the person's own device: only an iPhone can fill it for now; nothing is sent. */
+/** Why the form is not drawn; nothing is sent. */
 @Composable
-private fun OnIPhoneView() {
+private fun RefusedView(@DrawableRes icon: Int, tint: Color, @StringRes title: Int, @StringRes text: Int, tag: String) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp).semantics { testTag = "form.iphone" },
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp).semantics { testTag = tag },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Icon(
-            painterResource(R.drawable.ic_lock),
+            painterResource(icon),
             contentDescription = null,
             modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = tint,
         )
-        Text(stringResource(R.string.android_form_iphone_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(stringResource(title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(
-            stringResource(R.string.android_form_iphone_text),
+            stringResource(text),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

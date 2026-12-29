@@ -11,8 +11,11 @@ import familyhub.hubkit.confirm.ConfirmError
 import familyhub.hubkit.confirm.ConfirmException
 import familyhub.hubkit.confirm.ConfirmFormat
 import familyhub.hubkit.confirm.ConfirmItem
+import familyhub.hubkit.confirm.ConfirmMint
 import familyhub.hubkit.confirm.ConfirmReceiver
 import familyhub.hubkit.confirm.ConfirmTrust
+import familyhub.hubkit.confirm.DeviceBundle
+import familyhub.hubkit.confirm.GenerateRule
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -59,6 +62,15 @@ fun JsonObject.receiver() = ConfirmReceiver(
     keyNonce = textOrNull("key_nonce") ?: "", keySig = text("key_sig"),
 )
 
+/** A rule of a mint's value; a member it leaves out is no limit, but its length and symbols are always there. */
+fun JsonObject.rule(): GenerateRule {
+    fun limit(name: String) = (get(name) as JsonPrimitive?)?.int ?: 0
+    return GenerateRule(
+        length = number("length").toInt(), symbols = text("symbols"), min = limit("min"), max = limit("max"),
+        maxConsecutive = limit("max_consecutive"), pattern = textOrNull("pattern") ?: "",
+    )
+}
+
 fun JsonObject.item() = ConfirmItem(
     id = text("id"), account = text("acc"), person = text("person"), title = text("title"),
     lines = (get("lines") as JsonArray?).orEmpty().map { (it as JsonPrimitive).content },
@@ -73,6 +85,14 @@ fun JsonObject.item() = ConfirmItem(
     },
     trust = (get("trust") as JsonObject?)?.let { t ->
         ConfirmTrust(id = t.text("id"), name = t.text("name"), identity = t.text("identity"))
+    },
+    mint = (get("mint") as JsonObject?)?.let { m ->
+        ConfirmMint(
+            form = m.text("form"), values = (m["values"] as JsonObject?)?.texts().orEmpty(),
+            generate = m.obj("generate").mapValues { (_, rule) -> (rule as JsonObject).rule() },
+            bound = (m["bound"] as JsonObject?)?.texts().orEmpty(),
+            receiver = (m["receiver"] as JsonObject?)?.receiver(), context = m.textOrNull("context") ?: "",
+        )
     },
 )
 
@@ -114,8 +134,11 @@ class ConfirmVector(val json: JsonObject = ConfirmVectorFiles.json("confirm-vect
     }
 }
 
-/** What the decision of [result] signs, for the request hash [request]; a state that is no decision is FORMAT. */
-fun decisionStatement(result: JsonObject, request: ByteArray): ByteArray {
+/**
+ * What the decision of [result] signs, for the request hash [request] of an item with a mint or without one; a state
+ * that is no decision is FORMAT.
+ */
+fun decisionStatement(result: JsonObject, request: ByteArray, mint: Boolean = false): ByteArray {
     val answer = result.obj("confirm")
     return ConfirmCrypto.decisionStatement(
         request = request,
@@ -125,12 +148,14 @@ fun decisionStatement(result: JsonObject, request: ByteArray): ByteArray {
         deviceKey = answer.text("device_key"),
         decidedAt = answer.number("decided_at"),
         envelope = answer.textOrNull("envelope"),
+        mint = mint,
+        bundle = answer.textOrNull("bundle"),
     )
 }
 
 /**
- * Go's `VerifyAnswer`, what a module checks of a [result] of [item] that a device signed: false for an answer that
- * does not verify. A result without the members of a device's answer throws instead, so a broken vector (a misspelt
+ * Go's `VerifyAnswer`, what a module checks of a [result] of [item] that a device signed: the envelope exactly on an
+ * approval for a receiver, the new bundle exactly on an approval of a mint. False for an answer that does not verify. A result without the members of a device's answer throws instead, so a broken vector (a misspelt
  * member, say) fails its test rather than counting as a refusal.
  */
 fun answerVerifies(hub: String, module: String, item: ConfirmItem, result: JsonObject): Boolean = try {
@@ -138,16 +163,24 @@ fun answerVerifies(hub: String, module: String, item: ConfirmItem, result: JsonO
     val key = ConfirmFormat.decodeKey(answer.text("device_pub"))
     val request = ConfirmCrypto.requestHash(hub, module, item)
     val envelope = answer.textOrNull("envelope").orEmpty()
-    val receiver = item.bundle?.receiver.takeIf { result.text("state") == ConfirmDecision.APPROVED.wire }
+    val approved = result.text("state") == ConfirmDecision.APPROVED.wire
+    val receiver = (item.bundle?.receiver ?: item.mint?.receiver).takeIf { approved }
     val envelopeFits = if (receiver == null) {
         envelope.isEmpty()
     } else {
         ConfirmEnvelope.kid(envelope) == ConfirmFormat.kid(ConfirmFormat.decodeKey(receiver.key))
     }
+    val bundle = answer.textOrNull("bundle").orEmpty()
+    val bundleFits = if (approved && item.mint != null) {
+        DeviceBundle.parse(bundle)
+        true
+    } else {
+        bundle.isEmpty()
+    }
     val signature = ConfirmFormat.decode(answer.text("sig")) ?: throw ConfirmException(ConfirmError.SIGNATURE)
-    ConfirmFormat.verify(key, decisionStatement(result, request), signature)
-    answer.text("via") == "device" && envelopeFits && ConfirmFormat.kid(key) == answer.text("device_key") &&
-        ConfirmFormat.encode(request) == answer.text("request")
+    ConfirmFormat.verify(key, decisionStatement(result, request, item.mint != null), signature)
+    answer.text("via") == "device" && envelopeFits && bundleFits &&
+        ConfirmFormat.kid(key) == answer.text("device_key") && ConfirmFormat.encode(request) == answer.text("request")
 } catch (_: ConfirmException) {
     false
 }

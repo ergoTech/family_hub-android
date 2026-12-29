@@ -19,7 +19,7 @@ import java.time.Instant
 
 // Go's vector of confirmations (fh:docs/snippets/confirm-vector.json): what HubKit computes, verifies, opens and
 // refuses of it. A refusal of another binding is checked twice, as Go does: by the signature, and by the HPKE info.
-// Its `mint` (v1.21.0: a password the phone makes) is not read here yet: this app approves none (T8.4).
+// Its `mint` is ConfirmMintVectorTest's.
 // Ported from ios/HubKit/Tests/HubKitTests/Confirm/ConfirmVectorTests.swift (family-hub v1.11.0).
 class ConfirmVectorTest {
     private val v = ConfirmVector()

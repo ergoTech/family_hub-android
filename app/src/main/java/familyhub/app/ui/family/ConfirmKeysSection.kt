@@ -1,5 +1,6 @@
 package familyhub.app.ui.family
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,10 +15,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -26,12 +29,14 @@ import familyhub.app.R
 import familyhub.app.model.ConfirmKeysModel
 import familyhub.app.model.ConfirmKeysModel.State
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.AppFormat
 import familyhub.app.ui.DialogText
+import familyhub.hubkit.confirm.ReceiverPin
 
 /**
- * «Notifications and calls» → «Confirmations» (`ConfirmSettingsSection` of
- * `fh:ios/FamilyHub/Confirm/ConfirmViews.swift`, family-hub v1.22.0): turn confirmations on for this phone, then its
- * signing key's fingerprint and «Make New Keys». «Trusted receivers» joins with T8.4.
+ * «Notifications and calls» → «Confirmations» (`ConfirmSettingsSection` and `TrustedReceiversView` of
+ * `fh:ios/FamilyHub/Confirm/ConfirmViews.swift`, family-hub v1.23.0): turn confirmations on for this phone, then its
+ * signing key's fingerprint and «Make New Keys», and under them «Trusted receivers», which iOS has on a page of its own.
  */
 @Composable
 fun ConfirmKeysSection(model: ConfirmKeysModel) {
@@ -73,9 +78,13 @@ fun ConfirmKeysSection(model: ConfirmKeysModel) {
             }
         }
     }
+    if (state is State.On) TrustedReceivers(model)
     if (resetting) {
-        ResetDialog(
-            reset = {
+        DangerDialog(
+            title = stringResource(R.string.confirm_settings_reset_confirm),
+            text = stringResource(R.string.confirm_settings_reset_text),
+            action = stringResource(R.string.confirm_settings_reset),
+            onConfirm = {
                 resetting = false
                 model.enable()
             },
@@ -83,6 +92,50 @@ fun ConfirmKeysSection(model: ConfirmKeysModel) {
         )
     }
     model.error?.let { ErrorDialog(it, dismiss = model::dismissError) }
+}
+
+/** Each receiver this phone trusts on the hub: its service, its fingerprint and since when, with «Forget». */
+@Composable
+private fun TrustedReceivers(model: ConfirmKeysModel) {
+    var forgetting by remember { mutableStateOf<ReceiverPin?>(null) }
+    Section(header = stringResource(R.string.confirm_receivers_title)) {
+        if (model.receivers.isEmpty()) Words(stringResource(R.string.confirm_receivers_none))
+        model.receivers.forEach { pin ->
+            ListItem(
+                overlineContent = { Text(model.moduleName(pin.module)) },
+                headlineContent = { Text(pin.name) },
+                supportingContent = {
+                    Column {
+                        Text(pin.fingerprint, fontFamily = FontFamily.Monospace)
+                        Text(
+                            stringResource(
+                                R.string.confirm_receivers_since,
+                                AppFormat.day(pin.pinnedAt, LocalConfiguration.current.locales[0]),
+                            ),
+                        )
+                    }
+                },
+                trailingContent = {
+                    TextButton(onClick = { forgetting = pin }) {
+                        Text(stringResource(R.string.confirm_receivers_forget), color = FamilyHubTheme.colors.dangerText)
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+        }
+    }
+    forgetting?.let { pin ->
+        DangerDialog(
+            title = stringResource(R.string.confirm_receivers_forget_confirm, pin.name),
+            text = stringResource(R.string.confirm_receivers_forget_text),
+            action = stringResource(R.string.confirm_receivers_forget),
+            onConfirm = {
+                forgetting = null
+                model.forget(pin)
+            },
+            cancel = { forgetting = null },
+        )
+    }
 }
 
 @Composable
@@ -102,16 +155,12 @@ private fun ButtonRow(title: String, busy: Boolean, color: Color = MaterialTheme
 }
 
 @Composable
-private fun ResetDialog(reset: () -> Unit, cancel: () -> Unit) {
+private fun DangerDialog(title: String, text: String, action: String, onConfirm: () -> Unit, cancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = cancel,
-        title = { Text(stringResource(R.string.confirm_settings_reset_confirm)) },
-        text = { DialogText(stringResource(R.string.confirm_settings_reset_text)) },
-        confirmButton = {
-            TextButton(onClick = reset) {
-                Text(stringResource(R.string.confirm_settings_reset), color = MaterialTheme.colorScheme.error)
-            }
-        },
+        title = { Text(title) },
+        text = { DialogText(text) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(action, color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = cancel) { Text(stringResource(R.string.common_cancel)) } },
     )
 }
