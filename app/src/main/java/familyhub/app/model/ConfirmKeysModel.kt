@@ -9,14 +9,17 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.confirm.DeviceKeyError
 import familyhub.hubkit.confirm.DeviceKeyException
+import familyhub.hubkit.confirm.ReceiverPin
+import familyhub.hubkit.confirm.ReceiverPinException
 import familyhub.hubkit.models.PushDevice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 
 /**
  * Family → «Notifications and calls» → «Confirmations», the logic (`ConfirmSettingsSection` of
- * `fh:ios/FamilyHub/Confirm/ConfirmViews.swift`, family-hub v1.22.0): turns confirmations on for this phone on the hub
- * (one prompt makes and proves its keys, then the hub registers them), and shows what the hub has. Read and changed on
+ * `fh:ios/FamilyHub/Confirm/ConfirmViews.swift`, family-hub v1.23.0): turns confirmations on for this phone on the hub
+ * (one prompt makes and proves its keys, then the hub registers them), shows what the hub has, and lists the receivers the
+ * person trusts on this phone. Read and changed on
  * the main thread; Compose observes its fields.
  *
  * iOS shows the keys as soon as the iPhone made them; here the page says «on» only when the hub lists the same
@@ -46,6 +49,10 @@ class ConfirmKeysModel(private val hub: ActiveHub, private val phone: PhoneDevic
     var state: State by mutableStateOf(State.Unknown)
         private set
 
+    /** «Trusted receivers» of this hub. They may still be sent to while the keys are made anew. */
+    var receivers: List<ReceiverPin> by mutableStateOf(emptyList())
+        private set
+
     /** Keys are being made or sent. */
     var busy: Boolean by mutableStateOf(false)
         private set
@@ -61,6 +68,11 @@ class ConfirmKeysModel(private val hub: ActiveHub, private val phone: PhoneDevic
     /** Reads this phone's keys against the [devices] the hub lists. */
     suspend fun show(devices: List<PushDevice>) {
         val (origin, person) = place() ?: return
+        try {
+            receivers = phone.onWork { phone.receivers.pins(origin) }
+        } catch (e: ReceiverPinException) {
+            error = e
+        }
         state = when (val keys = phone.keys(origin, person)) {
             PhoneDevice.Keys.Unsupported -> State.Unsupported
             PhoneDevice.Keys.None -> State.Off
@@ -83,6 +95,22 @@ class ConfirmKeysModel(private val hub: ActiveHub, private val phone: PhoneDevic
 
     /** «Try Again»: the keys this phone already has, once more. */
     fun sendAgain(): Job = run(::send)
+
+    /** «Forget»: the receiver is asked about again next time. */
+    fun forget(pin: ReceiverPin): Job = hub.model.launch {
+        try {
+            receivers = phone.onWork {
+                phone.receivers.delete(pin.origin, pin.module, pin.receiver)
+                phone.receivers.pins(pin.origin)
+            }
+        } catch (e: ReceiverPinException) {
+            error = e
+        }
+    }
+
+    /** The service's name; its id when the person has no such service any more. */
+    fun moduleName(id: String): String =
+        hub.snapshot?.account?.modules?.firstOrNull { it.id == id }?.displayName(hub.language()) ?: id
 
     /** The hub takes new keys from a session of another passkey than the device's only after a step-up ([ActiveHub.call]). */
     private suspend fun send(origin: HubOrigin, person: String) {

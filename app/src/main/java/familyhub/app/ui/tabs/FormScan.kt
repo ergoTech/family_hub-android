@@ -86,7 +86,7 @@ import kotlinx.coroutines.delay
 // The camera of a module form's `scan: qr` field (`fh:docs/CONTRACT.md`, "Scan and pins"; `fh:docs/DESIGN.md` 8.9):
 // the scan layout of a form that is that one field (`ScanFormView.swift`), and the scanner a field's button opens in
 // any other form (`FieldScan.swift`), family-hub v1.23.0. The camera is the onboarding's (ZXing). What a receiver's
-// code (`pins: receiver`) adds on iOS is not here yet.
+// code (`pins: receiver`) adds to the scanner on iOS (a hint for another QR, grouping, paste) is not here yet.
 
 /** The camera of the forms; tests put a source of strings in its place. */
 val LocalQrCamera = staticCompositionLocalOf<QrCamera> { CameraXQrCamera }

@@ -216,7 +216,7 @@ class NotificationTapTest {
         val app = app(confirm = true)
         app.fake.addConfirm("ntf_confirm", "Log in?")
         app.tap(push(app.fake.origin, PushKind.CONFIRM, id = "ntf_confirm"))
-        assertEquals("ntf_confirm", app.model.active?.confirms?.sheet?.request?.id)
+        assertEquals("ntf_confirm", app.model.active?.confirms?.sheet?.id)
     }
 
     @Test

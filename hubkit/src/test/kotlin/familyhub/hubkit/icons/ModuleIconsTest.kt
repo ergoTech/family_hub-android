@@ -5,6 +5,7 @@ import familyhub.hubkit.auth.KeyAttestation
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.confirm.ConfirmDocument
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.models.AdminWorkers
@@ -90,6 +91,7 @@ class ModuleIconsTest {
         override suspend fun pendingConfirms(): List<PendingConfirm> = error("not used")
         override suspend fun approveConfirm(id: String) = error("not used")
         override suspend fun denyConfirm(id: String) = error("not used")
+        override suspend fun confirmDocument(id: String, device: String): ConfirmDocument = error("not used")
         override suspend fun tunnel(scope: TunnelScope): TunnelState = error("not used")
         override suspend fun uploadTunnelProfile(scope: TunnelScope, conf: String): TunnelState = error("not used")
         override suspend fun removeTunnel(scope: TunnelScope) = error("not used")

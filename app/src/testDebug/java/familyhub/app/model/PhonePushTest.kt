@@ -543,7 +543,7 @@ class PhonePushTest {
         val registration = sent.single()
         assertNotNull(registration.keys)
         assertEquals(token, registration.fcmToken)
-        assertEquals(emptyList<String>(), registration.confirmFeatures)
+        assertEquals(listOf("trust", "mint"), registration.confirmFeatures)
     }
 
     @Test

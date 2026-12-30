@@ -549,7 +549,7 @@ class AppModel(
         when {
             confirm != null -> onHub(push.origin) { hub ->
                 try {
-                    hub.confirms.openNotified(confirm.id)
+                    hub.confirms.openNotified(confirm)
                 } catch (_: ActionDroppedException) {
                 } catch (_: HubError) {
                 } catch (_: HubCallException) {
@@ -1040,7 +1040,8 @@ class AppModel(
     private suspend fun forgetHub(hub: ActiveHub, leavers: Collection<String>, farewellIsPerson: Boolean) {
         // The demo's family or person went on the fake hub: nothing is left of it but the welcome.
         if (isDemo) return exitDemo()
-        // Another person signed in to the same hub while the answer was on its way: all but the leavers' keys is theirs.
+        // Another person signed in to the same hub while the answer was on its way: all but the leavers' keys, and
+        // whom this phone trusts there (asked about again), is theirs.
         val replaced = env.savedHubs().any { it.origin == hub.saved.origin && it.personId != null && it.personId !in leavers }
         withContext(NonCancellable) {
             try {

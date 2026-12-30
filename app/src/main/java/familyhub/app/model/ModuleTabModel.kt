@@ -303,8 +303,9 @@ class ModuleTabModel(
         if (acting) return
         acting = true
         try {
+            val context = hub.confirms.answerContext(moduleId)
             val result = hub.call { it.tabAction(moduleId, language, request) }
-            apply(result)
+            apply(result, context)
         } catch (_: ActionDroppedException) {
         } catch (e: CancellationException) {
             throw e
@@ -326,7 +327,7 @@ class ModuleTabModel(
      * The module's answer to an action or a form: its document replaces the old one (without one, the tab is read
      * again), and what it says is shown, unless the row's page that asked says it itself ([announce] off).
      */
-    internal suspend fun apply(result: TabActionResult, announce: Boolean = true) {
+    internal suspend fun apply(result: TabActionResult, context: PendingConfirms.AnswerContext, announce: Boolean = true) {
         val fresh = result.document
         version++
         if (fresh != null) {
@@ -336,14 +337,17 @@ class ModuleTabModel(
         } else {
             load(force = true)
         }
-        if (announce) announce(result)
+        if (announce) announce(result, context)
     }
 
     /**
-     * Shows what [result] says on whichever screen of the tab is in front: the live screen the action just made, else the
-     * toast, the module's own words (with a live screen they are for an app, or a hub, that knows none).
+     * Shows what [result] says on whichever screen of the tab is in front: the confirmation the module just asked for, when
+     * it passes the phone's rules against the [context] of the tap, else the live screen the action just made, else the
+     * toast, the module's own words (with either of the others they are for an app, or a hub, that knows none).
      */
-    internal fun announce(result: TabActionResult) {
+    internal suspend fun announce(result: TabActionResult, context: PendingConfirms.AnswerContext) {
+        val confirm = result.confirm
+        if (confirm != null && hub.confirms.openAnswered(confirm, context)) return
         val live = result.live
         if (live != null && (hub.document?.live == true || result.toast == null)) {
             openLive(live)
@@ -384,7 +388,7 @@ class ModuleTabModel(
         when (outcome) {
             is ModuleFormModel.Outcome.Done -> {
                 if (openForm === form) closeForm()
-                apply(outcome.result)
+                apply(outcome.result, outcome.context)
             }
             is ModuleFormModel.Outcome.Gone -> {
                 if (openForm === form) closeForm()

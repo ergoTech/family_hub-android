@@ -23,6 +23,10 @@ import familyhub.hubkit.android.KeystoreSessionStore
 import familyhub.hubkit.android.OwnerPrompt
 import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.client.SessionStore
+import familyhub.hubkit.confirm.FileReceiverPinStore
+import familyhub.hubkit.confirm.FormLabels
+import familyhub.hubkit.confirm.FormPins
+import familyhub.hubkit.confirm.KeptReceiverCodes
 import familyhub.hubkit.discovery.DiscoveryVerdict
 import familyhub.hubkit.push.FilePushSeenStore
 import familyhub.hubkit.push.PublicNotifyClient
@@ -142,24 +146,26 @@ object AppPushes {
         return (chosen ?: Locale.getDefault()).toLanguageTag()
     }
 
-    /**
-     * Device keys are made in debug builds only until T8.4: a phone with keys gets the confirmations only a device may
-     * approve, and the sheet that answers them with the keys comes there. T8.4 drops the condition.
-     */
+    /** The keys may be in software in a debug build only, for an emulator. */
     private fun make(context: Context): PhoneDevice {
         val identity = AndroidClient.identity(BuildConfig.VERSION_NAME)
         val isOnline = AndroidClient.isOnline(context)
         val sessions = KeystoreSessionStore.of(context)
+        // This device's own word: never in a backup.
+        val confirms = File(context.noBackupFilesDir, "confirm")
         val access = LiveHubAccess(identity, sessions, isOnline = isOnline)
         return PhoneDevice(
             entries = KeystorePushEntryStore.of(context),
-            keyring = if (BuildConfig.DEBUG) DeviceKeySupport.keyring(context, prompt, softwareKeys = true) else null,
+            keyring = DeviceKeySupport.keyring(context, prompt, softwareKeys = BuildConfig.DEBUG),
             publicApi = publicApi(context),
             bundle = context.packageName,
             language = { language(context) },
             tokens = FirebaseTokens(context),
             reach = { origin, person -> reach(access, sessions, origin, person) },
-            offersKeys = BuildConfig.DEBUG,
+            receivers = FileReceiverPinStore(confirms.resolve("receivers.json")),
+            codes = KeptReceiverCodes(confirms.resolve("codes.json")),
+            labels = FormLabels(confirms.resolve("labels.json")),
+            formPins = FormPins(confirms.resolve("form_pins.json")),
             availability = { DeviceKeySupport.availability(context) },
         )
     }

@@ -224,10 +224,10 @@ untracked-файлів — дописав код після ревью, апру
   Go бере toolchain із `go.mod` family-hub (`toolchain go1.27.5` у v1.22.0) і за `GOTOOLCHAIN=auto` сам його
   завантажує. Той самий тест ганяє CI job `reference`.
 - `./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector'
-  -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Конверт у ньому
-  запечатує наш Kotlin, бандл поки скопійований з `confirm-vector.json` (запечатування бандла — T8.5). Звірка з Go — та сама команда, що вище, з
-  `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json`,
-  `go test ./pkg/contract/confirm` і **тегом `v1.20.1`**: з v1.21.0 цей тест вимагає ще й `mint`, а це код T8.4. CI job `reference` теж її ганяє.
+  -PkotlinVectorOut=vectors/confirm/kotlin-vector.json` — підписати свіжий вектор підтверджень. Бандли,
+  конверти й пароль для `mint` у ньому робить наш Kotlin. Звірка з Go — та сама команда, що вище, з
+  `vectors/confirm/kotlin-vector.json`, `pkg/contract/confirm/testdata/swift-vector.json` і
+  `go test ./pkg/contract/confirm`. CI job `reference` теж її ганяє.
 - Звірка нашого вектора пари (`trust`) з Go (те саме робить CI job `reference`), після `./gradlew :vectors:test`,
   лише на тимчасовій копії:
   `T=$(mktemp -d) && git clone -q --depth 1 --branch v1.22.0 file:///Users/ergo/Development/family-hub "$T/fh" &&

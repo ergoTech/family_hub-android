@@ -35,17 +35,17 @@ repository's root:
 [devXpro/family-hub](https://github.com/devXpro/family-hub), tag `v1.22.0` (`56c8df2`), pinned by its SHA-256 in
 `SOURCES.md`. Its keys are throwaway ones from fixed seeds, public in family-hub, and must never sign or seal anything
 real. `ConfirmVectorTest` checks all of it: the formats and signatures, what HubKit opens of the bundle and the
-envelope, and every refusal; it does not read the file's `mint` (since v1.21.0) yet.
+envelope, and every refusal; `ConfirmMintVectorTest` does the same for the file's `mint` (a password the phone makes).
+`generate-vector.json`, a copy of `docs/snippets/generate-vector.json` of the same tag, holds what the password generator
+makes of a known stream of random bytes; the same test checks it.
 `HpkeOnDeviceTest` of `:hubkit-android` takes the folder `confirm/` as its assets and opens
 the same bundle and envelope with an Android device's own providers.
 
 `kotlin-vector.json` is ours, not a copy, in the format of family-hub's `pkg/contract/confirm/testdata/swift-vector.json`.
-Go's `TestSwiftVector` checks it in place of that file (CI job `reference`), as of v1.20.1: since v1.21.0 it also wants an
-approval of a mint, which is task T8.4. Its bundle is the one of
-`confirm-vector.json`, sealed by Go, as `:hubkit` seals none yet (task T8.5): that Go opens it says nothing about our
-code. Ours are the proof of the device keys, the signature of the forged bundle, the envelope (sealed from what HubKit
-opened of the bundle), the request hashes and the signed decisions. It is not pinned: every regeneration gives another
-envelope and other signatures. To make it again, from the repository's root:
+Go's `TestSwiftVector` checks it in place of that file (CI job `reference`). The confirmations in it are those of
+`confirm-vector.json`; ours are the proof of the device keys, the bundles (the login's, the forged one and the mint's new
+one, with the values HubKit made for it), the envelopes, the request hashes and the signed decisions. It is not pinned:
+every regeneration gives other bundles, envelopes, signatures and values. To make it again, from the repository's root:
 
 ```sh
 ./gradlew :vectors:test --tests 'familyhub.vectors.confirm.ConfirmKotlinVectorTest.writeTheKotlinVector' \

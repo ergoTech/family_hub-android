@@ -296,6 +296,39 @@
       "zh-Hant": "「%@」已與這部裝置配對。"
     }
   },
+  "confirm_done_rules": {
+    "comment": "A service asked this device to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent.",
+    "upstream": {
+      "en": "This iPhone can't make a password that fits this site's rules.",
+      "uk": "Цей iPhone не може створити пароль за правилами цього сайту.",
+      "de": "Dieses iPhone kann kein Passwort erstellen, das den Regeln dieser Website entspricht.",
+      "pl": "Ten iPhone nie może utworzyć hasła zgodnego z zasadami tej strony.",
+      "es": "Este iPhone no puede crear una contraseña que cumpla las reglas de este sitio.",
+      "fr": "Cet iPhone ne peut pas créer de mot de passe conforme aux règles de ce site.",
+      "it": "Questo iPhone non può creare una password conforme alle regole di questo sito.",
+      "pt-BR": "Este iPhone não consegue criar uma senha que siga as regras deste site.",
+      "nl": "Deze iPhone kan geen wachtwoord maken dat aan de regels van deze site voldoet.",
+      "tr": "Bu iPhone, bu sitenin kurallarına uyan bir parola oluşturamıyor.",
+      "ar": "لا يستطيع هذا الـ iPhone إنشاء كلمة سر تناسب قواعد هذا الموقع.",
+      "zh-Hans": "这部 iPhone 无法生成符合此网站规则的密码。",
+      "zh-Hant": "這部 iPhone 無法產生符合此網站規則的密碼。"
+    },
+    "android": {
+      "en": "This device can't make a password that fits this site's rules.",
+      "uk": "Цей пристрій не може створити пароль за правилами цього сайту.",
+      "de": "Dieses Gerät kann kein Passwort erstellen, das den Regeln dieser Website entspricht.",
+      "pl": "To urządzenie nie może utworzyć hasła zgodnego z zasadami tej strony.",
+      "es": "Este dispositivo no puede crear una contraseña que cumpla las reglas de este sitio.",
+      "fr": "Cet appareil ne peut pas créer de mot de passe conforme aux règles de ce site.",
+      "it": "Questo dispositivo non può creare una password conforme alle regole di questo sito.",
+      "pt-BR": "Este dispositivo não consegue criar uma senha que siga as regras deste site.",
+      "nl": "Dit apparaat kan geen wachtwoord maken dat aan de regels van deze site voldoet.",
+      "tr": "Bu aygıt, bu sitenin kurallarına uyan bir parola oluşturamıyor.",
+      "ar": "لا يستطيع هذا الجهاز إنشاء كلمة سر تناسب قواعد هذا الموقع.",
+      "zh-Hans": "这台设备无法生成符合此网站规则的密码。",
+      "zh-Hant": "這部裝置無法產生符合此網站規則的密碼。"
+    }
+  },
   "confirm_faceid_enable": {
     "comment": "Title of the system's biometric prompt (fingerprint or face) when this device's confirmation keys are made.",
     "upstream": {
@@ -360,6 +393,39 @@
       "ar": "تغيّرت بصمات الإصبع أو فتح القفل بالوجه على هذا الجهاز، لذا لم تعد مفاتيح التأكيد عليه تعمل. فعّل التأكيدات مجددًا من العائلة ← الإشعارات والمكالمات.",
       "zh-Hans": "这台设备上的指纹或人脸解锁已更改，因此其确认密钥已失效。请在“家庭 → 通知与来电”中重新开启确认。",
       "zh-Hant": "這部裝置上的指紋或人臉解鎖已變更，因此其確認密鑰已失效。請在「家庭 → 通知與來電」中重新開啟確認。"
+    }
+  },
+  "confirm_mint_header": {
+    "comment": "Section header on the confirmation sheet when a service asks this device to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this device will make, which are saved encrypted to this device's own key. Short.",
+    "upstream": {
+      "en": "To save, sealed to this iPhone",
+      "uk": "Буде збережено, запечатано для цього iPhone",
+      "de": "Wird gespeichert, für dieses iPhone versiegelt",
+      "pl": "Do zapisania, zapieczętowane dla tego iPhone'a",
+      "es": "Para guardar, sellado para este iPhone",
+      "fr": "À enregistrer, scellé pour cet iPhone",
+      "it": "Da salvare, sigillato per questo iPhone",
+      "pt-BR": "Para salvar, selado para este iPhone",
+      "nl": "Wordt bewaard, verzegeld voor deze iPhone",
+      "tr": "Kaydedilecek, bu iPhone için mühürlenecek",
+      "ar": "سيُحفظ مُشفّرًا لهذا الـ iPhone",
+      "zh-Hans": "将保存，并为这部 iPhone 加密",
+      "zh-Hant": "將儲存，並為這部 iPhone 加密"
+    },
+    "android": {
+      "en": "To save, sealed to this device",
+      "uk": "Буде збережено, запечатано для цього пристрою",
+      "de": "Wird gespeichert, für dieses Gerät versiegelt",
+      "pl": "Do zapisania, zapieczętowane dla tego urządzenia",
+      "es": "Para guardar, sellado para este dispositivo",
+      "fr": "À enregistrer, scellé pour cet appareil",
+      "it": "Da salvare, sigillato per questo dispositivo",
+      "pt-BR": "Para salvar, selado para este dispositivo",
+      "nl": "Wordt bewaard, verzegeld voor dit apparaat",
+      "tr": "Kaydedilecek, bu aygıt için mühürlenecek",
+      "ar": "سيُحفظ مُشفّرًا لهذا الجهاز",
+      "zh-Hans": "将保存，并为这台设备加密",
+      "zh-Hant": "將儲存，並為這部裝置加密"
     }
   },
   "confirm_nokeys": {

@@ -427,8 +427,8 @@
     <string name="confirm_done_open">這部裝置無法開啟已儲存的資料。請重新填寫表單。</string>
     <!-- A pairing was approved: this device trusts the other one now. Placeholder: the other device's name, e.g. "macbook-pro". -->
     <string name="confirm_done_paired">「%s」已與這部裝置配對。</string>
-    <!-- A service asked this iPhone to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent. -->
-    <string name="confirm_done_rules">這部\u00a0iPhone 無法產生符合此網站規則的密碼。</string>
+    <!-- A service asked this device to create a new password, but the site's password rules (length, characters) cannot be met; nothing was made or sent. -->
+    <string name="confirm_done_rules">這部裝置無法產生符合此網站規則的密碼。</string>
     <!-- The confirmation was approved and the data sealed for its receiver. Placeholder: the receiver's name. -->
     <string name="confirm_done_sent">已批准並傳送到 %s。</string>
     <!-- The approved data does not fit the limit of what can be sent; refused. -->
@@ -449,8 +449,8 @@
     <string name="confirm_keysgone">這部裝置上的指紋或人臉解鎖已變更，因此其確認密鑰已失效。請在「家庭 → 通知與來電」中重新開啟確認。</string>
     <!-- The confirmation could not be fetched from the hub. -->
     <string name="confirm_loadfailed">無法載入請求。</string>
-    <!-- Section header on the confirmation sheet when a service asks this iPhone to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this iPhone will make, which are saved encrypted to this iPhone's own key. Short. -->
-    <string name="confirm_mint_header">將儲存，並為這部\u00a0iPhone 加密</string>
+    <!-- Section header on the confirmation sheet when a service asks this device to create a new login (e.g. a password for a site the assistant signs up on): below it, the site, the login and the password this device will make, which are saved encrypted to this device's own key. Short. -->
+    <string name="confirm_mint_header">將儲存，並為這部裝置加密</string>
     <!-- On the confirmation sheet of a new login, beside a field name such as "password": this iPhone will generate that value itself after Face ID, with this many characters; it is never shown. Placeholder: the number of characters, 8 to 64. -->
     <plurals name="confirm_mint_made">
         <item quantity="other">%d 個字元，由這部\u00a0iPhone 產生</item>

@@ -130,11 +130,12 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
         if (running != null) return
         running = action
         try {
+            val context = hub.confirms.answerContext(list.moduleId)
             val result = hub.call { it.tabAction(list.moduleId, list.language, opener(action)) }
-            list.apply(result, announce = false)
+            list.apply(result, context, announce = false)
             load()
             // Said after the read: when the row is gone the page leaves, and the screen under it says it.
-            list.announce(result)
+            list.announce(result, context)
         } catch (_: ActionDroppedException) {
         } catch (e: CancellationException) {
             throw e
@@ -171,9 +172,9 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
         when (outcome) {
             is ModuleFormModel.Outcome.Done -> {
                 if (openForm === form) closeForm()
-                list.apply(outcome.result, announce = false)
+                list.apply(outcome.result, outcome.context, announce = false)
                 load()
-                list.announce(outcome.result)
+                list.announce(outcome.result, outcome.context)
             }
             is ModuleFormModel.Outcome.Gone -> {
                 if (openForm === form) closeForm()

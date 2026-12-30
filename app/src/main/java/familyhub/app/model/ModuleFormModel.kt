@@ -57,8 +57,11 @@ class ModuleFormModel(
 
     /** How a submit ended. */
     sealed interface Outcome {
-        /** The module took it: its answer (the new document, a toast). The form closes. */
-        data class Done(val result: TabActionResult) : Outcome
+        /**
+         * The module took it: its answer (the new document, a toast). The form closes. [context] is what there was before
+         * the submit, for a confirmation the answer names.
+         */
+        data class Done(val result: TabActionResult, val context: PendingConfirms.AnswerContext) : Outcome
 
         /** The module, its tab or the form went away, or was switched off: the form closes, the tab reads again. */
         data class Gone(val error: HubError) : Outcome
@@ -175,6 +178,14 @@ class ModuleFormModel(
     /** A field sealed to the person's own device: the form says to fill it on the iPhone, and nothing is sent. */
     val needsIPhone: Boolean get() = isDrawable && form?.sealsToDevice == true
 
+    /**
+     * The form was once read with a `pins: receiver` field and came back without it (`fh:docs/CONTRACT.md`, "Pairing a
+     * receiver"): it is refused, and nothing is drawn or sent. Without the field the code the person sends would not be
+     * kept, and the pairing it starts could not be checked against it.
+     */
+    var pinsDropped: Boolean by mutableStateOf(false)
+        private set
+
     val title: String get() = localized(form?.title).ifEmpty { actionTitle }
 
     val description: String? get() = localized(form?.description).ifEmpty { null }
@@ -201,7 +212,7 @@ class ModuleFormModel(
     val isEdit: Boolean get() = opener.row.isNotEmpty() && initialValues.values.any { it.isNotEmpty() }
 
     val canSubmit: Boolean
-        get() = form != null && isDrawable && !needsIPhone && isComplete && !saving && (!isEdit || isDirty)
+        get() = form != null && !pinsDropped && isDrawable && !needsIPhone && isComplete && !saving && (!isEdit || isDirty)
 
     // Reading
 
@@ -218,6 +229,8 @@ class ModuleFormModel(
             }
             form = fresh
             loadError = null
+            // For a confirmation that names this form's fields.
+            hub.confirms.keepLabels(fresh.fields.associate { it.key to label(it) }, moduleId, formId)
         } catch (_: ActionDroppedException) {
             // The hub is blocked or the session is gone: its own screen says so.
         } catch (e: CancellationException) {
@@ -227,7 +240,12 @@ class ModuleFormModel(
         }
     }
 
-    private suspend fun read(): ModuleForm = hub.call { it.form(moduleId, formId, language, opener) }
+    private suspend fun read(): ModuleForm {
+        val fresh = hub.call { it.form(moduleId, formId, language, opener) }
+        val pins = fresh.fields.filter { it.pinsReceiver }.map { it.key }.toSet()
+        pinsDropped = !hub.confirms.checkPins(pins, moduleId, formId)
+        return fresh
+    }
 
     /** What the fields hold at first. A `secret` or `sealed` field, and a `pins` one, always start empty. */
     private fun prefill(form: ModuleForm): Map<String, String> {
@@ -292,7 +310,11 @@ class ModuleFormModel(
             }
             try {
                 val request = FormRequest(payload, opener)
-                return Outcome.Done(hub.call { it.submitForm(moduleId, formId, language, request) })
+                val context = hub.confirms.answerContext(moduleId)
+                val result = hub.call { it.submitForm(moduleId, formId, language, request) }
+                // A receiver's code this phone sent: the module's pairing is checked against it.
+                form?.pinsField?.let { typed[it.key] }?.let { hub.confirms.keepReceiverCode(it, moduleId) }
+                return Outcome.Done(result, context)
             } catch (_: ActionDroppedException) {
                 return Outcome.Stays
             } catch (e: CancellationException) {
@@ -314,7 +336,7 @@ class ModuleFormModel(
                         }
                         form = fresh
                         // A form that now needs what this app cannot do is shown as such, and nothing more is sent.
-                        if (!fresh.isDrawable || fresh.sealsToDevice) return Outcome.Stays
+                        if (pinsDropped || !fresh.isDrawable || fresh.sealsToDevice) return Outcome.Stays
                         key = fresh.key
                     }
                     e.code == HubErrorCode.FormRefused -> {

@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import familyhub.app.model.ConfirmPhone
 import familyhub.app.model.FamilyApp
 import familyhub.app.model.ModuleFormModel
 import familyhub.app.theme.FamilyHubTheme
@@ -150,6 +151,26 @@ class ModuleFormScreenshotTest {
             FormField("password", LocalizedText(mapOf("en" to "Password")), SetupFieldType.Sealed, seal = "device"),
         )
         capture("module_form_iphone_only", form("portal_login", "portal_login"))
+    }
+
+    /** The hub once served the field for the receiver's code with `pins: receiver`, and now without: not drawn. */
+    @Test
+    fun aFieldForTheReceiversCodeThatWent() {
+        val code = FormField("code", LocalizedText(mapOf("en" to "Code")), SetupFieldType.Text)
+        val phone = ConfirmPhone(client = { fake ->
+            object : HubApi by fake {
+                var reads = 0
+                override suspend fun form(moduleId: String, formId: String, language: String, opener: TabActionRequest) =
+                    fake.form(moduleId, formId, language, opener).let {
+                        it.copy(fields = it.fields + if (reads++ == 0) code.copy(pins = "receiver") else code)
+                    }
+            }
+        })
+        fun read() = ModuleFormModel("school", "portal_login", TabActionRequest.document("portal_login"), "portal_login", phone.hub, "en")
+            .also { runBlocking { it.load() } }
+        read()
+        capture("module_form_pins_dropped", read())
+        phone.close()
     }
 
     @Test

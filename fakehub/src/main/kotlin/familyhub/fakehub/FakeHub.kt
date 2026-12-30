@@ -11,11 +11,20 @@ import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubJson
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.confirm.BundleBinding
+import familyhub.hubkit.confirm.ConfirmAnswerBody
 import familyhub.hubkit.confirm.ConfirmCrypto
+import familyhub.hubkit.confirm.ConfirmDocument
 import familyhub.hubkit.confirm.ConfirmError
 import familyhub.hubkit.confirm.ConfirmException
 import familyhub.hubkit.confirm.ConfirmFormat
+import familyhub.hubkit.confirm.ConfirmItem
+import familyhub.hubkit.confirm.ConfirmMint
+import familyhub.hubkit.confirm.ConfirmReceiver
+import familyhub.hubkit.confirm.ConfirmTrust
+import familyhub.hubkit.confirm.DeviceBundle
 import familyhub.hubkit.confirm.DeviceKeysWire
+import familyhub.hubkit.confirm.OpenedBundle
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryDocument
 import familyhub.hubkit.discovery.DiscoveryFetch
@@ -101,6 +110,7 @@ import familyhub.hubkit.push.CallPhase
 import familyhub.hubkit.push.CallState
 import familyhub.hubkit.push.NotifyKind
 import familyhub.hubkit.push.PushCall
+import familyhub.hubkit.push.PushConfirmRef
 import familyhub.hubkit.push.PushDeviceEntry
 import familyhub.hubkit.push.PushKind
 import familyhub.hubkit.push.PushPayload
@@ -131,10 +141,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.net.URLEncoder
+import java.security.KeyPair
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import familyhub.hubkit.models.InviteKind as WireInviteKind
 import familyhub.hubkit.models.SessionToken as WireSessionToken
 
@@ -2340,12 +2352,30 @@ class FakeHub(
                 .reversed()
                 .map { c ->
                     PendingConfirm(
-                        id = c.id, module = c.module, moduleName = c.moduleName, title = c.title, lines = c.lines,
-                        code = c.code, requires = c.requires, createdAt = c.createdAt.toString(),
-                        expiresAt = c.expiresAt.toString(), web = c.web,
-                        receiver = c.receiverName?.let { PendingConfirm.Receiver(it, c.receiverFingerprint.orEmpty()) },
+                        id = c.id, module = c.module, moduleName = c.moduleName, title = c.item.title,
+                        lines = c.item.lines, code = c.item.code, requires = c.item.requires,
+                        createdAt = c.item.createdAt, expiresAt = c.item.expiresAt, web = c.web, receiver = c.receiver,
                     )
                 }
+        }
+    }
+
+    override suspend fun confirmDocument(id: String, device: String): ConfirmDocument {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val c = db.push.confirms.firstOrNull { it.id == id && it.person == v.id }.takeIf { conditions.confirm }
+                ?: throw fail(404, "not_found", "no such confirmation")
+            document(c, c.caps[device])
+        }
+    }
+
+    private fun document(c: MConfirm, cap: String?): ConfirmDocument {
+        val state = c.state ?: if (now() > c.expiresAt) "expired" else null
+        return if (state != null) {
+            ConfirmDocument(state)
+        } else {
+            ConfirmDocument("open", origin, c.id, c.module, c.moduleName, c.item, cap)
         }
     }
 
@@ -3109,9 +3139,16 @@ class FakeHub(
         require(db.push.confirms.none { it.id == id }) { "the confirmation id is taken" }
         val at = now()
         val confirm = MConfirm(
-            id = id, person = owner, module = moduleId, moduleName = moduleName, title = title, lines = lines, code = code,
-            requires = requires, createdAt = at, expiresAt = at.plus(expiresIn), web = web,
-            receiverName = receiver?.first, receiverFingerprint = receiver?.second,
+            id = id, person = owner, module = moduleId, moduleName = moduleName,
+            item = ConfirmItem(
+                id = "$moduleId:$id", account = db.people.first { it.id == owner }.account, person = owner, title = title,
+                lines = lines, code = code, requires = requires, createdAt = at.toString(),
+                expiresAt = at.plus(expiresIn).toString(),
+            ),
+            takenAt = at, expiresAt = at.plus(expiresIn), web = web,
+            receiver = receiver?.let { PendingConfirm.Receiver(it.first, it.second) },
+            // The bundle of [receiver] is only said to be there, so no device could decide it.
+            caps = if (receiver == null) confirmDevices(owner).associate { it.id to newCap() } else emptyMap(),
         )
         db = db.copy(push = db.push.copy(confirms = db.push.confirms + confirm))
     }
@@ -3123,6 +3160,202 @@ class FakeHub(
     fun settleConfirm(id: String, state: String) = synchronized(lock) {
         require(db.push.confirms.any { it.id == id }) { "no confirmation $id" }
         db = db.copy(push = db.push.copy(confirms = db.push.confirms.map { if (it.id == id) it.copy(state = state) else it }))
+    }
+
+    /** The devices of [person] that can decide a confirmation: with device keys, and with a token for its push. */
+    private fun confirmDevices(person: String) = db.push.devices.filter { it.person == person && it.takesAlerts && it.keys != null }
+
+    private fun newCap() = WebAuthnWire.base64Url(ByteArray(CAP_BYTES).also(random::nextBytes))
+
+    /**
+     * Lets the fake module's [FakeConfirmKind.LOGIN], [FakeConfirmKind.SHOW] and [FakeConfirmKind.MISMATCH] name a bundle
+     * the person's phone sealed and signed: only the phone holds its bundle key, so without it [askConfirm] answers null.
+     */
+    fun usePhone(sealer: PhoneSealer?) = synchronized(lock) { db = db.copy(push = db.push.copy(phone = sealer)) }
+
+    /** The identity key of the fake module's receiver (65 bytes): what the phone pins. */
+    fun receiverIdentity(): ByteArray = synchronized(lock) { db.push.receiver.identityKey }
+
+    /**
+     * The receiver gets a new identity key under the same id, a P-256 pair ([identity]; a random one when null): a phone that
+     * pinned the old one must refuse it.
+     */
+    fun rotateReceiverIdentity(identity: KeyPair? = null) = synchronized(lock) {
+        db = db.copy(push = db.push.copy(receiver = identity?.let { FakeReceiver(it) } ?: FakeReceiver()))
+    }
+
+    /**
+     * The fake module asks [person] (the viewer when null) to confirm. A push goes to each of the person's devices with
+     * device keys (with a bundle, only to the one whose key it is sealed to). Answers the hub's notification id; null when
+     * no device can confirm (`no_devices`).
+     */
+    fun askConfirm(
+        kind: FakeConfirmKind,
+        moduleId: String = "school",
+        person: String? = null,
+        lifetime: Duration = CONFIRM_LIFETIME,
+    ): String? = synchronized(lock) {
+        val (p, m) = asked(moduleId, person) ?: return@synchronized null
+        var targets = confirmDevices(p.id)
+        val n = db.push.asked + 1
+        db = db.copy(push = db.push.copy(asked = n))
+        // Whole seconds, as a module writes them.
+        val at = now().truncatedTo(ChronoUnit.SECONDS)
+        val base = FakeConfirms.Base(
+            id = "$moduleId:c_$n", account = p.account, person = p.id, code = (1000 + n * 7919 % 9000).toString(),
+            created = at, expires = at.plus(lifetime),
+        )
+        fun receiver(): ConfirmReceiver {
+            val (kept, receiver) = db.push.receiver.withKey(origin, moduleId, "c_$n", at)
+            db = db.copy(push = db.push.copy(receiver = kept))
+            return receiver
+        }
+        val item = when (kind) {
+            FakeConfirmKind.PLAIN -> FakeConfirms.plain(base)
+            FakeConfirmKind.SIGNUP, FakeConfirmKind.SIGNUP_RULES -> {
+                targets = targets.filter { ConfirmMint.FEATURE in it.confirmFeatures }
+                FakeConfirms.signup(base, receiver(), impossible = kind == FakeConfirmKind.SIGNUP_RULES)
+            }
+            FakeConfirmKind.LOGIN, FakeConfirmKind.SHOW, FakeConfirmKind.MISMATCH, FakeConfirmKind.FORGED -> {
+                val binding = BundleBinding(origin, moduleId, p.account, p.id, FakeConfirms.FORM)
+                val value = if (kind == FakeConfirmKind.FORGED) {
+                    targets.firstOrNull()?.keys?.let { FakeConfirms.forged(it.agree, binding) }
+                } else {
+                    db.push.phone?.invoke(OpenedBundle(FakeConfirms.login, FakeConfirms.bound), binding)
+                } ?: return@synchronized null
+                val kid = DeviceBundle.parse(value).kid
+                targets = targets.filter { ConfirmFormat.kid(ConfirmFormat.decodeKey(it.keys!!.agree)) == kid }.take(1)
+                if (kind == FakeConfirmKind.SHOW) {
+                    FakeConfirms.show(base, value)
+                } else {
+                    FakeConfirms.login(base, value, receiver(), mismatch = kind == FakeConfirmKind.MISMATCH)
+                }
+            }
+        }
+        deliver(item, targets, m)
+    }
+
+    /**
+     * The fake module pairs a receiver (`fh:docs/CONTRACT.md`, "Pairing a receiver"): a confirmation that asks the person's
+     * phone to pin [identity] (base64url; the waiting computer's by default) for a new receiver id. Only devices whose
+     * registration lists `trust` get it; null when none can.
+     */
+    fun askPairing(
+        identity: String = PAIRING_IDENTITY,
+        name: String = PAIRING_NAME,
+        moduleId: String = "school",
+        person: String? = null,
+        lifetime: Duration = PAIRING_LIFETIME,
+    ): String? = synchronized(lock) {
+        val (p, m) = asked(moduleId, person) ?: return@synchronized null
+        val fingerprint = requireNotNull(FakeConfirms.fingerprint(identity)) { "identity is no key" }
+        val n = db.push.asked + 1
+        db = db.copy(push = db.push.copy(asked = n))
+        val at = now().truncatedTo(ChronoUnit.SECONDS)
+        val item = ConfirmItem(
+            id = "$moduleId:pair:rcv_pair_$n", account = p.account, person = p.id, title = "Pair $name?",
+            lines = listOf("Code: $fingerprint", "For: Paseo"), code = fingerprint.take(4), requires = "device",
+            createdAt = at.toString(), expiresAt = at.plus(lifetime).toString(),
+            trust = ConfirmTrust("rcv_pair_$n", name, identity),
+        )
+        deliver(item, confirmDevices(p.id).filter { ConfirmTrust.FEATURE in it.confirmFeatures }, m)
+    }
+
+    /** Whom the module asks and the module; null when the hub would not take its request. */
+    private fun asked(moduleId: String, person: String?): Pair<MPerson, MModule>? {
+        if (conditions.pushOff || !conditions.confirm) return null
+        val p = db.people.firstOrNull { it.id == (person ?: db.viewer) } ?: return null
+        val m = visible(p.account).firstOrNull { it.id == moduleId } ?: return null
+        return p to m
+    }
+
+    /**
+     * The hub takes the module's item: a confirmation with a capability per device, and a push to each unless the person
+     * switched the module's confirmations off (it still waits in the list). Null without a device.
+     */
+    private fun deliver(item: ConfirmItem, targets: List<MDevice>, m: MModule): String? {
+        if (targets.isEmpty()) return null
+        val at = now()
+        val lately = db.push.confirms.count {
+            it.person == item.person && it.module == m.id && it.urgent && it.takenAt > at.minus(Duration.ofHours(1))
+        }
+        val receiver = item.bundle?.receiver ?: item.mint?.receiver
+        val c = MConfirm(
+            id = newId("ntf"), person = item.person, module = m.id, moduleName = m.manifest.name, item = item,
+            takenAt = at, expiresAt = Instant.parse(item.expiresAt), web = false,
+            receiver = receiver?.let { PendingConfirm.Receiver(it.name, FakeConfirms.fingerprint(it.identity).orEmpty()) }
+                ?: item.trust?.let { PendingConfirm.Receiver(it.name, FakeConfirms.fingerprint(it.identity).orEmpty()) },
+            caps = targets.associate { it.id to newCap() }, urgent = lately < CONFIRM_URGENT_PER_HOUR,
+        )
+        db = db.copy(push = db.push.copy(confirms = db.push.confirms + c))
+        val switch = db.push.switches.firstOrNull { it.person == item.person && it.module == m.id }
+        if (switch?.confirm == false) return c.id
+        for (d in targets) {
+            val payload = PushPayload(
+                hub = origin, kind = PushKind.CONFIRM, id = c.id, module = m.id, moduleName = c.moduleName, title = item.title,
+                urgent = c.urgent, code = item.code, t0 = at.toEpochMilli(), exp = c.expiresAt.toEpochMilli(),
+                cap = c.caps[d.id], api = origin + PUBLIC_NOTIFY_PATH,
+            )
+            val push = FakePush(d.id, FakePush.Type.ALERT, PushSeal.seal(payload, d.sealKey, d.bundle, d.id), payload)
+            db = db.copy(push = db.push.copy(pushes = db.push.pushes + push))
+        }
+        return c.id
+    }
+
+    /** How a confirmation stands, as the fake module would get it; null for an unknown id. */
+    fun confirmResult(id: String): FakeConfirmResult? = synchronized(lock) {
+        db.push.confirms.firstOrNull { it.id == id }?.let { c ->
+            FakeConfirmResult(
+                state = document(c, null).state, reason = c.answer?.reason.orEmpty(), signed = c.answer?.isSigned == true,
+                envelope = c.envelope, bundle = c.answer?.bundle,
+            )
+        }
+    }
+
+    /** The confirmation of [ref], whose capability must be its device's. */
+    private fun confirmOf(ref: PushConfirmRef): MConfirm = db.push.confirms.firstOrNull {
+        it.id == ref.id && ref.origin == HubOrigin.parse(origin) && it.caps[ref.device] == ref.cap
+    } ?: throw fail(404, "not_found", "not found")
+
+    override suspend fun confirmation(ref: PushConfirmRef): ConfirmDocument {
+        gate()
+        return synchronized(lock) { document(confirmOf(ref), null) }
+    }
+
+    /** The hub's checks of a phone's answer, in the hub's order: whose it is, its end, the device, what it carries, its signature. */
+    override suspend fun answerConfirmation(ref: PushConfirmRef, answer: ConfirmAnswerBody) {
+        gate()
+        synchronized(lock) {
+            if (answer.cap != ref.cap || answer.device != ref.device) throw fail(404, "not_found", "not found")
+            val c = confirmOf(ref)
+            c.state?.let { state ->
+                // The same answer again succeeds.
+                if (c.answer != null && c.answer.sig == answer.sig && c.answer.decidedAt == answer.decidedAt &&
+                    c.answer.decision == answer.decision && c.answer.reason == answer.reason && c.answer.device == answer.device
+                ) {
+                    return@synchronized
+                }
+                throw if (state == "expired") fail(410, "expired", "the confirmation has expired") else decided(state)
+            }
+            // Decided before its end and received a little after it: still taken.
+            if (answer.decidedAt > c.expiresAt.toEpochMilli() || now() > c.expiresAt.plus(CONFIRM_GRACE)) {
+                throw fail(410, "expired", "the confirmation has expired")
+            }
+            val keys = db.push.devices.firstOrNull { it.id == answer.device && it.person == c.person }?.keys
+                ?: throw fail(400, "invalid", "not a device that can confirm")
+            FakeConfirms.problem(origin, c.module, c.item, keys, answer)?.let { throw fail(400, "invalid", it) }
+            val opened = answer.envelope?.let {
+                db.push.receiver.open(it, origin, c.module, c.item.id)
+                    ?: throw fail(400, "invalid", "the envelope is not sealed to the receiver's key")
+            }
+            val done = c.copy(state = answer.decision.wire, answer = answer, envelope = opened?.second)
+            db = db.copy(
+                push = db.push.copy(
+                    confirms = db.push.confirms.map { if (it.id == c.id) done else it },
+                    receiver = opened?.first ?: db.push.receiver,
+                ),
+            )
+        }
     }
 
     /** What a confirmation came to; null while it is open. */
@@ -3569,6 +3802,29 @@ class FakeHub(
 
         /** The devices a person may have on a hub. */
         private const val MAX_DEVICES = 8
+
+        /** How long the fake module's confirmations wait. */
+        private val CONFIRM_LIFETIME: Duration = Duration.ofMinutes(2)
+        private val PAIRING_LIFETIME: Duration = Duration.ofMinutes(5)
+
+        /** Confirmations of one module in an hour that break through Do Not Disturb (`contract.ConfirmUrgentPerHour`). */
+        private const val CONFIRM_URGENT_PER_HOUR = 3
+
+        /**
+         * The identity key of the computer waiting to be paired on the fake module: a fixed made-up key, iOS's
+         * (`FakeHub.pairingIdentity`), so a test knows its code.
+         */
+        const val PAIRING_IDENTITY =
+            "BAaodq3u0SZaIo92E78PhSIVZvidUDPwyCF71NKuvdr1OH2FRsIohaFt8_jSEa0Vszg9yjPKhRztdcGdXe__Oh0"
+        const val PAIRING_NAME = "macbook-pro"
+
+        /** Its code, as its QR code holds it. */
+        const val PAIRING_CODE = "G3SPNJHPMOQ63LEQ"
+
+        /** A key nobody scanned: what a lying hub or module would have the phone pin in its place. */
+        const val STRANGER_IDENTITY =
+            "BBK0oKq5MLaMyylJCHQQVkKniTgSdluuHa47yyAPSmcTRJU3q4mIRsjzjM10jNUzobLkqnBbTWzuAGkZPvWFRmo"
+        const val STRANGER_CODE = "TFRXTRSZ6LJPGUV6"
 
         /** How long the hub still lists a confirmation after its `expires_at` (`fh:docs/PUSH.md`: the phone's grace). */
         private val CONFIRM_GRACE: Duration = Duration.ofSeconds(15)

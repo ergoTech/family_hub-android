@@ -61,9 +61,14 @@ import kotlinx.coroutines.delay
  * - `fakeTabPins all|empty|none`: the fake hub's tab pins: `all` (the default) pins every module's tab at first; `empty`
  *   is a hub with pins where nothing is pinned yet; `none` is an older hub without pins.
  * - `fakeConfirm banner`: the fake hub says `confirm`, and the school module's "Send the message?" waits in the banner.
- *   `fakeConfirm login`: a request that only a device with confirmation keys may approve waits there instead (iOS opens
- *   its sheet as from a tapped push; this app has no pushes yet, so the banner opens it). Its other kinds join with the
- *   pushes and this device's confirmation keys.
+ *   `fakeConfirm nokeys`: a request that only a device with confirmation keys may approve waits there, and this one has
+ *   none (not on iOS).
+ *   `fakeConfirm login|show|plain|mismatch|forged|changed|twin|signup|signup-rules|pair|pair-mismatch|pair-scan|pair-twin`:
+ *   this phone's keys are made (software ones, whose prompt says yes at once), the fake module asks, and the sheet opens as
+ *   from its tapped push ([DebugConfirms]). `changed`: the receiver was trusted before with another key; `twin`, `pair-twin`:
+ *   another receiver of the same name is trusted; `forged`: the bundle is not one this phone signed; `signup`: a login whose
+ *   password the phone makes, `signup-rules`: with rules no password fits; `pair`, `pair-mismatch`, `pair-scan`: a pairing
+ *   with its code kept as after a form, with another one kept, or with none.
  * - `fakeTunnel <sample>[,<sample>]`: the hub has a tunnel in that state ([FakeTunnelSample], by its wire name): `empty`,
  *   `connecting`, `up`, `down-blocked`, `down-direct`, `error`, `unavailable`, `profile-error` for the family's, `hub`,
  *   `hub-down`, `hub-empty` for the hub's (`-fakeTunnel` on iOS). Without it the fake hub is one with no tunnels.
@@ -136,6 +141,7 @@ object DebugLaunch {
             conditions = conditions(intent.getStringExtra(EXTRA_STATE)).copy(
                 tabPins = tabPins(intent.getStringExtra(EXTRA_TAB_PINS)),
                 confirm = confirm != null,
+                fcm = confirm in DebugConfirms.NAMES,
             ),
             latency = latency(intent.getStringExtra(EXTRA_LATENCY)),
             // The iOS launch starts with a fresh step-up.
@@ -145,7 +151,8 @@ object DebugLaunch {
         if (intent.getStringExtra(EXTRA_LONG_FORMS) == "YES") addLongForms(hub)
         if (intent.getStringExtra(EXTRA_PEOPLE) == "YES") hub.offerPeoplePages()
         intent.getStringExtra(EXTRA_ELEMENTS)?.let { addElements(hub, it) }
-        if (confirm != null) addConfirm(hub, confirm)
+        val asks = confirm?.takeIf { it in DebugConfirms.NAMES && hub.viewerId() != null }?.let { DebugConfirms(hub, it) }
+        if (confirm != null && asks == null) addConfirm(hub, confirm)
         intent.getStringExtra(EXTRA_TUNNEL)?.split(',')?.forEach { addTunnel(hub, it) }
         intent.getStringExtra(EXTRA_WORKERS)?.let { addWorkers(hub, it) }
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
@@ -153,6 +160,7 @@ object DebugLaunch {
             hubs = listOfNotNull(hub, second),
             snapshots = snapshots,
             taps = PushTaps(PushOpener(pushEntries, BuildConfig.APPLICATION_ID), InMemoryPushSeenStore()),
+            phone = asks?.phone,
             client = ::LoggedHub,
         )
         // After the environment took both as saved hubs: the record stays, the session goes.
@@ -162,7 +170,7 @@ object DebugLaunch {
             "signed-out-second" -> second?.forgetSession()
             else -> Log.w(TAG, "fakeSaved '$saved' is not signed-out or signed-out-second: ignored")
         }
-        val afterStart = breakLater(intent, hub, env) ?: intent.getStringExtra(EXTRA_LIVE)?.let { openLive(hub, it) }
+        val afterStart = breakLater(intent, hub, env) ?: asks?.let { it::ask } ?: intent.getStringExtra(EXTRA_LIVE)?.let { openLive(hub, it) }
         return AppLaunch(env, tab(intent.getStringExtra(EXTRA_SCREEN)), afterStart)
     }
 
@@ -227,13 +235,13 @@ object DebugLaunch {
         }
         when (kind) {
             "banner" -> hub.addConfirm(CONFIRM_ID, "Send the message?", lines = listOf("To: Bella's teacher"))
-            "login" -> hub.addConfirm(
+            "nokeys" -> hub.addConfirm(
                 CONFIRM_ID, "Log in to example.com?",
                 lines = listOf("Site: https://login.example.com"),
                 requires = "device",
                 receiver = "Mac (Paseo)" to "YWKM KTLR HZN7 PWC2",
             )
-            else -> Log.w(TAG, "fakeConfirm '$kind' is not ported yet: ignored")
+            else -> Log.w(TAG, "fakeConfirm '$kind' is no kind of it: ignored")
         }
     }
 

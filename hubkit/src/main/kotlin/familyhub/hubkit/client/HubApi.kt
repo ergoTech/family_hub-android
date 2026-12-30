@@ -2,6 +2,7 @@ package familyhub.hubkit.client
 
 import familyhub.hubkit.auth.AppConnectToken
 import familyhub.hubkit.auth.KeyAttestation
+import familyhub.hubkit.confirm.ConfirmDocument
 import familyhub.hubkit.confirm.PendingConfirm
 import familyhub.hubkit.discovery.DiscoveryFetch
 import familyhub.hubkit.live.LiveConnection
@@ -448,6 +449,12 @@ interface HubApi {
 
     /** `POST /api/me/confirms/{id}` with `{"decision": "denied"}`: any confirmation, with no step-up; refused as [approveConfirm]. */
     suspend fun denyConfirm(id: String)
+
+    /**
+     * `GET /api/me/confirms/{id}?device=`: the confirmation as [device], a phone of the viewer's with device keys, answers
+     * it: with that device's own capability ([ConfirmDocument.cap]) when the hub sent it there.
+     */
+    suspend fun confirmDocument(id: String, device: String): ConfirmDocument
 
     // Tunnels (`fh:docs/DESIGN.md` §8.12): the family's for its owner, the hub's for the superadmin
 

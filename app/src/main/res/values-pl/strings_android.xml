@@ -31,13 +31,17 @@
     <string name="android_push_unreadable">Nowe powiadomienie</string>
     <string name="android_push_channel_urgent">Pilne powiadomienia</string>
     <string name="android_push_channel_quiet">Ciche powiadomienia</string>
+    <string name="android_confirm_again">Jeszcze raz, aby wysłać dane do: %s</string>
+    <plurals name="android_confirm_mint_made">
+        <item quantity="one">%d znak, wygeneruje to urządzenie</item>
+        <item quantity="few">%d znaki, wygeneruje to urządzenie</item>
+        <item quantity="many">%d znaków, wygeneruje to urządzenie</item>
+        <item quantity="other">%d znaku, wygeneruje to urządzenie</item>
+    </plurals>
     <string name="android_call_answer">Odbierz</string>
     <string name="android_call_decline">Odrzuć</string>
     <string name="android_call_hang_up">Rozłącz</string>
     <string name="android_call_channel_active">Trwające połączenia</string>
-    <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
-         app of the same name there. This device can only deny it. -->
-    <string name="android_confirm_on_iphone">Zatwierdź na iPhonie w aplikacji Family Hub.</string>
     <string name="android_confirm_unsupported">Potwierdzenia nie są dostępne na tym urządzeniu.</string>
     <string name="android_confirm_no_biometrics">Skonfiguruj odcisk palca lub twarz w ustawieniach tego urządzenia i spróbuj ponownie.</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):

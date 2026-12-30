@@ -306,8 +306,12 @@ internal object TabActionResultJson : WireStrategy<TabActionResult>("familyhub.T
             document = o.optional("document")?.let(TabJson::document),
             toast = o.optional("toast")?.str()?.takeIf { it.isNotEmpty() },
             live = orNull { o.optional("live")?.str() }?.takeIf(TabAction::isLiveSession),
+            confirm = orNull { o.optional("confirm")?.str() }?.takeIf(confirmId::matches),
         )
     }
+
+    /** The shape the contract gives a confirmation's id. */
+    private val confirmId = Regex("[A-Za-z0-9._:-]{1,128}")
 }
 
 /** `GET /api/me/tabs`: `{"modules": [...]}`. */

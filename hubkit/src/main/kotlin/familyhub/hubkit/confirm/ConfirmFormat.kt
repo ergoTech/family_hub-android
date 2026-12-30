@@ -75,6 +75,9 @@ object ConfirmFormat {
         const val BUNDLE_SIG = "fh-dsealed-sig/v1"
         const val REQUEST = "fh-confirm/v1"
         const val DECISION = "fh-confirm-decision/v1"
+
+        /** Every decision on an item with a mint; its bundle is covered too. */
+        const val DECISION_V2 = "fh-confirm-decision/v2"
         const val ENVELOPE = "fh-envelope/v1"
         const val ENVELOPE_SIG = "fh-envelope-sig/v1"
     }
@@ -123,7 +126,7 @@ object ConfirmFormat {
      * The entries in byte order of their keys' UTF-8, as Go's `slices.Sorted(maps.Keys(m))` orders them. Kotlin's own
      * order of strings is by UTF-16 units, which puts U+10000 and above before U+E000 to U+FFFF.
      */
-    internal fun sortedEntries(map: Map<String, String>): List<Map.Entry<String, String>> =
+    internal fun <V> sortedEntries(map: Map<String, V>): List<Map.Entry<String, V>> =
         map.entries.map { it to utf8(it.key) }.sortedWith { a, b -> compareBytes(a.second, b.second) }.map { it.first }
 
     // Arrays.compareUnsigned needs API 33.

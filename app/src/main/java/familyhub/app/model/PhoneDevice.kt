@@ -4,10 +4,21 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.confirm.ConfirmMint
+import familyhub.hubkit.confirm.ConfirmTrust
 import familyhub.hubkit.confirm.DeviceKeyError
 import familyhub.hubkit.confirm.DeviceKeyException
+import familyhub.hubkit.confirm.DeviceKeyProvider
 import familyhub.hubkit.confirm.DeviceKeyRecord
 import familyhub.hubkit.confirm.DeviceKeyring
+import familyhub.hubkit.confirm.FormLabels
+import familyhub.hubkit.confirm.FormPins
+import familyhub.hubkit.confirm.FormPinsException
+import familyhub.hubkit.confirm.InMemoryReceiverPinStore
+import familyhub.hubkit.confirm.KeptReceiverCodes
+import familyhub.hubkit.confirm.ReceiverPinException
+import familyhub.hubkit.confirm.ReceiverPinStore
+import familyhub.hubkit.confirm.UnlockedDeviceKeys
 import familyhub.hubkit.models.DeviceRegistration
 import familyhub.hubkit.models.PushDevice
 import familyhub.hubkit.push.CallRetry
@@ -67,8 +78,11 @@ interface PushTokens {
  *
  * One per process ([familyhub.app.push.AppPushes]): a new token may arrive with no screen of the app open.
  *
- * @param keyring null where the app makes no device keys, and on Android 11, whose Keystore cannot hold them.
- * @param offersKeys the app has the section that turns confirmations on. It then says on Android 11 that it cannot.
+ * @param keyring null on Android 11, whose Keystore cannot hold device keys.
+ * @param receivers the receivers of modules the person trusts on this phone.
+ * @param codes the codes of receivers the person is pairing, kept from a form.
+ * @param labels the labels of the forms this phone read, for the confirmations that name their fields.
+ * @param formPins the fields for a receiver's code this phone has seen in forms: none of them may go.
  * @param availability what keeps this phone from making keys now, null when nothing does; asks nobody.
  * @param bundle the applicationId, as the hub's `FH_APP_BUNDLES` names it.
  * @param language the app's language, a BCP 47 tag: the hub writes its own alerts in it.
@@ -80,12 +94,15 @@ interface PushTokens {
 class PhoneDevice(
     private val entries: PushEntryStore,
     private val keyring: DeviceKeyring?,
-    private val publicApi: PushPublicApi,
+    internal val publicApi: PushPublicApi,
     private val bundle: String,
     private val language: () -> String,
     private val tokens: PushTokens = PushTokens.None,
     private val reach: suspend (HubOrigin, String) -> Target? = { _, _ -> null },
-    val offersKeys: Boolean = true,
+    val receivers: ReceiverPinStore = InMemoryReceiverPinStore(),
+    val codes: KeptReceiverCodes = KeptReceiverCodes(),
+    val labels: FormLabels = FormLabels(),
+    val formPins: FormPins = FormPins(),
     private val availability: () -> DeviceKeyError? = { null },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val work: CoroutineContext = Dispatchers.IO,
@@ -170,6 +187,30 @@ class PhoneDevice(
             else -> Keys.Made(record.deviceId, record.signFingerprint)
         }
     }
+
+    /** This phone's proven keys on a hub, also ones that work no more; null without any. What answers a confirmation. */
+    suspend fun confirmKeys(origin: HubOrigin, personId: String): DeviceKeyRecord? = withContext(work) { record(origin, personId) }
+
+    /** The proven keys of the device a push was sent to. */
+    suspend fun confirmKeys(deviceId: String): DeviceKeyRecord? = withContext(work) {
+        try {
+            entries.entry(deviceId)?.let(::record)
+        } catch (_: PushKeyStoreException) {
+            null
+        }
+    }
+
+    /** One prompt titled [reason] for the keys of [record] ([DeviceKeyProvider.unlock]). */
+    suspend fun unlock(record: DeviceKeyRecord, reason: String): UnlockedDeviceKeys = withContext(work) {
+        (keyring ?: throw DeviceKeyException(DeviceKeyError.UNSUPPORTED)).provider.unlock(record, reason)
+    }
+
+    /** Signs a bundle this phone made ([DeviceKeyProvider.signBundle]). Blocks. */
+    fun signBundle(record: DeviceKeyRecord, message: ByteArray): ByteArray =
+        (keyring ?: throw DeviceKeyException(DeviceKeyError.UNSUPPORTED)).provider.signBundle(record, message)
+
+    /** Runs what blocks on this phone's files and keys. */
+    internal suspend fun <T> onWork(block: suspend () -> T): T = withContext(work) { block() }
 
     /** This phone's device id on a hub; null when it has no entry there. */
     suspend fun deviceId(origin: HubOrigin, personId: String): String? = withContext(work) {
@@ -270,6 +311,17 @@ class PhoneDevice(
     suspend fun forget(origin: HubOrigin, api: HubApi? = null, personId: String? = null, tellHub: Boolean = true) {
         // Not behind the request that may be on its way, nor stopped by the caller's time running out.
         val forgotten = withContext(NonCancellable + work) {
+            // Whom the person trusts on the hub is theirs: the next one to sign in there is asked again.
+            try {
+                receivers.deleteAll(origin)
+            } catch (_: ReceiverPinException) {
+            }
+            codes.deleteAll(origin)
+            labels.deleteAll(origin)
+            try {
+                formPins.deleteAll(origin)
+            } catch (_: FormPinsException) {
+            }
             synchronized(kept) {
                 fun left(place: Place) = place.origin == origin && (personId == null || place.personId == personId)
                 targets[origin]?.let { if (left(Place(origin, it.personId))) targets -= origin }
@@ -408,8 +460,8 @@ class PhoneDevice(
      * The registration itself, in the turn of its place. Null when the hub takes nothing this phone has, or has it all
      * (unless [always]).
      *
-     * No kind of confirmation beyond the plain ones is offered (`confirm_features` is empty): the hub would send this
-     * phone requests it cannot answer.
+     * With its keys go the kinds of confirmations beyond the plain ones that this app answers (`confirm_features`): the hub
+     * sends a phone no request it does not name.
      *
      * @param keysMayWait keys the hub takes only after a step-up do not hold the token back: the phone is put without them,
      *   and the person sends them from the page. Otherwise the refusal is the caller's.
@@ -432,7 +484,7 @@ class PhoneDevice(
             entry = entry,
             bundle = bundle,
             keys = record?.wire.takeIf { withKeys },
-            confirmFeatures = emptyList<String>().takeIf { record != null && withKeys },
+            confirmFeatures = CONFIRM_FEATURES.takeIf { record != null && withKeys },
             lang = lang,
             fcmToken = token,
         )
@@ -506,6 +558,9 @@ class PhoneDevice(
     }
 
     companion object {
+        /** What the confirmation's sheet answers: pairing a receiver, and making a bundle's values. */
+        val CONFIRM_FEATURES: List<String> = listOf(ConfirmTrust.FEATURE, ConfirmMint.FEATURE)
+
         /** The waits before a failed word is sent again (`PushRegistrar.retryDelays`). */
         val RETRY_DELAYS: List<Duration> = listOf(5.seconds, 20.seconds, 60.seconds)
 

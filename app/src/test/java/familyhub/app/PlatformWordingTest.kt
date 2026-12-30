@@ -28,15 +28,12 @@ class PlatformWordingTest {
         "login_subtitle_touchid" to "iOS picks it by biometry type; Android shows login_subtitle_passkey",
         "onboarding_passkey_title_faceid" to "iOS picks it by biometry type; Android shows onboarding_passkey_title_passkey",
         "onboarding_passkey_title_touchid" to "iOS picks it by biometry type; Android shows onboarding_passkey_title_passkey",
-        "confirm_done_rules" to MINT,
-        "confirm_mint_header" to MINT,
-        "confirm_mint_made" to MINT,
+        "confirm_mint_made" to "the generator overrides no plurals; Android shows android_confirm_mint_made",
         "ios_onboarding_passkey_text_app" to "the iCloud Keychain; Android shows android_passkey_text_app",
     )
 
     /** Keys the app does show that name the person's other device, a real iPhone, on purpose. */
     private val otherDevice = mapOf(
-        "android_confirm_on_iphone" to "only an iPhone holds the key that approves a `requires: device` confirmation (blocker B2)",
         "android_form_iphone_title" to "a form with a field sealed to the device is filled on an iPhone (blocker B2)",
         "android_form_iphone_text" to "a form with a field sealed to the device is filled on an iPhone (blocker B2)",
     )
@@ -313,9 +310,5 @@ class PlatformWordingTest {
         assertEquals(emptyList<String>(), iosWords("values-uk", "Відкрити Налаштування"))
         assertEquals(emptyList<String>(), iosWords("values", "Update Family Hub in Google Play. Watched modules."))
         assertEquals(emptyList<String>(), iosWords("values", "Passwords are stored only on a real phone."))
-    }
-
-    private companion object {
-        const val MINT = "a password the phone makes for a site: no such confirmation here yet (T8.4), which gives it Android's words"
     }
 }

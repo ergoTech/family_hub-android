@@ -99,8 +99,8 @@ class DebugLaunchTest {
         val fake = DebugLaunch.EXTRA_HUB to "default"
         assertEquals(emptyList<Any>(), waiting(fake))
         assertEquals(listOf("Send the message?" to true), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "banner"))
-        assertEquals(listOf("Log in to example.com?" to false), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "login"))
-        assertEquals(emptyList<Any>(), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "twin"))
+        assertEquals(listOf("Log in to example.com?" to false), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "nokeys"))
+        assertEquals(emptyList<Any>(), waiting(fake, DebugLaunch.EXTRA_CONFIRM to "browser"))
         // Nobody to ask: the launch still works.
         assertNotNull(launch(DebugLaunch.EXTRA_HUB to "signed-out", DebugLaunch.EXTRA_CONFIRM to "banner"))
     }

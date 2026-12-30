@@ -138,8 +138,6 @@ jobs:
         run: |
           git clone --depth 1 --branch v1.22.0 https://github.com/devXpro/family-hub "$RUNNER_TEMP/family-hub"
           git clone --depth 1 --branch v0.12.1 https://github.com/devXpro/mcp-gatekeeper "$RUNNER_TEMP/mcp-gatekeeper"
-          # For the confirmation vector alone, see its step below.
-          git clone --depth 1 --branch v1.20.1 https://github.com/devXpro/family-hub "$RUNNER_TEMP/family-hub-before-mint"
       # The committed strings and the demo's words are exactly what the generator makes from the tag above and the Android
       # wording files in tools/.
       - name: The generated strings are up to date
@@ -174,13 +172,10 @@ jobs:
         with:
           name: confirm-kotlin-vector
           path: ${{ runner.temp }}/confirm-kotlin-vector
-      # As above, for fh:pkg/contract/confirm/swift_test.go: the proof of the device keys, the request hashes, the
-      # signed decisions and the envelope, which Go opens, are this app's; the bundle in the file is Go's own until the
-      # app seals one (T8.5). Since v1.21.0 the test also wants an approval of a mint (a password the phone makes), which
-      # is code of T8.4: until then the test of v1.20.1 checks our file, the last one without it. pkg/contract/confirm
-      # is the same in v1.17.1 and v1.20.1.
+      # As above, for fh:pkg/contract/confirm/swift_test.go: the proof of the device keys, the bundles, the request
+      # hashes, the signed decisions, the envelopes and the mint's values are this app's; Go opens and verifies them all.
       - name: Go verifies the Kotlin confirmation vectors (TestSwiftVector)
-        working-directory: ${{ runner.temp }}/family-hub-before-mint
+        working-directory: ${{ runner.temp }}/family-hub
         run: |
           for vector in "$RUNNER_TEMP/confirm-kotlin-vector/confirm-kotlin-vector.json" "$GITHUB_WORKSPACE/vectors/confirm/kotlin-vector.json"; do
             echo "== $vector"

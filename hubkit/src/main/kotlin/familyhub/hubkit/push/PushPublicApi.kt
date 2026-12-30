@@ -1,14 +1,16 @@
 package familyhub.hubkit.push
 
+import familyhub.hubkit.confirm.ConfirmAnswerBody
+import familyhub.hubkit.confirm.ConfirmDocument
+
 /**
- * The hub's public notify API (`fh:docs/PUSH.md`, "The device's own updates" and "Calls"): no session, because the
- * phone may be locked and the session gone. A device proves itself with its secret, a call with the device's
- * capability. [PublicNotifyClient] implements it over HTTPS, `FakeHub` in memory. Every method throws
- * [familyhub.hubkit.client.HubError] (or a cancellation); an unknown device, a wrong secret, an unknown call or a wrong
- * capability is `not_found`.
+ * The hub's public notify API (`fh:docs/PUSH.md`, "The device's own updates", "Calls" and "Confirmations"): no session, because the
+ * phone may be locked and the session gone. A device proves itself with its secret, a call or a
+ * confirmation with the device's capability. [PublicNotifyClient] implements it over HTTPS, `FakeHub` in memory. Every method throws
+ * [familyhub.hubkit.client.HubError] (or a cancellation); an unknown device, a wrong secret, an unknown call or
+ * confirmation or a wrong capability is `not_found`.
  *
- * Ported from `PushPublicAPI` in `fh:ios/HubKit/Sources/HubKit/Push/PublicNotifyClient.swift` (family-hub v1.11.0).
- * The confirmation routes (`confirms/{id}` and its answer) join with the task that decides confirmations.
+ * Ported from `PushPublicAPI` in `fh:ios/HubKit/Sources/HubKit/Push/PublicNotifyClient.swift` (family-hub v1.23.0).
  */
 interface PushPublicApi {
     /**
@@ -37,4 +39,14 @@ interface PushPublicApi {
 
     /** `POST /api/notify/public/v1/calls/{call}/decline`. */
     suspend fun decline(call: PushCall)
+
+    /** `GET /api/notify/public/v1/confirms/{confirm}?cap=`: the whole confirmation while it is open, then its state only. */
+    suspend fun confirmation(ref: PushConfirmRef): ConfirmDocument
+
+    /**
+     * `POST /api/notify/public/v1/confirms/{confirm}/answer`: the first answer decides. The same one again succeeds; after
+     * another it is `409 decided` ([familyhub.hubkit.client.HubError.decidedState]), past `expires_at` + 15 s `410
+     * expired`.
+     */
+    suspend fun answerConfirmation(ref: PushConfirmRef, answer: ConfirmAnswerBody)
 }

@@ -1,6 +1,7 @@
 package familyhub.hubkit.confirm
 
 import familyhub.hubkit.client.HubJson
+import familyhub.hubkit.models.bool
 import familyhub.hubkit.models.obj
 import familyhub.hubkit.models.optional
 import familyhub.hubkit.models.str
@@ -14,14 +15,14 @@ import kotlinx.serialization.json.put
 
 // The plaintexts of bundles and envelopes: UTF-8 JSON, then zero bytes up to a multiple of the padding (Go's
 // `dsealed.go` and `envelope.go`). They are read by the rules of the Swift `Codable` models (`DeviceBundle` and
-// `ConfirmEnvelope` of ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift, family-hub v1.16.0): unknown members
+// `ConfirmEnvelope` of ios/HubKit/Sources/HubKit/Confirm/ConfirmCrypto.swift, family-hub v1.23.0): unknown members
 // are ignored, a member of the wrong type refuses the whole text.
 
 internal object ConfirmPlain {
     private const val VERSION = 1
 
     /** A form field's key: `^[a-z][a-z0-9_]{0,31}$`. */
-    private val KEY = Regex("[a-z][a-z0-9_]{0,31}")
+    val KEY = Regex("[a-z][a-z0-9_]{0,31}")
 
     private val INTEGER = Regex("-?(0|[1-9][0-9]*)")
 
@@ -39,10 +40,22 @@ internal object ConfirmPlain {
     fun bundle(padded: ByteArray): OpenedBundle = read(padded) { o ->
         val values = o.texts("values")
         val bound = o.texts("bound")
-        val valid = o.integer("v") == VERSION.toLong() && values.isNotEmpty() &&
-            listOf(values, bound).all { map -> map.all { (key, value) -> KEY.matches(key) && '\u0000' !in value } }
-        if (!valid) throw ConfirmException(ConfirmError.OPEN)
+        if (o.integer("v") != VERSION.toLong() || !isValid(values, bound)) throw ConfirmException(ConfirmError.OPEN)
         OpenedBundle(values, bound)
+    }
+
+    private fun isValid(values: Map<String, String>, bound: Map<String, String>): Boolean = values.isNotEmpty() &&
+        listOf(values, bound).all { map -> map.all { (key, value) -> KEY.matches(key) && '\u0000' !in value } }
+
+    /** The JSON of a bundle as it is sealed; one that [bundle] would not read is [ConfirmError.FORMAT]. */
+    fun json(bundle: OpenedBundle): ByteArray {
+        if (!isValid(bundle.values, bundle.bound)) throw ConfirmException(ConfirmError.FORMAT)
+        val json = buildJsonObject {
+            put("v", VERSION)
+            put("values", texts(bundle.values))
+            if (bundle.bound.isNotEmpty()) put("bound", texts(bundle.bound))
+        }
+        return ConfirmFormat.utf8(json.toString())
     }
 
     /** An envelope's plaintext, of this version; else OPEN. Its confirmation and signature are the caller's to check. */
@@ -58,6 +71,7 @@ internal object ConfirmPlain {
             approvedAt = if (o.optional("approved_at") == null) 0 else o.integer("approved_at"),
             devicePub = text("device_pub"),
             sig = text("sig"),
+            mint = o.optional("mint")?.bool() ?: false,
         )
     }
 
@@ -71,6 +85,7 @@ internal object ConfirmPlain {
             put("values", texts(envelope.values))
             if (envelope.bound.isNotEmpty()) put("bound", texts(envelope.bound))
             put("approved_at", envelope.approvedAt)
+            if (envelope.mint) put("mint", true)
             put("device_pub", envelope.devicePub)
             put("sig", envelope.sig)
         }
