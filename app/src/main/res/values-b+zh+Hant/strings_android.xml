@@ -35,6 +35,10 @@
     <plurals name="android_confirm_mint_made">
         <item quantity="other">%d 個字元，由這部裝置產生</item>
     </plurals>
+    <string name="android_call_answer">接聽</string>
+    <string name="android_call_decline">拒接</string>
+    <string name="android_call_hang_up">掛斷</string>
+    <string name="android_call_channel_active">進行中的通話</string>
     <string name="android_confirm_unsupported">此裝置不支援確認功能。</string>
     <string name="android_confirm_no_biometrics">請在此裝置的設定中設定指紋或人臉，然後再試一次。</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):

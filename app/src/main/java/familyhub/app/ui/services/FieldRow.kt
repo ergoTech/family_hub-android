@@ -162,6 +162,7 @@ internal fun nextHour(now: Instant = Instant.now(), zone: ZoneId): Instant =
  * @param focus asks for the input's focus; null for a field that is never focused from outside.
  * @param last the last field of its form: its keyboard says «Done», the others' «Next».
  * @param zone the person's time zone, where a date and time is shown and picked.
+ * @param onScan opens the camera that fills a `scan: qr` text field; null: no button.
  */
 @Composable
 fun FieldRow(
@@ -173,6 +174,7 @@ fun FieldRow(
     focus: FocusRequester? = null,
     last: Boolean = false,
     zone: ZoneId = ZoneId.systemDefault(),
+    onScan: (() -> Unit)? = null,
 ) {
     Column(
         modifier
@@ -235,7 +237,7 @@ fun FieldRow(
         if (field.type == SetupFieldType.Datetime) {
             DatetimeInput(field, value, onValueChange, zone, about, error)
         } else {
-            TextInput(field, value, onValueChange, about, error, focus, last)
+            TextInput(field, value, onValueChange, about, error, focus, last, onScan)
         }
         if (error != null) {
             Text(
@@ -287,6 +289,7 @@ private fun TextInput(
     error: String?,
     focus: FocusRequester?,
     last: Boolean,
+    onScan: (() -> Unit)?,
 ) {
     var shows by rememberSaveable(field.key) { mutableStateOf(false) }
     val secure = field.isSecure
@@ -341,6 +344,15 @@ private fun TextInput(
                         painterResource(if (shows) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
                         // With the field's name: a form may have several secrets.
                         contentDescription = "$action, ${field.label}",
+                    )
+                }
+            }
+        } else if (onScan != null) {
+            {
+                IconButton(onClick = onScan, modifier = Modifier.semantics { testTag = "field.${field.key}.scan" }) {
+                    Icon(
+                        painterResource(R.drawable.ic_qr_scan),
+                        contentDescription = "${stringResource(R.string.ios_scan_title)}, ${field.label}",
                     )
                 }
             }

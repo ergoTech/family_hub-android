@@ -106,7 +106,13 @@ object CameraXQrCamera : QrCamera {
         val lifecycleOwner = LocalLifecycleOwner.current
         val currentOnCode by rememberUpdatedState(onCode)
         val currentOnUnavailable by rememberUpdatedState(onUnavailable)
-        val previewView = remember(context) { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+        val previewView = remember(context) {
+            PreviewView(context).apply {
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+                // A view like any other (a TextureView): a form's small viewfinder clips and scrolls it.
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            }
+        }
         DisposableEffect(lifecycleOwner, previewView) {
             val mainExecutor = ContextCompat.getMainExecutor(context)
             val analysisExecutor = Executors.newSingleThreadExecutor()

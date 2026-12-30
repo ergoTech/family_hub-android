@@ -496,6 +496,8 @@ internal data class PushState(
     val formKid: String = FakeData.sealKey.kid,
     /** "<module> <form>" → fields a test added or replaced, as a newer module would declare them. */
     val extraFormFields: Map<String, List<FormField>> = emptyMap(),
+    /** Fields taken off a form, as `"module form key"`. */
+    val droppedFormFields: Set<String> = emptySet(),
     /** The tasks of the people-and-pages sample ([FakeTasks]); null: no module's tab is it. */
     val tasks: List<MTask>? = null,
     /** The module whose tab shows [tasks]. */

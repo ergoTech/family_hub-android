@@ -50,6 +50,13 @@
         <item quantity="one">%d character, made on this device</item>
         <item quantity="other">%d characters, made on this device</item>
     </plurals>
+    <!-- The call screen: the words under the two round buttons of a call that rings and the one of a call being read out, as
+         the system says them on a call's notification. Short. -->
+    <string name="android_call_answer">Answer</string>
+    <string name="android_call_decline">Decline</string>
+    <string name="android_call_hang_up">Hang up</string>
+    <!-- The notification channel of a call that was answered; the one of ringing calls is push_calls. -->
+    <string name="android_call_channel_active">Calls in progress</string>
     <!-- «Notifications and calls» → «Confirmations», in place of «Confirm on this device»: this device cannot hold the
          confirmation keys (an Android version before 12, or no fingerprint reader or face unlock that is secure enough). -->
     <string name="android_confirm_unsupported">Confirmations aren\'t available on this device.</string>

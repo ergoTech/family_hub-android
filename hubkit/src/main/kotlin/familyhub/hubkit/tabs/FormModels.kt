@@ -39,6 +39,12 @@ data class ModuleForm(
 
     /** The form's field with `pins: receiver` (at most one is allowed; the first is taken). */
     val pinsField: FormField? get() = fields.firstOrNull { it.pinsReceiver }
+
+    /**
+     * The scan layout (`fh:docs/DESIGN.md` 8.9, a generic rule with no flag): a form whose only field is a required
+     * `text` field with `scan: qr` opens on the camera, and a recognised code submits by itself. Null for any other form.
+     */
+    val scanLayoutField: FormField? get() = fields.singleOrNull()?.takeIf { it.required && it.scansQR }
 }
 
 /** A field of a module's form: a setup field without `step` and `set`, with the module's prefill. */
@@ -53,7 +59,7 @@ data class FormField(
     val value: String? = null,
     /** As of a setup field, and also `device` (forms only). */
     val seal: String? = null,
-    /** `qr` on a `text` field: a client may offer its camera next to it. This app draws a plain field. */
+    /** `qr` on a `text` field: a client may offer its camera next to it ([scansQR]). */
     val scan: String? = null,
     /** `receiver` on a `text` field: a fingerprint of a receiver the person is pairing. */
     val pins: String? = null,

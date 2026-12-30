@@ -1,5 +1,6 @@
 package familyhub.app.scenarios
 
+import android.Manifest
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -177,4 +178,47 @@ class ModuleFormScenarios : AppScenario() {
         assertFalse("nothing to send", exists(submit))
         assertNothingSent()
     }
+
+    /** The note form made one required `scan: qr` field: it opens on the device's camera, and the code can be typed. */
+    @Test
+    fun aFormThatIsOneScanFieldOpensOnTheCamera() {
+        allowTheCamera()
+        launch()
+        hub.removeFormField("school", "note", "when")
+        hub.addFormField("school", "note", scanField())
+        tap(tab("Diary"))
+        tap(actionTitle("add_note"))
+
+        shown(hasTestTag("scan.viewfinder"), "the camera")
+        shown(text(R.string.ios_forms_scan_title))
+        assertFalse(exists(submit))
+        assertNothingSent()
+
+        tap(hasTestTag("scan.manual"))
+        shown(field("text")).performTextInput("K7QXM2PAR9TDW4HE")
+        tap(submit)
+        waitFor("the code reached the hub") { hub.receivedForms().size == 1 }
+        assertEquals("K7QXM2PAR9TDW4HE", hub.receivedForms().single().request.values["text"])
+    }
+
+    @Test
+    fun aScanFieldsButtonOpensTheCameraOverTheForm() {
+        allowTheCamera()
+        launch()
+        hub.addFormField("school", "note", scanField())
+        tap(tab("Diary"))
+        tap(actionTitle("add_note"))
+
+        tap(hasTestTag("field.text.scan"))
+        shown(text(R.string.ios_tabs_field_scan_hint))
+        tap(hasTestTag("scan.close"))
+        shown(field("text"), "back on the form")
+        assertNothingSent()
+    }
+
+    private fun scanField() =
+        FormField("text", LocalizedText(mapOf("en" to "Code")), SetupFieldType.Text, required = true, scan = "qr")
+
+    private fun allowTheCamera() =
+        instrumentation.uiAutomation.grantRuntimePermission(instrumentation.targetContext.packageName, Manifest.permission.CAMERA)
 }

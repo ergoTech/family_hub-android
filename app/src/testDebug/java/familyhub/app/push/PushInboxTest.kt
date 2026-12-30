@@ -49,8 +49,19 @@ class PushInboxTest {
 
     private fun isSummary(n: Notification) = n.flags and Notification.FLAG_GROUP_SUMMARY != 0
 
+    /** The calls handed over to ring, by their ids. */
+    private val rung = mutableListOf<String>()
+
+    /** The phone takes no call: each is shown as a notification. */
+    private var refusesCalls = true
+
+    private val calls = PushCalls { push, instead ->
+        rung += push.payload.id
+        if (refusesCalls) instead()
+    }
+
     private fun inbox(store: PushKeyStore = entries) =
-        PushInbox(PushOpener(store, BUNDLE), PushNotifications(context, seen) { clock }) { clock }
+        PushInbox(PushOpener(store, BUNDLE), PushNotifications(context, seen) { clock }, calls) { clock }
 
     private fun receive(payload: PushPayload, by: PushDeviceEntry = entry) = inbox().receive(sealed(payload, by))
 
@@ -113,6 +124,43 @@ class PushInboxTest {
                 .ringing(now.plusSeconds(60)),
         )
         assertEquals(listOf("Log in?", text(R.string.push_confirm_body, "4821"), "Vault · vault"), words(shown.single()))
+    }
+
+    @Test
+    fun aCallRingsAndShowsNoNotificationOfItsOwn() {
+        refusesCalls = false
+        val call = payload(PushKind.CALL).copy(module = "school", moduleName = "School diary", title = "Class starts")
+        receive(call.ringing(now.plusSeconds(30)))
+        receive(payload(PushKind.TEST, "ntf_2").ringing(now.plusSeconds(30)))
+        assertEquals("the test call rings too", listOf("ntf_1", "ntf_2"), rung)
+        assertEquals(0, shown.size)
+        receive(payload(PushKind.TEST, "ntf_3"))
+        receive(payload(PushKind.CONFIRM, "ntf_4").copy(module = "vault", code = "4821").ringing(now.plusSeconds(60)))
+        assertEquals("a test alert and a confirmation do not ring", 2, rung.size)
+        assertEquals(2, shown.size)
+    }
+
+    /**
+     * `anUnreadablePushTheSystemNeedNotSeeIsNotReported` of `CallCoordinatorTests`: Apple wants every call's push on the
+     * call screen, FCM does not.
+     */
+    @Test
+    fun aCallThatDoesNotOpenDoesNotRing() {
+        refusesCalls = false
+        val call = payload(PushKind.CALL).copy(title = "Class starts").ringing(now.plusSeconds(30))
+        receive(call, by = PushDeviceEntry.make(origin, "per_eve"))
+        inbox().receive(sealed(call) + ("s" to "CQkJ".repeat(100)))
+        inbox().receive(sealed(call) + ("r" to "x".repeat(24)))
+        inbox().receive(emptyMap())
+        receive(call.copy(cap = null))
+        assertEquals(emptyList<String>(), rung)
+    }
+
+    @Test
+    fun aCallThatCouldNotRingSaysWhatItWouldHaveReadAloud() {
+        val call = payload(PushKind.CALL).copy(module = "school", moduleName = "School diary", title = "Class starts")
+        receive(call.copy(speech = "Maths starts in five minutes").ringing(now.plusSeconds(30)))
+        assertEquals(listOf("Class starts", "Maths starts in five minutes", "School diary"), words(shown.single()))
     }
 
     @Test

@@ -92,6 +92,7 @@ fun ModuleFormDialog(form: ModuleFormModel, close: () -> Unit, submit: () -> Uni
     ) {
         SystemBarIcons()
         ModuleFormPage(form, attemptClose, submit)
+        FieldScanDialog(form)
         if (asksDiscard) {
             AlertDialog(
                 onDismissRequest = { asksDiscard = false },
@@ -115,7 +116,7 @@ fun ModuleFormDialog(form: ModuleFormModel, close: () -> Unit, submit: () -> Uni
 
 /** A dialog has a window of its own: its system bar icons are dark on a light theme, as the activity's are. */
 @Composable
-private fun SystemBarIcons() {
+internal fun SystemBarIcons() {
     val view = LocalView.current
     val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
     SideEffect {
@@ -132,6 +133,9 @@ private fun SystemBarIcons() {
 @Composable
 fun ModuleFormPage(form: ModuleFormModel, close: () -> Unit, submit: () -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(form) { if (form.form == null) form.load() }
+    val scanField = form.scanField
+    // On the camera a code sends the form by itself: the bar has no submit.
+    val onCamera = scanField != null && form.scanMode != ModuleFormModel.ScanMode.Code
     // A refusal, or a problem above the fields (`sensoryFeedback(.error, trigger: problemCount)` of iOS).
     if (form.problemCount > 0) HapticOnce(form.problemCount) { failure() }
     Scaffold(
@@ -146,12 +150,14 @@ fun ModuleFormPage(form: ModuleFormModel, close: () -> Unit, submit: () -> Unit,
                 },
                 actions = {
                     val word = form.submitTitle ?: stringResource(R.string.common_save)
-                    if (form.saving) {
+                    if (form.saving && !onCamera) {
                         CircularProgressIndicator(
                             Modifier.padding(end = 16.dp).size(24.dp).semantics { contentDescription = word },
                             strokeWidth = 2.dp,
                         )
-                    } else if (form.form != null && !form.pinsDropped && form.isDrawable && !form.needsIPhone) {
+                    } else if (
+                        !form.saving && form.form != null && !form.pinsDropped && form.isDrawable && !form.needsIPhone && !onCamera
+                    ) {
                         // The bar's words grow less than the content's, so the title keeps its room.
                         CappedText {
                             TextButton(
@@ -181,6 +187,7 @@ fun ModuleFormPage(form: ModuleFormModel, close: () -> Unit, submit: () -> Unit,
                     R.drawable.ic_lock, MaterialTheme.colorScheme.onSurfaceVariant, R.string.android_form_iphone_title,
                     R.string.android_form_iphone_text, "form.iphone",
                 )
+                scanField != null -> ScanLayout(form, scanField, submit) { FormFields(form, it) }
                 else -> FormFields(form)
             }
         }
@@ -214,7 +221,7 @@ private fun RefusedView(@DrawableRes icon: Int, tint: Color, @StringRes title: I
 /** The form's fields, scrolling: the description, the notice, a problem above the fields, then the fields. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FormFields(form: ModuleFormModel) {
+private fun FormFields(form: ModuleFormModel, footer: @Composable () -> Unit = {}) {
     val fields = form.fields
     val keys = fields.map { it.key }
     val focus = remember(keys) { keys.associateWith { FocusRequester() } }
@@ -264,12 +271,13 @@ private fun FormFields(form: ModuleFormModel) {
                 }
             }
         }
+        footer()
     }
 }
 
 /** The module's notice, or a problem that names no field, on a card of its own; a problem is read out. */
 @Composable
-private fun NoticeCard(icon: Int, text: String, tag: String) {
+internal fun NoticeCard(icon: Int, text: String, tag: String) {
     val problem = tag == "form.problem"
     Section {
         Row(

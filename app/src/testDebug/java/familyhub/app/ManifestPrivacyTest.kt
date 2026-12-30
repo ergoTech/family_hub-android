@@ -52,10 +52,16 @@ class ManifestPrivacyTest {
             setOf(
                 "android.permission.ACCESS_NETWORK_STATE",
                 "android.permission.CAMERA",
+                // A call: its service, Telecom's side of it and its screen over the locked one.
+                "android.permission.FOREGROUND_SERVICE",
+                "android.permission.FOREGROUND_SERVICE_PHONE_CALL",
                 "android.permission.INTERNET",
+                "android.permission.MANAGE_OWN_CALLS",
                 "android.permission.POST_NOTIFICATIONS",
                 "android.permission.USE_BIOMETRIC",
-                // Firebase Messaging's: it takes a push from Google Play services and stays awake while it does.
+                "android.permission.USE_FULL_SCREEN_INTENT",
+                // Firebase Messaging's: it takes a push from Google Play services and stays awake while it does. A call's service too, until
+                // the call is over.
                 "android.permission.WAKE_LOCK",
                 "com.google.android.c2dm.permission.RECEIVE",
                 "${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",

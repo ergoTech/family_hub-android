@@ -36,6 +36,10 @@
         <item quantity="one">%d teken, gemaakt op dit apparaat</item>
         <item quantity="other">%d tekens, gemaakt op dit apparaat</item>
     </plurals>
+    <string name="android_call_answer">Beantwoorden</string>
+    <string name="android_call_decline">Weigeren</string>
+    <string name="android_call_hang_up">Ophangen</string>
+    <string name="android_call_channel_active">Actieve gesprekken</string>
     <string name="android_confirm_unsupported">Bevestigingen zijn niet beschikbaar op dit apparaat.</string>
     <string name="android_confirm_no_biometrics">Stel je vingerafdruk of gezicht in via de instellingen van dit apparaat en probeer het opnieuw.</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):

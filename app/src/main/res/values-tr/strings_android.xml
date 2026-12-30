@@ -36,6 +36,10 @@
         <item quantity="one">%d karakter, bu aygıtta oluşturulur</item>
         <item quantity="other">%d karakter, bu aygıtta oluşturulur</item>
     </plurals>
+    <string name="android_call_answer">Yanıtla</string>
+    <string name="android_call_decline">Reddet</string>
+    <string name="android_call_hang_up">Kapat</string>
+    <string name="android_call_channel_active">Devam eden aramalar</string>
     <string name="android_confirm_unsupported">Onaylar bu aygıtta kullanılamıyor.</string>
     <string name="android_confirm_no_biometrics">Bu aygıtın ayarlarında parmak izinizi veya yüzünüzü ayarlayın, ardından yeniden deneyin.</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):

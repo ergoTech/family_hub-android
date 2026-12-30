@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -83,6 +85,18 @@ private fun errorOf(form: ModuleFormModel, field: FormField): String? {
 
 @Composable
 internal fun FormFieldView(form: ModuleFormModel, field: FormField, focus: FocusRequester?, last: Boolean) {
+    // The scan layout has its own way to the camera, under its field.
+    val camera = LocalQrCamera.current
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val scan = if (field.scansQR && form.scanField == null && camera.isAvailable(context)) {
+        {
+            focusManager.clearFocus()
+            form.scanningKey = field.key
+        }
+    } else {
+        null
+    }
     val error = errorOf(form, field)
     when (field.type) {
         SetupFieldType.Emoji -> Titled(form, field, error, labelSpeaks = false) { EmojiInput(form, field, error) }
@@ -108,6 +122,7 @@ internal fun FormFieldView(form: ModuleFormModel, field: FormField, focus: Focus
             error = error,
             focus = focus,
             last = last,
+            onScan = scan,
         )
     }
 }

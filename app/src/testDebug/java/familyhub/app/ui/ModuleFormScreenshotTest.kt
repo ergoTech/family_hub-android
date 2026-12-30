@@ -1,12 +1,18 @@
 package familyhub.app.ui
 
+import android.Manifest
+import android.app.Application
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import familyhub.app.model.ConfirmPhone
 import familyhub.app.model.FamilyApp
 import familyhub.app.model.ModuleFormModel
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.tabs.LocalQrCamera
 import familyhub.app.ui.tabs.ModuleFormPage
+import familyhub.app.ui.tunnel.FeedCamera
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.tabs.FormField
@@ -22,6 +28,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -164,6 +171,49 @@ class ModuleFormScreenshotTest {
         read()
         capture("module_form_pins_dropped", read())
         phone.close()
+    }
+
+    @Test
+    fun scanCamera() = scan("module_form_scan") { it.model.scanMode = ModuleFormModel.ScanMode.Camera }
+
+    @Test
+    fun scanCameraDark() = scan("module_form_scan_dark", darkTheme = true) { it.model.scanMode = ModuleFormModel.ScanMode.Camera }
+
+    @Test
+    fun scanRefused() = scan("module_form_scan_refused") {
+        it.model.scanMode = ModuleFormModel.ScanMode.Camera
+        it.model.type("code", "OLD")
+        runBlocking { it.model.submit() }
+    }
+
+    /** The camera refused: the field, and where to allow it. */
+    @Test
+    fun scanDenied() = scan("module_form_scan_denied", allowed = false) {
+        it.model.scanMode = ModuleFormModel.ScanMode.Code
+        it.model.cameraDenied = true
+    }
+
+    @Test
+    fun scanFieldButton() = scan("module_form_scan_field", others = true) {}
+
+    private fun scan(
+        name: String,
+        darkTheme: Boolean = false,
+        allowed: Boolean = true,
+        others: Boolean = false,
+        arrange: (ScanRig) -> Unit,
+    ) {
+        if (allowed) {
+            shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.CAMERA)
+        }
+        ScanRig(others = others).use { rig ->
+            arrange(rig)
+            captureRoboImage("src/testDebug/screenshots/$name.png") {
+                CompositionLocalProvider(LocalQrCamera provides FeedCamera()) {
+                    FamilyHubTheme(darkTheme = darkTheme) { ModuleFormPage(rig.model, close = {}, submit = {}) }
+                }
+            }
+        }
     }
 
     private fun login(): ModuleFormModel = form("portal_login", "portal_login").also { model ->

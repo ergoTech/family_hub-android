@@ -37,6 +37,10 @@
         <item quantity="many">%d caractères, créés sur cet appareil</item>
         <item quantity="other">%d caractères, créés sur cet appareil</item>
     </plurals>
+    <string name="android_call_answer">Répondre</string>
+    <string name="android_call_decline">Refuser</string>
+    <string name="android_call_hang_up">Raccrocher</string>
+    <string name="android_call_channel_active">Appels en cours</string>
     <string name="android_confirm_unsupported">Les confirmations ne sont pas disponibles sur cet appareil.</string>
     <string name="android_confirm_no_biometrics">Configurez votre empreinte digitale ou votre visage dans les paramètres de cet appareil, puis réessayez.</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):

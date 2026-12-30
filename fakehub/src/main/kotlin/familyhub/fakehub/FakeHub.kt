@@ -2001,6 +2001,7 @@ class FakeHub(
             }
             form = form.copy(fields = fields)
         }
+        form = form.copy(fields = form.fields.filterNot { "$moduleId $formId ${it.key}" in db.push.droppedFormFields })
         if (opener.action.isEmpty() || opener.section.isEmpty() != opener.row.isEmpty()) throw fail(400, "invalid", "bad ids")
         val actions = if (opener.section.isEmpty()) {
             docActions(moduleId)
@@ -2097,6 +2098,11 @@ class FakeHub(
     fun addFormField(module: String, form: String, field: FormField) = synchronized(lock) {
         val at = "$module $form"
         db = db.copy(push = db.push.copy(extraFormFields = db.push.extraFormFields + (at to (db.push.extraFormFields[at].orEmpty() + field))))
+    }
+
+    /** Takes a field off a module's form. */
+    fun removeFormField(module: String, form: String, key: String) = synchronized(lock) {
+        db = db.copy(push = db.push.copy(droppedFormFields = db.push.droppedFormFields + "$module $form $key"))
     }
 
     /** Every tab action that reached the hub so far, oldest first, the refused ones too. */
@@ -3409,6 +3415,17 @@ class FakeHub(
             urgent = urgent,
         )
         seal(base, targets, ringFor.takeIf { kind == NotifyKind.CALL }, p.id)
+        if (targets.isEmpty()) NotifyOutcome.NoDevices else NotifyOutcome.Delivered(targets.size)
+    }
+
+    /**
+     * The hub's own test call to [device] (`POST /api/me/devices/{device}/test`): no module and no words of its own. Not a
+     * [HubApi] call yet: the app's page has no tests so far (T7.6).
+     */
+    fun testCall(device: String): NotifyOutcome = synchronized(lock) {
+        val d = db.push.devices.first { it.id == device }
+        val targets = listOf(d).filter { it.ring && it.takesCalls }
+        seal(PushPayload(hub = origin, kind = PushKind.TEST, id = newId("ntf")), targets, RING, d.person)
         if (targets.isEmpty()) NotifyOutcome.NoDevices else NotifyOutcome.Delivered(targets.size)
     }
 

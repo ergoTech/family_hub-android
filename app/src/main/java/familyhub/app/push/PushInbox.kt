@@ -20,15 +20,22 @@ interface PushHandler {
     fun showUnreadable()
 }
 
+/** Rings the calls among the pushes. */
+fun interface PushCalls {
+    /** Returns once the call is on the screen, or when it does not ring; [instead] shows its notification in its place. */
+    fun ring(push: OpenedPush, instead: () -> Unit)
+}
+
 /**
  * The pushes as they come from FCM (`fh:docs/PUSH.md`, "Android"): a data message with the device id `r` and the sealed
  * payload `s`. What does not open with a key of this phone was not sealed for it by its hub: anybody who saw the token
- * can send that, and nothing of it is drawn ("Threats"). Everything else is shown, or FCM would stop
+ * can send that, and nothing of it is drawn ("Threats"). Everything else rings or is shown, or FCM would stop
  * delivering at once, but a call or a confirmation past its `exp`, which the contract drops.
  */
 class PushInbox(
     private val opener: PushOpener,
     private val handler: PushHandler,
+    private val calls: PushCalls,
     private val now: () -> Instant = Instant::now,
 ) {
     /** Blocks on the Keystore: never on the main thread. */
@@ -46,7 +53,8 @@ class PushInbox(
             Log.i(TAG, "a push came past its exp")
             return
         }
-        handler.show(push, data.filterKeys { it == "r" || it == "s" })
+        val show = { handler.show(push, data.filterKeys { it == "r" || it == "s" }) }
+        if (push.call == null) show() else calls.ring(push, instead = show)
     }
 
     /** The hub sealed it with this phone's key and said something this version cannot read, or the key cannot be read now. */

@@ -52,6 +52,9 @@ class ModuleFormModel(
     /** A problem the form shows: a sentence at a field, or above the fields ([field] null). */
     data class Problem(val field: String?, val text: String)
 
+    /** How a form with the scan layout ([scanField]) is filled: by the camera, or in its field. */
+    enum class ScanMode { Camera, Code }
+
     /** How a submit ended. */
     sealed interface Outcome {
         /**
@@ -99,6 +102,49 @@ class ModuleFormModel(
     var error: Throwable? by mutableStateOf(null)
 
     val fields: List<FormField> get() = form?.fields.orEmpty()
+
+    /** The form's only field, when the form has the scan layout and can be drawn here; null for any other form. */
+    val scanField: FormField? get() = if (isDrawable && !needsIPhone) form?.scanLayoutField else null
+
+    /** How the scan layout is filled now; null until the screen knows whether there is a camera to open on. */
+    var scanMode: ScanMode? by mutableStateOf(null)
+
+    /** The person refused the camera: the code entry says where to allow it. */
+    var cameraDenied: Boolean by mutableStateOf(false)
+
+    /** No camera of this device could be started. */
+    var cameraFailed: Boolean by mutableStateOf(false)
+
+    /** The field whose own scanner is open (a `scan: qr` field outside the scan layout); null: none. */
+    var scanningKey: String? by mutableStateOf(null)
+
+    private var lastCode: String? = null
+    private var lastCodeAt = 0L
+
+    /**
+     * The camera of the scan layout read [code] at [now] (milliseconds of a steady clock). True: it is in the field, send
+     * the form. A camera reads the same code in every frame, so one is taken once until it has been out of sight for a
+     * moment: a refused code held still is not sent again and again. Nothing is taken while a code is being sent, or
+     * while a refusal or an error shows.
+     */
+    fun scanned(code: String, now: Long): Boolean {
+        val field = scanField ?: return false
+        val held = code == lastCode && now - lastCodeAt < SAME_CODE_MS
+        if (code == lastCode) lastCodeAt = now
+        if (held || saving || problem != null || error != null || code.isBlank()) return false
+        lastCode = code
+        lastCodeAt = now
+        type(field.key, code)
+        return true
+    }
+
+    /** The refusal was shown over the camera: it goes, and the field is as the form brought it. */
+    fun resumeScan() {
+        val field = scanField ?: return
+        if (saving) return
+        problem = null
+        values = values + (field.key to initialValues[field.key].orEmpty())
+    }
 
     /** The options of a `choice` or `people` field for this opening. */
     fun options(field: FormField): List<FormOption> = field.options
@@ -339,6 +385,9 @@ class ModuleFormModel(
     companion object {
         /** `contract.FormErrorKeyExpired`. */
         private const val KEY_EXPIRED = "key_expired"
+
+        /** A code seen again within this time is the same showing of it. */
+        private const val SAME_CODE_MS = 2_000L
 
         /** `contract.FormMaxTextarea` and `FormMaxTextareaBytes`. */
         private const val MAX_TEXTAREA_CHARS = 4000

@@ -36,6 +36,10 @@
         <item quantity="one">%d Zeichen, erstellt auf diesem Gerät</item>
         <item quantity="other">%d Zeichen, erstellt auf diesem Gerät</item>
     </plurals>
+    <string name="android_call_answer">Annehmen</string>
+    <string name="android_call_decline">Ablehnen</string>
+    <string name="android_call_hang_up">Auflegen</string>
+    <string name="android_call_channel_active">Laufende Anrufe</string>
     <string name="android_confirm_unsupported">Bestätigungen sind auf diesem Gerät nicht verfügbar.</string>
     <string name="android_confirm_no_biometrics">Richte in den Einstellungen dieses Geräts deinen Fingerabdruck oder dein Gesicht ein und versuche es dann erneut.</string>
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):

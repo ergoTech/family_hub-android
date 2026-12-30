@@ -12,6 +12,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
@@ -307,11 +308,15 @@ internal fun LiveKeyField(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(R.string.ios_live_field)
+    val activity = LocalActivity.current
     var view by remember { mutableStateOf<LiveKeyView?>(null) }
     AndroidView(
         factory = { context -> LiveKeyView(context).also { view = it } },
         modifier = modifier,
-        onRelease = { it.show(up = false, focus = null) },
+        // Nothing is said to the input method when a rotation makes the activity again: the system carries the keyboard over
+        // to the new window. Off its window by now, the view is refused a hide, but any such call also tells the keyboard
+        // that the old window has no field, and a keyboard on its side goes away at that.
+        onRelease = { if (activity?.isChangingConfigurations != true) it.show(up = false, focus = null) },
         update = {
             it.onText = onText
             it.onKey = onKey

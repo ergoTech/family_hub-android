@@ -6,12 +6,30 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- The hubs' pushes (Android 13 and newer asks the person): asked once, when the first hub that can push is open. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The hubs' calls: Telecom's own-call API, the service that holds one from its ring to its end, and its screen over the
+         locked one (Android 14 and newer gives that one to calling apps, or when the person allows it). -->
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- core-telecom brings two more: one to tell several Bluetooth headsets apart, which the person would be asked for (a
+         call goes to the headset in use without it), and one for its mute button, which this app has not. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove" />
     <!-- androidx.biometric brings the permission of Android 9 and older; this app starts at 11 and uses USE_BIOMETRIC. -->
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
     <!-- Without these Play takes the permission as "needs a camera" and hides the app from devices without one; the
          app works without (a hub's link can be pasted or shared, its address typed). -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <queries>
+        <!-- The speech engine that reads an answered call aloud. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
@@ -72,6 +90,21 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <!-- A call from its ring to its end (Play Console asks for a declaration of the type: docs/RELEASE.md). -->
+        <service
+            android:name=".calls.CallService"
+            android:exported="false"
+            android:foregroundServiceType="phoneCall" />
+        <!-- The call's screen, also over a locked and dark one. A task of its own, out of the recents: closing it leaves the
+             app where it was. -->
+        <activity
+            android:name=".calls.CallActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
         <!-- No token is asked for before a hub takes one (FirebaseTokens turns this on), and Firebase measures nothing: no
              analytics, and no delivery metrics exported to BigQuery. -->
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />

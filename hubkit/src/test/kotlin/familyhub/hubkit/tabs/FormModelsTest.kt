@@ -178,4 +178,25 @@ class FormModelsTest {
         assertEquals("", FormEmoji.pick("", "abc"))
         assertEquals("erased", "", FormEmoji.pick("🥛", ""))
     }
+
+    @Test
+    fun onlyAFormThatIsOneRequiredScanFieldHasTheScanLayout() {
+        fun field(
+            key: String = "code",
+            required: Boolean = true,
+            scan: String? = "qr",
+            pins: String? = null,
+            type: SetupFieldType = SetupFieldType.Text,
+        ) = FormField(key, LocalizedText(mapOf("en" to "Code")), type, required = required, scan = scan, pins = pins)
+        fun layout(vararg fields: FormField) =
+            ModuleForm("pair", LocalizedText(mapOf("en" to "Pair")), fields = fields.toList()).scanLayoutField?.key
+
+        assertEquals("code", layout(field()))
+        assertEquals("a receiver's code too", "code", layout(field(pins = "receiver")))
+        assertNull("an optional code", layout(field(required = false)))
+        assertNull("no scan", layout(field(scan = null)))
+        assertNull("not a text field", layout(field(type = SetupFieldType.Secret)))
+        assertNull("another field beside it", layout(field(), field(key = "name", scan = null)))
+        assertNull(layout())
+    }
 }
