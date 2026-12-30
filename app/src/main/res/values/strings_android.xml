@@ -41,6 +41,13 @@
     <string name="android_push_unreadable">New notification</string>
     <string name="android_push_channel_urgent">Urgent notifications</string>
     <string name="android_push_channel_quiet">Quiet notifications</string>
+    <!-- The call screen: the words under the two round buttons of a call that rings and the one of a call being read out, as
+         the system says them on a call's notification. Short. -->
+    <string name="android_call_answer">Answer</string>
+    <string name="android_call_decline">Decline</string>
+    <string name="android_call_hang_up">Hang up</string>
+    <!-- The notification channel of a call that was answered; the one of ringing calls is push_calls. -->
+    <string name="android_call_channel_active">Calls in progress</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">Approve on your iPhone in the Family Hub app.</string>

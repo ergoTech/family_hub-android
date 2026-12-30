@@ -31,6 +31,10 @@
     <string name="android_push_unreadable">Nieuwe melding</string>
     <string name="android_push_channel_urgent">Dringende meldingen</string>
     <string name="android_push_channel_quiet">Stille meldingen</string>
+    <string name="android_call_answer">Beantwoorden</string>
+    <string name="android_call_decline">Weigeren</string>
+    <string name="android_call_hang_up">Ophangen</string>
+    <string name="android_call_channel_active">Actieve gesprekken</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">Keur goed op je iPhone in de Family Hub-app.</string>

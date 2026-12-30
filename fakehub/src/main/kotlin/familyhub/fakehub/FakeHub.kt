@@ -3186,6 +3186,17 @@ class FakeHub(
     }
 
     /**
+     * The hub's own test call to [device] (`POST /api/me/devices/{device}/test`): no module and no words of its own. Not a
+     * [HubApi] call yet: the app's page has no tests so far (T7.6).
+     */
+    fun testCall(device: String): NotifyOutcome = synchronized(lock) {
+        val d = db.push.devices.first { it.id == device }
+        val targets = listOf(d).filter { it.ring && it.takesCalls }
+        seal(PushPayload(hub = origin, kind = PushKind.TEST, id = newId("ntf")), targets, RING, d.person)
+        if (targets.isEmpty()) NotifyOutcome.NoDevices else NotifyOutcome.Delivered(targets.size)
+    }
+
+    /**
      * Seals [base] to every device of [person], with `t0` (the same in every push of it); a call also gets its end, a
      * capability per device and a call record.
      */

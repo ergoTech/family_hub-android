@@ -31,6 +31,10 @@
     <string name="android_push_unreadable">Нове сповіщення</string>
     <string name="android_push_channel_urgent">Термінові сповіщення</string>
     <string name="android_push_channel_quiet">Тихі сповіщення</string>
+    <string name="android_call_answer">Відповісти</string>
+    <string name="android_call_decline">Відхилити</string>
+    <string name="android_call_hang_up">Завершити</string>
+    <string name="android_call_channel_active">Поточні дзвінки</string>
     <!-- The confirmation sheet, where «Approve» would be: this request is approved only on the person's iPhone, in the
          app of the same name there. This device can only deny it. -->
     <string name="android_confirm_on_iphone">Підтвердьте на iPhone в застосунку Family Hub.</string>
