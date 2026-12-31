@@ -2241,7 +2241,7 @@ class FakeHub(
                 // A code is the module's to show: a PUT never carries its key.
                 if (field.type == SetupFieldType.Code) throw fail(400, "invalid", "$key is a code the module shows")
             }
-            db = db.copy(setupPuts = db.setupPuts + "${m.id}:" + values.keys.sorted().joinToString(","))
+            db = db.copy(setupPuts = db.setupPuts + ("${m.id}:" + values.keys.sorted().joinToString(",")))
             if (m.id == FakeSetupCode.ID) {
                 linkedPut(personalOf(v, m.id), m.manifest.setup, values)
             } else if (personal) {
