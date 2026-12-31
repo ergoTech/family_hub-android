@@ -66,4 +66,7 @@
         <item quantity="one">%1$d von %2$d Zeichen eingefügt</item>
         <item quantity="other">%1$d von %2$d Zeichen eingefügt</item>
     </plurals>
+    <string name="android_setup_check">Prüfen</string>
+    <string name="android_setup_waiting">Diese Seite prüft alle paar Sekunden von selbst erneut.</string>
+    <string name="android_setup_code_pending">Warten auf den Code</string>
 </resources>

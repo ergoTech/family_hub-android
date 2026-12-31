@@ -205,5 +205,10 @@ class ApiHubConnectorTest {
         // A service that is off never marks.
         assertEquals(0, servicesBadge(listOf(module("s", enabled = false, healthy = false)), owner = true))
         assertTrue(servicesBadge(emptyList(), owner = true) == 0)
+        // Nothing to set up (`has_setup: false`): configured, whatever the hub's flag says; down still marks.
+        assertEquals(0, servicesBadge(listOf(module("s", configured = false).copy(hasSetup = false)), owner = true))
+        assertEquals(1, servicesBadge(listOf(module("s", configured = false, healthy = false).copy(hasSetup = false)), owner = false))
+        // A hub that does not say keeps the rule.
+        assertEquals(1, servicesBadge(listOf(module("s", configured = false).copy(hasSetup = null)), owner = true))
     }
 }

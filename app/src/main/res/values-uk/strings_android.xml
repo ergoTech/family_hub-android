@@ -70,4 +70,7 @@
         <item quantity="many">Вставлено %1$d з %2$d символів</item>
         <item quantity="other">Вставлено %1$d з %2$d символу</item>
     </plurals>
+    <string name="android_setup_check">Перевірити</string>
+    <string name="android_setup_waiting">Ця сторінка сама перевіряє знову що кілька секунд.</string>
+    <string name="android_setup_code_pending">Чекаємо на код</string>
 </resources>

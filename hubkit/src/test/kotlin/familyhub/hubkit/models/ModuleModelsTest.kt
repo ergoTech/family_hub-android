@@ -94,6 +94,24 @@ class ModuleModelsTest {
     }
 
     @Test
+    fun hasSetupIsReadAndKeptByTheSnapshotAndAnOlderHubSaysNothing() {
+        val none = account(module(""","has_setup":false""")).modules.single()
+        assertEquals(false, none.hasSetup)
+        assertFalse(none.showsSetup)
+        assertTrue(account(module(""","has_setup":true""")).modules.single().showsSetup)
+        // A hub before v1.24.0 does not say: the module keeps its Setup row.
+        val older = account(module("")).modules.single()
+        assertNull(older.hasSetup)
+        assertTrue(older.showsSetup)
+        // Of another type, it is not said either, and the account still reads.
+        assertNull(account(module(""","has_setup":"no"""")).modules.single().hasSetup)
+        // The snapshot writes it back as the hub sent it, and leaves it out when the hub did.
+        fun again(m: Account) = HubJson.decode(AccountJson, AccountJson.write(m).toString().encodeToByteArray()).modules.single().hasSetup
+        assertEquals(false, again(account(module(""","has_setup":false"""))))
+        assertNull(again(account(module(""))))
+    }
+
+    @Test
     fun aSetupStepOrErrorOfTheWrongShapeFailsTheAccount() {
         assertTrue(refused(AccountJson, """{"id":"a","name":"F","modules":[${module(""","setup_steps":[5]""")}]}"""))
         assertTrue(refused(AccountJson, """{"id":"a","name":"F","modules":[${module(""","setup_steps":[{"note":"x"}]""")}]}"""))
@@ -134,6 +152,41 @@ class ModuleModelsTest {
         assertEquals("code", s.step)
         val simple = read(SetupStateJson, """{"fields":null,"configured":true}""")
         assertTrue(simple.fields.isEmpty() && simple.key == null && simple.step == null && simple.error == null)
+    }
+
+    @Test
+    fun aWaitingStepCarriesItsCodesAndOnlyValidOnesAreShown() {
+        val s = read(
+            SetupStateJson,
+            """{"fields":[{"key":"phone","label":"Phone","type":"text","required":true,"set":true,"step":"phone"},
+                          {"key":"pairing_code","label":"Code","type":"code","required":false,"set":false,"step":"pair"}],
+              "configured":false,"step":"pair","codes":{"pairing_code":"ABCD-1234","bad":"abc-1"}}""",
+        )
+        assertEquals(listOf(SetupFieldType.Text, SetupFieldType.Code), s.fields.map { it.type })
+        assertEquals("code", SetupFieldType.Code.wire)
+        assertEquals("ABCD-1234", s.code("pairing_code"))
+        // A value that is not of the code form is left out.
+        assertEquals(mapOf("pairing_code" to "ABCD-1234"), s.codes)
+        assertNull("not of the code form", s.code("bad"))
+        assertNull("no code for it", s.code("phone"))
+        // Without codes (and from an older hub) there are none.
+        assertTrue(read(SetupStateJson, """{"fields":[],"configured":false}""").codes.isEmpty())
+        assertTrue(read(SetupStateJson, """{"fields":[],"configured":false,"codes":null}""").codes.isEmpty())
+        // Codes this app cannot read are none (as in Swift), and the state still reads.
+        assertTrue(read(SetupStateJson, """{"fields":[],"configured":false,"codes":["A"]}""").codes.isEmpty())
+        assertTrue(read(SetupStateJson, """{"fields":[],"configured":false,"codes":{"a":5}}""").codes.isEmpty())
+    }
+
+    @Test
+    fun aSetupCodeIsTheContractsForm() {
+        for (good in listOf("A", "7", "ABCD-1234", "A-B-C", "X".repeat(SetupCode.MAX), "123456")) {
+            assertTrue(good, SetupCode.isValid(good))
+        }
+        for (bad in listOf("", "-A", "A-", "-", "abcd", "AB CD", "AB_CD", "ÄB", "X".repeat(SetupCode.MAX + 1), "AB\n")) {
+            assertFalse(bad, SetupCode.isValid(bad))
+        }
+        assertEquals(32, SetupCode.MAX)
+        assertEquals(3, SetupCode.WAIT_SECONDS)
     }
 
     @Test

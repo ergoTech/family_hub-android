@@ -260,7 +260,7 @@ class ModuleFormModel(
                 SetupFieldType.Emoji -> value
                 SetupFieldType.Choice -> if (value in offered) value else ""
                 SetupFieldType.People -> value.split(',').toSet().let { named -> offered.filter { it in named }.joinToString(",") }
-                SetupFieldType.Secret, SetupFieldType.Sealed, is SetupFieldType.Other -> continue
+                SetupFieldType.Secret, SetupFieldType.Sealed, SetupFieldType.Code, is SetupFieldType.Other -> continue
             }
         }
         return out

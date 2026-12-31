@@ -366,6 +366,14 @@ internal data class State(
     val tunnels: Map<TunnelScope, FakeTunnel> = emptyMap(),
     /** The tunnel writes the hub took, oldest first. */
     val tunnelWrites: List<String> = emptyList(),
+    /** The codes the modules show at their setup steps: module → field key → code (FakeHubSetupCode.kt). */
+    val setupCodes: Map<String, Map<String, String>> = emptyMap(),
+    /** How the linked-device sample finishes its waiting step; null while it is not offered. */
+    val linking: SetupCodeLinking? = null,
+    /** The reads of its waiting step since it was reached. */
+    val linkReads: Int = 0,
+    /** Every setup PUT that reached the hub, `module:key,key` each (the keys sorted, never the values). */
+    val setupPuts: List<String> = emptyList(),
 )
 
 /** The first number of [State.auditSeq]. */

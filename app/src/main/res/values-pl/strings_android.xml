@@ -70,4 +70,7 @@
         <item quantity="many">Wklejono %1$d z %2$d znaków</item>
         <item quantity="other">Wklejono %1$d z %2$d znaku</item>
     </plurals>
+    <string name="android_setup_check">Sprawdź</string>
+    <string name="android_setup_waiting">Ta strona sama sprawdza ponownie co kilka sekund.</string>
+    <string name="android_setup_code_pending">Czekamy na kod</string>
 </resources>

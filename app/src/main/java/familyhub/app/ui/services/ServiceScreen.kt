@@ -253,7 +253,8 @@ private fun ServicePage(
         if (card.enabled) {
             if (model.hasScreen(card)) ScreenSection(hub, model, card, openScreen)
             ConnectSection(hub, model, connector, card, stringResource(model.hint(card)), snackbar)
-            if (card.isPersonal || hub.isOwner) SetupSection(model, card, open = { openSetup(card.id) })
+            // A module with nothing to set up (`has_setup: false`) has no Setup row, for the owner or anyone.
+            if ((card.isPersonal || hub.isOwner) && card.module?.showsSetup != false) SetupSection(model, card, open = { openSetup(card.id) })
         }
         if (hub.isOwner && !card.isBare) {
             SwitchSection(model, card)

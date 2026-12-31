@@ -176,6 +176,8 @@ class ServicesModel(
      */
     fun look(card: ServiceCard): ServiceLook? {
         val m = card.module ?: return null
+        // Nothing to set up (`has_setup: false`): never "Needs setup", and no own setup to wait for.
+        if (!m.showsSetup) return ServiceLook.of(m.enabled, configured = true, healthy = m.healthy)
         if (!m.isPersonal || !m.enabled) return ServiceLook.of(m.enabled, m.configured, m.healthy)
         return when (val own = ownSetup[m.id]) {
             OwnSetup.Failed -> ServiceLook.Down
@@ -363,9 +365,9 @@ class ServicesModel(
         error = e
     }
 
-    /** The switched-on personal services: whether each is set up is the viewer's own state. */
+    /** The switched-on personal services with a setup: whether each is set up is the viewer's own state. */
     private val ownServices: List<String>
-        get() = account?.modules.orEmpty().filter { it.isPersonal && it.enabled }.map { it.id }
+        get() = account?.modules.orEmpty().filter { it.isPersonal && it.enabled && it.showsSetup }.map { it.id }
 
     /** The viewer's own setup of every switched-on personal service (the web's `useOwnSetup`), read side by side. */
     private suspend fun loadOwnSetups() {
@@ -390,8 +392,10 @@ class ServicesModel(
                     if (ownSetup[id] != fresh) ownSetup[id] = fresh
                 }
                 e is ActionDroppedException -> Unit
-                // The banner says it; the last known state stays.
-                (e as? HubError)?.isConnectivity == true && ownSetup[id] != null -> Unit
+                // The banner says it; the last known state stays. So it does after too many reads (a setup page that
+                // waits for a code reads its setup every few seconds, from the same budget).
+                ((e as? HubError)?.isConnectivity == true || (e as? HubError)?.code == HubErrorCode.RateLimited) &&
+                    ownSetup[id] != null -> Unit
                 else -> ownSetup[id] = OwnSetup.Failed
             }
         }
@@ -575,13 +579,13 @@ class ServicesModel(
 
     /**
      * «Sign out» of a service the viewer can only leave (the web's card `SignOutRow`): reads the setup's keys, then sends
-     * every one of them "" with step-up. True when it went through.
+     * every one of them "" with step-up, but a code's ([SetupModel.blankValues]). True when it went through.
      */
     suspend fun leave(card: ServiceCard): Boolean {
         val name = quote(card.name(hub.language()))
         try {
             val state = hub.call { it.setup(card.id) }
-            val values = state.fields.associate { it.key to "" }
+            val values = SetupModel.blankValues(state)
             val after = hub.call(stepUp = hub.text(R.string.stepup_action_signout, name)) { it.putSetup(card.id, values) }
             ownSetup[card.id] = OwnSetup.Known(after)
         } catch (_: ActionDroppedException) {

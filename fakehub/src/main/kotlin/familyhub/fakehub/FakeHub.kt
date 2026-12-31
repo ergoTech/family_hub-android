@@ -366,6 +366,28 @@ class FakeHub(
             )
         }
 
+    /**
+     * Offers the linked-device sample to Alice's family (on for the family, nobody linked yet): a personal setup whose
+     * second step shows a pairing code and waits ([FakeSetupCode], `offerSetupCode` of the iOS FakeHub).
+     */
+    fun offerSetupCode(linking: SetupCodeLinking = SetupCodeLinking.OnCheck) = synchronized(lock) {
+        val id = FakeSetupCode.ID
+        db = db.copy(linking = linking, setupCodes = db.setupCodes + (id to mapOf(FakeSetupCode.FIELD to FakeSetupCode.CODE)))
+        if (db.modules.none { it.id == id }) {
+            db = db.copy(
+                modules = db.modules + MModule(
+                    id, ModuleState.Running, visibleToAll = false, visibleTo = listOf(FakeSetupCode.FAMILY), manifest = FakeSetupCode.manifest,
+                    repo = "github.com/example/linked-module", commit = FakeData.commitOf("linked-0.1.0"),
+                    deployedAt = now().minusSeconds(86_400),
+                ),
+                switches = db.switches + MSwitch(FakeSetupCode.FAMILY, id, enabled = true, set = emptyMap(), healthy = true),
+            )
+        }
+    }
+
+    /** Every setup PUT that reached the hub so far, oldest first: `module:key,key` (the keys sorted, no values). */
+    fun receivedSetupPuts(): List<String> = synchronized(lock) { db.setupPuts }
+
     /** Seeds a tunnel in one of the mock-ups' states; its scope answers from now on. */
     fun offerTunnel(sample: FakeTunnelSample) = synchronized(lock) {
         db = db.copy(tunnels = db.tunnels + (sample.scope to FakeTunnels.sample(sample, now())))
@@ -1566,6 +1588,7 @@ class FakeHub(
         setupErrors = m.manifest.setupErrors,
         // A tab is for the people who see the module among the family's services: on only.
         tab = if (s.enabled) tabOf(m.id) else null,
+        hasSetup = m.manifest.setup.isNotEmpty(),
     )
 
     private fun allows(access: ModuleAccess, person: MPerson): Boolean =
@@ -2184,13 +2207,16 @@ class FakeHub(
             val v = viewer()
             // A person left out of the module is answered as for one that does not exist.
             val m = writable(v, moduleId) ?: throw fail(404, "not_found", "no such module")
+            readCodeStep(v, m.id)
             setupState(v, m)
         }
     }
 
-    /** Every key of the manifest set to "": the disconnect. */
-    private fun isSignOut(setup: List<ManifestSetupField>, values: Map<String, String>): Boolean =
-        setup.isNotEmpty() && values.size == setup.size && setup.all { values[it.key] == "" }
+    /** Every key of the manifest but the code fields' set to "": the disconnect. */
+    private fun isSignOut(setup: List<ManifestSetupField>, values: Map<String, String>): Boolean {
+        val keys = setup.filter { it.type != SetupFieldType.Code }
+        return keys.isNotEmpty() && values.size == keys.size && keys.all { values[it.key] == "" }
+    }
 
     override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState {
         gate()
@@ -2212,8 +2238,13 @@ class FakeHub(
                 if (field.type == SetupFieldType.Sealed && !isSealedForm(value)) {
                     throw fail(400, "invalid", "the value of $key must be sealed in the app")
                 }
+                // A code is the module's to show: a PUT never carries its key.
+                if (field.type == SetupFieldType.Code) throw fail(400, "invalid", "$key is a code the module shows")
             }
-            if (personal) {
+            db = db.copy(setupPuts = db.setupPuts + "${m.id}:" + values.keys.sorted().joinToString(","))
+            if (m.id == FakeSetupCode.ID) {
+                linkedPut(personalOf(v, m.id), m.manifest.setup, values)
+            } else if (personal) {
                 putPersonal(personalOf(v, m.id), m.manifest.setup, values)
             } else {
                 updateSwitch(v.account, m.id) { s ->
@@ -2259,6 +2290,36 @@ class FakeHub(
         updatePersonal(p) { withCode.copy(set = mapOf("login" to true), step = null, error = null, configured = true) }
     }
 
+    /** A read of the linked-device sample's waiting step: with [SetupCodeLinking.AfterReads], the n-th one links it. */
+    private fun readCodeStep(v: MPerson, module: String) {
+        val linking = db.linking as? SetupCodeLinking.AfterReads ?: return
+        if (module != FakeSetupCode.ID) return
+        val p = db.personal.firstOrNull { it.account == v.account && it.person == v.id && it.module == module } ?: return
+        if (p.step != "pair") return
+        db = db.copy(linkReads = db.linkReads + 1)
+        if (db.linkReads >= linking.reads) updatePersonal(p) { it.copy(step = null, configured = true) }
+    }
+
+    /** The sample's two steps: the phone moves on to the code; on the code, a PUT with no values is «Check». */
+    private fun linkedPut(p: MPersonal, setup: List<ManifestSetupField>, values: Map<String, String>) {
+        if (isSignOut(setup, values)) {
+            updatePersonal(p) { it.copy(set = emptyMap(), step = null, error = null, configured = false) }
+            db = db.copy(linkReads = 0)
+            return
+        }
+        if ((p.step ?: "phone") == "phone") {
+            val phone = values["phone"]
+            if (!phone.isNullOrEmpty()) {
+                updatePersonal(p) { it.copy(set = mapOf("phone" to true), step = "pair", error = null, configured = false) }
+                db = db.copy(linkReads = 0)
+            } else {
+                updatePersonal(p) { it.copy(error = null) }
+            }
+            return
+        }
+        if (values.isEmpty() && db.linking != null) updatePersonal(p) { it.copy(step = null, error = null, configured = true) }
+    }
+
     private fun setupState(v: MPerson, m: MModule): SetupState {
         val personal = m.manifest.setupScope == SetupScope.Person
         val set: Map<String, Boolean>
@@ -2280,6 +2341,9 @@ class FakeHub(
         val steps = m.manifest.setupSteps
         val step = steps.firstOrNull { it.id == current } ?: steps.firstOrNull()
         val sealedHere = m.manifest.setup.any { it.type == SetupFieldType.Sealed && (step == null || it.step == step.id) }
+        // The module's codes of this step's code fields only, as the hub passes them on.
+        val shown = m.manifest.setup.filter { it.type == SetupFieldType.Code && it.step == step?.id }.map { it.key }.toSet()
+        val codes = db.setupCodes[m.id].orEmpty().filterKeys { it in shown }
         return SetupState(
             fields = m.manifest.setup.map { f ->
                 SetupField(f.key, f.label, f.type, f.required, set = set[f.key] == true, step = f.step)
@@ -2290,6 +2354,7 @@ class FakeHub(
             key = if (sealedHere) FakeData.sealKey else null,
             note = step?.note,
             errorText = error?.let { m.manifest.setupErrors[it] },
+            codes = codes,
         )
     }
 

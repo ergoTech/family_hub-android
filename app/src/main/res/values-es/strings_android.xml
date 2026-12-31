@@ -68,4 +68,7 @@
         <item quantity="many">Pegados %1$d de %2$d caracteres</item>
         <item quantity="other">Pegados %1$d de %2$d caracteres</item>
     </plurals>
+    <string name="android_setup_check">Comprobar</string>
+    <string name="android_setup_waiting">Esta página vuelve a comprobarlo sola cada pocos segundos.</string>
+    <string name="android_setup_code_pending">Esperando el código</string>
 </resources>

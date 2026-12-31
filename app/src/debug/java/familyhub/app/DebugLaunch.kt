@@ -12,6 +12,7 @@ import familyhub.fakehub.FakeHub
 import familyhub.fakehub.FakeLiveScript
 import familyhub.fakehub.FakeTunnelSample
 import familyhub.fakehub.Scenario
+import familyhub.fakehub.SetupCodeLinking
 import familyhub.hubkit.android.KeystoreSnapshotStore
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.discovery.DiscoveryFetch
@@ -72,6 +73,9 @@ import kotlinx.coroutines.delay
  * - `fakeTunnel <sample>[,<sample>]`: the hub has a tunnel in that state ([FakeTunnelSample], by its wire name): `empty`,
  *   `connecting`, `up`, `down-blocked`, `down-direct`, `error`, `unavailable`, `profile-error` for the family's, `hub`,
  *   `hub-down`, `hub-empty` for the hub's (`-fakeTunnel` on iOS). Without it the fake hub is one with no tunnels.
+ * - `fakeSetupCode check|<n>`: the family has the linked-device sample, a personal setup whose second step shows a
+ *   pairing code and waits ([FakeHub.offerSetupCode]): `check` links it only on «Check», a number also on that read of
+ *   the waiting step (any read counts, the Services tab's own too).
  * - `fakeFresh YES`: the snapshots of the last `fakeHub` launch are deleted first, so the app starts as on its first
  *   launch.
  * - `screen family|hub|admin`: opens that tab once the hub has answered (`hub` opens the Family tab, whose hub row leads
@@ -102,6 +106,7 @@ object DebugLaunch {
     const val EXTRA_TAB_PINS = "fakeTabPins"
     const val EXTRA_CONFIRM = "fakeConfirm"
     const val EXTRA_TUNNEL = "fakeTunnel"
+    const val EXTRA_SETUP_CODE = "fakeSetupCode"
     const val EXTRA_FRESH = "fakeFresh"
     const val EXTRA_BREAK = "fakeBreak"
     const val EXTRA_BREAK_AFTER = "fakeBreakAfter"
@@ -155,6 +160,7 @@ object DebugLaunch {
         if (confirm != null && asks == null) addConfirm(hub, confirm)
         intent.getStringExtra(EXTRA_TUNNEL)?.split(',')?.forEach { addTunnel(hub, it) }
         intent.getStringExtra(EXTRA_WORKERS)?.let { addWorkers(hub, it) }
+        intent.getStringExtra(EXTRA_SETUP_CODE)?.let { addSetupCode(hub, it) }
         val second = if (intent.getStringExtra(EXTRA_SECOND_HUB) == "YES") FakeHub(Scenario.Member, origin = SECOND_ORIGIN) else null
         val env = FakeAppEnvironment(
             hubs = listOfNotNull(hub, second),
@@ -199,6 +205,16 @@ object DebugLaunch {
     private fun addElements(hub: FakeHub, name: String) {
         val sample = FakeHub.ElementsSample.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
         if (sample == null) Log.w(TAG, "fakeElements '$name' is not handoff, running or empty: ignored") else hub.offerTabElements(sample)
+    }
+
+    /** `fakeSetupCode`: the linked-device sample, linked by «Check» or also by the n-th read of its waiting step. */
+    private fun addSetupCode(hub: FakeHub, name: String) {
+        val reads = name.toIntOrNull()
+        when {
+            name == "check" -> hub.offerSetupCode(SetupCodeLinking.OnCheck)
+            reads != null && reads > 0 -> hub.offerSetupCode(SetupCodeLinking.AfterReads(reads))
+            else -> Log.w(TAG, "fakeSetupCode '$name' is not check or a number of reads: ignored")
+        }
     }
 
     /** `fakeTunnel`: a tunnel of its sample's scope. */

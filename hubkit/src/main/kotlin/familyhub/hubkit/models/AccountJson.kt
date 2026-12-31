@@ -107,6 +107,8 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
             // A tab or an access of a newer contract (a bad shape, an unknown mode) is none: the account still reads.
             tab = orNull { o.optional("tab")?.let(::tab) },
             access = orNull { o.optional("access")?.let(ModuleJson::access) },
+            // Of another type, it is not said: the module keeps the rows of an older hub.
+            hasSetup = orNull { o.optional("has_setup")?.bool() },
         )
     }
 
@@ -188,6 +190,7 @@ internal object AccountJson : WireStrategy<Account>("familyhub.Account") {
             put("setup_errors", JsonObject(m.setupErrors.mapValues { ModuleJson.writeLocalizedText(it.value) }))
             m.tab?.let { put("tab", writeTab(it)) }
             m.access?.let { put("access", ModuleJson.accessBody(it)) }
+            m.hasSetup?.let { put("has_setup", JsonPrimitive(it)) }
         },
     )
 

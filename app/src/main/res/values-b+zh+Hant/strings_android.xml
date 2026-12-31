@@ -64,4 +64,7 @@
     <plurals name="android_live_notice_partial">
         <item quantity="other">已貼上 %1$d/%2$d 個字元</item>
     </plurals>
+    <string name="android_setup_check">檢查</string>
+    <string name="android_setup_waiting">此頁面每隔幾秒會自動重新檢查。</string>
+    <string name="android_setup_code_pending">正在等待代碼</string>
 </resources>

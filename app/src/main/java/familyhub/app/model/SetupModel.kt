@@ -6,7 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import familyhub.app.R
 import familyhub.app.ui.services.ServicesFormat
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.Me
+import familyhub.hubkit.models.SetupCode
 import familyhub.hubkit.models.SetupField
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupState
@@ -19,6 +22,8 @@ import familyhub.hubkit.sealed.Sealed
 import familyhub.hubkit.tabs.Autocomplete
 import familyhub.hubkit.tabs.FieldRule
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * C3's logic: a module's setup form, built from the module's own fields exactly as the web's `SetupSheet.tsx` builds it
@@ -27,7 +32,10 @@ import kotlinx.coroutines.CancellationException
  * empty field is left as it is. A module may split the form into steps: it names the step to show, and only that step's
  * filled fields are sent; once done it shows no form, only the reset, and halfway through it can start over. A sealed
  * field is encrypted on the phone to the module's key ([Sealed.seal]); its plaintext leaves the form as it is sent,
- * whatever happens next, and only its sealed form goes out.
+ * whatever happens next, and only its sealed form goes out. A `code` field shows a code the module gives
+ * ([SetupState.codes]) and is never sent; a step of only such fields waits for something outside the hub: the page reads
+ * the setup again every [SetupCode.WAIT_SECONDS] ([poll]) and offers «Check» ([check]) (`fh:docs/CONTRACT.md`, "Setup
+ * codes", family-hub v1.24.0).
  *
  * Read and changed on the main thread; Compose observes its fields.
  *
@@ -95,6 +103,13 @@ class SetupModel(
     /** An error of the form's own action, for the screen's alert. */
     var error: Throwable? by mutableStateOf(null)
 
+    /**
+     * How long the page waits before its next read of a waiting step: [SetupCode.WAIT_SECONDS], or longer after the hub
+     * said `rate_limited` with a `Retry-After` (setup reads share a per-minute budget with the status).
+     */
+    var nextPollSeconds: Int = SetupCode.WAIT_SECONDS
+        private set
+
     /** The step shown before the last answer, to start a fresh form on a new step. */
     private var shownStep: String? = null
 
@@ -117,6 +132,16 @@ class SetupModel(
             return at != null && state.configured && state.error == null
         }
 
+    /**
+     * A waiting step: every field of it is a code the module shows. Nothing is typed there; the page reads the setup again
+     * ([poll]) and offers «Check» ([check]) until the module moves on.
+     */
+    val isWaiting: Boolean
+        get() = at != null && isDrawable && !isFinishedSteps && fields.isNotEmpty() && fields.all { it.type == SetupFieldType.Code }
+
+    /** The code a code field shows; null while the module gives none (or one the app must not show). */
+    fun code(field: SetupField): String? = state?.code(field.key)
+
     /** This step's fields (all of them without steps). */
     val fields: List<SetupField>
         get() {
@@ -130,7 +155,10 @@ class SetupModel(
      * draw"), and the keys of every step are unique and of the key form: otherwise the page says "Update the app" and
      * nothing is sent.
      */
-    val isDrawable: Boolean get() = FieldRule.isDrawable(fields) && FieldRule.validKeys(state?.fields.orEmpty().map { it.key })
+    val isDrawable: Boolean
+        get() = FieldRule.isDrawable(fields) && FieldRule.validKeys(state?.fields.orEmpty().map { it.key }) &&
+            // A code belongs to a stepped setup only (`contract.FieldCode`): without steps it is a contract this app does not know.
+            (at != null || fields.none { it.type == SetupFieldType.Code })
 
     /** The configured setup offers the reset («Sign out» for a personal one); halfway through a stepped one, «Start over». */
     val offersReset: Boolean get() = state?.configured == true
@@ -182,6 +210,45 @@ class SetupModel(
         }
     }
 
+    /**
+     * Reads the setup again while a waiting step is open (every [SetupCode.WAIT_SECONDS]), quietly: a failed read leaves the
+     * page as it is, and the next one tries again. True when the module has finished the setup meanwhile.
+     */
+    suspend fun poll(): Boolean {
+        if (saving || clearing || !isWaiting) return false
+        val step = at?.step?.id
+        val next = try {
+            hub.call { it.setup(card.id) }
+        } catch (e: CancellationException) {
+            if (e is ActionDroppedException) return false
+            throw e
+        } catch (e: Exception) {
+            // Too many reads is no problem of the setup: the page keeps waiting, as long as the hub asks.
+            waitAfter(e)
+            return false
+        }
+        nextPollSeconds = SetupCode.WAIT_SECONDS
+        // A «Check» or a clear that started meanwhile, or ended on another step, has the fresher answer.
+        if (saving || clearing || at?.step?.id != step) return false
+        val changedState = next != state
+        apply(next)
+        // The services follow once the module has moved on: done, or another step. The page's reads end as it leaves
+        // the waiting step, which this answer may do, so the services' update is not cut short with them.
+        if (changedState && (next.configured || at?.step?.id != step)) withContext(NonCancellable) { changed(next) }
+        return next.configured && next.error == null
+    }
+
+    /** After a `rate_limited` answer the next read waits as long as the hub said; after any other, the usual time. */
+    private fun waitAfter(e: Exception) {
+        val limited = (e as? HubError)?.takeIf { it.code == HubErrorCode.RateLimited } ?: run {
+            nextPollSeconds = SetupCode.WAIT_SECONDS
+            return
+        }
+        // Never shorter than a wait the hub asked for before, never longer than a minute (the budget's window).
+        val asked = (limited.retryAfter ?: SetupCode.WAIT_SECONDS).coerceIn(SetupCode.WAIT_SECONDS, MAX_WAIT_SECONDS)
+        nextPollSeconds = maxOf(nextPollSeconds, asked)
+    }
+
     /** A new state; a new step starts a fresh form. */
     private fun apply(next: SetupState) {
         state = next
@@ -202,12 +269,27 @@ class SetupModel(
         val state = state
         if (state == null || saving || !isDrawable) return Outcome.Stays
         val fields = fields
-        fun filled(f: SetupField) = !values[f.key].isNullOrBlankText()
-        missing = fields.filter { it.required && !it.set && !filled(it) }.map { it.key }.toSet()
+        fun filled(f: SetupField) = f.type != SetupFieldType.Code && !values[f.key].isNullOrBlankText()
+        missing = fields.filter { it.type != SetupFieldType.Code && it.required && !it.set && !filled(it) }.map { it.key }.toSet()
         tooLong = fields.filter { it.type == SetupFieldType.Sealed && Sealed.sealedBytes(values[it.key].orEmpty()) > Sealed.MAX_SEALED_BYTES }
             .map { it.key }.toSet()
         if (missing.isNotEmpty() || tooLong.isNotEmpty()) return Outcome.Stays
         if (fields.none(::filled)) return Outcome.NothingToSend
+        return send(fields, state)
+    }
+
+    /**
+     * «Check» of a waiting step: a `PUT` with no values, which asks the module to look again (step-up, as every write of
+     * a setup). Saved when the module has finished the setup.
+     */
+    suspend fun check(): Outcome {
+        val state = state
+        if (state == null || saving || clearing || !isDrawable || !isWaiting) return Outcome.Stays
+        return send(fields, state)
+    }
+
+    /** Sends this step's filled fields (none for «Check»), sealed where they are sealed, and takes the answer. */
+    private suspend fun send(fields: List<SetupField>, state: SetupState): Outcome {
         notice = null
         // An address typed without a scheme gets `https://` (the field shows what is sent).
         val typed = values.toMutableMap()
@@ -238,6 +320,11 @@ class SetupModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // «Check» takes a read of the hub's budget: too many of them is waiting a little longer, not a failure.
+                if (isWaiting && (e as? HubError)?.code == HubErrorCode.RateLimited) {
+                    waitAfter(e)
+                    return Outcome.Stays
+                }
                 error = e
                 return Outcome.Stays
             }
@@ -271,7 +358,7 @@ class SetupModel(
             Clearing.SignOut -> hub.text(R.string.stepup_action_signout, name)
             Clearing.StartOver -> hub.text(R.string.stepup_action_start_over, name)
         }
-        val blank = state.fields.associate { it.key to "" }
+        val blank = blankValues(state)
         return try {
             val next = hub.call(stepUp = action) { it.putSetup(card.id, blank) }
             apply(next)
@@ -297,8 +384,18 @@ class SetupModel(
     }
 
     companion object {
+        /** The longest wait between two reads of a waiting step after `rate_limited`: the hub's budget is per minute. */
+        const val MAX_WAIT_SECONDS = 60
+
         /** The label of a field in the app's language (its key when the manifest gives none). */
         fun label(field: SetupField, language: String): String = field.label.text(language).ifEmpty { field.key }
+
+        /**
+         * The values of a disconnect: every setup key "", but a code's, which the module gives and a write never carries
+         * (the hub refuses it).
+         */
+        fun blankValues(state: SetupState): Map<String, String> =
+            state.fields.filter { it.type != SetupFieldType.Code }.associate { it.key to "" }
 
         /** The module's help line of a field in the app's language; null without one. */
         fun help(field: SetupField, language: String): String? = field.help?.text(language)?.ifEmpty { null }
@@ -311,6 +408,8 @@ class SetupModel(
         fun payload(fields: List<SetupField>, values: Map<String, String>, key: SealKey?, module: String, me: Me?): Map<String, String> {
             val out = LinkedHashMap<String, String>()
             for (f in fields) {
+                // A code is the module's own: never sent back.
+                if (f.type == SetupFieldType.Code) continue
                 val value = values[f.key]
                 if (value == null || value.trim { it.isWhitespace() }.isEmpty()) continue
                 if (f.type == SetupFieldType.Sealed) {

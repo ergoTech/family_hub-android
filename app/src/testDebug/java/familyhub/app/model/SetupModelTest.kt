@@ -3,14 +3,18 @@ package familyhub.app.model
 import familyhub.app.R
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
+import familyhub.fakehub.SetupCodeLinking
 import familyhub.hubkit.auth.PasskeyError
 import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.AccountRef
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.Me
 import familyhub.hubkit.models.MePerson
 import familyhub.hubkit.models.Role
 import familyhub.hubkit.models.SealKey
+import familyhub.hubkit.models.SetupCode
 import familyhub.hubkit.models.SetupField
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupState
@@ -250,6 +254,120 @@ class SetupModelTest {
         assertEquals(1, SetupStepAt.of(steps, "code")?.index)
         assertEquals(true, SetupStepAt.of(steps, "code")?.isLast)
         assertEquals(0, SetupStepAt.of(steps, "gone")?.index)
+    }
+
+    // Setup codes (family-hub v1.24.0): the linked-device sample of FakeHub
+
+    private fun linked(linking: SetupCodeLinking = SetupCodeLinking.OnCheck): Made =
+        make(Scenario.Default, "linked") { fake -> fake.also { it.offerSetupCode(linking) } }
+
+    /** Past the phone step: at the waiting step, the pairing code shown. */
+    private fun Made.atTheCode() = runBlocking {
+        form.fill("phone" to "+48 600 000 000")
+        assertEquals(SetupModel.Outcome.Stays, form.submit())
+    }
+
+    @Test
+    fun aWaitingStepShowsTheModulesCodeAndCheckSendsNoValues() = runBlocking {
+        val made = linked()
+        val form = made.form
+        assertEquals(listOf("phone"), form.fields.map { it.key })
+        assertFalse(form.isWaiting)
+        made.atTheCode()
+        assertEquals(1, form.at?.index)
+        val code = form.fields.single()
+        assertEquals(SetupFieldType.Code, code.type)
+        assertTrue(form.isDrawable && form.isWaiting)
+        assertEquals("K7QM-2X9P", form.code(code))
+        assertNotNull(form.note)
+        // A re-read does not link it (only «Check» does in this sample), and nothing is sent.
+        assertFalse(form.poll())
+        assertTrue(form.isWaiting)
+        assertEquals(SetupModel.Outcome.Saved, form.check())
+        assertTrue(form.isFinishedSteps)
+        assertFalse(form.isWaiting)
+        // The phone, then «Check» with no values: a code's key is never sent.
+        assertEquals(listOf("linked:phone", "linked:"), made.app.fake.receivedSetupPuts())
+        assertTrue(made.answers.last().configured)
+    }
+
+    @Test
+    fun aWaitingStepIsReadAgainUntilTheModuleIsDone() = runBlocking {
+        val made = linked(SetupCodeLinking.AfterReads(2))
+        made.atTheCode()
+        val before = made.answers.size
+        assertFalse(made.form.poll())
+        // The same step again: the services are not told.
+        assertEquals(before, made.answers.size)
+        assertTrue(made.form.poll())
+        assertTrue(made.form.isFinishedSteps)
+        assertTrue(made.answers.last().configured)
+        // Nothing waits any more: no read goes out.
+        assertFalse(made.form.poll())
+        assertEquals(listOf("linked:phone"), made.app.fake.receivedSetupPuts())
+    }
+
+    /** Setup reads share a per-minute budget: a `rate_limited` read or «Check» is waiting longer, never an error. */
+    @Test
+    fun tooManyReadsKeepTheStepWaitingAsLongAsTheHubSays() = runBlocking {
+        var limited = false
+        val made = make(Scenario.Default, "linked") { fake ->
+            fake.offerSetupCode(SetupCodeLinking.OnCheck)
+            object : HubApi by fake {
+                override suspend fun setup(moduleId: String): SetupState {
+                    if (limited) throw HubError(HubErrorCode.RateLimited, status = 429, retryAfter = 20)
+                    return fake.setup(moduleId)
+                }
+
+                override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState {
+                    if (limited) throw HubError(HubErrorCode.RateLimited, status = 429)
+                    return fake.putSetup(moduleId, values)
+                }
+            }
+        }
+        made.atTheCode()
+        assertEquals(SetupCode.WAIT_SECONDS, made.form.nextPollSeconds)
+        limited = true
+        assertFalse(made.form.poll())
+        assertEquals(20, made.form.nextPollSeconds)
+        // «Check» without a Retry-After never shortens the wait the hub asked for.
+        assertEquals(SetupModel.Outcome.Stays, made.form.check())
+        assertNull("not an error", made.form.error)
+        assertEquals(20, made.form.nextPollSeconds)
+        assertTrue(made.form.isWaiting)
+        limited = false
+        assertFalse(made.form.poll())
+        assertEquals(SetupCode.WAIT_SECONDS, made.form.nextPollSeconds)
+    }
+
+    @Test
+    fun startOverAndSignOutNeverSendACodesKey() = runBlocking {
+        val made = linked()
+        made.atTheCode()
+        assertTrue(made.form.offersStartOver)
+        assertTrue(made.form.clear(SetupModel.Clearing.StartOver))
+        assertEquals(0, made.form.at?.index)
+        made.atTheCode()
+        assertEquals(SetupModel.Outcome.Saved, made.form.check())
+        assertTrue(made.form.clear(SetupModel.Clearing.SignOut))
+        assertEquals(false, made.form.state?.configured)
+        assertEquals(listOf("linked:phone", "linked:phone", "linked:phone", "linked:", "linked:phone"), made.app.fake.receivedSetupPuts())
+    }
+
+    @Test
+    fun aCodeIsNeitherRequiredNorSent() = runBlocking {
+        val state = SetupState(
+            fields = listOf(
+                SetupField("phone", LocalizedText.plain("Phone"), SetupFieldType.Text, required = true, set = false, step = "a"),
+                SetupField("pairing", LocalizedText.plain("Code"), SetupFieldType.Code, required = true, set = false, step = "a"),
+            ),
+            configured = false,
+            step = "a",
+            codes = mapOf("pairing" to "AB-12"),
+        )
+        assertEquals(mapOf("phone" to ""), SetupModel.blankValues(state))
+        val payload = SetupModel.payload(state.fields, mapOf("phone" to "1", "pairing" to "AB-12"), null, "linked", null)
+        assertEquals(mapOf("phone" to "1"), payload)
     }
 
     // What the brief adds
