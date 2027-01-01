@@ -241,6 +241,99 @@ class SealedPrefillAppTest {
             form.type("password", "")
             assertTrue(form.canSubmit)
         }
+        // The same in a form with one such field.
+        val single = rig(FakeHub.PrefillOffer.NONE)
+        single.fake.addFormField("school", "edit", formField("login", SetupFieldType.Text))
+        single.app.phone.formSeals.deleteAll(single.app.origin)
+        val form = single.loaded()
+        form.type("password", "  ")
+        assertFalse(form.canSubmit)
+        form.type("password", "new one")
+        assertTrue(form.canSubmit)
+    }
+
+    /** New values that left with a failed submit are asked for again: without them the old ones would be kept unseen. */
+    @Test
+    fun valuesThatWereNotSavedAreAskedForAgain() = runBlocking {
+        for (offer in listOf(FakeHub.PrefillOffer.OTHER, FakeHub.PrefillOffer.NONE)) {
+            val rig = rig(offer)
+            val form = rig.loaded()
+            form.type("alias", "work")
+            form.type("login", "new@example.com")
+            form.type("password", "new one")
+            rig.api.failSubmit += java.io.IOException("offline")
+            assertEquals(ModuleFormModel.Outcome.Stays, form.submit())
+            assertWiped(form)
+            assertFalse("$offer", form.canSubmit)
+            assertEquals(SealedPrompt.Required, form.sealedPrompt(form.field("password")))
+            assertTrue(form.asksUnsaved)
+            form.type("login", "new@example.com")
+            form.type("password", "new one")
+            assertFalse(form.asksUnsaved)
+            assertTrue(form.submit() is ModuleFormModel.Outcome.Done)
+        }
+    }
+
+    /** What the person changed comes back empty after the values are opened again, whichever way it was lost. */
+    @Test
+    fun aChangedValueThatWasLostIsNotReplacedByTheOldOne() = runBlocking {
+        val lose = listOf<suspend (SavedLoginRig, ModuleFormModel) -> Unit>(
+            { rig, form ->
+                rig.api.failSubmit += java.io.IOException("offline")
+                form.submit()
+            },
+            { _, form ->
+                form.leaveScreen()
+                form.enterFront()
+            },
+        )
+        for (lost in lose) {
+            val rig = rig()
+            val form = rig.opened()
+            form.type("alias", "work")
+            form.type("password", "new one")
+            lost(rig, form)
+            form.openAgain()
+            assertEquals(SealedMode.Prefilled, form.sealedMode)
+            assertEquals("not changed: as it was", secrets["login"], form.values["login"])
+            assertEquals("", form.values["password"].orEmpty())
+            assertEquals(SealedPrompt.Required, form.sealedPrompt(form.field("password")))
+            assertFalse(form.canSubmit)
+            form.type("password", "new one")
+            assertTrue(form.submit() is ModuleFormModel.Outcome.Done)
+            val sent = rig.fake.receivedForms().last().request.bundle!!
+            val opened = rig.app.phone.openBundle(sent, rig.app.record()!!, rig.binding("edit"), "test")
+            assertEquals(secrets + ("password" to "new one"), opened.values)
+        }
+    }
+
+    /** Values the person did not change are never asked for, in whatever the form falls back to. */
+    @Test
+    fun anUnchangedValueIsNotAskedForAgain() = runBlocking {
+        fun assertKept(form: ModuleFormModel, why: PrefillFallback) {
+            assertEquals(SealedMode.Fallback(why), form.sealedMode)
+            assertEquals(SealedPrompt.Unchanged, form.sealedPrompt(form.field("password")))
+            assertTrue("the text alone is saved", form.canSubmit)
+            assertFalse(form.asksUnsaved)
+        }
+        // The keys are gone when the values are opened again.
+        val gone = rig()
+        val first = gone.opened()
+        first.type("alias", "work")
+        gone.api.failSubmit += java.io.IOException("offline")
+        first.submit()
+        gone.app.software.failure = DeviceKeyError.INVALIDATED
+        first.openAgain()
+        assertKept(first, PrefillFallback.Gone)
+
+        // The form read again after the failure has another schema.
+        val changed = rig()
+        val second = changed.opened()
+        second.type("alias", "work")
+        changed.api.failSubmit += HubError(HubErrorCode.Invalid, 400, "no")
+        changed.api.onSubmit = { changed.fake.addFormField("school", "edit", formField("target", SetupFieldType.Text)) }
+        second.submit()
+        assertKept(second, PrefillFallback.Fail)
     }
 
     /** The module keeps what it stores, so even a required field may stay empty; no bundle goes out. */
@@ -408,6 +501,18 @@ class SealedPrefillAppTest {
         form.leaveScreen()
         form.type(form.field("password"), "correct horse battery staple")
         assertWiped(form)
+
+        // The same after a read with another schema, where the field takes input again.
+        val rig = rig()
+        val changed = rig.opened()
+        val password = changed.field("password")
+        val drawn = changed.wipeCount
+        rig.fake.addFormField("school", "edit", formField("target", SetupFieldType.Text))
+        changed.load()
+        changed.type(password, "correct horse battery staple", drawn)
+        assertWiped(changed)
+        changed.type(password, "typed anew", changed.wipeCount)
+        assertEquals("typed anew", changed.values["password"])
     }
 
     @Test

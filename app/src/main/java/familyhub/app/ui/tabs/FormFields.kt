@@ -107,9 +107,10 @@ internal fun FormFieldView(form: ModuleFormModel, field: FormField, focus: Focus
             Titled(form, field, error, labelSpeaks = !menu) { ChoiceInput(form, field, error) }
         }
         SetupFieldType.People -> Titled(form, field, error, labelSpeaks = true) { PeopleInput(form, field) }
-        // A field that became a receiver's code is a new input: the old one's undo history holds the module's text.
-        else -> key(field.pinsReceiver) {
+        // A field that became another kind of field is a new input: the old one's undo history holds what was in it.
+        else -> key(field.type, field.seal, field.pins) {
             val asked = form.sealedPrompt(field)
+            val wipes = form.wipeCount
             FieldRow(
                 field = FieldSpec(
                     key = field.key,
@@ -131,7 +132,7 @@ internal fun FormFieldView(form: ModuleFormModel, field: FormField, focus: Focus
                     covered = form.covered,
                 ),
                 value = form.values[field.key].orEmpty(),
-                onValueChange = { form.type(field, it) },
+                onValueChange = { form.type(field, it, wipes) },
                 error = error,
                 focus = focus,
                 last = last,

@@ -168,14 +168,21 @@ class ModuleFormModel(
     }
 
     /**
-     * Types [text] into [field] as its input was drawn. An input drawn for a plain field may outlive a read that made the
-     * field `pins: receiver` by a moment, and holds the module's text ([replace]): what it says is not taken. Nor is that of
-     * an input whose opened value was wiped.
+     * Types [text] into [field] as its input was drawn. An input may outlive by a moment a read that made its field another
+     * kind of field, and holds what [replace] emptied: what it says is not taken. Nor is that of an input whose opened value
+     * was wiped.
+     *
+     * @param wipes the [wipeCount] its input was drawn at.
      */
-    fun type(field: FormField, text: String) {
-        if (field.sealsToDevice && (sealedMode == SealedMode.Locked || sealedMode == SealedMode.Opening)) return
-        if (fields.any { it.key == field.key && it.pinsReceiver == field.pinsReceiver }) type(field.key, text)
+    fun type(field: FormField, text: String, wipes: Int = wipeCount) {
+        if (field.sealsToDevice && (sealedMode == SealedMode.Locked || sealedMode == SealedMode.Opening || wipes != wipeCount)) return
+        if (fields.any { it.key == field.key && it.kind == field.kind }) type(field.key, text)
     }
+
+    /** What decides who a field's value is for and who sees it. */
+    private val FormField.kind: Triple<SetupFieldType, String?, String?> get() = Triple(type, seal, pins)
+
+    private val FormField.isHidden: Boolean get() = type == SetupFieldType.Secret || type == SetupFieldType.Sealed
 
     /** Chooses or un-chooses one person of a `people` field: the chosen ids joined by ",", in the options' order. */
     fun toggle(id: String, field: FormField) {
@@ -309,15 +316,16 @@ class ModuleFormModel(
      * was not `pins: receiver` and now is: the module's prefill may be there, and a receiver's code is only what the
      * person enters in a field shown as such. It starts empty, for [resumeScan] too. True when there is such a field.
      * A `secret` or `sealed` field that went or is another kind of field now is emptied as well: what was typed to be hidden
-     * or sealed is not shown or sent any other way.
+     * or sealed is not shown or sent any other way. So is a field that became one: it may hold the module's text, which this
+     * phone must not seal as the person's own.
      */
     private fun replace(fresh: ModuleForm): Boolean {
         val shown = fields.filter { it.pinsReceiver }.map { it.key }.toSet()
         val emptied = fresh.fields.filter { it.pinsReceiver && it.key !in shown }.associate { it.key to "" }
-        val now = fresh.fields.associate { it.key to (it.type to it.seal) }
-        val changed = fields.filter {
-            (it.type == SetupFieldType.Secret || it.type == SetupFieldType.Sealed) && now[it.key] != (it.type to it.seal)
-        }.associate { it.key to "" }
+        val before = fields.associate { it.key to it.kind }
+        val now = fresh.fields.associate { it.key to it.kind }
+        val changed = (fields.filter { it.isHidden && now[it.key] != it.kind } +
+            fresh.fields.filter { it.isHidden && before[it.key] != it.kind }).associate { it.key to "" }
         values = values + emptied + changed
         initialValues = initialValues + emptied + changed
         form = fresh
@@ -385,6 +393,7 @@ class ModuleFormModel(
             if (closed || !sealedFieldsAllowSubmit) return Outcome.Stays
             // A sealed value's plaintext leaves the fields here, whatever happens next. It lives on in this call only, so
             // that a key the module replaced meanwhile is answered once with the new key without typing again.
+            keepUnsaved()
             for (field in fields) if (field.type == SetupFieldType.Sealed) shown.remove(field.key)
             values = shown
             val outcome = send(form, typed, bundle)
@@ -544,6 +553,23 @@ class ModuleFormModel(
     /** The schema of the form the bundle came with; null once a later read had another. */
     private var frozen: List<List<String?>>? = null
 
+    /**
+     * The fields sealed to the device whose value the person changed, and which left the form before it was saved: with a
+     * submit that was not taken, or wiped. They are asked for again, and not filled with what was there before: the next
+     * submit would keep the old value and look as if it saved the new one. One the person did not change is never here.
+     */
+    private var unsaved: Set<String> by mutableStateOf(emptySet())
+
+    /** The values of the fields sealed to the device are about to leave them. */
+    private fun keepUnsaved() {
+        unsaved = unsaved + form?.deviceFieldKeys.orEmpty().filter {
+            values[it].orEmpty().isNotEmpty() && values[it] != initialValues[it].orEmpty()
+        }
+    }
+
+    /** A new value is asked for again ([unsaved]): that empty fields stay as they are stored is not so now. */
+    val asksUnsaved: Boolean get() = (missingSealed intersect unsaved).isNotEmpty()
+
     /** The submit that just ended put the opened values back. */
     private var restored = false
 
@@ -619,7 +645,7 @@ class ModuleFormModel(
         return when (val result = SealedPrefill.fill(form, moduleText, bundle)) {
             is SealedPrefill.Result.Refused -> unopened(result.outcome)
             is SealedPrefill.Result.Filled -> {
-                values = values + result.values
+                values = values + result.values.filterKeys { it !in unsaved }
                 initialValues = initialValues + result.values
                 opened = result.values.keys
                 SealedMode.Prefilled
@@ -629,6 +655,7 @@ class ModuleFormModel(
 
     /** The opened values leave the fields, what they held at first included, and their inputs are made again. */
     private fun wipe() {
+        keepUnsaved()
         val keys = opened + form?.deviceFieldKeys.orEmpty()
         fun Map<String, String>.wiped() = mapValues { (key, value) -> if (key in keys) "" else value }
         values = values.wiped()
@@ -690,16 +717,15 @@ class ModuleFormModel(
      * The fields sealed to the device that are empty while another has a value, and may not be: a bundle replaces the stored
      * one whole, so what is left empty would be lost. Every empty one where the person cannot see what is stored (after a
      * bundle that was not opened, and in an edit form with two or more such fields); where they can, only one the bundle
-     * filled, as one it never held stays as it was stored.
+     * filled, as one it never held stays as it was stored. And one whose new value was lost before it was saved ([unsaved]).
      */
     private val missingSealed: Set<String>
         get() {
-            if (!filledSealed) return emptySet()
-            val device = fields.filter { it.sealsToDevice }
-            val empty = device.filter { !values[it.key].orEmpty().isFilled() }.map { it.key }.toSet()
+            val empty = fields.filter { it.sealsToDevice && !values[it.key].orEmpty().isFilled() }.map { it.key }.toSet()
+            if (!filledSealed) return empty intersect unsaved
             return when (sealedMode) {
                 is SealedMode.Fallback -> empty
-                SealedMode.Plain -> if (isEdit && device.size >= 2) empty else emptySet()
+                SealedMode.Plain -> if (isEdit) empty else empty intersect unsaved
                 SealedMode.Prefilled -> empty.filter { initialValues[it].orEmpty().isFilled() }.toSet()
                 SealedMode.Opening, SealedMode.Locked -> emptySet()
             }

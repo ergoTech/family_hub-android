@@ -238,6 +238,7 @@ class DeviceFormModelTest {
             val form = open()
             fill(form)
             form.type("pin", "1234")
+            val sealedPin = form.fields.first { it.key == "pin" }
             // The keys are lost meanwhile: nothing is sent, and the form is read again.
             app.software.lost += app.record()!!.alias
             val plain = formField("pin", SetupFieldType.Text)
@@ -249,9 +250,24 @@ class DeviceFormModelTest {
             form.load()
             assertEquals(SetupFieldType.Text, form.fields.first { it.key == "pin" }.type)
             assertEquals("", form.values["pin"].orEmpty())
+            form.type(sealedPin, "12345")
+            assertEquals("nor by its old input", "", form.values["pin"].orEmpty())
             assertEquals("what did not change stays", PASSWORD, form.values["password"])
             app.close()
         }
+    }
+
+    /** A module's own text is not sealed and signed as what the person entered. */
+    @Test
+    fun aFieldThatBecomesSealedToTheDeviceStartsEmpty() = runBlocking {
+        ready()
+        app.fake.addFormField("school", "add", formField("login", SetupFieldType.Text, value = "chosen by the module"))
+        val form = open()
+        assertEquals("chosen by the module", form.values["login"])
+        app.fake.addFormField("school", "add", formField("login", SetupFieldType.Sealed, seal = FieldRule.DEVICE_SEAL))
+        form.load()
+        assertEquals("", form.values["login"].orEmpty())
+        assertEquals(DeviceGate.Ready, form.gate)
     }
 
     @Test

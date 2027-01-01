@@ -377,7 +377,7 @@ private fun FormFields(form: ModuleFormModel, footer: @Composable () -> Unit = {
                 }
                 if (device && form.canOpenAgain) OpenAgain(form)
             }
-            if (device) SealedFooter(form.sealedMode)
+            if (device) SealedFooter(form.sealedMode, explains = !form.asksUnsaved)
         }
         footer()
     }
@@ -432,14 +432,14 @@ private fun OpenAgain(form: ModuleFormModel) {
 
 /**
  * Under the card of fields sealed to the device: where they stay, or that the person's fingerprint or face opened them,
- * and why a saved value was not opened.
+ * and why a saved value was not opened ([explains]).
  */
 @Composable
-private fun SealedFooter(mode: SealedMode) {
+private fun SealedFooter(mode: SealedMode, explains: Boolean) {
     val opened = mode == SealedMode.Prefilled
     val words = stringResource(if (opened) R.string.ios_forms_prefill_footer else R.string.ios_forms_sealed_footer)
     val filled = if (opened) stringResource(R.string.ios_forms_prefill_filled) else null
-    val reason = (mode as? SealedMode.Fallback)?.let {
+    val reason = (mode as? SealedMode.Fallback)?.takeIf { explains }?.let {
         stringResource(
             when (it.why) {
                 PrefillFallback.Cancel -> R.string.ios_forms_prefill_cancel
