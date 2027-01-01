@@ -38,17 +38,19 @@ class FakeHubSetupCodeTest {
     }
 
     @Test
-    fun thePhoneStepMovesOnToTheCodeThenCheckLinks() = runBlocking {
+    fun thePhoneStepMovesOnToTheCodeThenTheOtherDeviceLinks() = runBlocking {
         val hub = FakeHub(stepUpFresh = true)
-        hub.offerSetupCode(SetupCodeLinking.OnCheck)
+        hub.offerSetupCode(SetupCodeLinking.Manual)
         val first = hub.setup(FakeSetupCode.ID)
         assertTrue(first.step == "phone" && first.codes.isEmpty() && !first.configured)
         val pair = hub.putSetup(FakeSetupCode.ID, mapOf("phone" to "+48 600 000 000"))
         assertEquals("pair", pair.step)
         assertEquals(mapOf(FakeSetupCode.FIELD to FakeSetupCode.CODE), pair.codes)
-        // Reads never link it with OnCheck.
+        // Reads never link it with Manual, and a PUT with no values changes nothing.
         repeat(3) { assertEquals("pair", hub.setup(FakeSetupCode.ID).step) }
-        val done = hub.putSetup(FakeSetupCode.ID, emptyMap())
+        assertEquals("pair", hub.putSetup(FakeSetupCode.ID, emptyMap()).step)
+        hub.linkSetupCode()
+        val done = hub.setup(FakeSetupCode.ID)
         assertTrue(done.configured && done.codes.isEmpty())
         assertEquals(listOf("linked:phone", "linked:"), hub.receivedSetupPuts())
     }
@@ -65,7 +67,7 @@ class FakeHubSetupCodeTest {
     @Test
     fun aCodesKeyIsRefusedAndASignOutSendsTheOthers() = runBlocking {
         val hub = FakeHub(stepUpFresh = true)
-        hub.offerSetupCode(SetupCodeLinking.OnCheck)
+        hub.offerSetupCode(SetupCodeLinking.Manual)
         hub.putSetup(FakeSetupCode.ID, mapOf("phone" to "1"))
         assertEquals(HubErrorCode.Invalid, code { hub.putSetup(FakeSetupCode.ID, mapOf(FakeSetupCode.FIELD to FakeSetupCode.CODE)) })
         assertEquals(HubErrorCode.Invalid, code { hub.putSetup(FakeSetupCode.ID, mapOf("phone" to "", FakeSetupCode.FIELD to "")) })

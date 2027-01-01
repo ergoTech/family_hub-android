@@ -290,6 +290,8 @@ class ModuleFormTest {
         assertNull(AutofillHint.contentType(null))
         assertEquals(KeyboardType.Uri, AutofillHint.keyboard("url", secure = false))
         assertEquals(KeyboardType.Email, AutofillHint.keyboard("email", secure = false))
+        // A phone number gets the phone keyboard, in a setup field as in a form (the same row draws both).
+        assertEquals(KeyboardType.Phone, AutofillHint.keyboard("tel", secure = false))
         assertEquals(KeyboardType.Text, AutofillHint.keyboard(null, secure = false))
     }
 

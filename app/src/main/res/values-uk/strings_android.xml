@@ -73,4 +73,6 @@
     <string name="android_setup_check">Перевірити</string>
     <string name="android_setup_waiting">Ця сторінка сама перевіряє знову що кілька секунд.</string>
     <string name="android_setup_code_pending">Чекаємо на код</string>
+    <string name="android_setup_footer_next">Сервіс перевірить їх, щойно ви продовжите.</string>
+    <string name="android_setup_refresh_failed">Не вдалося оновити. Код міг застаріти.</string>
 </resources>

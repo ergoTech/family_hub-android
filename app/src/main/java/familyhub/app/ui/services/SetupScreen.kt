@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,6 +69,7 @@ import familyhub.app.ui.copied
 import familyhub.app.ui.failure
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.ErrorDialog
+import familyhub.app.ui.family.LocalPagesInFront
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
 import familyhub.app.ui.onboarding.PrimaryButton
@@ -88,9 +88,10 @@ fun setupPageKey(serviceId: String) = "setup:$serviceId"
  * C3: a service's setup page, the module's own form ([SetupModel]), read afresh each time it opens: the family's setup
  * (the owner) or the person's own (a personal service). The submit button is pinned above the keyboard, and the fields
  * scroll in what is left (`fh:ios/FamilyHub/UI/Services/SetupSheet.swift`, family-hub v1.11.0; a page here, where iOS
- * has a sheet). A step's codes are shown read-only with «Copy»; a step of only codes is read again every
- * [SetupCode.WAIT_SECONDS] (longer after a `rate_limited`) while the page is in front, and its button is «Check»
- * (`fh:docs/CONTRACT.md`, "Setup codes", family-hub v1.24.0).
+ * has a sheet). A step's codes are shown read-only with «Copy» ([CodeClipboard]); a step of only codes is read again every
+ * [SetupCode.WAIT_SECONDS] (longer after a `rate_limited`) while the page is in front, at once when the page shows again
+ * unless that longer wait still runs, and its button is «Check», a read too; once the module is done, the page shows the
+ * done card in place, however the step ended (`fh:docs/CONTRACT.md`, "Setup codes", family-hub v1.24.0).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -177,15 +178,25 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
     LaunchedEffect(stepId) {
         inputs.firstOrNull { it.type != SetupFieldType.Datetime }?.let { focus[it.key]?.requestFocus() }
     }
-    // A step of only codes waits for something outside the hub: the setup is read again while the page is in front.
+    // A step of only codes waits for something outside the hub: the setup is read again while the page is in front (the
+    // app is started, and no live screen or onboarding covers the page), until the reads keep failing.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(model, waiting, lifecycle) {
-        if (!waiting) return@LaunchedEffect
+    val inFront = LocalPagesInFront.current
+    val refreshFailed = model.refreshFailed
+    LaunchedEffect(model, waiting, lifecycle, inFront, refreshFailed) {
+        if (!waiting || !inFront || refreshFailed) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                // Every few seconds, or as long as the hub asked after too many reads.
-                delay(model.nextPollSeconds * 1000L)
-                model.poll()
+            try {
+                // At once when the page shows again, unless the hub asked to wait.
+                var wait = model.millisToNextRead
+                while (true) {
+                    delay(wait)
+                    model.poll()
+                    // Every few seconds, or as long as the hub asked after too many reads.
+                    wait = model.nextPollSeconds * 1000L
+                }
+            } finally {
+                model.pageHidden()
             }
         }
     }
@@ -216,7 +227,15 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
                 }
             }
         }
-        Section(footer = stringResource(if (waiting) R.string.android_setup_waiting else R.string.setup_footer)) {
+        if (waiting && refreshFailed) RefreshFailed(retry = { check(hub, model) })
+        val footer = when {
+            // The page no longer reads by itself: the line above says so.
+            waiting -> if (refreshFailed) null else stringResource(R.string.android_setup_waiting)
+            // Nothing is saved before the last step: the service looks at what was typed on the next one.
+            at != null && !at.isLast -> stringResource(R.string.android_setup_footer_next)
+            else -> stringResource(R.string.setup_footer)
+        }
+        Section(footer = footer) {
             val lastInput = inputs.lastOrNull()?.key
             fields.forEach { field ->
                 if (field.type == SetupFieldType.Code) {
@@ -257,7 +276,7 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
                     else -> R.string.common_next
                 },
             ),
-            onClick = { if (waiting) check(hub, services, model, back) else submit(hub, services, model, back) },
+            onClick = { if (waiting) check(hub, model) else submit(hub, services, model, back) },
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { testTag = "setup.submit" },
             busy = model.saving,
         )
@@ -277,19 +296,40 @@ private fun submit(hub: ActiveHub, services: ServicesModel, model: SetupModel, b
     }
 }
 
-/** «Check» of a waiting step: the module looks again; once it has finished, the page closes as after «Save». */
-private fun check(hub: ActiveHub, services: ServicesModel, model: SetupModel, back: () -> Unit) {
-    hub.launch {
-        if (model.check() == SetupModel.Outcome.Saved) {
-            services.announce(ServicesModel.Flash.SetupSaved)
-            back()
+/**
+ * «Check» of a waiting step: the setup is read at once. Once the module has finished, the page shows the done card in
+ * place, as after its own re-read: the person saved nothing, so no «Settings saved».
+ */
+private fun check(hub: ActiveHub, model: SetupModel) {
+    hub.launch { model.check() }
+}
+
+/** The page stopped re-reading a waiting step after failed reads in a row: it says so, with a retry. */
+@Composable
+private fun RefreshFailed(retry: () -> Unit) {
+    Section {
+        Row(
+            Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp).semantics { testTag = "setup.refresh_failed" },
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_warning), contentDescription = null, tint = FamilyHubTheme.colors.warningText)
+            Text(
+                stringResource(R.string.android_setup_refresh_failed),
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(onClick = retry, modifier = Modifier.semantics { testTag = "setup.refresh_retry" }) {
+                Text(stringResource(R.string.offline_retry))
+            }
         }
     }
 }
 
 /**
  * A code the module shows at this step: its label, then the code, large and monospaced, left to right and read character
- * by character, with «Copy». While the module gives none yet, a spinner says it is on its way.
+ * by character, with «Copy». The code cannot be selected: it leaves the page only by «Copy», as a sensitive clip that
+ * goes again after a while ([CodeClipboard]). While the module gives none yet, a spinner says it is on its way.
  */
 @Composable
 private fun CodeRow(field: SetupField, label: String, code: String?) {
@@ -309,7 +349,7 @@ private fun CodeRow(field: SetupField, label: String, code: String?) {
         )
         if (code != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SelectionContainer(
+                Box(
                     Modifier.weight(1f).clearAndSetSemantics {
                         testTag = "setup.code.${field.key}"
                         // Spelled out, as it is typed elsewhere; a new code is said when it comes.
@@ -321,8 +361,8 @@ private fun CodeRow(field: SetupField, label: String, code: String?) {
                 }
                 IconButton(
                     onClick = {
-                        // A code links another device to whoever holds it: the system's preview hides it.
-                        copyToClipboard(context, label = label, value = code, sensitive = true)
+                        // A code links another device to whoever holds it: the system's preview hides it, and it goes again.
+                        CodeClipboard.copy(context, label = label, code = code)
                         haptic.copied()
                         // Android 13 and later confirm a copy themselves.
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()

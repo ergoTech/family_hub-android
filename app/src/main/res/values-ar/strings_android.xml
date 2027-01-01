@@ -77,4 +77,6 @@
     <string name="android_setup_check">فحص</string>
     <string name="android_setup_waiting">تتحقّق هذه الصفحة من جديد تلقائيًا كل بضع ثوانٍ.</string>
     <string name="android_setup_code_pending">بانتظار الرمز</string>
+    <string name="android_setup_footer_next">تتحقق الخدمة منها بمجرد أن تتابع.</string>
+    <string name="android_setup_refresh_failed">تعذّر التحديث. قد يكون الرمز قديمًا.</string>
 </resources>

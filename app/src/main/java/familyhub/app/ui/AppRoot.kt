@@ -47,6 +47,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.HubProblem
 import familyhub.app.model.HubState
 import familyhub.app.ui.family.LocalBackOverPages
+import familyhub.app.ui.family.LocalPagesInFront
 import familyhub.app.ui.family.RecoveryNoticeSheet
 import familyhub.app.ui.hubs.RemoveHubDialog
 import familyhub.app.ui.live.LiveViewer
@@ -58,6 +59,7 @@ import familyhub.app.ui.onboarding.QrCamera
 import familyhub.app.ui.onboarding.RemoveHubButton
 import familyhub.app.ui.onboarding.SignInView
 import familyhub.app.ui.onboarding.openInBrowser
+import familyhub.app.ui.services.CodeClipboard
 import familyhub.app.ui.shell.Shell
 import familyhub.app.ui.tabs.LocalQrCamera
 import familyhub.app.ui.tabs.OpenDialog
@@ -99,7 +101,10 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
         Box(Modifier.fillMaxSize()) {
             // Another hub starts from scratch: nothing of the last one's screens stays.
             val live = model.live
-            CompositionLocalProvider(LocalBackOverPages provides if (live == null) null else model::backFromLive) {
+            CompositionLocalProvider(
+                LocalBackOverPages provides if (live == null) null else model::backFromLive,
+                LocalPagesInFront provides (live == null && model.overlay == null),
+            ) {
                 key(hub.saved.origin) { ActiveHubView(model, hub, camera) }
             }
             // A module's live screen, over the tabs: they stay as they were under it.
@@ -118,6 +123,7 @@ private fun AppRootContent(model: AppModel, camera: QrCamera) {
     model.notice?.let { RecoveryNoticeSheet(it) }
     model.dialog?.let { ModelDialog(model, it) }
     NotificationLinks(model)
+    CodeClipboard.Cleaner()
 }
 
 /** A tapped notification's link: the browser at once, or the question that shows its host first, as a tab's links do. */

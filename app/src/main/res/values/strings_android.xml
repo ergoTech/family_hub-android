@@ -110,4 +110,11 @@
     <!-- Where a setup step's code goes while the service has not given it yet, next to a spinner (also read by
          TalkBack). -->
     <string name="android_setup_code_pending">Waiting for the code</string>
+    <!-- The footer under a setup step that is not the last one (its button is «Next»): nothing is saved yet; the
+         service looks at what was typed when the person goes on. -->
+    <string name="android_setup_footer_next">The service checks them once you go on.</string>
+    <!-- Under a setup step that only shows a code from the service, after the page's own checks failed several
+         times in a row: it stopped checking by itself. Next to a «Retry» button. Short. The iPhone app's
+         «setup.refresh.failed» (family-hub v1.24.0), in every language. -->
+    <string name="android_setup_refresh_failed">Couldn\'t refresh. The code may be out of date.</string>
 </resources>

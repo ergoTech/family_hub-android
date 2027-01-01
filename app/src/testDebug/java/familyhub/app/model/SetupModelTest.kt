@@ -48,12 +48,17 @@ class SetupModelTest {
 
     private class Made(val app: FamilyApp, val form: SetupModel, val answers: MutableList<SetupState>)
 
-    private fun make(scenario: Scenario, module: String, client: (FakeHub) -> HubApi = { it }): Made = runBlocking {
+    private fun make(
+        scenario: Scenario,
+        module: String,
+        now: () -> Long = { 0L },
+        client: (FakeHub) -> HubApi = { it },
+    ): Made = runBlocking {
         val made = FamilyApp.make(scenario, stepUpFresh = true, client = client).also { app = it }
         val services = ServicesModel(made.hub, quoting = { text, _ -> "“$text”" })
         services.load()
         val answers = mutableListOf<SetupState>()
-        val form = SetupModel(services.card(module)!!, made.hub, changed = { answers += it }, quoting = { text, _ -> "“$text”" })
+        val form = SetupModel(services.card(module)!!, made.hub, changed = { answers += it }, quoting = { text, _ -> "“$text”" }, now = now)
         form.load()
         Made(made, form, answers)
     }
@@ -258,7 +263,7 @@ class SetupModelTest {
 
     // Setup codes (family-hub v1.24.0): the linked-device sample of FakeHub
 
-    private fun linked(linking: SetupCodeLinking = SetupCodeLinking.OnCheck): Made =
+    private fun linked(linking: SetupCodeLinking = SetupCodeLinking.Manual): Made =
         make(Scenario.Default, "linked") { fake -> fake.also { it.offerSetupCode(linking) } }
 
     /** Past the phone step: at the waiting step, the pairing code shown. */
@@ -268,7 +273,7 @@ class SetupModelTest {
     }
 
     @Test
-    fun aWaitingStepShowsTheModulesCodeAndCheckSendsNoValues() = runBlocking {
+    fun aWaitingStepShowsTheModulesCodeAndCheckOnlyReads() = runBlocking {
         val made = linked()
         val form = made.form
         assertEquals(listOf("phone"), form.fields.map { it.key })
@@ -280,14 +285,17 @@ class SetupModelTest {
         assertTrue(form.isDrawable && form.isWaiting)
         assertEquals("K7QM-2X9P", form.code(code))
         assertNotNull(form.note)
-        // A re-read does not link it (only «Check» does in this sample), and nothing is sent.
+        // Nothing is linked yet: a re-read and «Check» both find the same step.
         assertFalse(form.poll())
+        assertFalse(form.check())
         assertTrue(form.isWaiting)
-        assertEquals(SetupModel.Outcome.Saved, form.check())
+        // The other device takes the code: «Check» reads that at once, and the page has the done card.
+        made.app.fake.linkSetupCode()
+        assertTrue(form.check())
         assertTrue(form.isFinishedSteps)
         assertFalse(form.isWaiting)
-        // The phone, then «Check» with no values: a code's key is never sent.
-        assertEquals(listOf("linked:phone", "linked:"), made.app.fake.receivedSetupPuts())
+        // Only the phone was written: «Check» is a read, and a code's key is never sent.
+        assertEquals(listOf("linked:phone"), made.app.fake.receivedSetupPuts())
         assertTrue(made.answers.last().configured)
     }
 
@@ -312,16 +320,13 @@ class SetupModelTest {
     fun tooManyReadsKeepTheStepWaitingAsLongAsTheHubSays() = runBlocking {
         var limited = false
         val made = make(Scenario.Default, "linked") { fake ->
-            fake.offerSetupCode(SetupCodeLinking.OnCheck)
+            fake.offerSetupCode(SetupCodeLinking.Manual)
             object : HubApi by fake {
-                override suspend fun setup(moduleId: String): SetupState {
-                    if (limited) throw HubError(HubErrorCode.RateLimited, status = 429, retryAfter = 20)
-                    return fake.setup(moduleId)
-                }
+                var reads = 0
 
-                override suspend fun putSetup(moduleId: String, values: Map<String, String>): SetupState {
-                    if (limited) throw HubError(HubErrorCode.RateLimited, status = 429)
-                    return fake.putSetup(moduleId, values)
+                override suspend fun setup(moduleId: String): SetupState {
+                    if (limited) throw HubError(HubErrorCode.RateLimited, status = 429, retryAfter = if (reads++ == 0) 20 else null)
+                    return fake.setup(moduleId)
                 }
             }
         }
@@ -331,10 +336,13 @@ class SetupModelTest {
         assertFalse(made.form.poll())
         assertEquals(20, made.form.nextPollSeconds)
         // «Check» without a Retry-After never shortens the wait the hub asked for.
-        assertEquals(SetupModel.Outcome.Stays, made.form.check())
+        assertFalse(made.form.check())
         assertNull("not an error", made.form.error)
         assertEquals(20, made.form.nextPollSeconds)
         assertTrue(made.form.isWaiting)
+        // However long it lasts, too many reads never stop the page's own.
+        repeat(SetupModel.MAX_POLL_FAILURES) { assertFalse(made.form.poll()) }
+        assertFalse(made.form.refreshFailed)
         limited = false
         assertFalse(made.form.poll())
         assertEquals(SetupCode.WAIT_SECONDS, made.form.nextPollSeconds)
@@ -348,10 +356,140 @@ class SetupModelTest {
         assertTrue(made.form.clear(SetupModel.Clearing.StartOver))
         assertEquals(0, made.form.at?.index)
         made.atTheCode()
-        assertEquals(SetupModel.Outcome.Saved, made.form.check())
+        made.app.fake.linkSetupCode()
+        assertTrue(made.form.check())
         assertTrue(made.form.clear(SetupModel.Clearing.SignOut))
         assertEquals(false, made.form.state?.configured)
-        assertEquals(listOf("linked:phone", "linked:phone", "linked:phone", "linked:", "linked:phone"), made.app.fake.receivedSetupPuts())
+        assertEquals(listOf("linked:phone", "linked:phone", "linked:phone", "linked:phone"), made.app.fake.receivedSetupPuts())
+    }
+
+    /**
+     * A waiting step's re-reads stop after [SetupModel.MAX_POLL_FAILURES] failed ones in a row (the module is off, the
+     * hub answers 5xx): the page says it could not refresh and keeps the last code, and «Check» starts them again.
+     */
+    @Test
+    fun failedReadsInARowStopThePagesOwnUntilCheck() = runBlocking {
+        var failing = false
+        val made = make(Scenario.Default, "linked") { fake ->
+            fake.offerSetupCode(SetupCodeLinking.Manual)
+            object : HubApi by fake {
+                override suspend fun setup(moduleId: String): SetupState {
+                    if (failing) throw HubError(HubErrorCode.Upstream, status = 502)
+                    return fake.setup(moduleId)
+                }
+            }
+        }
+        made.atTheCode()
+        val code = made.form.fields.single()
+        failing = true
+        repeat(SetupModel.MAX_POLL_FAILURES - 1) { assertFalse(made.form.poll()) }
+        assertFalse(made.form.refreshFailed)
+        // A good answer starts the count over.
+        failing = false
+        assertFalse(made.form.poll())
+        failing = true
+        repeat(SetupModel.MAX_POLL_FAILURES - 1) { assertFalse(made.form.poll()) }
+        assertFalse(made.form.refreshFailed)
+        assertFalse(made.form.poll())
+        assertTrue(made.form.refreshFailed)
+        assertNull("the page's own reads stay quiet", made.form.error)
+        // The step did not change as far as the page knows: the code stays, and no read goes out by itself.
+        assertEquals("K7QM-2X9P", made.form.code(code))
+        assertTrue(made.form.isWaiting)
+        failing = false
+        made.app.fake.linkSetupCode()
+        assertFalse(made.form.poll())
+        assertTrue(made.form.isWaiting)
+        // «Check» (or the retry) failing says why, and the page still does not read by itself.
+        failing = true
+        assertFalse(made.form.check())
+        assertEquals(HubErrorCode.Upstream, (made.form.error as? HubError)?.code)
+        made.form.error = null
+        assertTrue(made.form.refreshFailed)
+        failing = false
+        assertTrue(made.form.check())
+        assertFalse(made.form.refreshFailed)
+        assertTrue(made.form.isFinishedSteps)
+    }
+
+    /** The waiting step reached again (after «Start over») waits afresh: the failures of the last visit are gone. */
+    @Test
+    fun aWaitingStepReachedAgainReadsAgain() = runBlocking {
+        var failing = false
+        val made = make(Scenario.Default, "linked") { fake ->
+            fake.offerSetupCode(SetupCodeLinking.Manual)
+            object : HubApi by fake {
+                override suspend fun setup(moduleId: String): SetupState {
+                    if (failing) throw HubError(HubErrorCode.Upstream, status = 502)
+                    return fake.setup(moduleId)
+                }
+            }
+        }
+        made.atTheCode()
+        failing = true
+        repeat(SetupModel.MAX_POLL_FAILURES) { made.form.poll() }
+        assertTrue(made.form.refreshFailed)
+        failing = false
+        assertTrue(made.form.clear(SetupModel.Clearing.StartOver))
+        made.atTheCode()
+        assertTrue(made.form.isWaiting)
+        assertFalse(made.form.refreshFailed)
+    }
+
+    /** A `rate_limited` «Check» after the page stopped is waiting, not a dead retry: the re-reads start again. */
+    @Test
+    fun aRateLimitedRetryStartsTheReadsAgain() = runBlocking {
+        var answer: HubError? = null
+        val made = make(Scenario.Default, "linked") { fake ->
+            fake.offerSetupCode(SetupCodeLinking.Manual)
+            object : HubApi by fake {
+                override suspend fun setup(moduleId: String): SetupState {
+                    answer?.let { throw it }
+                    return fake.setup(moduleId)
+                }
+            }
+        }
+        made.atTheCode()
+        answer = HubError(HubErrorCode.Upstream, status = 502)
+        repeat(SetupModel.MAX_POLL_FAILURES) { made.form.poll() }
+        assertTrue(made.form.refreshFailed)
+        answer = HubError(HubErrorCode.RateLimited, status = 429, retryAfter = 10)
+        assertFalse(made.form.check())
+        assertNull(made.form.error)
+        assertFalse(made.form.refreshFailed)
+        assertEquals(10, made.form.nextPollSeconds)
+    }
+
+    @Test
+    fun aPageShownAgainReadsAtOnceButKeepsTheRateLimitWait() = runBlocking {
+        var time = 1_000L
+        var limited = false
+        val made = make(Scenario.Default, "linked", now = { time }) { fake ->
+            fake.offerSetupCode(SetupCodeLinking.Manual)
+            object : HubApi by fake {
+                override suspend fun setup(moduleId: String): SetupState {
+                    if (limited) throw HubError(HubErrorCode.RateLimited, status = 429, retryAfter = 20)
+                    return fake.setup(moduleId)
+                }
+            }
+        }
+        made.atTheCode()
+        // Just read: a page that was never hidden waits out the usual time.
+        time += 1_000
+        assertEquals(2_000L, made.form.millisToNextRead)
+        made.form.pageHidden()
+        assertEquals(0L, made.form.millisToNextRead)
+        // A read takes the hiding back.
+        made.form.poll()
+        assertEquals(SetupCode.WAIT_SECONDS * 1000L, made.form.millisToNextRead)
+        // The hub's Retry-After holds through a hiding, and only what is left of it is waited.
+        limited = true
+        made.form.poll()
+        made.form.pageHidden()
+        time += 5_000
+        assertEquals(15_000L, made.form.millisToNextRead)
+        time += 15_000
+        assertEquals(0L, made.form.millisToNextRead)
     }
 
     @Test

@@ -67,4 +67,6 @@
     <string name="android_setup_check">检查</string>
     <string name="android_setup_waiting">此页面每隔几秒会自动重新检查。</string>
     <string name="android_setup_code_pending">正在等待代码</string>
+    <string name="android_setup_footer_next">继续后，服务会检查这些内容。</string>
+    <string name="android_setup_refresh_failed">无法刷新。代码可能已过期。</string>
 </resources>
