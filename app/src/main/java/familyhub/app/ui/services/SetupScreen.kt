@@ -1,5 +1,7 @@
 package familyhub.app.ui.services
 
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,13 +39,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import familyhub.app.R
 import familyhub.app.model.ActiveHub
 import familyhub.app.model.ServicesModel
@@ -51,13 +66,19 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.BarTitle
 import familyhub.app.ui.DialogText
 import familyhub.app.ui.HapticOnce
+import familyhub.app.ui.copied
 import familyhub.app.ui.failure
 import familyhub.app.ui.family.CompactError
 import familyhub.app.ui.family.ErrorDialog
 import familyhub.app.ui.family.PlaceholderRows
 import familyhub.app.ui.family.Section
 import familyhub.app.ui.onboarding.PrimaryButton
+import familyhub.app.ui.ownDirection
+import familyhub.app.ui.tabs.CodeText
+import familyhub.hubkit.models.SetupCode
+import familyhub.hubkit.models.SetupField
 import familyhub.hubkit.models.SetupFieldType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The key under which C3's model survives a rotation ([ActiveHub.kept]); the page forgets it when it closes. */
@@ -67,7 +88,9 @@ fun setupPageKey(serviceId: String) = "setup:$serviceId"
  * C3: a service's setup page, the module's own form ([SetupModel]), read afresh each time it opens: the family's setup
  * (the owner) or the person's own (a personal service). The submit button is pinned above the keyboard, and the fields
  * scroll in what is left (`fh:ios/FamilyHub/UI/Services/SetupSheet.swift`, family-hub v1.11.0; a page here, where iOS
- * has a sheet).
+ * has a sheet). A step's codes are shown read-only with «Copy»; a step of only codes is read again every
+ * [SetupCode.WAIT_SECONDS] (longer after a `rate_limited`) while the page is in front, and its button is «Check»
+ * (`fh:docs/CONTRACT.md`, "Setup codes", family-hub v1.24.0).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,6 +147,8 @@ private fun ColumnScope.SetupContent(hub: ActiveHub, services: ServicesModel, mo
                     )
                     Text(
                         stringResource(if (model.card.isPersonal) R.string.setup_done_person else R.string.setup_done),
+                        // A waiting step ends by itself: the page says so when it turns into this card.
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -144,15 +169,33 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
     val fields = model.fields
     val at = model.at
     val stepId = at?.step?.id.orEmpty()
+    val waiting = model.isWaiting
+    // The fields the person types into: a code is the module's own.
+    val inputs = fields.filter { it.type != SetupFieldType.Code }
     // The requesters follow the step: a new step is a fresh form, and its first field takes the focus (as on iOS).
-    val focus = remember(stepId, fields.map { it.key }) { fields.associate { it.key to FocusRequester() } }
+    val focus = remember(stepId, inputs.map { it.key }) { inputs.associate { it.key to FocusRequester() } }
     LaunchedEffect(stepId) {
-        fields.firstOrNull { it.type != SetupFieldType.Datetime }?.let { focus[it.key]?.requestFocus() }
+        inputs.firstOrNull { it.type != SetupFieldType.Datetime }?.let { focus[it.key]?.requestFocus() }
+    }
+    // A step of only codes waits for something outside the hub: the setup is read again while the page is in front.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(model, waiting, lifecycle) {
+        if (!waiting) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                // Every few seconds, or as long as the hub asked after too many reads.
+                delay(model.nextPollSeconds * 1000L)
+                model.poll()
+            }
+        }
     }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).semantics { testTag = "setup.list" }) {
         // The intro, and a stepped setup's step line and note, above the first field.
         Column(Modifier.padding(horizontal = 32.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.setup_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Nothing is typed at a waiting step: the words about what the person types are not for it.
+            if (!waiting) {
+                Text(stringResource(R.string.setup_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (at != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -173,8 +216,13 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
                 }
             }
         }
-        Section(footer = stringResource(R.string.setup_footer)) {
-            fields.forEachIndexed { index, field ->
+        Section(footer = stringResource(if (waiting) R.string.android_setup_waiting else R.string.setup_footer)) {
+            val lastInput = inputs.lastOrNull()?.key
+            fields.forEach { field ->
+                if (field.type == SetupFieldType.Code) {
+                    CodeRow(field, SetupModel.label(field, language), model.code(field))
+                    return@forEach
+                }
                 FieldRow(
                     field = FieldSpec(
                         key = field.key,
@@ -193,7 +241,7 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
                         else -> null
                     },
                     focus = focus[field.key],
-                    last = index == fields.lastIndex,
+                    last = field.key == lastInput,
                 )
             }
         }
@@ -202,8 +250,14 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
     HorizontalDivider()
     Surface(Modifier.fillMaxWidth()) {
         PrimaryButton(
-            title = stringResource(if (at?.isLast ?: true) R.string.common_save else R.string.common_next),
-            onClick = { submit(hub, services, model, back) },
+            title = stringResource(
+                when {
+                    waiting -> R.string.android_setup_check
+                    at?.isLast ?: true -> R.string.common_save
+                    else -> R.string.common_next
+                },
+            ),
+            onClick = { if (waiting) check(hub, services, model, back) else submit(hub, services, model, back) },
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { testTag = "setup.submit" },
             busy = model.saving,
         )
@@ -219,6 +273,87 @@ private fun submit(hub: ActiveHub, services: ServicesModel, model: SetupModel, b
             }
             SetupModel.Outcome.NothingToSend -> back()
             SetupModel.Outcome.Stays -> Unit
+        }
+    }
+}
+
+/** «Check» of a waiting step: the module looks again; once it has finished, the page closes as after «Save». */
+private fun check(hub: ActiveHub, services: ServicesModel, model: SetupModel, back: () -> Unit) {
+    hub.launch {
+        if (model.check() == SetupModel.Outcome.Saved) {
+            services.announce(ServicesModel.Flash.SetupSaved)
+            back()
+        }
+    }
+}
+
+/**
+ * A code the module shows at this step: its label, then the code, large and monospaced, left to right and read character
+ * by character, with «Copy». While the module gives none yet, a spinner says it is on its way.
+ */
+@Composable
+private fun CodeRow(field: SetupField, label: String, code: String?) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val copied = stringResource(R.string.common_copied)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            label,
+            // The code says it, and the spinner's words say what is coming.
+            modifier = Modifier.semantics { hideFromAccessibility() },
+            style = MaterialTheme.typography.labelLarge.ownDirection(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (code != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                SelectionContainer(
+                    Modifier.weight(1f).clearAndSetSemantics {
+                        testTag = "setup.code.${field.key}"
+                        // Spelled out, as it is typed elsewhere; a new code is said when it comes.
+                        contentDescription = "$label, ${code.toList().joinToString(" ")}"
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                ) {
+                    CodeText(code, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp))
+                }
+                IconButton(
+                    onClick = {
+                        // A code links another device to whoever holds it: the system's preview hides it.
+                        copyToClipboard(context, label = label, value = code, sensitive = true)
+                        haptic.copied()
+                        // Android 13 and later confirm a copy themselves.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                    },
+                    modifier = Modifier.semantics { testTag = "setup.code.${field.key}.copy" },
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_copy),
+                        contentDescription = stringResource(R.string.common_copy),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        } else {
+            val pending = stringResource(R.string.android_setup_code_pending)
+            Row(
+                // Which code is coming, with the words.
+                Modifier.clearAndSetSemantics {
+                    testTag = "setup.code.${field.key}.pending"
+                    contentDescription = "$label, $pending"
+                },
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(
+                    pending,
+                    style = MaterialTheme.typography.bodyMedium.ownDirection(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

@@ -66,4 +66,7 @@
         <item quantity="one">%2$d karakterden %1$d tanesi yapıştırıldı</item>
         <item quantity="other">%2$d karakterden %1$d tanesi yapıştırıldı</item>
     </plurals>
+    <string name="android_setup_check">Denetle</string>
+    <string name="android_setup_waiting">Bu sayfa birkaç saniyede bir kendiliğinden yeniden denetler.</string>
+    <string name="android_setup_code_pending">Kod bekleniyor</string>
 </resources>

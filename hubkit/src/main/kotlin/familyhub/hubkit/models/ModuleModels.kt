@@ -56,6 +56,13 @@ sealed interface SetupFieldType {
     /** Option ids joined by ",". */
     data object People : SetupFieldType { override val wire = "people" }
 
+    /**
+     * A short code the module shows at a setup step (its value in [SetupState.codes]), e.g. one the person types on another
+     * device: read-only, never sent back. Setup fields of a stepped setup only, never a form's (`contract.FieldCode`,
+     * `fh:docs/CONTRACT.md`, "Setup codes").
+     */
+    data object Code : SetupFieldType { override val wire = "code" }
+
     /** A type this app does not know, as the hub wrote it. */
     data class Other(override val wire: String) : SetupFieldType
 
@@ -69,6 +76,7 @@ sealed interface SetupFieldType {
             "emoji" -> Emoji
             "choice" -> Choice
             "people" -> People
+            "code" -> Code
             else -> Other(wire)
         }
     }
@@ -123,7 +131,30 @@ data class SetupState(
     val note: LocalizedText? = null,
     /** The manifest's text of [error]. */
     val errorText: LocalizedText? = null,
-)
+    /**
+     * The values of the current step's [SetupFieldType.Code] fields: key -> code (`codes`, family-hub v1.24.0). Shown,
+     * never sent, logged or kept.
+     */
+    val codes: Map<String, String> = emptyMap(),
+) {
+    /** The code of the field [key] when it is one the app may show ([SetupCode.isValid]); null otherwise. */
+    fun code(key: String): String? = codes[key]?.takeIf(SetupCode::isValid)
+}
+
+/** The rules of setup codes (`contract.SetupCodeMax`, `contract.SetupWaitSeconds`, `contract.ValidSetupCode`). */
+object SetupCode {
+    /** The most characters of a code. */
+    const val MAX = 32
+
+    /** How often the apps read the setup again while a step of only code fields is open. */
+    const val WAIT_SECONDS = 3
+
+    /** 1..[MAX] characters of A-Z, 0-9 and "-", starting and ending with a letter or digit. */
+    fun isValid(code: String): Boolean {
+        if (code.isEmpty() || code.length > MAX || code.first() == '-' || code.last() == '-') return false
+        return code.all { it in 'A'..'Z' || it in '0'..'9' || it == '-' }
+    }
+}
 
 /** `GET /api/account/modules/{id}/status`: the module's own view of the family's (or, personal, the viewer's) setup. */
 data class ModuleStatus(

@@ -68,4 +68,7 @@
         <item quantity="many">Incollati %1$d di %2$d caratteri</item>
         <item quantity="other">Incollati %1$d di %2$d caratteri</item>
     </plurals>
+    <string name="android_setup_check">Controlla</string>
+    <string name="android_setup_waiting">Questa pagina ricontrolla da sola ogni pochi secondi.</string>
+    <string name="android_setup_code_pending">In attesa del codice</string>
 </resources>

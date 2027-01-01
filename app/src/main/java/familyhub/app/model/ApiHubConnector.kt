@@ -205,10 +205,12 @@ fun moduleTabs(modules: List<AccountModule>, language: String, pins: Boolean): L
 
 /**
  * The Services badge (`ActiveHub.Badges.services`), the web's rule: a personal service marks only when down; another
- * when (for the owner) it is not configured, or when it is configured and not healthy.
+ * when (for the owner) it is not configured, or when it is configured and not healthy. A service with nothing to set
+ * up (`has_setup: false`) counts as configured.
  */
 fun servicesBadge(modules: List<AccountModule>, owner: Boolean): Int = modules.count { m ->
-    m.enabled && if (m.isPersonal) !m.healthy else (owner && !m.configured) || (m.configured && !m.healthy)
+    val configured = m.configured || !m.showsSetup
+    m.enabled && if (m.isPersonal) !m.healthy else (owner && !configured) || (configured && !m.healthy)
 }
 
 /** What the root shows for a failed call: no network or no answer is [HubProblem.Unreachable], else [HubProblem.Failed]. */

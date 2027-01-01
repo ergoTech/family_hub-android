@@ -66,6 +66,14 @@ class FormRulesTest {
         assertFalse(FieldRule.isDrawableInForm(SetupFieldType.Other("color"), null))
     }
 
+    @Test
+    fun aCodeIsDrawnInASetupStepAndNeverInAForm() {
+        assertEquals(SetupFieldType.Code, SetupFieldType.fromWire("code"))
+        assertTrue(FieldRule.isDrawable(SetupFieldType.Code, null))
+        assertTrue(FieldRule.isDrawable(listOf(field(SetupFieldType.Code))))
+        assertFalse(FieldRule.isDrawableInForm(SetupFieldType.Code, null))
+    }
+
     // Secure entry, prompts, addresses
 
     @Test

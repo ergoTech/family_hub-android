@@ -99,9 +99,20 @@ data class AccountModule(
     val tab: ModuleTab? = null,
     /** Who may use it: only in the owner's account, and only on a hub that has per-person access. */
     val access: ModuleAccess? = null,
+    /**
+     * `has_setup` (family-hub v1.24.0): the manifest has at least one setup field; null from an older hub, which then
+     * keeps the rows it always had.
+     */
+    val hasSetup: Boolean? = null,
 ) {
     /** Every person of the family has their own setup of it. */
     val isPersonal: Boolean get() = setupScope == SetupScope.Person
+
+    /**
+     * The module has a setup to show: no Setup row and never "Needs setup" without one (`has_setup: false`). An older hub
+     * does not say, and the module keeps its row.
+     */
+    val showsSetup: Boolean get() = hasSetup != false
 
     /** The name the screens show ([moduleDisplayName]). */
     fun displayName(language: String): String = moduleDisplayName(name, tab?.title, language)

@@ -32,9 +32,12 @@ object FieldRule {
     fun isDrawable(type: SetupFieldType, seal: String?): Boolean =
         type !in formOnly && isKnown(type, seal)
 
-    /** A field of a module's form: every known type, and also a `sealed` one with `seal: device` (forms only). */
+    /**
+     * A field of a module's form: every known type but a setup's `code`, and also a `sealed` one with `seal: device` (forms
+     * only). A form with a `code` field breaks the contract, so it is drawn as one of a newer contract.
+     */
     fun isDrawableInForm(type: SetupFieldType, seal: String?): Boolean =
-        (type == SetupFieldType.Sealed && seal == DEVICE_SEAL) || isKnown(type, seal)
+        (type == SetupFieldType.Sealed && seal == DEVICE_SEAL) || (type != SetupFieldType.Code && isKnown(type, seal))
 
     private fun isKnown(type: SetupFieldType, seal: String?): Boolean =
         type !is SetupFieldType.Other && (seal == null || seal in knownSeals)

@@ -68,4 +68,7 @@
         <item quantity="many">Colados %1$d de %2$d caracteres</item>
         <item quantity="other">Colados %1$d de %2$d caracteres</item>
     </plurals>
+    <string name="android_setup_check">Verificar</string>
+    <string name="android_setup_waiting">Esta página verifica de novo sozinha a cada poucos segundos.</string>
+    <string name="android_setup_code_pending">Aguardando o código</string>
 </resources>

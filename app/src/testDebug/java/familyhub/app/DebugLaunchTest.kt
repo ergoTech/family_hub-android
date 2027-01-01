@@ -116,6 +116,16 @@ class DebugLaunchTest {
     }
 
     @Test
+    fun fakeSetupCodeOffersTheLinkedDeviceSample() {
+        fun ids(vararg extras: Pair<String, String>) =
+            runBlocking { env(launch(DebugLaunch.EXTRA_HUB to "default", *extras)).hubs.single().account().modules.map { it.id } }
+        assertFalse("linked" in ids())
+        assertTrue("linked" in ids(DebugLaunch.EXTRA_SETUP_CODE to "check"))
+        assertTrue("linked" in ids(DebugLaunch.EXTRA_SETUP_CODE to "2"))
+        assertFalse("an unknown way is ignored", "linked" in ids(DebugLaunch.EXTRA_SETUP_CODE to "sideways"))
+    }
+
+    @Test
     fun fakeFreshDeletesTheSnapshotsOfTheLastLaunch() {
         val left = folder.newFile("left" + SnapshotStore.EXTENSION)
         val store = SnapshotStore(folder.root, NoCipher, HmacSnapshotNames(HmacSnapshotNames.makeSalt()))

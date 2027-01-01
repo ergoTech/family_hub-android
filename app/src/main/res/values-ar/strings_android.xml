@@ -74,4 +74,7 @@
         <item quantity="many">تم لصق %1$d من %2$d حرفًا</item>
         <item quantity="other">تم لصق %1$d من %2$d حرف</item>
     </plurals>
+    <string name="android_setup_check">فحص</string>
+    <string name="android_setup_waiting">تتحقّق هذه الصفحة من جديد تلقائيًا كل بضع ثوانٍ.</string>
+    <string name="android_setup_code_pending">بانتظار الرمز</string>
 </resources>

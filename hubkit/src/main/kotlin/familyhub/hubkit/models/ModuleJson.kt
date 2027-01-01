@@ -96,6 +96,9 @@ internal object SetupStateJson : WireStrategy<SetupState>("familyhub.SetupState"
             key = o.optional("key")?.let(ModuleJson::sealKey),
             note = o.optional("note")?.let(ModuleJson::localizedText),
             errorText = o.optional("error_text")?.let(ModuleJson::localizedText),
+            // As in Swift: codes this app cannot read are none, and a value that is not a code is left out (the hub
+            // checks them too); the step shows its fields without them.
+            codes = orNull { o.optional("codes")?.obj()?.mapValues { it.value.str() } }.orEmpty().filterValues(SetupCode::isValid),
         )
     }
 }

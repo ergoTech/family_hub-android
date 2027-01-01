@@ -68,4 +68,7 @@
         <item quantity="many">%1$d collés sur %2$d caractères</item>
         <item quantity="other">%1$d collés sur %2$d caractères</item>
     </plurals>
+    <string name="android_setup_check">Vérifier</string>
+    <string name="android_setup_waiting">Cette page vérifie à nouveau d’elle-même toutes les quelques secondes.</string>
+    <string name="android_setup_code_pending">En attente du code</string>
 </resources>

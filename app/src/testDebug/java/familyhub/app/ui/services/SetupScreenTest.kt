@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -36,6 +37,7 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
+import familyhub.fakehub.SetupCodeLinking
 import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.SetupFieldType
@@ -77,10 +79,12 @@ class SetupScreenTest {
     private fun open(
         scenario: Scenario = Scenario.Default,
         longForms: Boolean = false,
+        setupCode: SetupCodeLinking? = null,
         client: (FakeHub) -> HubApi = { it },
     ): FakeHub {
         val fake = FakeHub(scenario, stepUpFresh = true)
         if (longForms) DebugLaunch.addLongForms(fake)
+        setupCode?.let(fake::offerSetupCode)
         val model = AppModel(FakeAppEnvironment(listOf(fake), language = { "en" }, words = { id, args -> context.getString(id, *args.toTypedArray()) }, client = client), scope)
         compose.setContent {
             val view = LocalView.current
@@ -252,6 +256,75 @@ class SetupScreenTest {
         settleUntil(text(R.string.ios_tabs_form_update_title))
         tag("form.update").assertExists()
         compose.onAllNodes(hasTestTag("setup.submit")).assertCountEquals(0)
+    }
+
+    // Setup codes (family-hub v1.24.0): the linked-device sample
+
+    /** The linked-device sample's page, past its phone step: at the pairing code. */
+    private fun openTheCode() {
+        openSetup(service = "Linked device", row = text(R.string.connect_setup_mine, "Linked device"))
+        tag("field.phone").performTextInput("+48 600 000 000")
+        tag("setup.submit").performClick()
+        settleUntilTag("setup.code.pairing")
+    }
+
+    @Test
+    fun aWaitingStepShowsTheCodeWithCopyAndChecks() {
+        val fake = open(setupCode = SetupCodeLinking.OnCheck)
+        openTheCode()
+
+        settleUntil(text(R.string.setup_step, 2, 2))
+        compose.onNodeWithText("Type this code on your other device: Settings → Linked devices.").assertExists()
+        // Read character by character, with its label; nothing to type, so not the words about what is typed.
+        tag("setup.code.pairing").assert(hasContentDescription("Pairing code, K 7 Q M - 2 X 9 P"))
+        compose.onAllNodes(hasText(text(R.string.setup_text))).assertCountEquals(0)
+        compose.onNodeWithText(text(R.string.android_setup_waiting)).assertExists()
+        compose.onNodeWithText(text(R.string.setup_start_over)).assertExists()
+
+        tag("setup.code.pairing.copy").performClick()
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        assertEquals("K7QM-2X9P", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+
+        // «Check» in place of «Save»: a PUT with no values, which links it here; the page closes as after a save.
+        tag("setup.submit").assert(hasText(text(R.string.android_setup_check)))
+        tag("setup.submit").performClick()
+        settleUntil(text(R.string.setup_saved))
+        assertEquals(listOf("linked:phone", "linked:"), fake.receivedSetupPuts())
+    }
+
+    @Test
+    fun aWaitingStepIsReadAgainByItselfUntilItIsDone() {
+        // The Services tab reads the step once after the phone: the page's own read is the second.
+        val fake = open(setupCode = SetupCodeLinking.AfterReads(2))
+        openTheCode()
+
+        // Every few seconds of the page's own clock, the setup is read again; once linked, the page says so.
+        val end = System.currentTimeMillis() + 5_000
+        while (compose.onAllNodes(hasText(text(R.string.setup_done_person))).fetchSemanticsNodes().isEmpty()) {
+            if (System.currentTimeMillis() > end) throw AssertionError("never done:\n" + compose.onRoot().printToString(maxDepth = 14))
+            // The page's clock and the main looper's (where its reads wait between the frames) move on together.
+            compose.mainClock.advanceTimeBy(500)
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(500))
+            Thread.sleep(20)
+        }
+        compose.onAllNodes(hasTestTag("setup.code.pairing")).assertCountEquals(0)
+        // Only the phone was written: the reads are reads.
+        assertEquals(listOf("linked:phone"), fake.receivedSetupPuts())
+    }
+
+    @Test
+    fun aModuleWithNothingToSetUpHasNoSetupRow() {
+        class NothingToSetUp(private val hub: FakeHub) : HubApi by hub {
+            override suspend fun account() = hub.account().let { a ->
+                a.copy(modules = a.modules.map { if (it.id == "school") it.copy(hasSetup = false, configured = false) else it })
+            }
+        }
+        open(Scenario.Default, client = { NothingToSetUp(it) })
+
+        tap("Diary")
+        settleUntil(text(R.string.ios_services_connect_title))
+        compose.onAllNodes(hasText(text(R.string.connect_setup))).assertCountEquals(0)
+        compose.onAllNodes(hasText(text(R.string.connect_setup_needed))).assertCountEquals(0)
     }
 
     // The keyboard (`fakeLongForms YES`)

@@ -163,6 +163,38 @@ class ServicesModelTest {
         assertEquals(ServiceLook.Ok, member.look(member.card("notes")!!))
     }
 
+    /**
+     * A hub that says the module has nothing to set up (`has_setup: false`, family-hub v1.24.0): never "Needs setup",
+     * whatever its `configured`, and no own setup is read for a personal one; a hub that does not say keeps today's look.
+     */
+    @Test
+    fun aModuleWithNothingToSetUpNeverNeedsSetup() {
+        val reads = mutableListOf<String>()
+        fun said(hasSetup: Boolean?, scenario: Scenario = Scenario.Default) = ready(scenario) { fake ->
+            object : HubApi by fake {
+                override suspend fun account(): Account {
+                    val a = fake.account()
+                    return a.copy(modules = a.modules.map { it.copy(configured = false, hasSetup = hasSetup) })
+                }
+
+                override suspend fun setup(moduleId: String): SetupState {
+                    reads.add(moduleId)
+                    return fake.setup(moduleId)
+                }
+            }
+        }.first
+
+        val none = said(hasSetup = false)
+        assertEquals(ServiceLook.Ok, none.look(none.card("school")!!))
+        val older = said(hasSetup = null)
+        assertEquals(ServiceLook.Setup, older.look(older.card("school")!!))
+
+        reads.clear()
+        val personal = said(hasSetup = false, scenario = Scenario.Personal)
+        assertEquals(ServiceLook.Ok, personal.look(personal.card("notes")!!))
+        assertFalse("no own setup to read", "notes" in reads)
+    }
+
     /** The person left the list before the hub said whether their own service is set up: the next visit asks. */
     @Test
     fun aSetupThatTheScreenCutShortIsReadOnTheNextVisit() = runBlocking {
