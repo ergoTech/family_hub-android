@@ -63,13 +63,34 @@ interface PushTokens {
 }
 
 /**
+ * The places this phone was removed from on «Notifications and calls» (`offHubs` of
+ * `fh:ios/FamilyHub/Push/PushCenter.swift`): it is not put there again until the person turns it on. Blocks.
+ */
+interface PushOffStore {
+    fun isOff(origin: HubOrigin, personId: String): Boolean
+
+    fun set(origin: HubOrigin, personId: String, off: Boolean)
+
+    class InMemory : PushOffStore {
+        private val off = java.util.Collections.synchronizedSet(HashSet<Pair<HubOrigin, String>>())
+
+        override fun isOff(origin: HubOrigin, personId: String) = origin to personId in off
+
+        override fun set(origin: HubOrigin, personId: String, off: Boolean) {
+            if (off) this.off += origin to personId else this.off -= origin to personId
+        }
+    }
+}
+
+/**
  * This phone as a device of the hubs (`fh:docs/PUSH.md`, "Devices" and "Android"): its entry per person and hub, the
  * push token its hubs send to, the device keys that prove a confirmation came from it, and its registration there. The
  * parts of `PushRegistrar` and `ConfirmCenter` (`fh:ios/Shared/PushRegistrar.swift`,
  * `fh:ios/FamilyHub/Confirm/ConfirmCenter.swift`, family-hub v1.23.0) that an Android phone has.
  *
  * The phone is on a hub that says `fcm` once Google gave it a token; on any other only once the person turned
- * confirmations on there, without a token, as such a hub would ignore one.
+ * confirmations on there, without a token, as such a hub would ignore one. A phone the person removed from a hub
+ * ([turnOff]) gets no new entry there until [turnOn], or until confirmations are turned on there.
  *
  * One loop per person and hub, and one request at a time: a word that comes while another is sent waits, together with
  * one that waits already. A word that fails for the network or the hub's own trouble is sent again after each of
@@ -107,6 +128,7 @@ class PhoneDevice(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val work: CoroutineContext = Dispatchers.IO,
     private val retryDelays: List<Duration> = RETRY_DELAYS,
+    private val off: PushOffStore = PushOffStore.InMemory(),
 ) {
     /** A hub to register with, and the client of the person's session there. */
     class Target(
@@ -235,12 +257,23 @@ class PhoneDevice(
             val keyring = keyring ?: throw DeviceKeyException(DeviceKeyError.UNSUPPORTED)
             // Before the keys are made: a phone without a fingerprint gets the words for that, not a failure.
             availability()?.let { throw DeviceKeyException(it) }
+            // A phone removed from the hub comes back to it only with keys made: until then nothing is sent ([put]).
+            val removed = off.isOff(origin, personId)
             val entry = try {
                 synchronized(kept) { entryOrNew(Place(origin, personId)) }
             } catch (e: PushKeyStoreException) {
                 throw DeviceKeyException(DeviceKeyError.KEY_STORE, e)
             }
-            keyring.enable(entry.deviceId, origin, reason)
+            var made = false
+            try {
+                keyring.enable(entry.deviceId, origin, reason)
+                made = true
+            } finally {
+                // A prompt cancelled or failed leaves a removed phone as it was: off the hub, with no entry.
+                if (removed) {
+                    if (made) off.set(origin, personId, false) else forgetHere(entry)
+                }
+            }
             // The hub was left while the prompt was up: its entry is gone, and nothing would find these keys again.
             synchronized(kept) {
                 val left = try {
@@ -264,6 +297,54 @@ class PhoneDevice(
         val place = Place(target.origin, target.personId)
         return turn(place).withLock {
             withContext(work) { entries.entry(place.origin, place.personId)?.let { put(place, target, it) } }
+        }
+    }
+
+    /**
+     * «Remove» of this phone on the page: [delete] asks the hub, then its keys and entry there are forgotten, and it stays
+     * off the hub ([PushOffStore]). In the place's turn, so that no put lands after the deletion. A [delete] that throws
+     * changes nothing.
+     */
+    suspend fun turnOff(origin: HubOrigin, personId: String, delete: suspend () -> Unit) {
+        val place = Place(origin, personId)
+        turn(place).withLock {
+            delete()
+            withContext(NonCancellable + work) {
+                off.set(origin, personId, true)
+                synchronized(kept) {
+                    words -= place
+                    current -= place
+                    sent -= place
+                    wakes.remove(place)?.complete(Unit)
+                    try {
+                        entries.entry(origin, personId)?.let(::forgetHere)
+                    } catch (_: PushKeyStoreException) {
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * «Get them on this device»: this phone is put on the hub now, also after [turnOff]. Null where the hub or this phone
+     * has no way to push: nothing is sent.
+     */
+    suspend fun turnOn(target: Target): PushDevice? {
+        val place = Place(target.origin, target.personId)
+        return turn(place).withLock {
+            withContext(work) {
+                off.set(target.origin, target.personId, false)
+                synchronized(kept) { targets[target.origin] = target }
+                if (!target.fcm || !tokens.available) return@withContext null
+                fun entry() = synchronized(kept) { entryOrNew(place) }
+                try {
+                    put(place, target, entry(), keysMayWait = true)
+                } catch (e: HubError) {
+                    if (e.code != HubErrorCode.DeviceTaken) throw e
+                    // The id is another person's there; [put] forgot it. Once more with a new one.
+                    put(place, target, entry(), keysMayWait = true)
+                }
+            }
         }
     }
 
@@ -415,8 +496,12 @@ class PhoneDevice(
     /** This phone's entry on the hub, made now where the hub takes the token; null where there is nothing to register. */
     private fun entry(place: Place, word: Word, target: Target): PushDeviceEntry? = synchronized(kept) {
         entries.entry(place.origin, place.personId)?.let { return it }
-        // Not for a hub that was left while its discovery was read.
-        if (!target.fcm || !tokens.available || current[place] !== word) null else entryOrNew(place)
+        // Not for a hub that was left while its discovery was read, nor one the person removed this phone from.
+        if (!target.fcm || !tokens.available || current[place] !== word || off.isOff(place.origin, place.personId)) {
+            null
+        } else {
+            entryOrNew(place)
+        }
     }
 
     /** Under [kept]: two callers never make two entries of one place. */
@@ -474,6 +559,7 @@ class PhoneDevice(
         keysMayWait: Boolean = false,
     ): PushDevice? {
         val api = target.api ?: return null
+        if (off.isOff(place.origin, place.personId)) return null
         val record = if (target.confirm) record(entry)?.takeIf { keyring?.provider?.isLost(it) == false } else null
         val token = if (target.fcm) token() else null
         if (record == null && token == null) return null

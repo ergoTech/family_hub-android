@@ -26,7 +26,10 @@
     <string name="android_hub_remove_this">Usuń ten hub</string>
     <string name="android_hub_remove_failed_title">Nie potwierdzono wylogowania z huba</string>
     <string name="android_hub_remove_failed_text">Hub nie potwierdził wylogowania, więc sesja tego urządzenia może pozostać tam otwarta, dopóki nie wygaśnie. Hub i tak został usunięty z tego urządzenia. Aby zakończyć sesję teraz, otwórz „Zalogowane urządzenia” na innym urządzeniu.</string>
-    <string name="android_notify_later">Powiadomienia i połączenia na Androidzie pojawią się później. Na razie otwórz aplikację, aby zobaczyć potwierdzenia.</string>
+    <string name="android_notify_hub_no_android">Ten hub nie potrafi jeszcze wysyłać powiadomień ani połączeń na telefony z Androidem. Aby zobaczyć potwierdzenia, otwórz aplikację.</string>
+    <string name="android_notify_phone_no_push">Ten telefon nie może odbierać powiadomień ani połączeń: Usługi Google Play nie nadały mu adresu. Aby zobaczyć potwierdzenia, otwórz aplikację.</string>
+    <string name="android_notify_fullscreen_off">Połączenia nie włączają ekranu</string>
+    <string name="android_notify_fullscreen_off_footer">Telefon i tak dzwoni. Aby widzieć połączenie na zablokowanym ekranie, zezwól na powiadomienia pełnoekranowe.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">Nowe powiadomienie</string>
     <string name="android_push_channel_urgent">Pilne powiadomienia</string>

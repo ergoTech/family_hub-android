@@ -26,7 +26,10 @@
     <string name="android_hub_remove_this">Rimuovi questo hub</string>
     <string name="android_hub_remove_failed_title">Disconnessione dall’hub non confermata</string>
     <string name="android_hub_remove_failed_text">L’hub non ha confermato la disconnessione, quindi la sessione di questo dispositivo potrebbe restare aperta lì fino alla scadenza. L’hub è stato comunque rimosso da questo dispositivo. Per chiudere subito la sessione, apri “Dove hai effettuato l’accesso” su un altro dispositivo.</string>
-    <string name="android_notify_later">Le notifiche e le chiamate su Android arriveranno più avanti. Per ora apri l’app per vedere le conferme.</string>
+    <string name="android_notify_hub_no_android">Questo hub non può ancora inviare notifiche o chiamate ai telefoni Android. Per vedere le conferme, apri l’app.</string>
+    <string name="android_notify_phone_no_push">Questo telefono non può ricevere notifiche o chiamate: Google Play Services non gli ha assegnato un indirizzo. Per vedere le conferme, apri l’app.</string>
+    <string name="android_notify_fullscreen_off">Le chiamate non accendono lo schermo</string>
+    <string name="android_notify_fullscreen_off_footer">Il telefono squilla comunque. Per vedere la chiamata sopra la schermata di blocco, consenti le notifiche a schermo intero.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">Nuova notifica</string>
     <string name="android_push_channel_urgent">Notifiche urgenti</string>

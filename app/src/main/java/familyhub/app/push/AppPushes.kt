@@ -167,6 +167,7 @@ object AppPushes {
             labels = FormLabels(confirms.resolve("labels.json")),
             formPins = FormPins(confirms.resolve("form_pins.json")),
             availability = { DeviceKeySupport.availability(context) },
+            off = PreferencesPushOffStore(context),
         )
     }
 

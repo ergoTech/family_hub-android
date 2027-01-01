@@ -26,7 +26,10 @@
     <string name="android_hub_remove_this">Вилучити цей хаб</string>
     <string name="android_hub_remove_failed_title">Вихід на хабі не підтверджено</string>
     <string name="android_hub_remove_failed_text">Хаб не підтвердив вихід, тож сеанс цього пристрою може лишатися відкритим там, доки не закінчиться. Хаб однаково вилучено з цього пристрою. Щоб завершити сеанс зараз, відкрийте «Де ви ввійшли» на іншому пристрої.</string>
-    <string name="android_notify_later">Сповіщення й дзвінки на Android з’являться пізніше. Поки що відкривайте застосунок, щоб побачити підтвердження.</string>
+    <string name="android_notify_hub_no_android">Цей хаб поки не вміє надсилати сповіщення та дзвінки на телефони Android. Щоб побачити підтвердження, відкрийте застосунок.</string>
+    <string name="android_notify_phone_no_push">Цей телефон не може отримувати сповіщення та дзвінки: сервіси Google Play не видали йому адреси для них. Щоб побачити підтвердження, відкрийте застосунок.</string>
+    <string name="android_notify_fullscreen_off">Дзвінки не вмикають екран</string>
+    <string name="android_notify_fullscreen_off_footer">Телефон усе одно дзвонить. Щоб бачити дзвінок поверх заблокованого екрана, дозвольте повноекранні сповіщення.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">Нове сповіщення</string>
     <string name="android_push_channel_urgent">Термінові сповіщення</string>

@@ -26,7 +26,10 @@
     <string name="android_hub_remove_this">移除此中樞</string>
     <string name="android_hub_remove_failed_title">未確認在中樞上登出</string>
     <string name="android_hub_remove_failed_text">中樞未確認登出，因此此裝置在那裡的工作階段可能會保持開啟直到過期。中樞仍已從此裝置移除。若要立即結束該工作階段，請在另一台裝置上開啟「登入位置」。</string>
-    <string name="android_notify_later">Android 上的通知與來電將於稍後推出。目前請開啟應用程式查看確認請求。</string>
+    <string name="android_notify_hub_no_android">此中樞尚無法向 Android 手機傳送通知或來電。請開啟應用程式查看確認請求。</string>
+    <string name="android_notify_phone_no_push">這支手機無法接收通知或來電：Google Play 服務沒有為它提供接收位址。請開啟應用程式查看確認請求。</string>
+    <string name="android_notify_fullscreen_off">來電不會點亮螢幕</string>
+    <string name="android_notify_fullscreen_off_footer">手機仍會響鈴。要在鎖定螢幕上看到來電，請允許全螢幕通知。</string>
     <string name="android_notify_switch_description">%1$s：%2$s</string>
     <string name="android_push_unreadable">新通知</string>
     <string name="android_push_channel_urgent">緊急通知</string>

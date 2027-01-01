@@ -117,6 +117,8 @@ class ModuleIconsTest {
         override suspend fun account(): Account = error("not used")
         override suspend fun notifySettings(): NotifySettings = error("not used")
         override suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean) = error("not used")
+        override suspend fun setDeviceRing(deviceId: String, ring: Boolean) = error("not used")
+        override suspend fun testDevice(deviceId: String, kind: NotifyKind) = error("not used")
         override suspend fun registerDevice(deviceId: String, registration: DeviceRegistration): DeviceRegistered = error("not used")
         override suspend fun deleteDevice(deviceId: String) = error("not used")
         override suspend fun deleteInvite(id: String) = error("not used")

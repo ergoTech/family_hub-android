@@ -731,6 +731,14 @@
 - **Критерії.**
   - Перенесено кейси `NotifySettingsModelTests` і `PushFlowTests`.
   - Декларації в Play Console прийняті.
+- **Зроблено (2027-01-01), за v1.23.0.** Повна сторінка: «My devices» (дзвонити, видалити, тести), рядки «сповіщення
+  вимкнено» й «дзвінки не вмикають екран», екран перед системним питанням (`PushPermissionScreen`). Видалений телефон не
+  реєструється на хабі, доки людина не поверне його. Тексти декларацій і сценарій відео — `docs/RELEASE.md`. Кейси
+  `NotifySettingsModelTests` — `NotifyDevicesTest` і `NotifySettingsModelTest`; `PushFlowTests` —
+  `NotificationsQuestionTest`, `PhonePushTest`, `PhoneDeviceTest`, `NotificationTapTest`.
+- **Відмінності від iOS.** «Not Now» не ставить системного питання, але телефон лишається на хабі, бо дзвінкам дозвіл
+  iOS теж не потрібен. Рядків Apple Watch немає. Тестів для iPhone з Android немає.
+- **Лишилося.** Власник: декларації в Play Console і відео. Ручна перевірка тесту на справжньому телефоні.
 - **Залежності:** T7.5. **Етап:** E7. **Оцінка:** 10 год.
 
 ---

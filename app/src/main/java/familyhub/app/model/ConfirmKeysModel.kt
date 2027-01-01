@@ -26,7 +26,12 @@ import kotlinx.coroutines.Job
  * fingerprint, and offers to send the keys again when it does not.
  */
 @Stable
-class ConfirmKeysModel(private val hub: ActiveHub, private val phone: PhoneDevice) {
+class ConfirmKeysModel(
+    private val hub: ActiveHub,
+    private val phone: PhoneDevice,
+    /** The hub's list of devices changed: this phone was put there with its keys. */
+    private val registered: suspend () -> Unit = {},
+) {
     sealed interface State {
         /** Not read yet. */
         data object Unknown : State
@@ -122,6 +127,7 @@ class ConfirmKeysModel(private val hub: ActiveHub, private val phone: PhoneDevic
             throw e
         }
         show(listOfNotNull(device))
+        if (device != null) registered()
     }
 
     private fun run(work: suspend (HubOrigin, String) -> Unit): Job = hub.model.launch {

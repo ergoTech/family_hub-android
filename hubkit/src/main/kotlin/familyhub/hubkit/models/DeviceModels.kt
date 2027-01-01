@@ -1,7 +1,9 @@
 package familyhub.hubkit.models
 
+import java.time.Instant
 import familyhub.hubkit.confirm.DeviceKeysWire
 import familyhub.hubkit.push.PushDeviceEntry
+import familyhub.hubkit.push.NotifyKind
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -26,6 +28,10 @@ data class PushDevice(
     val keys: DeviceKeysInfo? = null,
     /** The hub has a token to send its alerts to: on an Android phone its `fcm_token`, for every push. */
     val alerts: Boolean = false,
+    /** «Ring this device»: a module's call rings it. */
+    val ring: Boolean = true,
+    /** The last push sent to it or update from it. */
+    val lastUsedAt: Instant? = null,
 )
 
 /** The fingerprints of a device's keys, as the hub shows them. */
@@ -100,8 +106,14 @@ internal object DeviceJson {
             name = o.optional("name")?.str().orEmpty(),
             keys = orNull { o.optional("keys")?.obj()?.let { DeviceKeysInfo(it.string("sign"), it.string("agree")) } },
             alerts = orNull { o.optional("alerts")?.bool() } ?: false,
+            ring = orNull { o.optional("ring")?.bool() } ?: true,
+            lastUsedAt = orNull { o.optional("last_used_at")?.time() },
         )
     }
+
+    fun ringBody(ring: Boolean): JsonObject = JsonObject(mapOf("ring" to JsonPrimitive(ring)))
+
+    fun testBody(kind: NotifyKind): JsonObject = JsonObject(mapOf("kind" to JsonPrimitive(kind.wire)))
 
     fun body(r: DeviceRegistration): JsonObject = JsonObject(
         buildMap {
@@ -131,4 +143,14 @@ internal object DeviceRegisteredJson : WireStrategy<DeviceRegistered>("familyhub
         val o = root.obj()
         return DeviceRegistered(DeviceJson.device(o.required("device")), o.optional("secret")?.str()?.takeIf { it.isNotEmpty() })
     }
+}
+
+/** The answer of `PATCH /api/me/devices/{device}`. */
+internal object DeviceAnswerJson : WireStrategy<PushDevice>("familyhub.PushDevice") {
+    override fun read(root: JsonElement): PushDevice = DeviceJson.device(root.obj().required("device"))
+}
+
+/** The answer of `POST /api/me/devices/{device}/test`: the notification's id. */
+internal object TestAnswerJson : WireStrategy<String>("familyhub.DeviceTest") {
+    override fun read(root: JsonElement): String = root.obj().string("id")
 }

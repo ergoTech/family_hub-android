@@ -30,6 +30,7 @@ import familyhub.hubkit.models.ModuleDataChoice
 import familyhub.hubkit.models.ModuleRelease
 import familyhub.hubkit.models.ModuleStatus
 import familyhub.hubkit.models.NotifySettings
+import familyhub.hubkit.models.PushDevice
 import familyhub.hubkit.models.ModuleVisibility
 import familyhub.hubkit.models.Passkey
 import familyhub.hubkit.models.PlanRequest
@@ -217,6 +218,20 @@ interface HubApi {
      * person may not use, `400 invalid` for a kind the module does not declare.
      */
     suspend fun setNotify(moduleId: String, kind: NotifyKind, on: Boolean)
+
+    // The person's devices (`fh:docs/PUSH.md`, "Devices")
+
+    /** `PATCH /api/me/devices/{device}`: «Ring this device»; `404 not_found` for a device that is not the person's. */
+    suspend fun setDeviceRing(deviceId: String, ring: Boolean): PushDevice
+
+    /**
+     * `POST /api/me/devices/{device}/test`: the hub sends a test call or a test alert to the device at once, whatever its
+     * «ring». [kind] is a call or an alert. `400 invalid` for an alert to a device without a token, `409 push_off`, `429`
+     * after five tests of the person in ten minutes.
+     *
+     * @return the notification's id.
+     */
+    suspend fun testDevice(deviceId: String, kind: NotifyKind): String
 
     // This phone as a device (`fh:docs/PUSH.md`, "Devices" and "Android")
 

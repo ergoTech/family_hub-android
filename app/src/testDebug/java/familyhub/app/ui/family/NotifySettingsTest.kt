@@ -6,6 +6,8 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -96,19 +98,29 @@ class NotifySettingsTest {
         compose.onNodeWithContentDescription(text(R.string.android_notify_switch_description, moduleName(rig, id), text(kind)))
 
     @Test
-    fun theHonestNoteAndTheSwitchesAreShown() {
+    fun theSwitchesAndTheDevicesAreShown() {
         val rig = rig()
         open(rig)
-        compose.onNodeWithText(text(R.string.android_notify_later)).assertExists()
         compose.onNode(offTheBar(moduleName(rig, "school"))).assertExists()
         row(rig, "school", R.string.push_alerts).assertIsOn()
         row(rig, "school", R.string.push_calls).assertIsOn()
         // The seed turned the album's alerts off, and the album declares no calls.
         row(rig, "photos", R.string.push_alerts).assertIsOff()
         row(rig, "photos", R.string.push_calls).assertDoesNotExist()
-        // Nothing of the iPhone page's devices: no phone to register yet.
-        compose.onNodeWithText(text(R.string.push_devices)).assertDoesNotExist()
+        // The seed's old iPhone: its ring and «Remove», no tests. This environment has no phone of its own to offer.
+        compose.onNodeWithText(text(R.string.push_devices)).assertExists()
+        val ring = text(R.string.android_notify_switch_description, "iPhone", text(R.string.push_device_ring))
+        compose.onNodeWithContentDescription(ring).assertIsOff()
+        compose.onNodeWithText(text(R.string.push_test_call)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.push_thisphone_on)).assertDoesNotExist()
+
+        // «Remove» asks first.
+        compose.onNodeWithText(text(R.string.push_device_remove)).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.push_device_remove_confirm)).assertExists()
+        compose.onAllNodesWithText(text(R.string.push_device_remove)).onLast().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.push_devices_none)).assertExists()
     }
 
     @Test

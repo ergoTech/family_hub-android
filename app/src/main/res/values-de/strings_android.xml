@@ -26,7 +26,10 @@
     <string name="android_hub_remove_this">Diesen Hub entfernen</string>
     <string name="android_hub_remove_failed_title">Abmeldung am Hub nicht bestätigt</string>
     <string name="android_hub_remove_failed_text">Der Hub hat die Abmeldung nicht bestätigt, daher kann die Sitzung dieses Geräts dort offen bleiben, bis sie abläuft. Der Hub wurde trotzdem von diesem Gerät entfernt. Um die Sitzung jetzt zu beenden, öffne „Wo du angemeldet bist“ auf einem anderen Gerät.</string>
-    <string name="android_notify_later">Mitteilungen und Anrufe auf Android kommen später. Öffne bis dahin die App, um Bestätigungen zu sehen.</string>
+    <string name="android_notify_hub_no_android">Dieser Hub kann noch keine Mitteilungen oder Anrufe an Android-Telefone senden. Öffne die App, um Bestätigungen zu sehen.</string>
+    <string name="android_notify_phone_no_push">Dieses Telefon kann keine Mitteilungen oder Anrufe empfangen: Die Google-Play-Dienste haben ihm keine Adresse dafür gegeben. Öffne die App, um Bestätigungen zu sehen.</string>
+    <string name="android_notify_fullscreen_off">Anrufe schalten den Bildschirm nicht ein</string>
+    <string name="android_notify_fullscreen_off_footer">Das Telefon klingelt trotzdem. Damit Anrufe über dem Sperrbildschirm erscheinen, erlaube Vollbild-Mitteilungen.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">Neue Mitteilung</string>
     <string name="android_push_channel_urgent">Dringende Benachrichtigungen</string>
