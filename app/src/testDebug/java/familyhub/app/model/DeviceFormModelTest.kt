@@ -175,6 +175,23 @@ class DeviceFormModelTest {
         assertEquals(0, api.submits)
     }
 
+    /** An optional value that left with a failed submit is not dropped from the next one. */
+    @Test
+    fun anOptionalValueThatWasNotSavedIsAskedForAgain() = runBlocking {
+        ready()
+        app.fake.addFormField("school", "add", formField("totp", SetupFieldType.Sealed, seal = FieldRule.DEVICE_SEAL))
+        val form = open()
+        fill(form)
+        assertTrue("it may stay empty", form.canSubmit)
+        form.type("totp", "JBSW")
+        api.failSubmit += java.io.IOException("offline")
+        form.submit()
+        form.type("password", PASSWORD)
+        assertFalse(form.canSubmit)
+        form.type("totp", "JBSW")
+        assertTrue(form.canSubmit)
+    }
+
     // Keys absent or not the hub's
 
     @Test

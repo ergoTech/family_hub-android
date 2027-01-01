@@ -307,6 +307,48 @@ class SealedPrefillAppTest {
         }
     }
 
+    @Test
+    fun whatWasTypedAfterACancelledPromptStaysWhenTheRestIsOpened() = runBlocking {
+        val rig = rig()
+        rig.app.software.failure = DeviceKeyError.CANCELLED
+        val form = rig.loaded()
+        form.type("password", "new one")
+        rig.app.software.failure = null
+        form.openAgain()
+        assertEquals(SealedMode.Prefilled, form.sealedMode)
+        assertEquals(mapOf("login" to secrets["login"], "password" to "new one"), form.values.filterKeys { it in secrets })
+        assertTrue(form.canSubmit)
+    }
+
+    @Test
+    fun aNewValueOfAFieldStoredEmptyIsAskedForAgainToo() = runBlocking {
+        val rig = rig(secrets = mapOf("login" to "alice@example.com"))
+        val form = rig.opened()
+        form.type("alias", "work")
+        form.type("password", "first one")
+        rig.api.failSubmit += java.io.IOException("offline")
+        form.submit()
+        form.openAgain()
+        assertEquals(SealedPrompt.Required, form.sealedPrompt(form.field("password")))
+        assertFalse(form.canSubmit)
+    }
+
+    /** The module refused, and the values came back: the person changes their mind, and nothing is asked for. */
+    @Test
+    fun aValuePutBackAfterARefusalIsNotAskedForAgain() = runBlocking {
+        val form = rig().opened()
+        form.type("alias", "taken")
+        form.type("password", "new one")
+        form.submit()
+        assertEquals("new one", form.values["password"])
+        form.type("password", secrets.getValue("password"))
+        form.leaveScreen()
+        form.enterFront()
+        form.openAgain()
+        assertEquals(secrets["password"], form.values["password"])
+        assertNull(form.sealedPrompt(form.field("password")))
+    }
+
     /** Values the person did not change are never asked for, in whatever the form falls back to. */
     @Test
     fun anUnchangedValueIsNotAskedForAgain() = runBlocking {

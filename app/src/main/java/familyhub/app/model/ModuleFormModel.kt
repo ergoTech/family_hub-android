@@ -466,6 +466,7 @@ class ModuleFormModel(
                         if (!resent && e.refusalCode != KEY_EXPIRED && sealedMode == SealedMode.Prefilled) {
                             values = values + typed.filterKeys { it in opened }
                             restored = true
+                            unsaved = unsaved - opened
                         }
                         val field = e.refusalField?.takeIf { name -> fields.any { it.key == name } }
                         show(Problem(field, e.refusal ?: hub.text(R.string.setup_error_generic)))
@@ -645,7 +646,8 @@ class ModuleFormModel(
         return when (val result = SealedPrefill.fill(form, moduleText, bundle)) {
             is SealedPrefill.Result.Refused -> unopened(result.outcome)
             is SealedPrefill.Result.Filled -> {
-                values = values + result.values.filterKeys { it !in unsaved }
+                // What the person typed before they asked for the saved values stays.
+                values = values + result.values.filterKeys { it !in unsaved && values[it].orEmpty().isEmpty() }
                 initialValues = initialValues + result.values
                 opened = result.values.keys
                 SealedMode.Prefilled
@@ -726,7 +728,7 @@ class ModuleFormModel(
             return when (sealedMode) {
                 is SealedMode.Fallback -> empty
                 SealedMode.Plain -> if (isEdit) empty else empty intersect unsaved
-                SealedMode.Prefilled -> empty.filter { initialValues[it].orEmpty().isFilled() }.toSet()
+                SealedMode.Prefilled -> empty.filter { initialValues[it].orEmpty().isFilled() || it in unsaved }.toSet()
                 SealedMode.Opening, SealedMode.Locked -> emptySet()
             }
         }
