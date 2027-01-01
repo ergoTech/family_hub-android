@@ -72,5 +72,5 @@
     <string name="android_setup_waiting">Esta página vuelve a comprobarlo sola cada pocos segundos.</string>
     <string name="android_setup_code_pending">Esperando el código</string>
     <string name="android_setup_footer_next">El servicio los comprueba al continuar.</string>
-    <string name="android_setup_refresh_failed">No se pudo actualizar esta página.</string>
+    <string name="android_setup_refresh_failed">No se pudo actualizar. Puede que el código esté caducado.</string>
 </resources>

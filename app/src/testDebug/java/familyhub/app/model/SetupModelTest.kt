@@ -48,12 +48,17 @@ class SetupModelTest {
 
     private class Made(val app: FamilyApp, val form: SetupModel, val answers: MutableList<SetupState>)
 
-    private fun make(scenario: Scenario, module: String, client: (FakeHub) -> HubApi = { it }): Made = runBlocking {
+    private fun make(
+        scenario: Scenario,
+        module: String,
+        now: () -> Long = { 0L },
+        client: (FakeHub) -> HubApi = { it },
+    ): Made = runBlocking {
         val made = FamilyApp.make(scenario, stepUpFresh = true, client = client).also { app = it }
         val services = ServicesModel(made.hub, quoting = { text, _ -> "“$text”" })
         services.load()
         val answers = mutableListOf<SetupState>()
-        val form = SetupModel(services.card(module)!!, made.hub, changed = { answers += it }, quoting = { text, _ -> "“$text”" })
+        val form = SetupModel(services.card(module)!!, made.hub, changed = { answers += it }, quoting = { text, _ -> "“$text”" }, now = now)
         form.load()
         Made(made, form, answers)
     }
@@ -453,6 +458,38 @@ class SetupModelTest {
         assertNull(made.form.error)
         assertFalse(made.form.refreshFailed)
         assertEquals(10, made.form.nextPollSeconds)
+    }
+
+    @Test
+    fun aPageShownAgainReadsAtOnceButKeepsTheRateLimitWait() = runBlocking {
+        var time = 1_000L
+        var limited = false
+        val made = make(Scenario.Default, "linked", now = { time }) { fake ->
+            fake.offerSetupCode(SetupCodeLinking.Manual)
+            object : HubApi by fake {
+                override suspend fun setup(moduleId: String): SetupState {
+                    if (limited) throw HubError(HubErrorCode.RateLimited, status = 429, retryAfter = 20)
+                    return fake.setup(moduleId)
+                }
+            }
+        }
+        made.atTheCode()
+        // Just read: a page that was never hidden waits out the usual time.
+        time += 1_000
+        assertEquals(2_000L, made.form.millisToNextRead)
+        made.form.pageHidden()
+        assertEquals(0L, made.form.millisToNextRead)
+        // A read takes the hiding back.
+        made.form.poll()
+        assertEquals(SetupCode.WAIT_SECONDS * 1000L, made.form.millisToNextRead)
+        // The hub's Retry-After holds through a hiding, and only what is left of it is waited.
+        limited = true
+        made.form.poll()
+        made.form.pageHidden()
+        time += 5_000
+        assertEquals(15_000L, made.form.millisToNextRead)
+        time += 15_000
+        assertEquals(0L, made.form.millisToNextRead)
     }
 
     @Test

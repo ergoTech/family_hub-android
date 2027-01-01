@@ -89,9 +89,9 @@ fun setupPageKey(serviceId: String) = "setup:$serviceId"
  * (the owner) or the person's own (a personal service). The submit button is pinned above the keyboard, and the fields
  * scroll in what is left (`fh:ios/FamilyHub/UI/Services/SetupSheet.swift`, family-hub v1.11.0; a page here, where iOS
  * has a sheet). A step's codes are shown read-only with «Copy» ([CodeClipboard]); a step of only codes is read again every
- * [SetupCode.WAIT_SECONDS] (longer after a `rate_limited`) while the page is in front, and its button is «Check», a read
- * too; once the module is done, the page shows the done card in place, however the step ended (`fh:docs/CONTRACT.md`,
- * "Setup codes", family-hub v1.24.0).
+ * [SetupCode.WAIT_SECONDS] (longer after a `rate_limited`) while the page is in front, at once when the page shows again
+ * unless that longer wait still runs, and its button is «Check», a read too; once the module is done, the page shows the
+ * done card in place, however the step ended (`fh:docs/CONTRACT.md`, "Setup codes", family-hub v1.24.0).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -186,10 +186,17 @@ private fun ColumnScope.FieldsPage(hub: ActiveHub, services: ServicesModel, mode
     LaunchedEffect(model, waiting, lifecycle, inFront, refreshFailed) {
         if (!waiting || !inFront || refreshFailed) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                // Every few seconds, or as long as the hub asked after too many reads.
-                delay(model.nextPollSeconds * 1000L)
-                model.poll()
+            try {
+                // At once when the page shows again, unless the hub asked to wait.
+                var wait = model.millisToNextRead
+                while (true) {
+                    delay(wait)
+                    model.poll()
+                    // Every few seconds, or as long as the hub asked after too many reads.
+                    wait = model.nextPollSeconds * 1000L
+                }
+            } finally {
+                model.pageHidden()
             }
         }
     }

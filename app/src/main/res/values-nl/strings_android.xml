@@ -70,5 +70,5 @@
     <string name="android_setup_waiting">Deze pagina controleert om de paar seconden vanzelf opnieuw.</string>
     <string name="android_setup_code_pending">Wachten op de code</string>
     <string name="android_setup_footer_next">De dienst controleert ze zodra je verdergaat.</string>
-    <string name="android_setup_refresh_failed">Deze pagina kon niet worden vernieuwd.</string>
+    <string name="android_setup_refresh_failed">Vernieuwen is mislukt. De code is misschien verlopen.</string>
 </resources>

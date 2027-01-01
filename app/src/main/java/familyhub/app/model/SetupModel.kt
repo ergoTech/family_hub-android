@@ -1,5 +1,6 @@
 package familyhub.app.model
 
+import android.os.SystemClock
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import kotlinx.coroutines.withContext
  * Read and changed on the main thread; Compose observes its fields.
  *
  * @param changed the services' caches follow every answer ([ServicesModel.setupChanged]).
+ * @param now a monotonic clock in milliseconds that runs while the device sleeps.
  * @param quoting puts a name in its language's quotation marks (ICU on a device, a plain pair in a JVM test).
  */
 @Stable
@@ -48,6 +50,7 @@ class SetupModel(
     val hub: ActiveHub,
     private val changed: suspend (SetupState) -> Unit,
     private val quoting: (text: String, language: String) -> String = ServicesFormat::quote,
+    private val now: () -> Long = SystemClock::elapsedRealtime,
 ) {
     /** What the form says by itself, above the module's own problem. */
     enum class Notice {
@@ -109,6 +112,39 @@ class SetupModel(
      */
     var nextPollSeconds: Int = SetupCode.WAIT_SECONDS
         private set
+
+    /** When the setup was last answered, well or not, by [now]; null before the first answer. */
+    private var readAt: Long? = null
+
+    /** Until when (by [now]) the hub asked to wait after `rate_limited`. */
+    private var pausedUntil = 0L
+
+    /** The page was hidden since the last read: its next one is due at once. */
+    private var hiddenSinceRead = false
+
+    /**
+     * How long a page that shows now waits for its first read of a waiting step: what is left of a `rate_limited` wait;
+     * else nothing when it was hidden since the last read (`fh:docs/DESIGN.md`, "A waiting step"), and what is left of
+     * [SetupCode.WAIT_SECONDS] when it was not (it has just been loaded).
+     */
+    val millisToNextRead: Long
+        get() {
+            val time = now()
+            if (pausedUntil > time) return pausedUntil - time
+            val last = readAt
+            if (hiddenSinceRead || last == null) return 0
+            return (last + SetupCode.WAIT_SECONDS * 1000L - time).coerceAtLeast(0)
+        }
+
+    /** The page's reads have stopped: it is hidden, covered or closed. */
+    fun pageHidden() {
+        hiddenSinceRead = true
+    }
+
+    private fun markRead() {
+        readAt = now()
+        hiddenSinceRead = false
+    }
 
     /** The re-reads of a waiting step that failed in a row, a `rate_limited` one aside; a good answer starts it over. */
     private var pollFailures: Int by mutableStateOf(0)
@@ -234,6 +270,7 @@ class SetupModel(
             if (e is ActionDroppedException) return false
             throw e
         } catch (e: Exception) {
+            markRead()
             // Too many reads is no problem of the setup: the page keeps waiting, as long as the hub asks.
             if (!waitAfter(e)) pollFailures++
             return false
@@ -262,6 +299,7 @@ class SetupModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                markRead()
                 // Too many reads is waiting a little longer, not a failure: the page's re-reads go on after the wait.
                 if (waitAfter(e)) pollFailures = 0 else error = e
                 return false
@@ -277,6 +315,7 @@ class SetupModel(
     /** A good answer to a re-read of the waiting [step]; the services follow once the module has moved on (done, or another step). */
     private suspend fun took(next: SetupState, step: String?): Boolean {
         nextPollSeconds = SetupCode.WAIT_SECONDS
+        pausedUntil = 0
         pollFailures = 0
         val changedState = next != state
         apply(next)
@@ -291,16 +330,19 @@ class SetupModel(
     private fun waitAfter(e: Exception): Boolean {
         val limited = (e as? HubError)?.takeIf { it.code == HubErrorCode.RateLimited } ?: run {
             nextPollSeconds = SetupCode.WAIT_SECONDS
+            pausedUntil = 0
             return false
         }
         // Never shorter than a wait the hub asked for before, never longer than a minute (the budget's window).
         val asked = (limited.retryAfter ?: SetupCode.WAIT_SECONDS).coerceIn(SetupCode.WAIT_SECONDS, MAX_WAIT_SECONDS)
         nextPollSeconds = maxOf(nextPollSeconds, asked)
+        pausedUntil = now() + nextPollSeconds * 1000L
         return true
     }
 
     /** A new state; a new step starts a fresh form. */
     private fun apply(next: SetupState) {
+        markRead()
         state = next
         val step = at?.step?.id
         if (step != shownStep) {

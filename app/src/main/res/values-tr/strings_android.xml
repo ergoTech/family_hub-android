@@ -70,5 +70,5 @@
     <string name="android_setup_waiting">Bu sayfa birkaç saniyede bir kendiliğinden yeniden denetler.</string>
     <string name="android_setup_code_pending">Kod bekleniyor</string>
     <string name="android_setup_footer_next">Devam ettiğinizde hizmet bunları denetler.</string>
-    <string name="android_setup_refresh_failed">Bu sayfa yenilenemedi.</string>
+    <string name="android_setup_refresh_failed">Yenilenemedi. Kodun süresi dolmuş olabilir.</string>
 </resources>

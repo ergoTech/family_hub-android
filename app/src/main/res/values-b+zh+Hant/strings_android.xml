@@ -68,5 +68,5 @@
     <string name="android_setup_waiting">此頁面每隔幾秒會自動重新檢查。</string>
     <string name="android_setup_code_pending">正在等待代碼</string>
     <string name="android_setup_footer_next">繼續後，服務會檢查這些內容。</string>
-    <string name="android_setup_refresh_failed">無法重新整理此頁面。</string>
+    <string name="android_setup_refresh_failed">無法重新整理。代碼可能已過期。</string>
 </resources>

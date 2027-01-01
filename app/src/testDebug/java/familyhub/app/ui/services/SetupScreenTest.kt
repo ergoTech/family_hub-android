@@ -1,9 +1,9 @@
 package familyhub.app.ui.services
 
-import familyhub.app.ui.offTheBar
 import android.content.Context
 import android.view.View
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,6 +28,10 @@ import androidx.compose.ui.test.printToString
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import familyhub.app.DebugLaunch
 import familyhub.app.R
@@ -35,6 +39,7 @@ import familyhub.app.model.AppModel
 import familyhub.app.model.FakeAppEnvironment
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
+import familyhub.app.ui.offTheBar
 import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.fakehub.SetupCodeLinking
@@ -84,6 +89,7 @@ class SetupScreenTest {
         longForms: Boolean = false,
         setupCode: SetupCodeLinking? = null,
         client: (FakeHub) -> HubApi = { it },
+        lifecycleOwner: LifecycleOwner? = null,
     ): FakeHub {
         val fake = FakeHub(scenario, stepUpFresh = true)
         if (longForms) DebugLaunch.addLongForms(fake)
@@ -92,7 +98,9 @@ class SetupScreenTest {
         compose.setContent {
             val view = LocalView.current
             SideEffect { rootView = view }
-            FamilyHubTheme(darkTheme = false) { AppRoot(model) }
+            CompositionLocalProvider(LocalLifecycleOwner provides (lifecycleOwner ?: LocalLifecycleOwner.current)) {
+                FamilyHubTheme(darkTheme = false) { AppRoot(model) }
+            }
         }
         compose.runOnUiThread { model.start() }
         compose.waitForIdle()
@@ -358,6 +366,27 @@ class SetupScreenTest {
         compose.onAllNodes(hasTestTag("setup.code.pairing")).assertCountEquals(0)
         // Only the phone was written: the reads are reads.
         assertEquals(listOf("linked:phone"), fake.receivedSetupPuts())
+    }
+
+    @Test
+    fun aWaitingStepIsReadAtOnceWhenThePageShowsAgain() {
+        class Page : LifecycleOwner {
+            val registry = LifecycleRegistry(this)
+            override val lifecycle: Lifecycle get() = registry
+        }
+        val page = Page()
+        compose.runOnUiThread { page.registry.currentState = Lifecycle.State.RESUMED }
+        val fake = open(setupCode = SetupCodeLinking.Manual, lifecycleOwner = page)
+        openTheCode()
+        // The person leaves for the other app, and the code is taken there.
+        compose.runOnUiThread { page.registry.currentState = Lifecycle.State.CREATED }
+        compose.waitForIdle()
+        fake.linkSetupCode()
+        compose.runOnUiThread { page.registry.currentState = Lifecycle.State.RESUMED }
+        // Only frames pass, far less than the wait between two reads.
+        val frames = compose.mainClock.currentTime
+        settleUntil(text(R.string.setup_done_person))
+        assertTrue(compose.mainClock.currentTime - frames < SetupCode.WAIT_SECONDS * 1000L)
     }
 
     @Test
