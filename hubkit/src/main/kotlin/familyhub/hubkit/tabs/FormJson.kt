@@ -37,6 +37,9 @@ internal object FormJson {
             fields = o.list("fields", ::field),
             key = o.optional("key")?.let(ModuleJson::sealKey),
             notice = o.text("notice"),
+            device = o.optional("device")?.let { FormDevice(it.obj().list("agree") { kid -> kid.str() }) },
+            // A bundle that does not read is no bundle: the form is drawn as without one.
+            bundle = orNull { o.optional("bundle")?.obj()?.let { FormBundle(it.string("form"), it.string("value")) } },
         )
     }
 
@@ -70,12 +73,13 @@ internal object FormJson {
     }
 
     fun requestBody(r: FormRequest): JsonObject = JsonObject(
-        mapOf(
+        listOfNotNull(
             "values" to JsonObject(r.values.mapValues { JsonPrimitive(it.value) }),
             "section" to JsonPrimitive(r.opener.section),
             "row" to JsonPrimitive(r.opener.row),
             "action" to JsonPrimitive(r.opener.action),
-        ),
+            r.bundle?.takeIf { it.isNotEmpty() }?.let { "bundle" to JsonPrimitive(it) },
+        ).toMap(),
     )
 }
 

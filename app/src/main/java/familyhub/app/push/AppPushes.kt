@@ -25,6 +25,7 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.client.SessionStore
 import familyhub.hubkit.confirm.FileReceiverPinStore
 import familyhub.hubkit.confirm.FormLabels
+import familyhub.hubkit.confirm.FormMasks
 import familyhub.hubkit.confirm.FormPins
 import familyhub.hubkit.confirm.KeptReceiverCodes
 import familyhub.hubkit.discovery.DiscoveryVerdict
@@ -166,6 +167,8 @@ object AppPushes {
             codes = KeptReceiverCodes(confirms.resolve("codes.json")),
             labels = FormLabels(confirms.resolve("labels.json")),
             formPins = FormPins(confirms.resolve("form_pins.json")),
+            formSeals = FormPins(confirms.resolve("form_seals.json")),
+            formMasks = FormMasks(confirms.resolve("form_masks.json")),
             availability = { DeviceKeySupport.availability(context) },
         )
     }

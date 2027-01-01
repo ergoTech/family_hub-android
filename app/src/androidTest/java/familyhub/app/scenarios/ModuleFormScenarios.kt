@@ -162,8 +162,8 @@ class ModuleFormScenarios : AppScenario() {
     }
 
     /**
-     * `DeviceFormUITests` as far as it goes without this device's confirmation keys (docs/PLAN.md, B2): a form with a field
-     * sealed to the person's device is not drawn, and nothing is sent.
+     * `DeviceFormUITests` on a hub that sends no confirmations: a form with a field sealed to the person's device is not
+     * drawn, and nothing is sent.
      */
     @Test
     fun aFormSealedToADeviceIsNotDrawn() {
@@ -173,7 +173,7 @@ class ModuleFormScenarios : AppScenario() {
         tap(tab("Diary"))
         tap(actionTitle("portal_login"))
 
-        shown(text(R.string.android_form_iphone_title), "the form says where to fill it in")
+        shown(text(R.string.ios_tabs_form_device_hub_title), "the form says what it waits for")
         assertFalse("no field drawn", exists(field("password")) || exists(field("site")))
         assertFalse("nothing to send", exists(submit))
         assertNothingSent()

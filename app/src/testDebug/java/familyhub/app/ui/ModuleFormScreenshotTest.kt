@@ -3,37 +3,44 @@ package familyhub.app.ui
 import android.Manifest
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import familyhub.app.model.ConfirmPhone
 import familyhub.app.model.FamilyApp
 import familyhub.app.model.ModuleFormModel
+import familyhub.app.model.SavedLoginRig
+import familyhub.app.model.formField
 import familyhub.app.theme.FamilyHubTheme
+import familyhub.app.ui.tabs.LifecycleOwnerAt
 import familyhub.app.ui.tabs.LocalQrCamera
 import familyhub.app.ui.tabs.ModuleFormPage
 import familyhub.app.ui.tunnel.FeedCamera
+import familyhub.fakehub.FakeHub
+import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.confirm.DeviceKeyError
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.tabs.FormField
 import familyhub.hubkit.tabs.FormOption
-import familyhub.hubkit.tabs.TabActionRequest
-import familyhub.hubkit.client.HubApi
-import familyhub.hubkit.client.HubError
-import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.tabs.FormRequest
+import familyhub.hubkit.tabs.TabActionRequest
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** A module's form: the portal login with a refusal, the newer field types, and one only an iPhone fills. */
+/** A module's form: the portal login with a refusal, the newer field types, and the ones sealed to the device. */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -144,13 +151,70 @@ class ModuleFormScreenshotTest {
         runBlocking { it.submit() }
     }
 
+    // Fields sealed to the device
+
     @Test
-    fun iphoneOnly() {
+    fun sealedHubCannot() {
         app.fake.addFormField(
             "school", "portal_login",
             FormField("password", LocalizedText(mapOf("en" to "Password")), SetupFieldType.Sealed, seal = "device"),
         )
-        capture("module_form_iphone_only", form("portal_login", "portal_login"))
+        capture("module_form_sealed_hub", form("portal_login", "portal_login"))
+    }
+
+    @Test
+    fun sealedNeedsKeys() = sealed("module_form_sealed_keys") { rig ->
+        rig.app.software.lost += rig.app.record()!!.alias
+        rig.loaded()
+    }
+
+    @Test
+    fun sealedWeakened() = sealed("module_form_sealed_weakened") { rig ->
+        rig.loaded()
+        rig.fake.addFormField("school", "edit", formField("password", SetupFieldType.Secret))
+        rig.loaded()
+    }
+
+    @Test
+    fun sealedPrefilled() = sealed("module_form_sealed_prefilled") { it.opened() }
+
+    @Test
+    fun sealedPrefilledDark() = sealed("module_form_sealed_prefilled_dark", darkTheme = true) { it.opened() }
+
+    @Test
+    fun sealedCovered() = sealed("module_form_sealed_covered", inFront = false) { it.opened() }
+
+    @Test
+    fun sealedLocked() = sealed("module_form_sealed_locked") { rig -> rig.opened().also { it.leaveScreen() } }
+
+    @Test
+    fun sealedCancelled() = sealed("module_form_sealed_cancelled") { rig ->
+        rig.app.software.failure = DeviceKeyError.CANCELLED
+        rig.loaded().also { it.type("password", "only the password") }
+    }
+
+    @Test
+    fun sealedGone() = sealed("module_form_sealed_gone", offer = FakeHub.PrefillOffer.GONE) { rig ->
+        rig.loaded().also { it.type("site", "https://login.example.net") }
+    }
+
+    private fun sealed(
+        name: String,
+        darkTheme: Boolean = false,
+        inFront: Boolean = true,
+        offer: FakeHub.PrefillOffer = FakeHub.PrefillOffer.REAL,
+        arrange: suspend (SavedLoginRig) -> ModuleFormModel,
+    ) {
+        val rig = SavedLoginRig(offer)
+        val form = runBlocking { arrange(rig) }
+        val front = LifecycleOwnerAt(if (inFront) Lifecycle.State.RESUMED else Lifecycle.State.STARTED)
+        if (!inFront) form.leaveFront()
+        captureRoboImage("src/testDebug/screenshots/$name.png") {
+            CompositionLocalProvider(LocalLifecycleOwner provides front) {
+                FamilyHubTheme(darkTheme = darkTheme) { ModuleFormPage(form, close = {}, submit = {}) }
+            }
+        }
+        rig.app.close()
     }
 
     /** The hub once served the field for the receiver's code with `pins: receiver`, and now without: not drawn. */

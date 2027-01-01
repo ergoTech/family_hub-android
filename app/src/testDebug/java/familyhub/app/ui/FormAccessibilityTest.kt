@@ -34,6 +34,7 @@ import com.google.android.apps.common.testing.accessibility.framework.uielement.
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult
 import familyhub.app.model.FamilyApp
 import familyhub.app.model.ModuleFormModel
+import familyhub.app.model.SavedLoginRig
 import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.tabs.ModuleFormPage
 import java.time.Duration
@@ -113,6 +114,28 @@ class FormAccessibilityTest {
             check(model, darkTheme = false, shown = "field.icon")
         } finally {
             own.close()
+        }
+    }
+
+    @Test
+    fun sealedFieldsFilled() = sealed(darkTheme = false)
+
+    @Test
+    fun sealedFieldsFilledDark() = sealed(darkTheme = true)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun sealedFieldsLocked() = sealed(darkTheme = false) { it.leaveScreen() }
+
+    private fun sealed(darkTheme: Boolean, arrange: (ModuleFormModel) -> Unit = {}) {
+        val rig = SavedLoginRig()
+        try {
+            val form = runBlocking { rig.opened() }
+            // In a box with a short text the check measures the card at its corners in place of the words.
+            form.type("alias", "The family's account, as the assistants call it")
+            check(form.also(arrange), darkTheme, shown = "form.sealed.footer")
+        } finally {
+            rig.app.close()
         }
     }
 

@@ -47,7 +47,7 @@
 | Блокер | Стан | Що лишилося |
 |---|---|---|
 | B1, пуші | Знято у v1.22.0 ([family-hub #15](https://github.com/devXpro/family-hub/pull/15)) | Relay з Firebase-проєктом (`FH_PUSH_RELAY_ANDROID`) і T7.3–T7.6 |
-| B2, ключі пристрою | Знято у v1.22.0 ([family-hub #14](https://github.com/devXpro/family-hub/pull/14)) | T8.4 зроблено, лишилася T8.5 |
+| B2, ключі пристрою | Знято у v1.22.0 ([family-hub #14](https://github.com/devXpro/family-hub/pull/14)) | T8.4 і T8.5 зроблено, лишилася ручна перевірка з Vault |
 | B3, App connect | Знято у v1.23.0 | Відбиток ключа підпису в налаштуваннях хаба, перевірка на телефоні (T9.3) |
 | B5, `/connect-app` у Custom Tab | Знято у v1.23.0 (`bac9d7e`); діє лише з відбитками B3 | Те саме, що для B3 |
 

@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -132,6 +133,30 @@ class DeviceKeysTest {
         )
         assertEquals(ConfirmError.SIGNATURE, refused(keys.sealedBundle(forger, binding, "evil"), binding))
         assertEquals(record.alias, keyring.record(device, origin)!!.alias)
+    }
+
+    @Test
+    fun aSubmissionIsSealedToThisPhoneWithItsTextBoundInAndNoPrompt() = runBlocking {
+        val record = enable()
+        keys.unlocks.clear()
+        val parts = OpenedBundle(mapOf("password" to "hunter2", "pin" to ""), mapOf("site" to "https://a.example", "alias" to ""))
+        val value = keyring.sealBundle(parts, record, binding)!!
+        assertEquals(record.agreeKid, DeviceBundle.parse(value).kid)
+        assertTrue("sealing asks nobody", keys.unlocks.isEmpty() && keys.openers.isEmpty())
+        val opened = keyring.openBundle(value, record, binding, "Fill in")
+        assertEquals(mapOf("password" to "hunter2"), opened.values)
+        assertEquals(mapOf("site" to "https://a.example"), opened.bound)
+    }
+
+    @Test
+    fun nothingIsSealedWithoutAValueOrWithLostKeysOrPastTheLimit() {
+        val record = enable()
+        fun seal(password: String) = keyring.sealBundle(OpenedBundle(mapOf("password" to password), emptyMap()), record, binding)
+        assertNull(seal(""))
+        val tooLarge = assertThrows(ConfirmException::class.java) { seal("x".repeat(2100)) }
+        assertEquals(ConfirmError.TOO_LARGE, tooLarge.error)
+        keys.lost += record.alias
+        assertRefused(DeviceKeyError.INVALIDATED) { seal("hunter2") }
     }
 
     @Test

@@ -47,8 +47,6 @@
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
          approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
     <string name="android_stepup_action_confirm">підтвердити запит від %s</string>
-    <string name="android_form_iphone_title">Заповніть це на iPhone</string>
-    <string name="android_form_iphone_text">Ця форма зберігає значення, яке може захистити лише ваш iPhone. Відкрийте її там у застосунку Family Hub.</string>
     <string name="android_form_discard_title">Відкинути зміни?</string>
     <string name="android_form_discard">Відкинути</string>
     <string name="android_form_keep_editing">Редагувати далі</string>

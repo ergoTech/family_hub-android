@@ -2,6 +2,9 @@ package familyhub.hubkit.tabs
 
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
+import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.confirm.FormPins
+import familyhub.hubkit.confirm.SealedPrefill
 import familyhub.hubkit.models.LocalizedText
 import familyhub.hubkit.models.SealKey
 import familyhub.hubkit.models.SetupFieldType
@@ -15,7 +18,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Module forms on the wire: the cases of `FormModelsTests.swift` (family-hub v1.16.0) without the device-sealed forms;
+ * Module forms on the wire: the cases of `FormModelsTests.swift` (family-hub v1.16.0), and of
+ * `DeviceFormTests.swift` and `FormSealPinsTests.swift` (family-hub v1.23.0);
  * the client rule, autofill and datetime ones are in [FormRulesTest].
  */
 class FormModelsTest {
@@ -198,5 +202,76 @@ class FormModelsTest {
         assertNull("not a text field", layout(field(type = SetupFieldType.Secret)))
         assertNull("another field beside it", layout(field(), field(key = "name", scan = null)))
         assertNull(layout())
+    }
+
+    // Fields sealed to the device
+
+    private fun sealedForm(extra: String = "", fields: String = "") = form(
+        """
+        {"id":"add","title":{"en":"Add a login"},
+         "fields":[{"key":"site","label":{"en":"Site"},"type":"text","required":true,"autocomplete":"url"},
+                   {"key":"login","label":{"en":"Login"},"type":"text","required":false,"autocomplete":"username"},
+                   {"key":"password","label":{"en":"Password"},"type":"sealed","required":true,"seal":"device",
+                    "autocomplete":"current-password"}$fields],
+         "notice":"Only your phone opens it."$extra}
+        """,
+    )
+
+    @Test
+    fun theFormReadsTheKeyIdsTheHubTakesAndTheStoredBundle() {
+        val form = sealedForm(""","device":{"agree":["mJ0v3iO1h0Qmfq0bS7m0vA"]},"bundle":{"form":"add","value":"dsealed.v2.a.b.c"}""")
+        assertEquals(FormDevice(listOf("mJ0v3iO1h0Qmfq0bS7m0vA")), form.device)
+        assertEquals(FormBundle("add", "dsealed.v2.a.b.c"), form.bundle)
+        assertTrue(form.sealsToDevice && form.isDrawable)
+        assertEquals(setOf("password"), form.deviceFieldKeys)
+        assertEquals(FormDevice(emptyList()), sealedForm(""","device":{"agree":null}""").device)
+        assertNull("a hub that predates such forms", sealedForm().device)
+        assertNull(sealedForm().bundle)
+        assertNull("a bundle that does not read is none", sealedForm(""","bundle":{"form":"add","value":1}""").bundle)
+    }
+
+    @Test
+    fun theBundlePartsAreTheDeviceValuesAndTheBoundText() {
+        val values = mapOf("site" to "https://login.example.com", "login" to "", "password" to "hunter2", "stray" to "x")
+        val parts = sealedForm().bundleParts(values)
+        assertEquals(mapOf("password" to "hunter2"), parts.values)
+        assertEquals("no empty text, no unknown key", mapOf("site" to "https://login.example.com"), parts.bound)
+        assertTrue(sealedForm().bundleParts(values - "password").values.isEmpty())
+    }
+
+    @Test
+    fun aKeyTwoFieldsShareIsNeverDrawnPrefilledOrBound() {
+        val after = sealedForm(fields = """,{"key":"password","label":{"en":"Again"},"type":"text"}""")
+        for (form in listOf(after, after.copy(fields = after.fields.reversed()))) {
+            assertFalse(form.isDrawable)
+            assertFalse(SealedPrefill.takesPrefill(form))
+            val parts = form.bundleParts(mapOf("site" to "https://a.example", "password" to "hunter2"))
+            assertEquals(mapOf("password" to "hunter2"), parts.values)
+            assertEquals(mapOf("site" to "https://a.example"), parts.bound)
+        }
+    }
+
+    @Test
+    fun everyWayAFieldStopsBeingSealedToTheDeviceIsCaught() {
+        val origin = HubOrigin.parse("https://hub.example.org")!!
+        fun form(type: SetupFieldType, seal: String?, key: String = "password") =
+            ModuleForm("add", text("Add"), fields = listOf(FormField(key, text("Password"), type, seal = seal)))
+        val seals = FormPins()
+        fun missing(form: ModuleForm) = seals.missing(form.deviceFieldKeys, origin, "vault", "add")
+        repeat(2) { assertEquals(emptyList<String>(), missing(form(SetupFieldType.Sealed, "device"))) }
+        val weaker = listOf(
+            form(SetupFieldType.Secret, null), form(SetupFieldType.Text, null), form(SetupFieldType.Sealed, null),
+            form(SetupFieldType.Sealed, "module"), form(SetupFieldType.Sealed, "elsewhere"),
+            form(SetupFieldType.Sealed, "device", key = "pass"),
+        )
+        for (form in weaker) assertEquals("$form", listOf("password"), missing(form))
+    }
+
+    @Test
+    fun theRequestCarriesTheBundleOnlyWhenThereIsOne() {
+        fun body(bundle: String?) =
+            FormJson.requestBody(FormRequest(mapOf("site" to "x"), TabActionRequest.document("add"), bundle))
+        assertEquals(JsonPrimitive("dsealed.v2.k.c.s"), body("dsealed.v2.k.c.s")["bundle"])
+        for (none in listOf(null, "")) assertEquals(setOf("values", "section", "row", "action"), body(none).keys)
     }
 }

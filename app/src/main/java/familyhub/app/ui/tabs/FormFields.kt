@@ -109,16 +109,26 @@ internal fun FormFieldView(form: ModuleFormModel, field: FormField, focus: Focus
         SetupFieldType.People -> Titled(form, field, error, labelSpeaks = true) { PeopleInput(form, field) }
         // A field that became a receiver's code is a new input: the old one's undo history holds the module's text.
         else -> key(field.pinsReceiver) {
+            val asked = form.sealedPrompt(field)
             FieldRow(
                 field = FieldSpec(
                     key = field.key,
                     label = form.label(field),
                     type = field.type,
-                    required = field.required,
+                    required = field.required || asked == ModuleFormModel.SealedPrompt.Required,
                     // A receiver's code is only what the person scans or types: no autofill for it.
                     autocomplete = if (field.pinsReceiver) null else field.autocomplete,
-                    help = form.help(field),
+                    sealedToDevice = field.sealsToDevice,
+                    // An address the person changed is where the opened login and password go now.
+                    help = if (form.urlChanged(field)) stringResource(R.string.ios_forms_prefill_url_changed) else form.help(field),
                     pins = field.pinsReceiver,
+                    forcedMask = form.forcesMask(field),
+                    prompt = when (asked) {
+                        ModuleFormModel.SealedPrompt.Required -> stringResource(R.string.ios_forms_placeholder_required)
+                        ModuleFormModel.SealedPrompt.Unchanged -> stringResource(R.string.ios_forms_prefill_unchanged)
+                        null -> null
+                    },
+                    covered = form.covered,
                 ),
                 value = form.values[field.key].orEmpty(),
                 onValueChange = { form.type(field, it) },

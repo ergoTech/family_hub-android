@@ -13,7 +13,7 @@ import org.w3c.dom.Element
 /**
  * No string of the app names an iOS thing (the iPhone, Face ID, Safari, the App Store, iOS's name of the Settings
  * app...), in any language and in its localized forms: the Android wording comes from `tools/android-wording.json`
- * (and `strings_android.xml`). The keys left alone on purpose are [exceptions] and [otherDevice], each with its reason.
+ * (and `strings_android.xml`). The keys left alone on purpose are [exceptions], each with its reason.
  */
 class PlatformWordingTest {
     /**
@@ -30,12 +30,6 @@ class PlatformWordingTest {
         "onboarding_passkey_title_touchid" to "iOS picks it by biometry type; Android shows onboarding_passkey_title_passkey",
         "confirm_mint_made" to "the generator overrides no plurals; Android shows android_confirm_mint_made",
         "ios_onboarding_passkey_text_app" to "the iCloud Keychain; Android shows android_passkey_text_app",
-    )
-
-    /** Keys the app does show that name the person's other device, a real iPhone, on purpose. */
-    private val otherDevice = mapOf(
-        "android_form_iphone_title" to "a form with a field sealed to the device is filled on an iPhone (blocker B2)",
-        "android_form_iphone_text" to "a form with a field sealed to the device is filled on an iPhone (blocker B2)",
     )
 
     /** iOS words in every language: the names stay Latin in all of them, and `iPhon` also matches Polish "iPhonie". */
@@ -138,7 +132,7 @@ class PlatformWordingTest {
     @Test
     fun noStringNamesAnIosThing() {
         val found = folders.flatMap { folder ->
-            texts(folder).filterKeys { it !in exceptions && it !in otherDevice }.flatMap { (name, forms) ->
+            texts(folder).filterKeys { it !in exceptions }.flatMap { (name, forms) ->
                 forms.flatMap { iosWords(folder.name, it) }.distinct().map { "${folder.name}: $name says «$it»" }
             }
         }
@@ -184,7 +178,7 @@ class PlatformWordingTest {
 
     @Test
     fun everyExceptionStillNamesAnIosThing() {
-        val stale = (exceptions.keys + otherDevice.keys).filter { name ->
+        val stale = exceptions.keys.filter { name ->
             folders.none { folder -> texts(folder)[name].orEmpty().any { iosWords(folder.name, it).isNotEmpty() } }
         }
         assertEquals("exceptions with nothing to except", emptyList<String>(), stale)

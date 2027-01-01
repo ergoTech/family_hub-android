@@ -40,7 +40,7 @@ class ModuleTabModel(
     val language: String = hub.language(),
     private val now: () -> Long = System::currentTimeMillis,
     private val afterConfirmation: List<Long> = AFTER_CONFIRMATION_MS,
-) {
+) : AutoCloseable {
     var label: String by mutableStateOf(label)
 
     /** The last document the module wrote; null before the first answer, and after the hub's error state. */
@@ -373,9 +373,15 @@ class ModuleTabModel(
     internal fun makeForm(form: String, title: String, opener: TabActionRequest) =
         ModuleFormModel(moduleId, form, opener, title, hub, language)
 
+    /** The tab is not coming back ([ActiveHub.forget]): a form left open keeps nothing. */
+    override fun close() {
+        openForm?.close()
+    }
+
     /** The form closed without an answer. */
     fun closeForm() {
-        if (openForm == null) return
+        val form = openForm ?: return
+        form.close()
         openForm = null
         closedForms++
     }

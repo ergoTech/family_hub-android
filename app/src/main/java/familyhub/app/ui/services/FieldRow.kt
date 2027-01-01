@@ -102,9 +102,15 @@ data class FieldSpec(
     val help: String? = null,
     /** A receiver's code (`pins: receiver`): typed in capitals, with no autofill. */
     val pins: Boolean = false,
+    /** Drawn in dots whatever its autofill hint says: it holds an opened value this phone first drew so. */
+    val forcedMask: Boolean = false,
+    /** What the empty input says, in place of its hint's prompt; null: that one. */
+    val prompt: String? = null,
+    /** The app is not in front: a value the person had shown is in dots again. */
+    val covered: Boolean = false,
 ) {
     /** Dots and a show button ([Autocomplete.isSecureEntry]). */
-    val isSecure: Boolean get() = Autocomplete.isSecureEntry(type, autocomplete)
+    val isSecure: Boolean get() = forcedMask || Autocomplete.isSecureEntry(type, autocomplete)
 }
 
 /** The autofill hints as Android's autofill content types: a password manager fills a `username` and a `current-password` field in one go. */
@@ -201,7 +207,8 @@ fun FieldRow(
         }
         // That an empty field keeps its saved value is otherwise only in the placeholder.
         val kept = if (field.isSet && value.isEmpty()) stringResource(R.string.setup_placeholder_set) else null
-        val about = spoken(field.label, optional, deviceLabel, kept, field.help ?: sealedHint)
+        val asked = if (value.isEmpty()) field.prompt else null
+        val about = spoken(field.label, optional, deviceLabel, kept, asked, field.help ?: sealedHint)
         // The badge takes the next line when the label leaves it no room.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -291,11 +298,17 @@ private fun TextInput(
     last: Boolean,
     onScan: (() -> Unit)?,
 ) {
-    var shows by rememberSaveable(field.key) { mutableStateOf(false) }
+    // A value sealed to the device is in dots again after a rotation, and once the app was not in front.
+    var shows by if (field.sealedToDevice) {
+        remember(field.key, field.covered) { mutableStateOf(false) }
+    } else {
+        rememberSaveable(field.key) { mutableStateOf(false) }
+    }
     val secure = field.isSecure
     val hidden = secure && !shows
     val prompt = when {
         field.isSet -> stringResource(R.string.setup_placeholder_set)
+        field.prompt != null -> field.prompt
         else -> when (Autocomplete.prompt(field.autocomplete)) {
             Autocomplete.Prompt.PASSWORDS -> stringResource(R.string.ios_tabs_form_field_prompt_passwords)
             Autocomplete.Prompt.URL -> "https://example.com"
@@ -332,7 +345,11 @@ private fun TextInput(
                 else -> KeyboardCapitalization.None
             },
             autoCorrectEnabled = multiline,
-            keyboardType = if (field.pins) KeyboardType.Ascii else AutofillHint.keyboard(field.autocomplete, secure),
+            keyboardType = when {
+                field.pins -> KeyboardType.Ascii
+                field.forcedMask -> KeyboardType.Password
+                else -> AutofillHint.keyboard(field.autocomplete, secure)
+            },
             // A multi-line field keeps the keyboard's new-line key.
             imeAction = if (multiline) ImeAction.Default else if (last) ImeAction.Done else ImeAction.Next,
         ),

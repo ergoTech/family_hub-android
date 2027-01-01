@@ -444,7 +444,7 @@ class ModuleFormTest {
         rig.api.rewrite = { _, f -> f.copy(fields = f.fields.map { if (it.key == "password") it.copy(seal = "device") else it }) }
         assertEquals(ModuleFormModel.Outcome.Stays, form.submit())
         assertEquals(1, rig.api.submits)
-        assertTrue(form.needsIPhone)
+        assertEquals(DeviceGate.HubCannot, form.gate)
     }
 
     @Test
@@ -559,13 +559,13 @@ class ModuleFormTest {
     }
 
     @Test
-    fun aFormWithAFieldSealedToTheDeviceIsForTheIPhoneAndNothingIsSent() = runBlocking {
+    fun aFormSealedToTheDeviceOnAHubWithoutConfirmationsIsNotSent() = runBlocking {
         val rig = ready()
         rig.fake.addFormField("school", "portal_login", field("password", SetupFieldType.Sealed, seal = "device"))
         val form = open(rig.model, "portal_login")
         form.type("login", "bella")
         form.type("password", "secret")
-        assertTrue(form.needsIPhone)
+        assertEquals(DeviceGate.HubCannot, form.gate)
         assertFalse(form.canSubmit)
         assertEquals(ModuleFormModel.Outcome.Stays, form.submit())
         assertEquals(0, rig.api.submits)

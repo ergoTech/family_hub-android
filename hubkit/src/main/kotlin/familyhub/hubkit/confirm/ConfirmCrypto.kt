@@ -256,6 +256,16 @@ class DeviceBundle private constructor(
         ConfirmFormat.verify(bundleKey, statement(binding, kid, ciphertext), signature)
 
     /**
+     * `BundleHolds`: the plaintext is long enough for the texts [bound] and one value. All a hub can say, as it opens none.
+     */
+    fun hasRoomFor(bound: Map<String, String>): Boolean = try {
+        val least = ConfirmPlain.json(OpenedBundle(mapOf("a" to ""), bound)).size
+        ciphertext.size - ConfirmFormat.ENC_LENGTH - ConfirmFormat.TAG_LENGTH >= least
+    } catch (_: ConfirmException) {
+        false
+    }
+
+    /**
      * `OpenBundle`: opens the bundle with the phone's key agreement key [agree] for [binding], after checking that it
      * is sealed to that key ([ConfirmError.UNKNOWN_KEY]) and that the phone's own bundle key [bundleKey] signed it
      * ([ConfirmError.SIGNATURE], before any use of [agree]). What then does not open, or is no bundle, is

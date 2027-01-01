@@ -45,8 +45,6 @@
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
          approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
     <string name="android_stepup_action_confirm">%s hizmetinden gelen bir isteği onaylamak</string>
-    <string name="android_form_iphone_title">Bunu iPhone\'unda doldur</string>
-    <string name="android_form_iphone_text">Bu form yalnızca iPhone\'unun koruyabileceği bir değer saklıyor. Orada Family Hub uygulamasında aç.</string>
     <string name="android_form_discard_title">Değişiklikler silinsin mi?</string>
     <string name="android_form_discard">Sil</string>
     <string name="android_form_keep_editing">Düzenlemeye devam et</string>

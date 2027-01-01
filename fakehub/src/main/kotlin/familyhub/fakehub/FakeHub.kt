@@ -116,7 +116,9 @@ import familyhub.hubkit.push.PushKind
 import familyhub.hubkit.push.PushPayload
 import familyhub.hubkit.push.PushPublicApi
 import familyhub.hubkit.push.PushSeal
+import familyhub.hubkit.tabs.FormBundle
 import familyhub.hubkit.tabs.FormDatetime
+import familyhub.hubkit.tabs.FormDevice
 import familyhub.hubkit.tabs.FormEmoji
 import familyhub.hubkit.tabs.FormField
 import familyhub.hubkit.tabs.FormRequest
@@ -144,6 +146,7 @@ import java.net.URLEncoder
 import java.security.KeyPair
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.security.interfaces.ECPublicKey
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -1901,6 +1904,11 @@ class FakeHub(
                     toast = catalog.words.done
                 }
                 "reset" -> toast = catalog.words.done
+                // The saved login's bundle goes to the person's phone in a confirmation, as a vault module would ask.
+                "log_in" -> {
+                    val id = askConfirm(moduleId, v.id, request.row) ?: throw refuse("No phone can confirm it.")
+                    return@synchronized TabActionResult(tabDocument(v, moduleId), "Approve it on your phone", confirm = id)
+                }
                 else -> throw refuse(catalog.words.unavailable)
             }
             sections[si] = sections[si].copy(rows = rows)
@@ -1963,6 +1971,13 @@ class FakeHub(
                     fields = form.fields.map { if (it.key == "site") it.copy(value = "https://school.example.org") else it },
                 )
             }
+            if (formId == FakeForms.SAVE) form = form.copy(notice = "Only your phone can open the password.")
+            if (formId == FakeForms.EDIT) {
+                val saved = db.push.logins["${v.id} ${opener.row}"] ?: throw formRefused("This is no longer there: reload the tab.")
+                form = offered(form, saved, v)
+            }
+            // The hub's own, also for a person whose phones have no keys.
+            if (form.sealsToDevice && form.device == null) form = form.copy(device = FormDevice(agreeKids(v.id)))
             form
         }
     }
@@ -1987,8 +2002,12 @@ class FakeHub(
                     throw fail(400, "invalid", "$key is not a date-time with its offset")
                 }
             }
+            request.bundle?.takeIf { it.isNotEmpty() }?.let { bundle ->
+                bundleProblem(v, form, bundle, request.values)?.let { throw fail(400, "invalid", it) }
+            }
             val values = request.values
             when (formId) {
+                FakeForms.SAVE, FakeForms.EDIT -> saveLogin(v, moduleId, form, request)
                 FakeForms.NOTE -> saveNote(v, moduleId, values, request.opener)
                 FakeTasks.FORM -> try {
                     val (saved, said) = catalog.tasks.save(tasksOf(moduleId).orEmpty(), request.opener.row, values, now())
@@ -2010,6 +2029,124 @@ class FakeHub(
                 else -> throw formRefused("This form is not in the demo.")
             }
         }
+    }
+
+    // Fields sealed to the device (docs/CONTRACT.md, "Sealed to the device" and "Sealed prefill")
+
+    /** How the fake module offers a saved login's bundle with its "Edit" form. */
+    enum class PrefillOffer {
+        /** The bundle the phone sealed, with the text it was sealed with: the phone fills the form. */
+        REAL,
+
+        /** The alias prefilled differs from the bound one: a rename that kept the old bundle. */
+        MISMATCH,
+
+        /** A bundle another of the person's phones sealed. */
+        OTHER,
+
+        /** A bundle sealed to a key no device holds now. */
+        GONE,
+
+        /** Sealed to this phone's public key, but signed by someone else. */
+        FORGED,
+
+        /** No bundle at all: an older module. */
+        NONE,
+    }
+
+    /**
+     * The school diary's second document action is "Save a login" (a form whose password is sealed to the device) instead of
+     * "Portal login". The module keeps the bundle as it came on a row of its "Logins", whose "Log in" asks a confirmation
+     * that opens it and whose "Edit" offers it again ([offerPrefill]).
+     */
+    fun offerSavedLogins() =
+        setDocActions("school", catalog.docActions["school"].orEmpty().take(1) + FakeForms.saveLogin)
+
+    /** How "Edit" of a saved login offers its bundle from now on. */
+    fun offerPrefill(offer: PrefillOffer) = synchronized(lock) { db = db.copy(push = db.push.copy(prefillOffer = offer)) }
+
+    /** A login the viewer saved earlier on their phone with the "Save a login" form, whose text fields were [text]. */
+    fun seedSavedLogin(text: Map<String, String>, bundle: String) = synchronized(lock) {
+        addLogin(viewer(), "school", MSavedLogin(text.getValue("site"), bundle, FakeForms.SAVE, text))
+    }
+
+    /** The bundle of the viewer's saved login of [row], as it came. */
+    fun savedLoginBundle(row: String): String? = synchronized(lock) { db.push.logins["${db.viewer} $row"]?.bundle }
+
+    /** The key ids of the key agreement keys of the person's phones (the hub's `AgreeKIDs`). */
+    private fun agreeKids(person: String): List<String> = db.push.devices.filter { it.person == person }
+        .mapNotNull { device -> device.keys?.let { ConfirmFormat.kid(ConfirmFormat.decodeKey(it.agree)) } }.sorted()
+
+    /** The hub's `checkBundle`: what is wrong with a submission's bundle, or null. It cannot open one. */
+    private fun bundleProblem(v: MPerson, form: ModuleForm, bundle: String, values: Map<String, String>): String? {
+        if (!form.sealsToDevice) return "this form has no field sealed to the device: send no bundle"
+        val parsed = try {
+            DeviceBundle.parse(bundle)
+        } catch (_: ConfirmException) {
+            return "the bundle must be ${DeviceBundle.PREFIX}<kid>.<ciphertext>.<signature>, at most ${DeviceBundle.MAX_LENGTH} characters"
+        }
+        return when {
+            !parsed.hasRoomFor(form.bundleParts(values).bound) -> "the bundle has no room for the text fields it must bind"
+            parsed.kid !in agreeKids(v.id) -> "the bundle must be sealed to the key of one of your iPhones"
+            else -> null
+        }
+    }
+
+    /** "Save a login" and a saved one's "Edit", which keeps the stored bundle when none came. */
+    private fun saveLogin(v: MPerson, moduleId: String, form: ModuleForm, request: FormRequest): TabActionResult {
+        val site = request.values["site"].orEmpty()
+        if (!site.startsWith("https://")) throw formRefused("That is not a web address.", "site")
+        if (request.values["alias"] == "taken") throw formRefused("This name is taken.", "alias")
+        val bundle = request.bundle?.takeIf { it.isNotEmpty() }
+        val text = form.fields.filter { it.type == SetupFieldType.Text }.associate { it.key to request.values[it.key].orEmpty() }
+            .filterValues { it.isNotEmpty() }
+        if (form.id == FakeForms.SAVE) {
+            addLogin(v, moduleId, MSavedLogin(site, bundle ?: throw formRefused("Enter the password.", "password"), form.id, text))
+        } else {
+            val key = "${v.id} ${request.opener.row}"
+            val old = db.push.logins[key] ?: throw formRefused("This is no longer there: reload the tab.")
+            val kept = if (bundle == null) old.copy(site = site, text = text) else MSavedLogin(site, bundle, form.id, text)
+            val sections = tabSections(v, moduleId).map { s ->
+                if (s.id != "logins") s else s.copy(rows = s.rows.map { if (it.id == request.opener.row) it.copy(title = kept.host) else it })
+            }
+            db = db.copy(push = db.push.copy(logins = db.push.logins + (key to kept), tabs = db.push.tabs + ("${v.id} $moduleId" to sections)))
+        }
+        return TabActionResult(tabDocument(v, moduleId), "Login saved")
+    }
+
+    /** A new row of the module's "Logins", which keeps [login]. */
+    private fun addLogin(v: MPerson, moduleId: String, login: MSavedLogin) {
+        var sections = tabSections(v, moduleId)
+        if (sections.none { it.id == "logins" }) sections = sections + TabSection(id = "logins", title = "Logins", rows = emptyList())
+        val row = "k${sections.first { it.id == "logins" }.rows.size + 1}"
+        val added = TabRow(id = row, title = login.host, subtitle = login.text["login"], emoji = "🔑", actions = FakeForms.loginActions)
+        sections = sections.map { if (it.id == "logins") it.copy(rows = it.rows + added) else it }
+        db = db.copy(
+            push = db.push.copy(logins = db.push.logins + ("${v.id} $row" to login), tabs = db.push.tabs + ("${v.id} $moduleId" to sections)),
+        )
+    }
+
+    /** "Edit" of a saved login: the text exactly as it was sent, and the bundle as [PushState.prefillOffer] says. */
+    private fun offered(form: ModuleForm, saved: MSavedLogin, v: MPerson): ModuleForm {
+        val offer = db.push.prefillOffer
+        val alias = saved.text["alias"].orEmpty() + if (offer == PrefillOffer.MISMATCH) " (renamed)" else ""
+        val text = saved.text + ("alias" to alias)
+        val filled = form.copy(fields = form.fields.map { if (it.type == SetupFieldType.Text) it.copy(value = text[it.key]) else it })
+        val kids = agreeKids(v.id)
+        val stranger = ConfirmFormat.x963(FakeReceiver.pair().public as ECPublicKey)
+        fun strangers(agree: ByteArray) =
+            FakeConfirms.strangers(agree, saved.text, BundleBinding(origin, "school", v.account, v.id, saved.form))
+        val (bundle, agree) = when (offer) {
+            PrefillOffer.NONE -> return filled
+            PrefillOffer.REAL, PrefillOffer.MISMATCH -> saved.bundle to kids
+            PrefillOffer.OTHER -> strangers(stranger) to kids + ConfirmFormat.kid(stranger)
+            PrefillOffer.GONE -> strangers(stranger) to kids
+            PrefillOffer.FORGED -> {
+                val keys = db.push.devices.firstNotNullOfOrNull { device -> device.keys.takeIf { device.person == v.id } }
+                strangers(keys?.let { ConfirmFormat.decodeKey(it.agree) } ?: stranger) to kids
+            }
+        }
+        return filled.copy(bundle = FormBundle(saved.form, bundle), device = FormDevice(agree))
     }
 
     /**
@@ -3266,19 +3403,7 @@ class FakeHub(
     ): String? = synchronized(lock) {
         val (p, m) = asked(moduleId, person) ?: return@synchronized null
         var targets = confirmDevices(p.id)
-        val n = db.push.asked + 1
-        db = db.copy(push = db.push.copy(asked = n))
-        // Whole seconds, as a module writes them.
-        val at = now().truncatedTo(ChronoUnit.SECONDS)
-        val base = FakeConfirms.Base(
-            id = "$moduleId:c_$n", account = p.account, person = p.id, code = (1000 + n * 7919 % 9000).toString(),
-            created = at, expires = at.plus(lifetime),
-        )
-        fun receiver(): ConfirmReceiver {
-            val (kept, receiver) = db.push.receiver.withKey(origin, moduleId, "c_$n", at)
-            db = db.copy(push = db.push.copy(receiver = kept))
-            return receiver
-        }
+        val (base, receiver) = newConfirm(p, moduleId, lifetime)
         val item = when (kind) {
             FakeConfirmKind.PLAIN -> FakeConfirms.plain(base)
             FakeConfirmKind.SIGNUP, FakeConfirmKind.SIGNUP_RULES -> {
@@ -3302,6 +3427,37 @@ class FakeHub(
             }
         }
         deliver(item, targets, m)
+    }
+
+    /** The next confirmation's own texts, and what makes its receiver's short-lived key. */
+    private fun newConfirm(p: MPerson, moduleId: String, lifetime: Duration): Pair<FakeConfirms.Base, () -> ConfirmReceiver> {
+        val n = db.push.asked + 1
+        db = db.copy(push = db.push.copy(asked = n))
+        // Whole seconds, as a module writes them.
+        val at = now().truncatedTo(ChronoUnit.SECONDS)
+        val base = FakeConfirms.Base(
+            id = "$moduleId:c_$n", account = p.account, person = p.id, code = (1000 + n * 7919 % 9000).toString(),
+            created = at, expires = at.plus(lifetime),
+        )
+        return base to {
+            val (kept, receiver) = db.push.receiver.withKey(origin, moduleId, "c_$n", at)
+            db = db.copy(push = db.push.copy(receiver = kept))
+            receiver
+        }
+    }
+
+    /**
+     * "Log in" of the saved login of [row]: its bundle, for the receiver. Only the phone whose key it is sealed to gets it;
+     * null when that one cannot confirm.
+     */
+    private fun askConfirm(moduleId: String, person: String, row: String): String? {
+        val (p, m) = asked(moduleId, person) ?: return null
+        val login = db.push.logins["$person $row"] ?: return null
+        val kid = DeviceBundle.parse(login.bundle).kid
+        val targets = confirmDevices(person).filter { ConfirmFormat.kid(ConfirmFormat.decodeKey(it.keys!!.agree)) == kid }.take(1)
+        if (targets.isEmpty()) return null
+        val (base, receiver) = newConfirm(p, moduleId, CONFIRM_LIFETIME)
+        return deliver(FakeConfirms.savedLogin(base, login, receiver()), targets, m)
     }
 
     /**
