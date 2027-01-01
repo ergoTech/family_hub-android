@@ -333,6 +333,38 @@ class SealedPrefillAppTest {
         assertFalse(form.canSubmit)
     }
 
+    /** Asked again, the person may decide that a field stored empty stays so. */
+    @Test
+    fun aLostValueOfAFieldStoredEmptyMayBeClearedAgain() = runBlocking {
+        val rig = rig(secrets = mapOf("login" to "alice@example.com"))
+        val form = rig.opened()
+        form.type("alias", "work")
+        form.type("password", "first one")
+        form.leaveScreen()
+        form.enterFront()
+        form.openAgain()
+        assertFalse(form.canSubmit)
+        form.type("password", "second one")
+        form.type("password", "")
+        assertNull(form.sealedPrompt(form.field("password")))
+        assertTrue(form.canSubmit)
+    }
+
+    @Test
+    fun aValuePutBackAfterItWasLostIsNotAskedForAgain() = runBlocking {
+        val form = rig().opened()
+        form.type("password", "new one")
+        form.leaveScreen()
+        form.enterFront()
+        form.openAgain()
+        assertEquals("", form.values["password"].orEmpty())
+        form.type("password", secrets.getValue("password"))
+        form.leaveScreen()
+        form.enterFront()
+        form.openAgain()
+        assertEquals(secrets["password"], form.values["password"])
+    }
+
     /** The module refused, and the values came back: the person changes their mind, and nothing is asked for. */
     @Test
     fun aValuePutBackAfterARefusalIsNotAskedForAgain() = runBlocking {

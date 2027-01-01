@@ -165,6 +165,8 @@ class ModuleFormModel(
     fun type(key: String, text: String) {
         if (saving) return
         values = values + (key to text)
+        // It was asked for again and answered: from here on an empty field is the person's choice.
+        if (text.isFilled()) unsaved = unsaved - key
     }
 
     /**
@@ -557,7 +559,8 @@ class ModuleFormModel(
     /**
      * The fields sealed to the device whose value the person changed, and which left the form before it was saved: with a
      * submit that was not taken, or wiped. They are asked for again, and not filled with what was there before: the next
-     * submit would keep the old value and look as if it saved the new one. One the person did not change is never here.
+     * submit would keep the old value and look as if it saved the new one. One the person did not change is never here, and
+     * one they typed again is not until it is lost again.
      */
     private var unsaved: Set<String> by mutableStateOf(emptySet())
 
@@ -637,7 +640,10 @@ class ModuleFormModel(
         SealedPrefill.Outcome.FAIL, SealedPrefill.Outcome.FILL -> SealedMode.Fallback(PrefillFallback.Fail)
     }
 
-    /** C2 to C5: the opened values go into their fields, all of them or none. None where the form or the app is gone. */
+    /**
+     * C2 to C5: the opened values are taken all or none, and a field the person typed into keeps its text. None where the
+     * form or the app is gone.
+     */
     private fun fill(form: ModuleForm, bundle: OpenedBundle): SealedMode {
         if (closed) return SealedMode.Plain
         // A read while the prompt was up brought a form this one is not ([dropOpened]).
