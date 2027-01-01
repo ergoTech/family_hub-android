@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -174,7 +175,7 @@ fun NotifySettingsContent(model: NotifySettingsModel, back: () -> Unit, modifier
 private fun SystemRows(model: NotifySettingsModel) {
     val context = LocalContext.current
     if (model.systemOff) {
-        Section(footer = stringResource(R.string.push_system_off_footer)) {
+        Section(footer = stringResource(systemOffFooter(Build.VERSION.SDK_INT))) {
             TileRow(
                 title = stringResource(R.string.push_system_off),
                 icon = R.drawable.ic_bell,
@@ -205,6 +206,17 @@ private fun SystemRows(model: NotifySettingsModel) {
             )
         }
     }
+}
+
+/**
+ * What the «Notifications are off» row says about calls. Below Android 14 it must not promise them: on API 30 nothing
+ * rang with notifications off; API 31 to 33 were not checked and count as silent.
+ */
+@StringRes
+internal fun systemOffFooter(sdk: Int): Int = if (sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+    R.string.push_system_off_footer
+} else {
+    R.string.android_notify_system_off_no_calls
 }
 
 /** A system settings page; the app's own page there where the phone's maker left that one out. */

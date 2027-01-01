@@ -30,6 +30,7 @@
     <string name="android_notify_phone_no_push">這支手機無法接收通知或來電：Google Play 服務沒有為它提供接收位址。請開啟應用程式查看確認請求。</string>
     <string name="android_notify_fullscreen_off">來電不會點亮螢幕</string>
     <string name="android_notify_fullscreen_off_footer">手機仍會響鈴。要在鎖定螢幕上看到來電，請允許全螢幕通知。</string>
+    <string name="android_notify_system_off_no_calls">關閉通知後，這支手機收不到來電。請在「設定」中開啟通知。</string>
     <string name="android_notify_switch_description">%1$s：%2$s</string>
     <string name="android_push_unreadable">新通知</string>
     <string name="android_push_channel_urgent">緊急通知</string>

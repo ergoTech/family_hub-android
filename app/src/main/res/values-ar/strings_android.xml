@@ -30,6 +30,7 @@
     <string name="android_notify_phone_no_push">لا يستطيع هذا الهاتف استقبال الإشعارات أو المكالمات: لم تمنحه خدمات Google Play عنوانًا لها. لعرض التأكيدات، افتح التطبيق.</string>
     <string name="android_notify_fullscreen_off">المكالمات لا تُضيء الشاشة</string>
     <string name="android_notify_fullscreen_off_footer">يظل الهاتف يرن. لرؤية المكالمة فوق شاشة القفل، اسمح بإشعارات ملء الشاشة.</string>
+    <string name="android_notify_system_off_no_calls">بدون الإشعارات لن تصل المكالمات إلى هذا الهاتف. شغّلها في الإعدادات.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">إشعار جديد</string>
     <string name="android_push_channel_urgent">إشعارات عاجلة</string>
