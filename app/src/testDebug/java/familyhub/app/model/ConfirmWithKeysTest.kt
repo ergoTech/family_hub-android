@@ -580,6 +580,13 @@ class ConfirmWithKeysTest {
         assertTrue(same("Mac (Paseo)", " mac (paseo)"))
         assertTrue(same("Café", "cafe"))
         assertTrue("full-width", same("Ｍac", "Mac"))
+        // The joiners a name may hold are not seen, wherever they stand.
+        for (joiner in listOf("\u200D", "\u200C")) {
+            assertTrue(same("macbook$joiner-pro", "macbook-pro"))
+            assertTrue(same("macbook-pro$joiner", "macbook-pro"))
+            assertTrue(same("macbook-pro $joiner", "macbook-pro"))
+            assertTrue(same("macbook-pro-${joiner}2", "macbook-pro"))
+        }
         assertFalse(same("Mac (Paseo)", "Mac (Work)"))
         // A number a service adds to a name that is taken.
         assertTrue(same("macbook-pro", "macbook-pro-2"))

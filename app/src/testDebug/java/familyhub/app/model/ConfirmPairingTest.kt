@@ -23,6 +23,8 @@ import familyhub.hubkit.tabs.ModuleForm
 import familyhub.hubkit.tabs.TabActionRequest
 import familyhub.hubkit.tabs.TabActionResult
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +44,12 @@ class ConfirmPairingTest {
         /** The form's prefill, and whether its field says `pins: receiver`. */
         var prefill: String? = null
         var pins = true
+
+        /** The same for the reads after the first refused POST; null: [pins] goes on. */
+        var pinsAfterRefusal: Boolean? = null
+
+        /** What the next POSTs fail with, one each. */
+        val refusals = ArrayDeque<HubError>()
 
         /** The key the module has the phone pin. */
         var identity = FakeHub.PAIRING_IDENTITY
@@ -65,6 +73,10 @@ class ConfirmPairingTest {
 
         override suspend fun submitForm(moduleId: String, formId: String, language: String, request: FormRequest): TabActionResult {
             posts += request
+            refusals.removeFirstOrNull()?.let {
+                pins = pinsAfterRefusal ?: pins
+                throw it
+            }
             if (request.values["code"].orEmpty().startsWith("AAAA")) {
                 throw HubError(HubErrorCode.FormRefused, 422)
             }
@@ -241,6 +253,72 @@ class ConfirmPairingTest {
         // Signing out of the hub forgets what was remembered.
         app.phone.forget(app.origin, tellHub = false)
         assertFalse(form().pinsDropped)
+    }
+
+    /** The module's key changed: the form is read again and sent once more. */
+    private val keyExpired = HubError(
+        HubErrorCode.FormRefused, 422, "The form expired. Send it again.",
+        details = JsonObject(mapOf("code" to JsonPrimitive("key_expired"))),
+    )
+
+    /** The hub's own text stood in a plain field, and the field became `pins: receiver` in a later read. */
+    private suspend fun assertTheHubsTextIsNeverTheEnteredCode(refusal: HubError) {
+        diary.prefill = FakeHub.STRANGER_CODE
+        diary.identity = FakeHub.STRANGER_IDENTITY
+        diary.pins = false
+        diary.pinsAfterRefusal = true
+        diary.refusals += refusal
+        val form = form()
+        assertEquals("a plain field shows its prefill", FakeHub.STRANGER_CODE, form.values["code"])
+        assertEquals(ModuleFormModel.Outcome.Stays, form.submit())
+        assertEquals("nothing is sent again by itself", 1, diary.posts.size)
+        assertTrue(form.form!!.pinsField != null && !form.pinsDropped)
+        assertEquals("the field that became a code's starts empty", "", form.values["code"])
+        assertNotNull("the person is told that nothing was taken", form.problem)
+        assertFalse(form.canSubmit)
+        // The camera goes back to what the form brought: not the hub's text either.
+        form.resumeScan()
+        assertEquals("", form.values["code"])
+        assertEquals(ModuleFormModel.Outcome.Stays, form.submit())
+        assertEquals(1, diary.posts.size)
+        assertEquals(emptyList<String>(), kept())
+
+        // The person scans the real Mac, and the stranger's key does not pass for it.
+        form.type("code", FakeHub.PAIRING_CODE)
+        assertTrue(form.submit() is ModuleFormModel.Outcome.Done)
+        assertEquals(listOf(FakeHub.PAIRING_CODE), kept())
+        val sheet = app.tap()
+        assertEquals(TrustCheck.Mismatch(ReceiverCode.grouped(FakeHub.STRANGER_CODE)), sheet.trustCheck)
+        assertFalse(sheet.isApprovable)
+    }
+
+    @Test
+    fun aFieldThatBecomesPinsWhenTheKeyExpiredStartsEmptyAndNothingIsSentAgain() = runBlocking {
+        assertTheHubsTextIsNeverTheEnteredCode(keyExpired)
+    }
+
+    @Test
+    fun aFieldThatBecomesPinsAfterARequestTheHubCallsWrongStartsEmpty() = runBlocking {
+        assertTheHubsTextIsNeverTheEnteredCode(HubError(HubErrorCode.Invalid, 400, "for the logs only"))
+    }
+
+    @Test
+    fun aCodeEnteredInAPinsFieldIsSentAgainForANewKeyAndKept() = runBlocking {
+        diary.refusals += keyExpired
+        assertTrue(pair(typed) is ModuleFormModel.Outcome.Done)
+        assertEquals(2, diary.posts.size)
+        assertEquals(listOf(FakeHub.PAIRING_CODE), kept())
+    }
+
+    @Test
+    fun aCodeEnteredInAPinsFieldStaysWhenTheFormIsReadAgain() = runBlocking {
+        diary.refusals += HubError(HubErrorCode.Invalid, 400, "for the logs only")
+        val form = form()
+        form.type("code", typed)
+        assertEquals(ModuleFormModel.Outcome.Stays, form.submit())
+        assertEquals("what the person entered is not asked for twice", typed, form.values["code"])
+        assertTrue(form.submit() is ModuleFormModel.Outcome.Done)
+        assertEquals(listOf(FakeHub.PAIRING_CODE), kept())
     }
 
     // The trust step's protections on the pairing's sheet

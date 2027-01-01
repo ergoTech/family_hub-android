@@ -155,11 +155,19 @@ class ModuleFormModel(
         values = values + (key to text)
     }
 
+    /**
+     * Types [text] into [field] as its input was drawn. An input drawn for a plain field may outlive a read that made the
+     * field `pins: receiver` by a moment, and holds the module's text ([replace]): what it says is not taken.
+     */
+    fun type(field: FormField, text: String) {
+        if (fields.any { it.key == field.key && it.pinsReceiver == field.pinsReceiver }) type(field.key, text)
+    }
+
     /** Chooses or un-chooses one person of a `people` field: the chosen ids joined by ",", in the options' order. */
     fun toggle(id: String, field: FormField) {
         val chosen = chosen(field).toMutableSet()
         if (!chosen.remove(id)) chosen.add(id)
-        type(field.key, options(field).map { it.id }.filter { it in chosen }.joinToString(","))
+        type(field, options(field).map { it.id }.filter { it in chosen }.joinToString(","))
     }
 
     /** The ids chosen in a `people` field. */
@@ -218,7 +226,7 @@ class ModuleFormModel(
 
     /**
      * Reads the form. The first answer fills the fields with the module's prefill; a later one (a new key) keeps what is
-     * in them.
+     * in them, as [replace] says.
      */
     suspend fun load() {
         try {
@@ -226,8 +234,10 @@ class ModuleFormModel(
             if (form == null) {
                 values = prefill(fresh)
                 initialValues = values
+                form = fresh
+            } else {
+                replace(fresh)
             }
-            form = fresh
             loadError = null
             // For a confirmation that names this form's fields.
             hub.confirms.keepLabels(fresh.fields.associate { it.key to label(it) }, moduleId, formId)
@@ -245,6 +255,20 @@ class ModuleFormModel(
         val pins = fresh.fields.filter { it.pinsReceiver }.map { it.key }.toSet()
         pinsDropped = !hub.confirms.checkPins(pins, moduleId, formId)
         return fresh
+    }
+
+    /**
+     * Puts a form read again in the place of the one on the screen. What is in the fields stays, except in a field that
+     * was not `pins: receiver` and now is: the module's prefill may be there, and a receiver's code is only what the
+     * person enters in a field shown as such. It starts empty, for [resumeScan] too. True when there is such a field.
+     */
+    private fun replace(fresh: ModuleForm): Boolean {
+        val shown = fields.filter { it.pinsReceiver }.map { it.key }.toSet()
+        val emptied = fresh.fields.filter { it.pinsReceiver && it.key !in shown }.associate { it.key to "" }
+        values = values + emptied
+        initialValues = initialValues + emptied
+        form = fresh
+        return emptied.isNotEmpty()
     }
 
     /** What the fields hold at first. A `secret` or `sealed` field, and a `pins` one, always start empty. */
@@ -290,14 +314,16 @@ class ModuleFormModel(
             // that a key the module replaced meanwhile is answered once with the new key without typing again.
             for (field in fields) if (field.type == SetupFieldType.Sealed) shown.remove(field.key)
             values = shown
-            return send(fields, typed, form.key)
+            return send(form, typed)
         } finally {
             saving = false
         }
     }
 
-    private suspend fun send(fields: List<FormField>, typed: Map<String, String>, first: SealKey?): Outcome {
-        var key = first
+    /** Sends what was [typed] into [sent], the form that was on the screen at the submit. */
+    private suspend fun send(sent: ModuleForm, typed: Map<String, String>): Outcome {
+        val fields = sent.fields
+        var key = sent.key
         var resent = false
         while (true) {
             val payload = try {
@@ -312,8 +338,9 @@ class ModuleFormModel(
                 val request = FormRequest(payload, opener)
                 val context = hub.confirms.answerContext(moduleId)
                 val result = hub.call { it.submitForm(moduleId, formId, language, request) }
-                // A receiver's code this phone sent: the module's pairing is checked against it.
-                form?.pinsField?.let { typed[it.key] }?.let { hub.confirms.keepReceiverCode(it, moduleId) }
+                // A receiver's code this phone sent: the module's pairing is checked against it. Only the form the person
+                // filled says which field held one, never a form read since.
+                sent.pinsField?.let { typed[it.key] }?.let { hub.confirms.keepReceiverCode(it, moduleId) }
                 return Outcome.Done(result, context)
             } catch (_: ActionDroppedException) {
                 return Outcome.Stays
@@ -334,9 +361,14 @@ class ModuleFormModel(
                             error = other
                             return Outcome.Stays
                         }
-                        form = fresh
+                        val emptied = replace(fresh)
                         // A form that now needs what this app cannot do is shown as such, and nothing more is sent.
                         if (pinsDropped || !fresh.isDrawable || fresh.sealsToDevice) return Outcome.Stays
+                        // A code is asked for now that the person has not entered: nothing is sent without it.
+                        if (emptied) {
+                            show(Problem(null, e.refusal ?: hub.text(R.string.setup_error_generic)))
+                            return Outcome.Stays
+                        }
                         key = fresh.key
                     }
                     e.code == HubErrorCode.FormRefused -> {
