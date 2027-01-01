@@ -55,6 +55,7 @@
     <string name="android_form_discard_title">هل تريد تجاهل التغييرات؟</string>
     <string name="android_form_discard">تجاهل</string>
     <string name="android_form_keep_editing">متابعة التحرير</string>
+    <string name="android_form_sealed_unsaved">لم تُحفظ بياناتك الجديدة. افتح البيانات المحفوظة، ثم أدخل البيانات الجديدة مرة أخرى.</string>
     <string name="android_search_clear">مسح البحث</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->

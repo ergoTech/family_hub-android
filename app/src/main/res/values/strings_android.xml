@@ -72,6 +72,9 @@
     <string name="android_form_discard_title">Discard changes?</string>
     <string name="android_form_discard">Discard</string>
     <string name="android_form_keep_editing">Keep editing</string>
+    <!-- Under the card of a form's fields sealed to this device (a login, a password), which are hidden after the app was left
+         or a save failed: what the person had typed is gone. The button above it is ios_forms_prefill_open. -->
+    <string name="android_form_sealed_unsaved">Your new data wasn\'t saved. Open the saved data, then enter the new data again.</string>
     <!-- A section's own page of a module's screen: what a screen reader says for the cross that empties the search field.
          Short. -->
     <string name="android_search_clear">Clear search</string>

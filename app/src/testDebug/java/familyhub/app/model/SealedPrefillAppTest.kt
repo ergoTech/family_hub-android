@@ -14,6 +14,7 @@ import familyhub.hubkit.confirm.FormMasks
 import familyhub.hubkit.confirm.OpenedBundle
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.tabs.FieldRule
+import familyhub.hubkit.tabs.FormDevice
 import familyhub.hubkit.tabs.FormField
 import familyhub.hubkit.tabs.TabActionRequest
 import kotlinx.coroutines.CompletableDeferred
@@ -438,17 +439,59 @@ class SealedPrefillAppTest {
         assertFalse(form.canOpenAgain)
     }
 
-    /** Without keys at the first read nothing is opened, nor after they are made: the bundle is not for them. */
+    /**
+     * Without keys at the first read nothing is opened, nor after they are made: the bundle is not for them. The form says
+     * so, and even a required password may stay as it is stored.
+     */
     @Test
-    fun aFormReadAgainAfterNewKeysOpensNothing() = runBlocking {
+    fun aFormReadAgainAfterNewKeysOpensNothingAndSaysWhy() = runBlocking {
         val rig = rig()
+        rig.fake.addFormField("school", "edit", rig.device("password", "current-password").copy(required = true))
         rig.app.software.lost += rig.app.record()!!.alias
         val form = rig.loaded()
         assertEquals(DeviceGate.NeedsKeys to SealedMode.Plain, form.gate to form.sealedMode)
         rig.app.turnOn()
         form.load()
-        assertEquals(DeviceGate.Ready to SealedMode.Plain, form.gate to form.sealedMode)
+        assertEquals(DeviceGate.Ready to SealedMode.Fallback(PrefillFallback.Gone), form.gate to form.sealedMode)
         assertEquals(0, rig.asked)
+        assertFalse(form.canOpenAgain)
+        assertEquals(SealedPrompt.Unchanged, form.sealedPrompt(form.field("password")))
+        form.type("alias", "work")
+        assertTrue(form.submit() is ModuleFormModel.Outcome.Done)
+        assertNull("the module keeps what it stores", rig.fake.receivedForms().last().request.bundle)
+    }
+
+    /** The same where another of the person's devices sealed it: that one can still open it. */
+    @Test
+    fun aFormReadAgainAfterNewKeysNamesTheOtherDevice() = runBlocking {
+        val rig = rig(FakeHub.PrefillOffer.OTHER)
+        // The fake makes another device for each read: this one stays.
+        var listed: List<String>? = null
+        rig.api.rewrite = { read ->
+            val agree = read.device!!.agree + listed.orEmpty()
+            if (listed == null) listed = agree
+            read.copy(device = FormDevice(agree))
+        }
+        rig.app.software.lost += rig.app.record()!!.alias
+        val form = rig.loaded()
+        rig.app.turnOn()
+        form.load()
+        assertEquals(DeviceGate.Ready to SealedMode.Fallback(PrefillFallback.Other), form.gate to form.sealedMode)
+        assertEquals(0, rig.asked)
+    }
+
+    /** The hub did not list this phone's key at first. Its own bundle could be opened now, but only a first read does that. */
+    @Test
+    fun aFormReadAgainWithTheSameKeysOpensNothingEither() = runBlocking {
+        val rig = rig()
+        rig.api.rewrite = { it.copy(device = FormDevice(emptyList())) }
+        val form = rig.loaded()
+        assertEquals(DeviceGate.NeedsKeys, form.gate)
+        rig.api.rewrite = { it }
+        form.load()
+        assertEquals(DeviceGate.Ready to SealedMode.Fallback(PrefillFallback.Fail), form.gate to form.sealedMode)
+        assertEquals(0, rig.asked)
+        assertFalse(form.canOpenAgain)
     }
 
     @Test
@@ -566,6 +609,24 @@ class SealedPrefillAppTest {
         assertEquals(SealedMode.Prefilled, form.sealedMode)
         assertEquals("the text edit stays", "work", form.values["alias"])
         assertTrue(form.canSubmit)
+    }
+
+    /** What was typed went with the wipe: the form holds no difference any more, and closing it still asks. */
+    @Test
+    fun aNewValueThatWasWipedStillAsksBeforeClosing() = runBlocking {
+        val form = rig().opened()
+        form.leaveScreen()
+        form.enterFront()
+        assertFalse("nothing was changed", form.asksBeforeClosing)
+        form.openAgain()
+        form.type("password", "new one")
+        form.leaveScreen()
+        form.enterFront()
+        assertFalse(form.isDirty)
+        assertTrue(form.asksBeforeClosing)
+        form.openAgain()
+        form.type("password", secrets.getValue("password"))
+        assertFalse("put back: nothing is lost", form.asksBeforeClosing)
     }
 
     /** An input drawn before the wipe says its text once more: a locked field takes none. */
@@ -759,6 +820,20 @@ class SealedPrefillAppTest {
         form.type("password", "only the password")
         assertFalse("a partial bundle would replace the stored login whole", form.canSubmit)
         assertEquals(SealedPrompt.Required, form.sealedPrompt(form.field("login")))
+        form.type("login", "alice@example.com")
+        assertTrue(form.canSubmit)
+    }
+
+    /** The same for a row whose form has no text to prefill, and no bundle: a value may be stored all the same. */
+    @Test
+    fun aRowsFormWithNothingPrefilledSendsThemAllOrNone() = runBlocking {
+        val rig = rig(FakeHub.PrefillOffer.NONE)
+        rig.api.rewrite = { it.copy(fields = it.fields.filter(FormField::sealsToDevice)) }
+        val form = rig.loaded()
+        assertFalse("not told from a new entry", form.isEdit)
+        form.type("password", "only the password")
+        assertEquals(SealedPrompt.Required, form.sealedPrompt(form.field("login")))
+        assertFalse("the stored login would be dropped", form.canSubmit)
         form.type("login", "alice@example.com")
         assertTrue(form.canSubmit)
     }

@@ -1,6 +1,10 @@
 package familyhub.app.ui.tabs
 
+import android.app.assist.AssistStructure
 import android.os.Looper
+import android.view.View
+import android.view.ViewStructure
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -41,6 +47,7 @@ import familyhub.app.theme.FamilyHubTheme
 import familyhub.app.ui.AppRoot
 import familyhub.hubkit.confirm.DeviceKeyError
 import familyhub.hubkit.models.SetupFieldType
+import familyhub.hubkit.tabs.TabActionRequest
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,6 +61,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import java.time.Duration
 
 /** A lifecycle standing at one state, moved by hand. Main thread only. */
@@ -219,6 +227,108 @@ class SealedFormScreenTest {
         compose.onNodeWithTag("form.prefill.open").performScrollTo().performClick()
         compose.waitForIdle()
         assertEquals(SealedMode.Prefilled, form.sealedMode)
+    }
+
+    /** The form as the app shows it, in its own window; gives how many times it closed. */
+    private fun showDialog(form: ModuleFormModel): () -> Int {
+        var closed = 0
+        compose.setContent { FamilyHubTheme(darkTheme = false) { ModuleFormDialog(form, close = { closed++ }, submit = {}) } }
+        compose.waitForIdle()
+        return { closed }
+    }
+
+    private fun isSecure() =
+        ShadowDialog.getLatestDialog().window!!.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+
+    @Test
+    fun aFormSealedToTheDeviceIsInASecureWindow() {
+        showDialog(rig.form())
+        compose.onNodeWithTag("field.password").assertExists()
+        assertTrue(isSecure())
+    }
+
+    @Test
+    fun anyOtherFormIsNotSecured() {
+        showDialog(ModuleFormModel("school", "note", TabActionRequest.document("add_note"), "note", rig.app.hub, "en"))
+        compose.onNodeWithTag("field.text").assertExists()
+        assertFalse(isSecure())
+    }
+
+    /** The only change went with the app leaving the screen: the card says so, and the cross does not close in silence. */
+    @Test
+    fun aNewValueLostWithTheScreenIsSaidAndAskedAbout() {
+        val form = rig.form()
+        val closed = showDialog(form)
+        compose.runOnIdle { form.type("password", "new one") }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.onNodeWithTag("form.prefill.reason").assert(hasText(text(R.string.android_form_sealed_unsaved)))
+        compose.onNodeWithTag("form.close").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(text(R.string.android_form_discard_title)).assertExists()
+        assertEquals(0, closed())
+        compose.onNodeWithText(text(R.string.android_form_discard)).performClick()
+        compose.waitForIdle()
+        assertEquals(1, closed())
+    }
+
+    @Test
+    fun aLockedFormWithNothingLostSaysNothingMoreAndCloses() {
+        val form = rig.form()
+        val closed = showDialog(form)
+        compose.runOnIdle {
+            form.leaveScreen()
+            form.enterFront()
+        }
+        compose.waitForIdle()
+        gone("form.prefill.reason")
+        compose.onNodeWithTag("form.close").performClick()
+        compose.waitForIdle()
+        assertEquals(1, closed())
+    }
+
+    /** What the system hands an autofill service of this screen: every input's hints and text. */
+    private fun autofillNodes(provide: (ViewStructure) -> Unit): List<AssistStructure.ViewNode> {
+        // The system's own structure, which only the system makes.
+        val root = AssistStructure.ViewNode::class.java.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
+        val builder = Class.forName("android.app.assist.AssistStructure\$ViewNodeBuilder")
+            .getDeclaredConstructor(AssistStructure::class.java, AssistStructure.ViewNode::class.java, Boolean::class.java)
+            .apply { isAccessible = true }
+            .newInstance(AssistStructure(), root, false) as ViewStructure
+        provide(builder)
+        fun all(node: AssistStructure.ViewNode): List<AssistStructure.ViewNode> =
+            listOf(node) + (0 until node.childCount).flatMap { all(node.getChildAt(it)) }
+        return all(root)
+    }
+
+    /** A password manager sees the text fields of the form, and nothing of what is sealed to the device, shown or in dots. */
+    @Test
+    fun theSystemsAutofillGetsNothingOfTheSealedFields() {
+        val form = rig.form()
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            FamilyHubTheme(darkTheme = false) { Surface(Modifier.fillMaxSize()) { ModuleFormPage(form, close = {}, submit = {}) } }
+        }
+        compose.waitForIdle()
+        val show = "${text(R.string.common_show)}, password"
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(show))).performClick()
+        assertEquals(secret, shown("password"))
+
+        val nodes = compose.runOnIdle { autofillNodes { view.onProvideAutofillVirtualStructure(it, 0) } }
+        // A value's own toString tells only its length.
+        fun AssistStructure.ViewNode.value() = autofillValue?.takeIf { it.isText }?.textValue?.toString()
+        assertTrue("the text fields are there", nodes.any { it.value() == SavedLoginRig.TEXT["site"] })
+        val said = nodes.flatMap { listOf(it.value(), it.text?.toString(), it.contentDescription?.toString()) }
+        for (value in SavedLoginRig.SECRETS.values) assertFalse("$value in $said", said.any { value in it.orEmpty() })
+        assertFalse("no dots either, which tell its length", said.any { "••" in it.orEmpty() })
+        val hints = nodes.flatMap { it.autofillHints.orEmpty().toList() }.filter { it.isNotEmpty() }
+        assertEquals("no login or password is offered or saved", emptyList<String>(), hints)
+        for (key in listOf("login", "password")) {
+            compose.onNodeWithTag("field.$key")
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDataType, ContentDataType.None))
+        }
     }
 
     @Test

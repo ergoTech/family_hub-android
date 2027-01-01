@@ -52,6 +52,7 @@
     <string name="android_form_discard_title">Abandonner les modifications ?</string>
     <string name="android_form_discard">Abandonner</string>
     <string name="android_form_keep_editing">Continuer la saisie</string>
+    <string name="android_form_sealed_unsaved">Vos nouvelles données n’ont pas été enregistrées. Ouvrez les données enregistrées, puis saisissez à nouveau les nouvelles.</string>
     <string name="android_search_clear">Effacer la recherche</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->

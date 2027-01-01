@@ -50,6 +50,7 @@
     <string name="android_form_discard_title">要捨棄變更嗎？</string>
     <string name="android_form_discard">捨棄</string>
     <string name="android_form_keep_editing">繼續編輯</string>
+    <string name="android_form_sealed_unsaved">新資料尚未儲存。請打開已儲存的資料，然後重新輸入新資料。</string>
     <string name="android_search_clear">清除搜尋</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->

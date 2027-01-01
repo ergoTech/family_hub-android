@@ -53,6 +53,7 @@
     <string name="android_form_discard_title">Відкинути зміни?</string>
     <string name="android_form_discard">Відкинути</string>
     <string name="android_form_keep_editing">Редагувати далі</string>
+    <string name="android_form_sealed_unsaved">Нові дані не збережено. Відкрийте збережені дані й введіть нові ще раз.</string>
     <string name="android_search_clear">Очистити пошук</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->

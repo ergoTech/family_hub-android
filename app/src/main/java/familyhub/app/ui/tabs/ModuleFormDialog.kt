@@ -102,7 +102,7 @@ fun ModuleFormDialog(form: ModuleFormModel, close: () -> Unit, submit: () -> Uni
     val attemptClose = {
         when {
             form.saving -> Unit
-            form.isDirty -> asksDiscard = true
+            form.asksBeforeClosing -> asksDiscard = true
             else -> close()
         }
     }
@@ -377,7 +377,7 @@ private fun FormFields(form: ModuleFormModel, footer: @Composable () -> Unit = {
                 }
                 if (device && form.canOpenAgain) OpenAgain(form)
             }
-            if (device) SealedFooter(form.sealedMode, explains = !form.asksUnsaved)
+            if (device) SealedFooter(form.sealedMode, asksUnsaved = form.asksUnsaved)
         }
         footer()
     }
@@ -432,24 +432,25 @@ private fun OpenAgain(form: ModuleFormModel) {
 
 /**
  * Under the card of fields sealed to the device: where they stay, or that the person's fingerprint or face opened them,
- * and why a saved value was not opened ([explains]).
+ * and why a saved value was not opened. While new values are asked for again ([asksUnsaved]) that line is not true, as it says
+ * that empty fields stay as they are; where no field shows to say so, a line does.
  */
 @Composable
-private fun SealedFooter(mode: SealedMode, explains: Boolean) {
+private fun SealedFooter(mode: SealedMode, asksUnsaved: Boolean) {
     val opened = mode == SealedMode.Prefilled
     val words = stringResource(if (opened) R.string.ios_forms_prefill_footer else R.string.ios_forms_sealed_footer)
     val filled = if (opened) stringResource(R.string.ios_forms_prefill_filled) else null
-    val reason = (mode as? SealedMode.Fallback)?.takeIf { explains }?.let {
-        stringResource(
-            when (it.why) {
-                PrefillFallback.Cancel -> R.string.ios_forms_prefill_cancel
-                PrefillFallback.Other -> R.string.ios_forms_prefill_other
-                PrefillFallback.Gone -> R.string.ios_forms_prefill_gone
-                PrefillFallback.Mismatch -> R.string.ios_forms_prefill_mismatch
-                PrefillFallback.Fail -> R.string.ios_forms_prefill_fail
-            },
-        )
-    }
+    val reason = when {
+        mode == SealedMode.Locked && asksUnsaved -> R.string.android_form_sealed_unsaved
+        mode is SealedMode.Fallback && !asksUnsaved -> when (mode.why) {
+            PrefillFallback.Cancel -> R.string.ios_forms_prefill_cancel
+            PrefillFallback.Other -> R.string.ios_forms_prefill_other
+            PrefillFallback.Gone -> R.string.ios_forms_prefill_gone
+            PrefillFallback.Mismatch -> R.string.ios_forms_prefill_mismatch
+            PrefillFallback.Fail -> R.string.ios_forms_prefill_fail
+        }
+        else -> null
+    }?.let { stringResource(it) }
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),

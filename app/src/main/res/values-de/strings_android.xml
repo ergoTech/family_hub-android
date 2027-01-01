@@ -51,6 +51,7 @@
     <string name="android_form_discard_title">Änderungen verwerfen?</string>
     <string name="android_form_discard">Verwerfen</string>
     <string name="android_form_keep_editing">Weiter bearbeiten</string>
+    <string name="android_form_sealed_unsaved">Deine neuen Daten wurden nicht gespeichert. Öffne die gespeicherten Daten und gib die neuen noch einmal ein.</string>
     <string name="android_search_clear">Suche löschen</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->

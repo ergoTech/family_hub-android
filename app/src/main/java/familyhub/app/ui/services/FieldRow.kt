@@ -38,7 +38,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.autofill.FillableData
+import androidx.compose.ui.autofill.createFromText
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -46,13 +49,17 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error as errorSemantics
+import androidx.compose.ui.semantics.fillableData
 import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onFillData
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
@@ -95,7 +102,7 @@ data class FieldSpec(
     val isSet: Boolean = false,
     /**
      * A form's `sealed` field with `seal: device`: a small lock sits beside its label, which no other field ever shows (a
-     * weakened field is never drawn at all).
+     * weakened field is never drawn at all). It takes no part in the system's autofill ([leaveAutofill]).
      */
     val sealedToDevice: Boolean = false,
     /** The module's help line in the app's language (a form's or a setup's `help`): under the input, and read with it. */
@@ -142,6 +149,20 @@ internal object AutofillHint {
         secure -> KeyboardType.Password
         else -> KeyboardType.Text
     }
+}
+
+/**
+ * Takes an input out of the system's autofill. To give it no content type is not enough: Compose gives an input with a
+ * password keyboard one by itself, and puts the text of every input into what it hands the autofill service once any field of
+ * the screen asks for it. Each of these is set over Compose's own.
+ */
+private fun SemanticsPropertyReceiver.leaveAutofill() {
+    // No session starts here, and no change of the text is told.
+    contentDataType = ContentDataType.None
+    contentType = ContentType("")
+    // What the service reads in place of the text, and takes for a save.
+    FillableData.createFromText("")?.let { fillableData = it }
+    onFillData { false }
 }
 
 /** What a screen reader says of a field, one part a line. */
@@ -310,7 +331,9 @@ private fun TextInput(
         field.isSet -> stringResource(R.string.setup_placeholder_set)
         field.prompt != null -> field.prompt
         else -> when (Autocomplete.prompt(field.autocomplete)) {
-            Autocomplete.Prompt.PASSWORDS -> stringResource(R.string.ios_tabs_form_field_prompt_passwords)
+            // It offers saved passwords: a field sealed to the device has none to offer.
+            Autocomplete.Prompt.PASSWORDS ->
+                if (field.sealedToDevice) null else stringResource(R.string.ios_tabs_form_field_prompt_passwords)
             Autocomplete.Prompt.URL -> "https://example.com"
             null -> null
         }
@@ -329,7 +352,7 @@ private fun TextInput(
                 // input's hint, after what is typed (a content description would be said instead of it).
                 hintText = about
                 if (error != null) errorSemantics(error)
-                if (contentType != null) this.contentType = contentType
+                if (field.sealedToDevice) leaveAutofill() else if (contentType != null) this.contentType = contentType
             },
         textStyle = LocalTextStyle.current.ownDirection(),
         placeholder = prompt?.let { { Text(it, style = LocalTextStyle.current.ownDirection()) } },
