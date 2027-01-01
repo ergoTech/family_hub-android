@@ -1,6 +1,7 @@
 package familyhub.hubkit.confirm
 
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.tabs.ModuleForm
 import java.time.Instant
 
 // The phone's device keys (`fh:docs/PUSH.md`, "Device keys" and "Android"): a P-256 signing key and a P-256 key
@@ -11,8 +12,8 @@ import java.time.Instant
 // The private parts never leave the platform's key store: this file knows them only through a [DeviceKeyProvider]
 // (`KeystoreDeviceKeys` in `:hubkit-android`).
 //
-// Ported from ios/HubKit/Sources/HubKit/Confirm/DeviceKeys.swift (family-hub v1.22.0). Not ported: sealing a form's
-// bundle (T8.5) and the export's opener of many bundles.
+// Ported from ios/HubKit/Sources/HubKit/Confirm/DeviceKeys.swift (family-hub v1.23.0). Not ported: the export's
+// opener of many bundles.
 
 /** Why the device keys could not be made or used. */
 enum class DeviceKeyError {
@@ -218,6 +219,22 @@ class DeviceKeyring(val store: DeviceKeyStore, val provider: DeviceKeyProvider) 
         }
         old?.let(::deleteQuietly)
         return proven
+    }
+
+    /**
+     * Seals one form submission's device-sealed values with its text fields bound in ([ModuleForm.bundleParts];
+     * `fh:docs/CONTRACT.md`, "Sealed to the device") to the key agreement key of [record], never to a key from the network,
+     * and signs it with the record's bundle key, without a prompt. Null when no such field has a value: no bundle is sent.
+     *
+     * @throws DeviceKeyException the keys are gone: nothing is sealed to a key that opens nothing.
+     * @throws ConfirmException the values do not fit ([ConfirmError.TOO_LARGE]) or are none a bundle can hold.
+     */
+    fun sealBundle(parts: OpenedBundle, record: DeviceKeyRecord, binding: BundleBinding): String? {
+        val values = parts.values.filterValues { it.isNotEmpty() }
+        if (values.isEmpty()) return null
+        if (provider.isLost(record)) throw DeviceKeyException(DeviceKeyError.INVALIDATED)
+        val bound = parts.bound.filterValues { it.isNotEmpty() }
+        return DeviceBundle.seal(values, bound, record.agreePublic, binding) { provider.signBundle(record, it) }
     }
 
     /**

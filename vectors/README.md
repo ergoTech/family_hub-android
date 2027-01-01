@@ -38,6 +38,8 @@ real. `ConfirmVectorTest` checks all of it: the formats and signatures, what Hub
 envelope, and every refusal; `ConfirmMintVectorTest` does the same for the file's `mint` (a password the phone makes).
 `generate-vector.json`, a copy of `docs/snippets/generate-vector.json` of the same tag, holds what the password generator
 makes of a known stream of random bytes; the same test checks it.
+`prefill-vector.json`, a copy of `docs/snippets/prefill-vector.json` of tag `v1.23.0` (`dd9c9cf`), holds the sealed
+prefill's cases: a form, the bundle offered with it, and what the phone makes of it. `SealedPrefillVectorTest` checks them.
 `HpkeOnDeviceTest` of `:hubkit-android` takes the folder `confirm/` as its assets and opens
 the same bundle and envelope with an Android device's own providers.
 

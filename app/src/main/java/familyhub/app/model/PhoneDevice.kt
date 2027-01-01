@@ -4,6 +4,7 @@ import familyhub.hubkit.client.HubApi
 import familyhub.hubkit.client.HubError
 import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.client.HubOrigin
+import familyhub.hubkit.confirm.BundleBinding
 import familyhub.hubkit.confirm.ConfirmMint
 import familyhub.hubkit.confirm.ConfirmTrust
 import familyhub.hubkit.confirm.DeviceKeyError
@@ -12,10 +13,12 @@ import familyhub.hubkit.confirm.DeviceKeyProvider
 import familyhub.hubkit.confirm.DeviceKeyRecord
 import familyhub.hubkit.confirm.DeviceKeyring
 import familyhub.hubkit.confirm.FormLabels
+import familyhub.hubkit.confirm.FormMasks
 import familyhub.hubkit.confirm.FormPins
 import familyhub.hubkit.confirm.FormPinsException
 import familyhub.hubkit.confirm.InMemoryReceiverPinStore
 import familyhub.hubkit.confirm.KeptReceiverCodes
+import familyhub.hubkit.confirm.OpenedBundle
 import familyhub.hubkit.confirm.ReceiverPinException
 import familyhub.hubkit.confirm.ReceiverPinStore
 import familyhub.hubkit.confirm.UnlockedDeviceKeys
@@ -83,6 +86,8 @@ interface PushTokens {
  * @param codes the codes of receivers the person is pairing, kept from a form.
  * @param labels the labels of the forms this phone read, for the confirmations that name their fields.
  * @param formPins the fields for a receiver's code this phone has seen in forms: none of them may go.
+ * @param formSeals the fields sealed to the device this phone has seen in forms: none of them may be sealed elsewhere.
+ * @param formMasks which of those this phone ever drew masked.
  * @param availability what keeps this phone from making keys now, null when nothing does; asks nobody.
  * @param bundle the applicationId, as the hub's `FH_APP_BUNDLES` names it.
  * @param language the app's language, a BCP 47 tag: the hub writes its own alerts in it.
@@ -103,6 +108,8 @@ class PhoneDevice(
     val codes: KeptReceiverCodes = KeptReceiverCodes(),
     val labels: FormLabels = FormLabels(),
     val formPins: FormPins = FormPins(),
+    val formSeals: FormPins = FormPins(),
+    val formMasks: FormMasks = FormMasks(),
     private val availability: () -> DeviceKeyError? = { null },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val work: CoroutineContext = Dispatchers.IO,
@@ -191,6 +198,11 @@ class PhoneDevice(
     /** This phone's proven keys on a hub, also ones that work no more; null without any. What answers a confirmation. */
     suspend fun confirmKeys(origin: HubOrigin, personId: String): DeviceKeyRecord? = withContext(work) { record(origin, personId) }
 
+    /** [confirmKeys] that still work; null for ones a new fingerprint or face made useless. */
+    suspend fun workingKeys(origin: HubOrigin, personId: String): DeviceKeyRecord? = withContext(work) {
+        record(origin, personId)?.takeIf { keyring?.provider?.isLost(it) == false }
+    }
+
     /** The proven keys of the device a push was sent to. */
     suspend fun confirmKeys(deviceId: String): DeviceKeyRecord? = withContext(work) {
         try {
@@ -208,6 +220,16 @@ class PhoneDevice(
     /** Signs a bundle this phone made ([DeviceKeyProvider.signBundle]). Blocks. */
     fun signBundle(record: DeviceKeyRecord, message: ByteArray): ByteArray =
         (keyring ?: throw DeviceKeyException(DeviceKeyError.UNSUPPORTED)).provider.signBundle(record, message)
+
+    /** Seals a form's submission to this phone's own keys ([DeviceKeyring.sealBundle]). Blocks. */
+    fun sealBundle(parts: OpenedBundle, record: DeviceKeyRecord, binding: BundleBinding): String? =
+        (keyring ?: throw DeviceKeyException(DeviceKeyError.UNSUPPORTED)).sealBundle(parts, record, binding)
+
+    /** One prompt titled [reason], and a bundle this phone sealed is open ([DeviceKeyring.openBundle]). */
+    suspend fun openBundle(value: String, record: DeviceKeyRecord, binding: BundleBinding, reason: String): OpenedBundle =
+        withContext(work) {
+            (keyring ?: throw DeviceKeyException(DeviceKeyError.UNSUPPORTED)).openBundle(value, record, binding, reason)
+        }
 
     /** Runs what blocks on this phone's files and keys. */
     internal suspend fun <T> onWork(block: suspend () -> T): T = withContext(work) { block() }
@@ -318,9 +340,11 @@ class PhoneDevice(
             }
             codes.deleteAll(origin)
             labels.deleteAll(origin)
-            try {
-                formPins.deleteAll(origin)
-            } catch (_: FormPinsException) {
+            for (deleteAll in listOf(formPins::deleteAll, formSeals::deleteAll, formMasks::deleteAll)) {
+                try {
+                    deleteAll(origin)
+                } catch (_: FormPinsException) {
+                }
             }
             synchronized(kept) {
                 fun left(place: Place) = place.origin == origin && (personId == null || place.personId == personId)

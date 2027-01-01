@@ -8,6 +8,7 @@ import familyhub.hubkit.client.HubOrigin
 import familyhub.hubkit.confirm.DeviceBundle
 import familyhub.hubkit.confirm.DeviceKeyRecord
 import familyhub.hubkit.confirm.DeviceKeyring
+import familyhub.hubkit.confirm.FormMasks
 import familyhub.hubkit.confirm.InMemoryDeviceKeyStore
 import familyhub.hubkit.confirm.InMemoryReceiverPinStore
 import familyhub.hubkit.confirm.ReceiverPin
@@ -36,19 +37,23 @@ import java.time.Instant
  * counted in [prompts]. Runs where it is called.
  *
  * @param keys turn confirmations on at once.
+ * @param confirm the hub says `confirm`.
+ * @param masks this phone's record of the fields it drew masked.
  */
 class ConfirmPhone(
     keys: Boolean = true,
     val pins: ReceiverPinStore = InMemoryReceiverPinStore(),
     client: (FakeHub) -> HubApi = { it },
     public: (FakeHub) -> PushPublicApi = { it },
+    confirm: Boolean = true,
+    masks: FormMasks = FormMasks(),
 ) {
     private val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
 
     /** The time of the hub and the app. */
     @Volatile var clock: Instant = Instant.parse("2027-01-15T08:00:00Z")
 
-    val fake = FakeHub(conditions = FakeHub.Conditions(confirm = true, fcm = true), now = { clock }, stepUpFresh = true)
+    val fake = FakeHub(conditions = FakeHub.Conditions(confirm = confirm, fcm = true), now = { clock }, stepUpFresh = true)
     val software = SoftwareDeviceKeys()
     val phone = PhoneDevice(
         entries = InMemoryPushEntryStore(),
@@ -61,6 +66,7 @@ class ConfirmPhone(
             override suspend fun token() = "fcm-token-of-this-phone:0001"
         },
         receivers = pins,
+        formMasks = masks,
         scope = scope,
         work = Dispatchers.Unconfined,
     )

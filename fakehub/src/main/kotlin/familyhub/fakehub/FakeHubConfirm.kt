@@ -29,8 +29,7 @@ import java.time.Instant
 // test can read what the phone sealed for it, and the hub's checks of an answer.
 //
 // Ported from ios/HubKit/Sources/HubKit/Fakes/FakeHubConfirm.swift (family-hub v1.23.0). Not real: the module's outbox
-// and its result (a test reads FakeHub.confirmResult) and the limits per person. Not here: the demo's words and the
-// saved logins, which come with the forms sealed to the device.
+// and its result (a test reads FakeHub.confirmResult) and the limits per person. Not here: the demo's words.
 
 /** What the fake module asks. */
 enum class FakeConfirmKind {
@@ -161,6 +160,16 @@ internal object FakeConfirms {
         )
     }
 
+    /** "Log in" of a login the person saved with the module's form: its bundle as it came. */
+    fun savedLogin(base: Base, login: MSavedLogin, receiver: ConfirmReceiver) = base.item(
+        "Log in to ${login.host}?",
+        listOf("Site: ${login.site}", "Receiver: ${receiver.name}"),
+        bundle = ConfirmBundleRef(
+            login.form, login.bundle, expect = mapOf("site" to login.site), receiver = receiver,
+            context = """{"v":1,"req":"${receiver.keyNonce}","exp":${base.expires.epochSecond}}""",
+        ),
+    )
+
     fun signup(base: Base, receiver: ConfirmReceiver, impossible: Boolean): ConfirmItem {
         val rule = if (impossible) GenerateRule(20, GenerateRule.BASIC, min = 40, max = 30) else GenerateRule(20, GenerateRule.BASIC, max = 32)
         return base.item(
@@ -172,6 +181,14 @@ internal object FakeConfirms {
                 context = """{"v":1,"req":"${receiver.keyNonce}","mode":"signup"}""",
             ),
         )
+    }
+
+    /** A bundle sealed to [agreeKey] and signed by nobody the phone knows: another device's, or a forged one. */
+    fun strangers(agreeKey: ByteArray, bound: Map<String, String>, binding: BundleBinding): String {
+        val own = FakeReceiver.pair()
+        return DeviceBundle.seal(mapOf("password" to "another phone's password"), bound, agreeKey, binding) {
+            FakeReceiver.sign(own, it)
+        }
     }
 
     /** All a module or a hub has is the phone's public agree key: sealed to it, and signed with a key of its own. */

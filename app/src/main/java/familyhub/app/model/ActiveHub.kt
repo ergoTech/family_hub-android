@@ -612,6 +612,9 @@ class ActiveHub internal constructor(
             ?: shown?.account?.modules?.firstOrNull { it.id == id }?.displayName(language())
             ?: fallback
 
+    /** The hub's own name of module [id], as the account lists it: never a title of its tab or of a form. */
+    internal fun listedName(id: String): String? = shown?.account?.modules?.firstOrNull { it.id == id }?.name
+
     private fun setTabs(screens: List<ModuleScreen>) {
         if (screens != moduleScreens) moduleScreens = screens
         val tabs = tabBar(screens)

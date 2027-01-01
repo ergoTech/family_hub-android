@@ -198,7 +198,7 @@ class ModuleTabScreenTest {
     }
 
     @Test
-    fun aFormSealedToTheDeviceSendsToTheIPhone() {
+    fun aFormSealedToTheDeviceIsNotDrawnOnAHubThatCannotTakeIt() {
         open()
         fake.addFormField(
             "school", "portal_login",
@@ -206,7 +206,7 @@ class ModuleTabScreenTest {
         )
         settleUntil("Portal login")
         compose.onNodeWithText("Portal login").performClick()
-        settleUntil(text(R.string.android_form_iphone_title))
+        settleUntil(text(R.string.ios_tabs_form_device_hub_title))
 
         compose.onNodeWithTag("form.submit").assertDoesNotExist()
         compose.onNodeWithTag("field.password").assertDoesNotExist()

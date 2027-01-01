@@ -477,6 +477,18 @@ internal data class MConfirm(
     val envelope: ConfirmEnvelope? = null,
 )
 
+/** A login the fake module saved: the site as sent, and the bundle exactly as it came. */
+internal data class MSavedLogin(
+    val site: String,
+    val bundle: String,
+    /** The form whose submission the bundle is. */
+    val form: String,
+    /** The text fields as sent with the bundle: what "Edit" prefills. */
+    val text: Map<String, String>,
+) {
+    val host: String get() = site.substringAfter("://").substringBefore('/')
+}
+
 /** The part of the fake hub's state that belongs to pushes (`PushState` of `FakeHubPush.swift`). */
 internal data class PushState(
     val confirms: List<MConfirm> = emptyList(),
@@ -504,6 +516,10 @@ internal data class PushState(
     val formKid: String = FakeData.sealKey.kid,
     /** "<module> <form>" → fields a test added or replaced, as a newer module would declare them. */
     val extraFormFields: Map<String, List<FormField>> = emptyMap(),
+    /** "<person> <row>" → the logins the fake module saved ([FakeHub.offerSavedLogins]). */
+    val logins: Map<String, MSavedLogin> = emptyMap(),
+    /** How "Edit" of a saved login offers its bundle. */
+    val prefillOffer: FakeHub.PrefillOffer = FakeHub.PrefillOffer.REAL,
     /** Fields taken off a form, as `"module form key"`. */
     val droppedFormFields: Set<String> = emptySet(),
     /** The tasks of the people-and-pages sample ([FakeTasks]); null: no module's tab is it. */

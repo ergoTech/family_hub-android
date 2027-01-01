@@ -44,8 +44,6 @@
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
          approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
     <string name="android_stepup_action_confirm">批准來自 %s 的請求</string>
-    <string name="android_form_iphone_title">請在 iPhone 上填寫</string>
-    <string name="android_form_iphone_text">此表單中有一項只有你的 iPhone 才能保護。請在 iPhone 上的 Family Hub 應用程式中開啟。</string>
     <string name="android_form_discard_title">要捨棄變更嗎？</string>
     <string name="android_form_discard">捨棄</string>
     <string name="android_form_keep_editing">繼續編輯</string>

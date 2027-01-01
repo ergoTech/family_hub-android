@@ -65,10 +65,6 @@
     <!-- What the person confirms with the fingerprint, face or screen lock, in stepup_text («To %s, confirm it's you.»):
          approving a service's request. %s is the service's name with its id, e.g. "Vault · vault". -->
     <string name="android_stepup_action_confirm">approve a request from %s</string>
-    <!-- A module's form with a field only the person's iPhone can seal (blocker B2): title and text shown instead of
-         the form. Nothing is sent. -->
-    <string name="android_form_iphone_title">Fill this in on your iPhone</string>
-    <string name="android_form_iphone_text">This form keeps a value that only your iPhone can protect. Open it in the Family Hub app there.</string>
     <!-- Closing a module's form with typed changes: the question and its two buttons. -->
     <string name="android_form_discard_title">Discard changes?</string>
     <string name="android_form_discard">Discard</string>

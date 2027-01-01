@@ -22,7 +22,7 @@ class SoftwareDeviceKeys : DeviceKeyProvider {
     /** What the next prompts end in, if anything. */
     @Volatile var failure: DeviceKeyError? = null
 
-    /** Set: a prompt for the signing key waits until it is completed, as a person who has not answered yet. */
+    /** Set: a prompt waits until it is completed, as a person who has not answered yet. */
     @Volatile var hold: CompletableDeferred<Unit>? = null
 
     /** The titles of the prompts that also authorize a signature, in order. */
@@ -62,6 +62,7 @@ class SoftwareDeviceKeys : DeviceKeyProvider {
     override suspend fun unlockOpener(record: DeviceKeyRecord, reason: String): DeviceBundleOpener {
         val keys = keys(record)
         openers += reason
+        hold?.await()
         failure?.let { throw DeviceKeyException(it) }
         return DeviceBundleOpener { bundle, binding ->
             bundle.open(AgreementKey(record.agreePublic, keys.agree.private), record.bundlePublic, binding)

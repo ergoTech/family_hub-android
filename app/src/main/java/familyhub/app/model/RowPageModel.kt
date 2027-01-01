@@ -157,10 +157,12 @@ class RowPageModel(val section: String, val row: String, val list: ModuleTabMode
 
     override fun close() {
         left = true
+        closeForm()
     }
 
     /** The form closed without an answer. */
     fun closeForm() {
+        openForm?.close()
         openForm = null
     }
 

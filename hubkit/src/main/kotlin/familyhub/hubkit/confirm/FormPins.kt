@@ -16,9 +16,12 @@ import java.io.IOException
 class FormPinsException(cause: Throwable) : Exception("form pins", cause)
 
 /**
- * The `pins: receiver` fields this phone has seen, per hub, module and form (docs/CONTRACT.md "Pairing a receiver"): a
- * later read of the form without one is refused. Otherwise a hub or a module could drop the field, the code the person
- * sends would not be kept, and the pairing it starts could not be checked against it.
+ * The fields of one kind this phone has seen, per hub, module and form: a later read of the form in which one is no longer
+ * of that kind is refused. One file per kind:
+ * - `pins: receiver` (docs/CONTRACT.md "Pairing a receiver"). Otherwise a hub or a module could drop the field, the code the
+ *   person sends would not be kept, and the pairing it starts could not be checked against it.
+ * - `seal: device` (docs/CONTRACT.md "Sealed to the device"). Otherwise a hub or a module could make the app send a typed
+ *   password somewhere else under the same form.
  *
  * Ported from ios/HubKit/Sources/HubKit/Tabs/FormSealPins.swift (family-hub v1.23.0): a file in place of the Keychain.
  *
@@ -34,13 +37,29 @@ class FormPins(private val file: File? = null) {
      * Whether the form still has every such field it ever had; if it does, the ones in [fields] are remembered. Throws
      * [FormPinsException].
      */
+    fun check(fields: Set<String>, origin: HubOrigin, module: String, form: String): Boolean =
+        missing(fields, origin, module, form).isEmpty()
+
+    /** As [check]: the keys of the fields the form had and has no more, sorted; none when it kept them all. */
     @Synchronized
-    fun check(fields: Set<String>, origin: HubOrigin, module: String, form: String): Boolean {
+    fun missing(fields: Set<String>, origin: HubOrigin, module: String, form: String): List<String> {
+        val seen = fields(origin, module, form)
+        val missing = (seen - fields).sorted()
+        if (missing.isEmpty()) add(origin, module, mapOf(form to fields))
+        return missing
+    }
+
+    /** The fields seen in a form. Throws [FormPinsException]. */
+    @Synchronized
+    fun fields(origin: HubOrigin, module: String, form: String): Set<String> =
+        read().filter { it.origin == origin.string && it.module == module && it.form == form }.map { it.field }.toSet()
+
+    /** Remembers [fields], form to field keys, all of them or none. Throws [FormPinsException]. */
+    @Synchronized
+    internal fun add(origin: HubOrigin, module: String, fields: Map<String, Set<String>>) {
         val all = read()
-        val seen = all.filter { it.origin == origin.string && it.module == module && it.form == form }.map { it.field }
-        if (!fields.containsAll(seen)) return false
-        if (seen.size < fields.size) write(all + fields.map { Entry(origin.string, module, form, it) })
-        return true
+        val added = all + fields.flatMap { (form, keys) -> keys.map { Entry(origin.string, module, form, it) } }
+        if (added.size > all.size) write(added)
     }
 
     /** Forgets every form of a hub (signing out of it, removing it). Throws [FormPinsException]. */
