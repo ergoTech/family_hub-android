@@ -10,17 +10,17 @@ import familyhub.hubkit.models.SetupStep
 // FakeHub's setup codes (`fh:docs/CONTRACT.md`, "Setup codes"; `FakeHubSetupCode.swift` of
 // `fh:ios/HubKit/Sources/HubKit/Fakes/`, family-hub v1.24.0): a sample module whose personal setup links another device.
 // Its first step takes a phone number; its second shows a pairing code (a `code` field, its value in the answer's
-// `codes`) and waits, with only that field, until the other device is linked: when the person presses «Check» (a PUT
-// with no values) or, with [SetupCodeLinking.AfterReads], once the app has read the step that many times. The hub's own
-// rules are in FakeHub.kt: a PUT that names a code's key is refused (400 `invalid`), and a sign-out sends every other
-// key "".
+// `codes`) and waits, with only that field, until the other device is linked: when a test links it
+// ([FakeHub.linkSetupCode]) or, with [SetupCodeLinking.AfterReads], once the app has read the step that many times (its
+// re-reads and «Check» are reads alike). The hub's own rules are in FakeHub.kt: a PUT that names a code's key is refused
+// (400 `invalid`), a PUT with no values changes nothing, and a sign-out sends every other key "".
 
 /** How the linked-device sample finishes its waiting step. */
 sealed interface SetupCodeLinking {
-    /** Only «Check» links it (the app's re-reads never do). */
-    data object OnCheck : SetupCodeLinking
+    /** Nothing the app does links it: only [FakeHub.linkSetupCode], the other device. */
+    data object Manual : SetupCodeLinking
 
-    /** The step's [reads]-th read (GET, any client's: the Services tab reads it too) links it; «Check» does too. */
+    /** The step's [reads]-th read (GET, any client's: the Services tab reads it too, «Check» is one) links it. */
     data class AfterReads(val reads: Int) : SetupCodeLinking
 }
 

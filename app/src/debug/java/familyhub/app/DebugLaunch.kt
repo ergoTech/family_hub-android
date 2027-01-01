@@ -73,9 +73,9 @@ import kotlinx.coroutines.delay
  * - `fakeTunnel <sample>[,<sample>]`: the hub has a tunnel in that state ([FakeTunnelSample], by its wire name): `empty`,
  *   `connecting`, `up`, `down-blocked`, `down-direct`, `error`, `unavailable`, `profile-error` for the family's, `hub`,
  *   `hub-down`, `hub-empty` for the hub's (`-fakeTunnel` on iOS). Without it the fake hub is one with no tunnels.
- * - `fakeSetupCode check|<n>`: the family has the linked-device sample, a personal setup whose second step shows a
- *   pairing code and waits ([FakeHub.offerSetupCode]): `check` links it only on «Check», a number also on that read of
- *   the waiting step (any read counts, the Services tab's own too).
+ * - `fakeSetupCode never|<n>`: the family has the linked-device sample, a personal setup whose second step shows a
+ *   pairing code and waits ([FakeHub.offerSetupCode]): `never` never links it, a number links it on that read of the
+ *   waiting step (any read counts: the page's own, «Check», the Services tab's).
  * - `fakeFresh YES`: the snapshots of the last `fakeHub` launch are deleted first, so the app starts as on its first
  *   launch.
  * - `screen family|hub|admin`: opens that tab once the hub has answered (`hub` opens the Family tab, whose hub row leads
@@ -207,13 +207,13 @@ object DebugLaunch {
         if (sample == null) Log.w(TAG, "fakeElements '$name' is not handoff, running or empty: ignored") else hub.offerTabElements(sample)
     }
 
-    /** `fakeSetupCode`: the linked-device sample, linked by «Check» or also by the n-th read of its waiting step. */
+    /** `fakeSetupCode`: the linked-device sample, never linked or linked by the n-th read of its waiting step. */
     private fun addSetupCode(hub: FakeHub, name: String) {
         val reads = name.toIntOrNull()
         when {
-            name == "check" -> hub.offerSetupCode(SetupCodeLinking.OnCheck)
+            name == "never" -> hub.offerSetupCode(SetupCodeLinking.Manual)
             reads != null && reads > 0 -> hub.offerSetupCode(SetupCodeLinking.AfterReads(reads))
-            else -> Log.w(TAG, "fakeSetupCode '$name' is not check or a number of reads: ignored")
+            else -> Log.w(TAG, "fakeSetupCode '$name' is not never or a number of reads: ignored")
         }
     }
 

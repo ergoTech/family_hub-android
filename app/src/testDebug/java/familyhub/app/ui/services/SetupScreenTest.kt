@@ -39,7 +39,10 @@ import familyhub.fakehub.FakeHub
 import familyhub.fakehub.Scenario
 import familyhub.fakehub.SetupCodeLinking
 import familyhub.hubkit.client.HubApi
+import familyhub.hubkit.client.HubError
+import familyhub.hubkit.client.HubErrorCode
 import familyhub.hubkit.models.LocalizedText
+import familyhub.hubkit.models.SetupCode
 import familyhub.hubkit.models.SetupFieldType
 import familyhub.hubkit.models.SetupState
 import kotlinx.coroutines.MainScope
@@ -263,6 +266,9 @@ class SetupScreenTest {
     /** The linked-device sample's page, past its phone step: at the pairing code. */
     private fun openTheCode() {
         openSetup(service = "Linked device", row = text(R.string.connect_setup_mine, "Linked device"))
+        // Not the last step: nothing is saved yet, so the footer does not speak of saving.
+        compose.onNodeWithText(text(R.string.android_setup_footer_next)).assertExists()
+        compose.onAllNodes(hasText(text(R.string.setup_footer))).assertCountEquals(0)
         tag("field.phone").performTextInput("+48 600 000 000")
         tag("setup.submit").performClick()
         settleUntilTag("setup.code.pairing")
@@ -270,7 +276,7 @@ class SetupScreenTest {
 
     @Test
     fun aWaitingStepShowsTheCodeWithCopyAndChecks() {
-        val fake = open(setupCode = SetupCodeLinking.OnCheck)
+        val fake = open(setupCode = SetupCodeLinking.Manual)
         openTheCode()
 
         settleUntil(text(R.string.setup_step, 2, 2))
@@ -284,12 +290,54 @@ class SetupScreenTest {
         tag("setup.code.pairing.copy").performClick()
         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
         assertEquals("K7QM-2X9P", clipboard.primaryClip?.getItemAt(0)?.text?.toString())
+        // A sensitive clip: the system's preview and the keyboard's history leave it out.
+        assertEquals(true, clipboard.primaryClip?.description?.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE))
 
-        // «Check» in place of «Save»: a PUT with no values, which links it here; the page closes as after a save.
+        // «Check» in place of «Save», a read: nothing is linked yet, so the page stays as it is.
         tag("setup.submit").assert(hasText(text(R.string.android_setup_check)))
         tag("setup.submit").performClick()
-        settleUntil(text(R.string.setup_saved))
-        assertEquals(listOf("linked:phone", "linked:"), fake.receivedSetupPuts())
+        compose.waitForIdle()
+        tag("setup.code.pairing").assertExists()
+        // The other device takes the code: «Check» finds it done, and the page shows the done card in place, as after its
+        // own re-read (no «Settings saved», nothing was saved).
+        fake.linkSetupCode()
+        tag("setup.submit").performClick()
+        settleUntil(text(R.string.setup_done_person))
+        compose.onAllNodes(hasText(text(R.string.setup_saved))).assertCountEquals(0)
+        compose.onAllNodes(hasTestTag("setup.code.pairing")).assertCountEquals(0)
+        assertEquals(listOf("linked:phone"), fake.receivedSetupPuts())
+    }
+
+    @Test
+    fun aWaitingStepStopsReadingAfterFailuresAndOffersARetry() {
+        var failing = false
+        val fake = open(setupCode = SetupCodeLinking.Manual, client = { hub ->
+            object : HubApi by hub {
+                override suspend fun setup(moduleId: String): SetupState {
+                    if (failing && moduleId == "linked") throw HubError(HubErrorCode.Upstream, status = 502)
+                    return hub.setup(moduleId)
+                }
+            }
+        })
+        openTheCode()
+        failing = true
+        // The page's own reads fail in a row: it stops, says so, and keeps the last code. One wait per step of the clocks.
+        var steps = 0
+        while (compose.onAllNodes(hasTestTag("setup.refresh_failed")).fetchSemanticsNodes().isEmpty()) {
+            if (steps++ > 60) throw AssertionError("never stopped:\n" + compose.onRoot().printToString(maxDepth = 14))
+            compose.mainClock.advanceTimeBy(SetupCode.WAIT_SECONDS * 1000L)
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(SetupCode.WAIT_SECONDS.toLong()))
+            Thread.sleep(20)
+        }
+        compose.onNodeWithText(text(R.string.android_setup_refresh_failed)).assertExists()
+        compose.onAllNodes(hasText(text(R.string.android_setup_waiting))).assertCountEquals(0)
+        tag("setup.code.pairing").assertExists()
+        // The retry reads again: linked meanwhile, the page shows the done card.
+        failing = false
+        fake.linkSetupCode()
+        tag("setup.refresh_retry").performClick()
+        settleUntil(text(R.string.setup_done_person))
+        assertEquals(listOf("linked:phone"), fake.receivedSetupPuts())
     }
 
     @Test

@@ -101,6 +101,12 @@ fun PageScaffold(
  */
 val LocalBackOverPages = compositionLocalOf<(() -> Unit)?> { null }
 
+/**
+ * The pages of the tabs are in front: no module's live screen and no onboarding covers them (they stay composed under
+ * those). What a page does only while it is seen, such as re-reading a waiting setup step, waits while this is false.
+ */
+val LocalPagesInFront = compositionLocalOf { true }
+
 /** [BackHandler] for a page that is not the root: the same as the arrow. */
 @Composable
 fun PageBack(back: () -> Unit) {

@@ -69,4 +69,6 @@
     <string name="android_setup_check">Prüfen</string>
     <string name="android_setup_waiting">Diese Seite prüft alle paar Sekunden von selbst erneut.</string>
     <string name="android_setup_code_pending">Warten auf den Code</string>
+    <string name="android_setup_footer_next">Der Dienst prüft sie, sobald du weitergehst.</string>
+    <string name="android_setup_refresh_failed">Diese Seite konnte nicht aktualisiert werden.</string>
 </resources>

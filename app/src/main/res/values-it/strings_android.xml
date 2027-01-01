@@ -71,4 +71,6 @@
     <string name="android_setup_check">Controlla</string>
     <string name="android_setup_waiting">Questa pagina ricontrolla da sola ogni pochi secondi.</string>
     <string name="android_setup_code_pending">In attesa del codice</string>
+    <string name="android_setup_footer_next">Il servizio li controlla quando prosegui.</string>
+    <string name="android_setup_refresh_failed">Impossibile aggiornare questa pagina.</string>
 </resources>

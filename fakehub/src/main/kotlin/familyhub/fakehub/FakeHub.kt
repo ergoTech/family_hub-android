@@ -370,7 +370,7 @@ class FakeHub(
      * Offers the linked-device sample to Alice's family (on for the family, nobody linked yet): a personal setup whose
      * second step shows a pairing code and waits ([FakeSetupCode], `offerSetupCode` of the iOS FakeHub).
      */
-    fun offerSetupCode(linking: SetupCodeLinking = SetupCodeLinking.OnCheck) = synchronized(lock) {
+    fun offerSetupCode(linking: SetupCodeLinking = SetupCodeLinking.Manual) = synchronized(lock) {
         val id = FakeSetupCode.ID
         db = db.copy(linking = linking, setupCodes = db.setupCodes + (id to mapOf(FakeSetupCode.FIELD to FakeSetupCode.CODE)))
         if (db.modules.none { it.id == id }) {
@@ -383,6 +383,12 @@ class FakeHub(
                 switches = db.switches + MSwitch(FakeSetupCode.FAMILY, id, enabled = true, set = emptyMap(), healthy = true),
             )
         }
+    }
+
+    /** The other device takes the linked-device sample's code: every person at its waiting step is linked. */
+    fun linkSetupCode() = synchronized(lock) {
+        db.personal.filter { it.module == FakeSetupCode.ID && it.step == "pair" }
+            .forEach { p -> updatePersonal(p) { it.copy(step = null, error = null, configured = true) } }
     }
 
     /** Every setup PUT that reached the hub so far, oldest first: `module:key,key` (the keys sorted, no values). */
@@ -2300,7 +2306,7 @@ class FakeHub(
         if (db.linkReads >= linking.reads) updatePersonal(p) { it.copy(step = null, configured = true) }
     }
 
-    /** The sample's two steps: the phone moves on to the code; on the code, a PUT with no values is «Check». */
+    /** The sample's two steps: the phone moves on to the code; on the code, only a sign-out or a start over changes it. */
     private fun linkedPut(p: MPersonal, setup: List<ManifestSetupField>, values: Map<String, String>) {
         if (isSignOut(setup, values)) {
             updatePersonal(p) { it.copy(set = emptyMap(), step = null, error = null, configured = false) }
@@ -2315,9 +2321,7 @@ class FakeHub(
             } else {
                 updatePersonal(p) { it.copy(error = null) }
             }
-            return
         }
-        if (values.isEmpty() && db.linking != null) updatePersonal(p) { it.copy(step = null, error = null, configured = true) }
     }
 
     private fun setupState(v: MPerson, m: MModule): SetupState {

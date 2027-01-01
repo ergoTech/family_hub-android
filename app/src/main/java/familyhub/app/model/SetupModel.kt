@@ -34,8 +34,8 @@ import kotlinx.coroutines.withContext
  * field is encrypted on the phone to the module's key ([Sealed.seal]); its plaintext leaves the form as it is sent,
  * whatever happens next, and only its sealed form goes out. A `code` field shows a code the module gives
  * ([SetupState.codes]) and is never sent; a step of only such fields waits for something outside the hub: the page reads
- * the setup again every [SetupCode.WAIT_SECONDS] ([poll]) and offers «Check» ([check]) (`fh:docs/CONTRACT.md`, "Setup
- * codes", family-hub v1.24.0).
+ * the setup again every [SetupCode.WAIT_SECONDS] ([poll]) and offers «Check» ([check]), a read too
+ * (`fh:docs/CONTRACT.md`, "Setup codes", family-hub v1.24.0).
  *
  * Read and changed on the main thread; Compose observes its fields.
  *
@@ -109,6 +109,16 @@ class SetupModel(
      */
     var nextPollSeconds: Int = SetupCode.WAIT_SECONDS
         private set
+
+    /** The re-reads of a waiting step that failed in a row, a `rate_limited` one aside; a good answer starts it over. */
+    private var pollFailures: Int by mutableStateOf(0)
+
+    /**
+     * The page has stopped reading the waiting step by itself after [MAX_POLL_FAILURES] failed reads in a row: it says it
+     * could not refresh, and «Check» or its retry reads again. The code of the last good answer stays: only the module's
+     * answer that the step changed takes it away.
+     */
+    val refreshFailed: Boolean get() = pollFailures >= MAX_POLL_FAILURES
 
     /** The step shown before the last answer, to start a fresh form on a new step. */
     private var shownStep: String? = null
@@ -212,10 +222,11 @@ class SetupModel(
 
     /**
      * Reads the setup again while a waiting step is open (every [SetupCode.WAIT_SECONDS]), quietly: a failed read leaves the
-     * page as it is, and the next one tries again. True when the module has finished the setup meanwhile.
+     * page as it is, and the next one tries again, up to [MAX_POLL_FAILURES] in a row ([refreshFailed]). True when the
+     * module has finished the setup meanwhile.
      */
     suspend fun poll(): Boolean {
-        if (saving || clearing || !isWaiting) return false
+        if (saving || clearing || !isWaiting || refreshFailed) return false
         val step = at?.step?.id
         val next = try {
             hub.call { it.setup(card.id) }
@@ -224,29 +235,68 @@ class SetupModel(
             throw e
         } catch (e: Exception) {
             // Too many reads is no problem of the setup: the page keeps waiting, as long as the hub asks.
-            waitAfter(e)
+            if (!waitAfter(e)) pollFailures++
             return false
         }
-        nextPollSeconds = SetupCode.WAIT_SECONDS
         // A «Check» or a clear that started meanwhile, or ended on another step, has the fresher answer.
         if (saving || clearing || at?.step?.id != step) return false
+        // The page's reads end as it leaves the waiting step, which this answer may do, so the services' update is not
+        // cut short with them.
+        return withContext(NonCancellable) { took(next, step) }
+    }
+
+    /**
+     * «Check» of a waiting step: reads the setup at once (`GET`, as the page's own re-reads: a read writes nothing, so it
+     * needs no confirmation), and starts the page's re-reads again after [refreshFailed]. True when the module has
+     * finished the setup: the page shows the done card in place, as after a re-read.
+     */
+    suspend fun check(): Boolean {
+        if (state == null || saving || clearing || !isDrawable || !isWaiting) return false
+        val step = at?.step?.id
+        saving = true
+        try {
+            val next = try {
+                hub.call { it.setup(card.id) }
+            } catch (_: ActionDroppedException) {
+                return false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Too many reads is waiting a little longer, not a failure: the page's re-reads go on after the wait.
+                if (waitAfter(e)) pollFailures = 0 else error = e
+                return false
+            }
+            // A clear that started meanwhile, or ended on another step, has the fresher answer.
+            if (clearing || at?.step?.id != step) return false
+            return took(next, step)
+        } finally {
+            saving = false
+        }
+    }
+
+    /** A good answer to a re-read of the waiting [step]; the services follow once the module has moved on (done, or another step). */
+    private suspend fun took(next: SetupState, step: String?): Boolean {
+        nextPollSeconds = SetupCode.WAIT_SECONDS
+        pollFailures = 0
         val changedState = next != state
         apply(next)
-        // The services follow once the module has moved on: done, or another step. The page's reads end as it leaves
-        // the waiting step, which this answer may do, so the services' update is not cut short with them.
-        if (changedState && (next.configured || at?.step?.id != step)) withContext(NonCancellable) { changed(next) }
+        if (changedState && (next.configured || at?.step?.id != step)) changed(next)
         return next.configured && next.error == null
     }
 
-    /** After a `rate_limited` answer the next read waits as long as the hub said; after any other, the usual time. */
-    private fun waitAfter(e: Exception) {
+    /**
+     * After a `rate_limited` answer the next read waits as long as the hub said (true); after any other, the usual time
+     * (false).
+     */
+    private fun waitAfter(e: Exception): Boolean {
         val limited = (e as? HubError)?.takeIf { it.code == HubErrorCode.RateLimited } ?: run {
             nextPollSeconds = SetupCode.WAIT_SECONDS
-            return
+            return false
         }
         // Never shorter than a wait the hub asked for before, never longer than a minute (the budget's window).
         val asked = (limited.retryAfter ?: SetupCode.WAIT_SECONDS).coerceIn(SetupCode.WAIT_SECONDS, MAX_WAIT_SECONDS)
         nextPollSeconds = maxOf(nextPollSeconds, asked)
+        return true
     }
 
     /** A new state; a new step starts a fresh form. */
@@ -258,6 +308,8 @@ class SetupModel(
             missing = emptySet()
             tooLong = emptySet()
             notice = null
+            // A step reached again waits afresh: the failed reads of an earlier visit do not stop its re-reads.
+            pollFailures = 0
             shownStep = step
         }
     }
@@ -278,17 +330,7 @@ class SetupModel(
         return send(fields, state)
     }
 
-    /**
-     * «Check» of a waiting step: a `PUT` with no values, which asks the module to look again (step-up, as every write of
-     * a setup). Saved when the module has finished the setup.
-     */
-    suspend fun check(): Outcome {
-        val state = state
-        if (state == null || saving || clearing || !isDrawable || !isWaiting) return Outcome.Stays
-        return send(fields, state)
-    }
-
-    /** Sends this step's filled fields (none for «Check»), sealed where they are sealed, and takes the answer. */
+    /** Sends this step's filled fields, sealed where they are sealed, and takes the answer. */
     private suspend fun send(fields: List<SetupField>, state: SetupState): Outcome {
         notice = null
         // An address typed without a scheme gets `https://` (the field shows what is sent).
@@ -320,11 +362,6 @@ class SetupModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // «Check» takes a read of the hub's budget: too many of them is waiting a little longer, not a failure.
-                if (isWaiting && (e as? HubError)?.code == HubErrorCode.RateLimited) {
-                    waitAfter(e)
-                    return Outcome.Stays
-                }
                 error = e
                 return Outcome.Stays
             }
@@ -386,6 +423,9 @@ class SetupModel(
     companion object {
         /** The longest wait between two reads of a waiting step after `rate_limited`: the hub's budget is per minute. */
         const val MAX_WAIT_SECONDS = 60
+
+        /** The failed re-reads of a waiting step in a row after which the page stops reading by itself. */
+        const val MAX_POLL_FAILURES = 5
 
         /** The label of a field in the app's language (its key when the manifest gives none). */
         fun label(field: SetupField, language: String): String = field.label.text(language).ifEmpty { field.key }
