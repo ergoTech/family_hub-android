@@ -26,7 +26,10 @@
     <string name="android_hub_remove_this">Remover este hub</string>
     <string name="android_hub_remove_failed_title">Saída do hub não confirmada</string>
     <string name="android_hub_remove_failed_text">O hub não confirmou a saída, então a sessão deste dispositivo pode continuar aberta lá até expirar. O hub foi removido deste dispositivo mesmo assim. Para encerrar a sessão agora, abra “Onde você está conectado” em outro dispositivo.</string>
-    <string name="android_notify_later">As notificações e as chamadas no Android chegarão mais tarde. Por enquanto, abra o app para ver as confirmações.</string>
+    <string name="android_notify_hub_no_android">Este hub ainda não consegue enviar notificações nem chamadas a telefones Android. Para ver as confirmações, abra o app.</string>
+    <string name="android_notify_phone_no_push">Este telefone não pode receber notificações nem chamadas: o Google Play Services não deu a ele um endereço para isso. Para ver as confirmações, abra o app.</string>
+    <string name="android_notify_fullscreen_off">As chamadas não acendem a tela</string>
+    <string name="android_notify_fullscreen_off_footer">O telefone continua tocando. Para ver a chamada sobre a tela bloqueada, permita notificações em tela cheia.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">Nova notificação</string>
     <string name="android_push_channel_urgent">Notificações urgentes</string>

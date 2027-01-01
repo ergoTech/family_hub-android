@@ -145,18 +145,22 @@ private fun NotificationLinks(model: AppModel) {
 }
 
 /**
- * The system's own question whether the app may show notifications, once ([AppModel.asksNotifications]). Always here, as
- * the answer comes back to whoever asked, also after a rotation. iOS puts a screen of the app before it
- * (`PushPermissionView`).
+ * Whether the app may show notifications, once ([AppModel.asksNotifications]): the app's screen says what they are for
+ * ([PushPermissionScreen], `PushPermissionView` on iOS), and «Allow» brings the system's question. Always here, as the
+ * answer comes back to whoever asked, also after a rotation.
  */
 @Composable
 private fun NotificationsQuestion(model: AppModel) {
     val question = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { model.notificationsAsked() }
-    LaunchedEffect(model.asksNotifications) {
-        if (!model.asksNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
-        model.notificationsAsking()
-        question.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
+    // Android 12 and older has no such question, and [NotificationPermission.canAsk] is false there.
+    if (!model.asksNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    PushPermissionScreen(
+        allow = {
+            model.notificationsAsking()
+            question.launch(Manifest.permission.POST_NOTIFICATIONS)
+        },
+        notNow = model::notificationsAsked,
+    )
 }
 
 /** The model's dialog (`Presenter` on iOS): an alert with OK, or a choice with Cancel. */

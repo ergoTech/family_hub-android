@@ -296,8 +296,9 @@ class AppModel(
         asksNotifications = false
     }
 
-    /** The person answered, whatever they said. */
+    /** The person answered, the system's question or the app's screen before it, whatever they said. */
     fun notificationsAsked() {
+        asksNotifications = false
         env.notifications?.asked()
     }
 

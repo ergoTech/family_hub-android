@@ -26,7 +26,10 @@
     <string name="android_hub_remove_this">Deze hub verwijderen</string>
     <string name="android_hub_remove_failed_title">Uitloggen bij de hub niet bevestigd</string>
     <string name="android_hub_remove_failed_text">De hub heeft het uitloggen niet bevestigd, dus de sessie van dit apparaat kan daar open blijven tot ze verloopt. De hub is toch van dit apparaat verwijderd. Wil je de sessie nu beëindigen, open dan ‘Waar je bent ingelogd’ op een ander apparaat.</string>
-    <string name="android_notify_later">Meldingen en oproepen op Android komen later. Open tot die tijd de app om bevestigingen te zien.</string>
+    <string name="android_notify_hub_no_android">Deze hub kan nog geen meldingen of oproepen naar Android-telefoons sturen. Open de app om bevestigingen te zien.</string>
+    <string name="android_notify_phone_no_push">Deze telefoon kan geen meldingen of oproepen ontvangen: Google Play-services heeft er geen adres voor gegeven. Open de app om bevestigingen te zien.</string>
+    <string name="android_notify_fullscreen_off">Oproepen zetten het scherm niet aan</string>
+    <string name="android_notify_fullscreen_off_footer">De telefoon gaat wel over. Sta meldingen op volledig scherm toe om een oproep boven het vergrendelscherm te zien.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">Nieuwe melding</string>
     <string name="android_push_channel_urgent">Dringende meldingen</string>

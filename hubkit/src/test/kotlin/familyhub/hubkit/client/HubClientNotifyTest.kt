@@ -17,6 +17,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 
 /**
  * The calls of `GET /api/me/notify` and `PUT /api/me/notify/{module}` against a hub on MockWebServer: the requests of
@@ -66,6 +67,33 @@ class HubClientNotifyTest {
             ),
             settings.devices,
         )
+    }
+
+    /** `fh:docs/PUSH.md`, "Devices": «Ring this device» and the answer with the device as the hub has it now. */
+    @Test
+    fun ringIsPatchedAndTheDeviceIsReadBack() = runBlocking {
+        hub.enqueue(
+            json(
+                200,
+                """{"device":{"id":"d1","platform":"android","name":"Android phone","ring":false,"alerts":true,
+                    "last_used_at":"2026-12-10T09:30:00.000Z"}}""",
+            ),
+        )
+        val device = client().setDeviceRing("d1", false)
+        assertEquals("PATCH", hub.last.method)
+        assertEquals("/api/me/devices/d1", hub.last.url.encodedPath)
+        assertEquals("""{"ring":false}""", hub.last.body!!.utf8())
+        assertFalse(device.ring)
+        assertEquals(Instant.parse("2026-12-10T09:30:00Z"), device.lastUsedAt)
+    }
+
+    @Test
+    fun aDeviceTestPostsItsKind() = runBlocking {
+        hub.enqueue(json(202, """{"id":"ntf_1"}"""))
+        assertEquals("ntf_1", client().testDevice("d1", NotifyKind.CALL))
+        assertEquals("POST", hub.last.method)
+        assertEquals("/api/me/devices/d1/test", hub.last.url.encodedPath)
+        assertEquals("""{"kind":"call"}""", hub.last.body!!.utf8())
     }
 
     /** `fh:docs/PUSH.md`, "Android": the body the hub takes from an Android phone, key for key. */

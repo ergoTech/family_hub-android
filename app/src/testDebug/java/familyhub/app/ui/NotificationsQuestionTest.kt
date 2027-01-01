@@ -1,5 +1,6 @@
 package familyhub.app.ui
 
+import android.content.Context
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
@@ -7,7 +8,11 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
+import androidx.test.core.app.ApplicationProvider
+import familyhub.app.R
 import familyhub.app.model.AppModel
 import familyhub.app.model.FakeAppEnvironment
 import familyhub.app.model.NotificationPermission
@@ -19,6 +24,7 @@ import familyhub.hubkit.push.InMemoryPushEntryStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,7 +34,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The system's question about notifications, from the root ([AppRoot]). */
+/**
+ * The app's screen about notifications and the system's question after it, from the root ([AppRoot]). The screen's cases
+ * of `PushFlowTests` (`fh:ios/FamilyHubTests/Push/PushFlowTests.swift`, family-hub v1.23.0): shown once for a hub that
+ * pushes (`theScreenShowsOnceForAHubThatSendsPushes`), never for one that does not (`aHubThatSendsNoPushesNeverAsks`),
+ * «Allow» and «Not Now», and the registration that goes on whatever the person says
+ * (`callsAreRegisteredWhenTheSystemSaysNo`).
+ */
 @RunWith(RobolectricTestRunner::class)
 class NotificationsQuestionTest {
     @get:Rule
@@ -61,10 +73,13 @@ class NotificationsQuestionTest {
     private val permission = Permission()
     private val system = System()
 
+    private lateinit var hub: FakeHub
+    private val entries = InMemoryPushEntryStore()
+
     private fun model(fcm: Boolean = true): AppModel {
-        val hub = FakeHub(conditions = FakeHub.Conditions(fcm = fcm))
+        hub = FakeHub(conditions = FakeHub.Conditions(fcm = fcm))
         val phone = PhoneDevice(
-            entries = InMemoryPushEntryStore(), keyring = null, publicApi = hub, bundle = "org.example.app", language = { "uk" },
+            entries = entries, keyring = null, publicApi = hub, bundle = "org.example.app", language = { "uk" },
             tokens = object : PushTokens {
                 override val available = true
                 override suspend fun token() = "fcm-token-of-this-phone:0001"
@@ -84,11 +99,27 @@ class NotificationsQuestionTest {
         return screen
     }
 
+    private fun text(id: Int) = ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+    private fun allow() = compose.onNodeWithText(text(R.string.push_prompt_allow))
+
+    private fun onHub() = entries.entries().singleOrNull()?.let { entry ->
+        runBlocking { hub.notifySettings() }.devices.singleOrNull { it.id == entry.deviceId }
+    }
+
     @Test
-    fun theFirstHubThatCanPushBringsTheQuestionOnce() {
+    fun theFirstHubThatCanPushBringsTheScreenOnce() {
         val model = model()
         val screen = show(model)
+        compose.onNodeWithText(text(R.string.push_prompt_text)).assertExists()
+        assertTrue("the system is not asked yet", system.asked.isEmpty())
+
+        screen.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        allow().performClick()
+        compose.waitForIdle()
         assertEquals(listOf(android.Manifest.permission.POST_NOTIFICATIONS), system.asked.map { it.second })
+        allow().assertDoesNotExist()
         assertTrue("no answer yet", permission.canAsk)
 
         screen.emulateSavedInstanceStateRestore()
@@ -98,11 +129,27 @@ class NotificationsQuestionTest {
         compose.runOnIdle { system.dispatchResult(system.asked.single().first, false) }
         compose.waitForIdle()
         assertFalse("a no is an answer", permission.canAsk)
+        allow().assertDoesNotExist()
+        // The phone is on the hub all the same: its calls ring.
+        assertTrue(onHub()!!.alerts)
+        assertTrue(onHub()!!.ring)
+    }
+
+    @Test
+    fun notNowAsksTheSystemNothingAndNeverAgain() {
+        show(model())
+        compose.onNodeWithText(text(R.string.push_prompt_notnow)).performClick()
+        compose.waitForIdle()
+        allow().assertDoesNotExist()
+        assertTrue(system.asked.isEmpty())
+        assertFalse(permission.canAsk)
+        assertTrue(onHub()!!.alerts)
     }
 
     @Test
     fun aHubThatCannotPushToThisPhoneAsksNothing() {
         show(model(fcm = false))
+        allow().assertDoesNotExist()
         assertTrue(system.asked.isEmpty())
     }
 }

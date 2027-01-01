@@ -1,5 +1,6 @@
 package familyhub.app.ui.family
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -144,18 +145,24 @@ private fun Words(text: String) {
 }
 
 @Composable
-private fun ButtonRow(title: String, busy: Boolean, color: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
+internal fun ButtonRow(
+    title: String,
+    busy: Boolean,
+    color: Color = MaterialTheme.colorScheme.primary,
+    @DrawableRes icon: Int = R.drawable.ic_lock,
+    onClick: () -> Unit,
+) {
     ListItem(
         headlineContent = { Text(title, color = color) },
         modifier = Modifier.fillMaxWidth().clickableUnless(busy, onClick),
-        leadingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = color) },
+        leadingContent = { Icon(painterResource(icon), contentDescription = null, tint = color) },
         trailingContent = if (busy) ({ CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }) else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
 
 @Composable
-private fun DangerDialog(title: String, text: String, action: String, onConfirm: () -> Unit, cancel: () -> Unit) {
+internal fun DangerDialog(title: String, text: String, action: String, onConfirm: () -> Unit, cancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = cancel,
         title = { Text(title) },

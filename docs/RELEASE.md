@@ -103,15 +103,48 @@ kotlinx.serialization, OkHttp і Tink мають свої правила в ар
 
 ### Дзвінки: що оголосити в App content
 
-Сама подача декларацій — T7.6; тут — що в застосунку насправді.
+Play Console → Monitor and improve → App content. Подає власник. Тексти нижче — англійською, їх можна вставити як є.
+Довідка: https://support.google.com/googleplay/android-developer/answer/13392821 (звірено 2027-01-01; точних назв полів
+форми вона не наводить).
 
-- **Foreground service `phoneCall`** (`familyhub.app.calls.CallService`, разом із `MANAGE_OWN_CALLS`). Модуль хаба дзвонить
-  людині, відповідь зачитується вголос. Сервіс живе від дзвінка до його кінця й запускається лише пушем дзвінка. Play
-  просить опис і відео (https://support.google.com/googleplay/android-developer/answer/13392821): тестовий дзвінок із вебу хаба
-  на заблокований телефон, відповідь, озвучення, кінець.
-- **`USE_FULL_SCREEN_INTENT`**: екран дзвінка поверх заблокованого. З Android 14 Play сам дає дозвіл лише застосункам, для
-  яких дзвінки чи будильники — основна функція. Без нього дзвінок показується сповіщенням з кнопками, а людина може
-  ввімкнути дозвіл у налаштуваннях.
+**Foreground service, тип `phoneCall`** (`familyhub.app.calls.CallService`, разом із `MANAGE_OWN_CALLS`). Use case —
+«Calling: Cellular/VoiP/Telecom APIs».
+
+- Що робить функція:
+
+  > Family Hub is the client of a family's own self-hosted hub. A service on that hub can call a family member, for
+  > example to read a reminder aloud. A high-priority push starts an incoming call, shown with Core-Telecom and a
+  > CallStyle notification; the person answers or declines, and after an answer the app reads the call's text aloud. The
+  > foreground service of type phoneCall runs only from the ring to the end of that call.
+
+- Що буде, якщо систему змусити відкласти чи перервати:
+
+  > If the service does not start at once, the phone does not ring when the call is made and the person misses a
+  > time-bound reminder. If it is interrupted, the ringing or the reading stops in the middle and the hub's service may
+  > not learn whether the call was answered. The work cannot be deferred or restarted later: the call has a deadline.
+
+**`USE_FULL_SCREEN_INTENT`**: екран дзвінка поверх заблокованого. Обґрунтування:
+
+> The app receives incoming voice calls from the family's hub. The full-screen intent shows the incoming call screen
+> over the lock screen, with Answer and Decline, as a phone call does. It is used for nothing else.
+
+З Android 14 Play сам дає дозвіл лише застосункам, основна функція яких — дзвінки чи будильники. Family Hub — не лише
+дзвонилка, тож Google може в цьому відмовити. Тоді дзвінок показується сповіщенням з кнопками, а на сторінці
+«Notifications and calls» є рядок «Calls don’t light up the screen», який відкриває системний дозвіл.
+
+**Відео** (одне, для декларації foreground service). Потрібні справжній телефон, реліз- або debug-збірка з
+`google-services.json` і хаб, що каже `"fcm": true` у discovery та називає `android:com.devxpro.familyhub` (для debug —
+`….debug`) у `FH_APP_BUNDLES`. Демо дзвонити не вміє. Тестів — не більше 5 за 10 хвилин. Сценарій:
+
+1. Запис екрана телефона. Відкрити застосунок, вкладка Family → «Notifications and calls».
+2. На картці «This device» натиснути «Test call», побачити «Test call on its way».
+3. Одразу заблокувати телефон. Дочекатися дзвінка на весь екран.
+4. Натиснути «Answer», дати застосунку прочитати текст уголос (звук має бути в записі; якщо запис екрана не пише
+   звук динаміка, зняти другим телефоном).
+5. Показати кінець дзвінка й зникнення сповіщення.
+
+Відео викласти за посиланням, яке відкривається без входу (наприклад, YouTube «unlisted»).
+
 - `BLUETOOTH_CONNECT` і `MODIFY_AUDIO_SETTINGS`, які приносить core-telecom, з маніфесту прибрано; тримає
   `ManifestPrivacyTest`.
 - Озвучує рушій мовлення, вибраний у системі (`TextToSpeech`): він отримує текст дзвінка. Якщо голос

@@ -3213,12 +3213,45 @@ class FakeHub(
         }
     }
 
+    // The person's devices (`fh:docs/PUSH.md`, "Devices"; `setDeviceRing` and `testDevice` of `FakeHubPush.swift`)
+
+    override suspend fun setDeviceRing(deviceId: String, ring: Boolean): PushDevice {
+        gate()
+        return synchronized(lock) {
+            ownedByViewer(viewer(), deviceId)
+            updateDevice(deviceId) { it.copy(ring = ring) }
+            deviceInfo(db.push.devices.first { it.id == deviceId })
+        }
+    }
+
+    override suspend fun testDevice(deviceId: String, kind: NotifyKind): String {
+        gate()
+        return synchronized(lock) {
+            val v = viewer()
+            val d = ownedByViewer(v, deviceId)
+            if (conditions.pushOff) throw fail(409, "push_off", "this hub sends no pushes")
+            if (kind == NotifyKind.CALL || d.takesAlerts) {
+                val since = now().minus(TEST_WINDOW)
+                val recent = db.push.tests[v.id].orEmpty().filter { it > since }
+                if (recent.size >= MAX_TESTS) throw fail(429, "rate_limited", "5 tests in 10 minutes")
+                db = db.copy(push = db.push.copy(tests = db.push.tests + (v.id to recent + now())))
+            } else {
+                throw fail(400, "invalid", "the device takes no alerts")
+            }
+            test(d, kind).first
+        }
+    }
+
+    private fun ownedByViewer(viewer: MPerson, deviceId: String): MDevice =
+        db.push.devices.firstOrNull { it.id == deviceId && it.person == viewer.id }
+            ?: throw fail(404, "not_found", "no such device")
+
     // This phone as a device (`fh:docs/PUSH.md`, "Devices", "Device keys" and "Android", family-hub v1.22.0)
 
     private fun deviceInfo(d: MDevice): PushDevice {
         fun fingerprint(key: String) = ConfirmFormat.fingerprint(ConfirmFormat.decodeKey(key))
         val keys = d.keys?.let { DeviceKeysInfo(fingerprint(it.sign), fingerprint(it.agree)) }
-        return PushDevice(d.id, d.platform, d.name, keys, alerts = d.takesAlerts)
+        return PushDevice(d.id, d.platform, d.name, keys, alerts = d.takesAlerts, ring = d.ring, lastUsedAt = d.lastUsedAt)
     }
 
     /** The hub's check of a registration's `keys` (Go's `confirm.DeviceKeys.Check`). */
@@ -3644,14 +3677,20 @@ class FakeHub(
     }
 
     /**
-     * The hub's own test call to [device] (`POST /api/me/devices/{device}/test`): no module and no words of its own. Not a
-     * [HubApi] call yet: the app's page has no tests so far (T7.6).
+     * The hub's own test call to [device], without the route's session and limit: for tests of what a phone does with
+     * one. No module and no words of its own.
      */
     fun testCall(device: String): NotifyOutcome = synchronized(lock) {
-        val d = db.push.devices.first { it.id == device }
-        val targets = listOf(d).filter { it.ring && it.takesCalls }
-        seal(PushPayload(hub = origin, kind = PushKind.TEST, id = newId("ntf")), targets, RING, d.person)
-        if (targets.isEmpty()) NotifyOutcome.NoDevices else NotifyOutcome.Delivered(targets.size)
+        test(db.push.devices.first { it.id == device }, NotifyKind.CALL)
+    }.second
+
+    /** A test goes whatever the device's «ring»; without a token a call ends `no_devices`. */
+    private fun test(d: MDevice, kind: NotifyKind): Pair<String, NotifyOutcome> {
+        val call = kind == NotifyKind.CALL
+        val targets = listOf(d).filter { if (call) it.takesCalls else it.takesAlerts }
+        val id = newId("ntf")
+        seal(PushPayload(hub = origin, kind = PushKind.TEST, id = id), targets, RING.takeIf { call }, d.person)
+        return id to if (targets.isEmpty()) NotifyOutcome.NoDevices else NotifyOutcome.Delivered(targets.size)
     }
 
     /**
@@ -4027,6 +4066,10 @@ class FakeHub(
 
         /** The devices a person may have on a hub. */
         private const val MAX_DEVICES = 8
+
+        /** The device tests a person may ask for in [TEST_WINDOW]. */
+        private const val MAX_TESTS = 5
+        private val TEST_WINDOW: Duration = Duration.ofMinutes(10)
 
         /** How long the fake module's confirmations wait. */
         private val CONFIRM_LIFETIME: Duration = Duration.ofMinutes(2)

@@ -146,6 +146,12 @@ interface NotificationPermission {
 
     /** The person answered the question: it is not asked again. */
     fun asked()
+
+    /** The system shows the app's notifications now. */
+    val allowed: Boolean get() = true
+
+    /** A call may light a dark screen with its own (`USE_FULL_SCREEN_INTENT`, which Android 14 and newer may withhold). */
+    val fullScreenCalls: Boolean get() = true
 }
 
 /** Reaches a hub: discovery, then this device's session for the saved person. */

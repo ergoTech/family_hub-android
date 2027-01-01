@@ -420,6 +420,7 @@ internal class MDevice(
         confirmFeatures: List<String> = this.confirmFeatures,
         lang: String? = this.lang,
         fcmToken: String? = this.fcmToken,
+        ring: Boolean = this.ring,
     ) = MDevice(
         id, person, bundle, voipToken, alertToken, sealKey, name, ring, secretHash, createdAt, lastUsedAt, platform, keys,
         confirmFeatures, lang, fcmToken,
@@ -499,6 +500,8 @@ internal data class PushState(
     /** How many confirmations the fake module asked for. */
     val asked: Int = 0,
     val devices: List<MDevice> = emptyList(),
+    /** Each person's device tests of the last minutes. */
+    val tests: Map<String, List<Instant>> = emptyMap(),
     val switches: List<MNotifySwitch> = emptyList(),
     val calls: List<MCall> = emptyList(),
     val pushes: List<FakeHub.FakePush> = emptyList(),

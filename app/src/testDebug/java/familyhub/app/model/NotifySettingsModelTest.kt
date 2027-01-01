@@ -27,8 +27,9 @@ import org.robolectric.Shadows.shadowOf
 
 /**
  * «Notifications and calls»: the services' switches on a `FakeHub`. The cases of `NotifySettingsModelTests`
- * (`fh:ios/FamilyHubTests/Push/NotifySettingsModelTests.swift`, family-hub v1.11.0) that have no device in them
+ * (`fh:ios/FamilyHubTests/Push/NotifySettingsModelTests.swift`, family-hub v1.23.0) that have no device in them
  * (`theServicesAndTheDevicesLoad`, `aSwitchIsKeptOnTheHub`, `aRefusedSwitchFlipsBack`, `aHubThatSendsNoPushesSaysSo`),
+ * the devices' cases are in [NotifyDevicesTest];
  * and the cases of the optimistic switch that Android needs: a refusal while the tap is on its way, a newer tap, a
  * read that lands meanwhile.
  */

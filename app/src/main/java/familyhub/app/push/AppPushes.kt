@@ -170,6 +170,7 @@ object AppPushes {
             formSeals = FormPins(confirms.resolve("form_seals.json")),
             formMasks = FormMasks(confirms.resolve("form_masks.json")),
             availability = { DeviceKeySupport.availability(context) },
+            off = PreferencesPushOffStore(context),
         )
     }
 

@@ -37,10 +37,13 @@ import familyhub.hubkit.models.ConnectionsJson
 import familyhub.hubkit.models.CreatedLink
 import familyhub.hubkit.models.CreatedRecoveryLink
 import familyhub.hubkit.models.DeviceJson
+import familyhub.hubkit.models.DeviceAnswerJson
 import familyhub.hubkit.models.DeviceLink
 import familyhub.hubkit.models.DeviceRegistered
 import familyhub.hubkit.models.DeviceRegisteredJson
 import familyhub.hubkit.models.DeviceRegistration
+import familyhub.hubkit.models.PushDevice
+import familyhub.hubkit.models.TestAnswerJson
 import familyhub.hubkit.models.DeployRequest
 import familyhub.hubkit.models.DeployerJob
 import familyhub.hubkit.models.DeployerJobJson
@@ -489,6 +492,15 @@ class HubClient(
         call(DeviceRegisteredJson, "PUT", "/api/me/devices/${seg(deviceId)}", body = DeviceJson.body(registration))
 
     override suspend fun deleteDevice(deviceId: String) = perform("DELETE", "/api/me/devices/${seg(deviceId)}")
+
+    override suspend fun setDeviceRing(deviceId: String, ring: Boolean): PushDevice = call(
+        DeviceAnswerJson, "PATCH", "/api/me/devices/${seg(deviceId)}", body = DeviceJson.ringBody(ring),
+    )
+
+    override suspend fun testDevice(deviceId: String, kind: NotifyKind): String {
+        require(kind != NotifyKind.CONFIRM) { "the hub tests calls and alerts only" }
+        return call(TestAnswerJson, "POST", "/api/me/devices/${seg(deviceId)}/test", body = DeviceJson.testBody(kind))
+    }
 
     override suspend fun deviceLinks(): List<DeviceLink> = list(DeviceLink.serializer(), "/api/me/device-links")
 
