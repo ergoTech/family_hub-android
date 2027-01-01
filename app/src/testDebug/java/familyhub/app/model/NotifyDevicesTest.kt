@@ -12,11 +12,13 @@ import familyhub.hubkit.confirm.DeviceKeyring
 import familyhub.hubkit.confirm.InMemoryDeviceKeyStore
 import familyhub.hubkit.confirm.SoftwareDeviceKeys
 import familyhub.hubkit.discovery.DiscoveryFetch
+import familyhub.hubkit.models.NotifySettings
 import familyhub.hubkit.models.PushDevice
 import familyhub.hubkit.push.InMemoryPushEntryStore
 import familyhub.hubkit.push.NotifyKind
 import familyhub.hubkit.push.PushDeviceEntry
 import familyhub.hubkit.push.PushKind
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +50,11 @@ class NotifyDevicesTest {
     private var fullScreen = true
     private var ringRefused: HubError? = null
     private var deleteRefused: HubError? = null
+    /** What happens after the hub deleted a device, before its answer reaches the page. */
+    private var afterDelete: () -> Unit = {}
+    /** A platform this app does not know, for the devices that are not this phone or an Apple one. */
+    private var foreignPlatform: String? = null
+    private val otherHub = FakeHub(Scenario.Member, origin = "https://other.example.org")
     private val keys = SoftwareDeviceKeys()
 
     private var hub = FakeHub(conditions = FakeHub.Conditions(fcm = true), stepUpFresh = true)
@@ -65,6 +72,18 @@ class NotifyDevicesTest {
         override suspend fun deleteDevice(deviceId: String) {
             deleteRefused?.let { throw it }
             fake.deleteDevice(deviceId)
+            afterDelete()
+        }
+
+        override suspend fun notifySettings(): NotifySettings {
+            val real = fake.notifySettings()
+            val platform = foreignPlatform ?: return real
+            val mine = entries.entries().map { it.deviceId }
+            return real.copy(
+                devices = real.devices.map {
+                    if (it.id in mine || it.platform == "ios") it else it.copy(platform = platform)
+                },
+            )
         }
     }
 
@@ -83,7 +102,9 @@ class NotifyDevicesTest {
                 override val available = true
                 override suspend fun token() = token
             },
-            reach = { origin, person ->
+            reach = reach@{ origin, person ->
+                // Only [hub]: the other saved one is out of reach of this phone's process.
+                if (origin != hub.at) return@reach null
                 val document = (hub.discovery() as DiscoveryFetch.Document).document
                 PhoneDevice.Target(origin, person, Api(hub), document.confirm, document.fcm)
             },
@@ -102,7 +123,7 @@ class NotifyDevicesTest {
             override val fullScreenCalls get() = fullScreen
         }
         val env = FakeAppEnvironment(
-            listOf(hub), language = { "en" }, phone = phone, notifications = permission, client = { Api(it) },
+            listOf(hub, otherHub), language = { "en" }, phone = phone, notifications = permission, client = { Api(it) },
         )
         model = AppModel(env, scope)
         model.start().join()
@@ -264,6 +285,21 @@ class NotifyDevicesTest {
     }
 
     @Test
+    fun aDeviceOfAPlatformTheAppDoesNotKnowIsTreatedAsAnotherPhone() {
+        val withToken = addDevice(alerts = true)
+        val without = addDevice(alerts = false)
+        foreignPlatform = "toaster"
+        val page = page()
+        val a = page.devices.single { it.id == withToken }
+        val b = page.devices.single { it.id == without }
+        assertEquals("toaster", a.platform)
+        assertTrue(page.showsRing(a))
+        assertEquals(listOf(NotifyKind.CALL, NotifyKind.ALERT), page.testKinds(a))
+        assertFalse(page.showsRing(b))
+        assertTrue(page.testKinds(b).isEmpty())
+    }
+
+    @Test
     fun notificationsOffInSettingsAreShown() = runBlocking {
         val page = page()
         allowed = false
@@ -328,6 +364,39 @@ class NotifyDevicesTest {
         phone.tokenChanged()
         model.active!!.sceneBecameActive()
         assertTrue(page().offersThisPhone)
+        assertEquals(1, onHub().size)
+    }
+
+    /** «Get them on this device» while the prompt of «Confirm on this device» is up, which the person then cancels. */
+    @Test
+    fun aPromptCancelledAfterTheRemovedPhoneWasTurnedOnKeepsIt() = runBlocking {
+        hub = FakeHub(Scenario.Default, FakeHub.Conditions(fcm = true, confirm = true), stepUpFresh = true)
+        val page = page()
+        page.remove(page.mine()).join()
+        val prompt = CompletableDeferred<Unit>().also { keys.hold = it }
+        val enabling = page.confirmKeys!!.enable()
+        page.turnOnThisPhone().join()
+        keys.failure = DeviceKeyError.CANCELLED
+        prompt.complete(Unit)
+        enabling.join()
+
+        assertFalse(off.isOff(hub.at, hub.viewerId()!!))
+        assertEquals(2, onHub().size)
+        assertEquals("the phone still knows its device there", page.thisDeviceId, entries.entries().single().deviceId)
+    }
+
+    @Test
+    fun aRemovalStandsWhenThePersonSwitchesHubsBeforeTheAnswer() = runBlocking {
+        val page = page()
+        val person = hub.viewerId()!!
+        afterDelete = { model.activate(model.hubs.single { it.origin == otherHub.origin }) }
+        page.remove(page.mine()).join()
+        assertEquals(otherHub.origin, model.active!!.saved.origin)
+        assertNull(page.error)
+        assertTrue(off.isOff(hub.at, person))
+        assertTrue(entries.entries().none { it.origin == hub.at })
+        // A new token does not register the phone there again.
+        phone.tokenChanged()
         assertEquals(1, onHub().size)
     }
 

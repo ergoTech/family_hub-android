@@ -269,9 +269,10 @@ class PhoneDevice(
                 keyring.enable(entry.deviceId, origin, reason)
                 made = true
             } finally {
-                // A prompt cancelled or failed leaves a removed phone as it was: off the hub, with no entry.
+                // A prompt cancelled or failed leaves a removed phone as it was: off the hub, with no entry. Unless
+                // [turnOn] came while the prompt was up: the hub may have the device of this entry now.
                 if (removed) {
-                    if (made) off.set(origin, personId, false) else forgetHere(entry)
+                    if (made) off.set(origin, personId, false) else if (off.isOff(origin, personId)) forgetHere(entry)
                 }
             }
             // The hub was left while the prompt was up: its entry is gone, and nothing would find these keys again.

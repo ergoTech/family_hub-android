@@ -26,7 +26,7 @@
     <string name="android_hub_remove_this">إزالة هذا المركز</string>
     <string name="android_hub_remove_failed_title">لم يتم تأكيد تسجيل الخروج من المركز</string>
     <string name="android_hub_remove_failed_text">لم يؤكد المركز تسجيل الخروج، لذا قد تبقى جلسة هذا الجهاز مفتوحة هناك حتى تنتهي صلاحيتها. ومع ذلك تمت إزالة المركز من هذا الجهاز. لإنهاء الجلسة الآن، افتح «الأماكن التي سجّلت الدخول منها» على جهاز آخر.</string>
-    <string name="android_notify_hub_no_android">لا يستطيع هذا المحور بعد إرسال الإشعارات أو المكالمات إلى هواتف Android. لعرض التأكيدات، افتح التطبيق.</string>
+    <string name="android_notify_hub_no_android">لا يستطيع هذا المركز بعد إرسال الإشعارات أو المكالمات إلى هواتف Android. لعرض التأكيدات، افتح التطبيق.</string>
     <string name="android_notify_phone_no_push">لا يستطيع هذا الهاتف استقبال الإشعارات أو المكالمات: لم تمنحه خدمات Google Play عنوانًا لها. لعرض التأكيدات، افتح التطبيق.</string>
     <string name="android_notify_fullscreen_off">المكالمات لا تُضيء الشاشة</string>
     <string name="android_notify_fullscreen_off_footer">يظل الهاتف يرن. لرؤية المكالمة فوق شاشة القفل، اسمح بإشعارات ملء الشاشة.</string>

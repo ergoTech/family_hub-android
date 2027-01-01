@@ -262,10 +262,19 @@ class NotifySettingsModel(private val hub: ActiveHub) {
             },
         ) {
             val delete: suspend () -> Unit = {
+                var gone = false
                 try {
-                    hub.call(stepUp = hub.text(R.string.push_stepup_devices)) { it.deleteDevice(device.id) }
-                } catch (e: HubError) {
-                    if (e.code != HubErrorCode.NotFound) throw e
+                    hub.call(stepUp = hub.text(R.string.push_stepup_devices)) {
+                        try {
+                            it.deleteDevice(device.id)
+                        } catch (e: HubError) {
+                            if (e.code != HubErrorCode.NotFound) throw e
+                        }
+                        gone = true
+                    }
+                } catch (e: ActionDroppedException) {
+                    // The person switched hubs while the hub deleted it: the answer is dropped, the deletion is not.
+                    if (!gone) throw e
                 }
             }
             val place = place()

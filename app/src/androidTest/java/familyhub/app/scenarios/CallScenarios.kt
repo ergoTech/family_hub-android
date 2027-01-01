@@ -33,6 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -41,6 +42,9 @@ import org.junit.Test
 /**
  * A hub's call on a device: the system's own Telecom, the service in the foreground and the call's screen, on a fake hub and
  * with a voice that only waits (the emulator has none). A push is handed over as `PushService` hands it.
+ *
+ * `POST_NOTIFICATIONS` is never granted here: a call must be up without it. No scenario may grant it, as a revoke would
+ * end the process of the tests.
  */
 class CallScenarios {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()!!
@@ -77,7 +81,6 @@ class CallScenarios {
     fun prepare() {
         shell("input keyevent KEYCODE_WAKEUP")
         shell("wm dismiss-keyguard")
-        shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         hub.addDevice(PushDeviceEntry.make(HubOrigin.parse(hub.origin)!!, hub.viewerId()!!), BUNDLE).also(entries::save)
         system = TelecomCalls(context, scope) { CallService.raise(context) }
         val coordinator = CallCoordinator(
@@ -118,6 +121,7 @@ class CallScenarios {
 
     @Test
     fun aCallRingsAndIsAnsweredFromItsNotification() {
+        assertFalse("the person did not allow notifications", notifications.areNotificationsEnabled())
         val push = ring()
         assertEquals(ShownCall.Phase.Ringing, system.shown.value?.phase)
         waitFor("the call rings") { notification()?.channelId == CallNotifications.RING_CHANNEL }
