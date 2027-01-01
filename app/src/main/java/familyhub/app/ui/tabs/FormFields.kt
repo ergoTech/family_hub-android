@@ -29,6 +29,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -106,24 +107,27 @@ internal fun FormFieldView(form: ModuleFormModel, field: FormField, focus: Focus
             Titled(form, field, error, labelSpeaks = !menu) { ChoiceInput(form, field, error) }
         }
         SetupFieldType.People -> Titled(form, field, error, labelSpeaks = true) { PeopleInput(form, field) }
-        else -> FieldRow(
-            field = FieldSpec(
-                key = field.key,
-                label = form.label(field),
-                type = field.type,
-                required = field.required,
-                // A receiver's code is only what the person scans or types: no autofill for it.
-                autocomplete = if (field.pinsReceiver) null else field.autocomplete,
-                help = form.help(field),
-                pins = field.pinsReceiver,
-            ),
-            value = form.values[field.key].orEmpty(),
-            onValueChange = { form.type(field.key, it) },
-            error = error,
-            focus = focus,
-            last = last,
-            onScan = scan,
-        )
+        // A field that became a receiver's code is a new input: the old one's undo history holds the module's text.
+        else -> key(field.pinsReceiver) {
+            FieldRow(
+                field = FieldSpec(
+                    key = field.key,
+                    label = form.label(field),
+                    type = field.type,
+                    required = field.required,
+                    // A receiver's code is only what the person scans or types: no autofill for it.
+                    autocomplete = if (field.pinsReceiver) null else field.autocomplete,
+                    help = form.help(field),
+                    pins = field.pinsReceiver,
+                ),
+                value = form.values[field.key].orEmpty(),
+                onValueChange = { form.type(field, it) },
+                error = error,
+                focus = focus,
+                last = last,
+                onScan = scan,
+            )
+        }
     }
 }
 
@@ -221,7 +225,7 @@ private fun EmojiInput(form: ModuleFormModel, field: FormField, error: String?) 
     CappedText(EMOJI_SCALE) {
         TextField(
             value = value,
-            onValueChange = { form.type(field.key, FormEmoji.pick(value, it)) },
+            onValueChange = { form.type(field, FormEmoji.pick(value, it)) },
             modifier = Modifier.width(72.dp * scale).semantics {
                 testTag = "field.${field.key}"
                 hintText = about
@@ -257,7 +261,7 @@ private fun ChoiceInput(form: ModuleFormModel, field: FormField, error: String?)
                 val chosen = option.id == value
                 SegmentedButton(
                     selected = chosen,
-                    onClick = { form.type(field.key, if (chosen && !field.required) "" else option.id) },
+                    onClick = { form.type(field, if (chosen && !field.required) "" else option.id) },
                     shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 ) { Text(option.title(), style = LocalTextStyle.current.ownDirection()) }
             }
@@ -289,7 +293,7 @@ private fun ChoiceInput(form: ModuleFormModel, field: FormField, error: String?)
                 DropdownMenuItem(
                     text = { Text(option.title(), style = LocalTextStyle.current.ownDirection()) },
                     onClick = {
-                        form.type(field.key, option.id)
+                        form.type(field, option.id)
                         open = false
                     },
                 )

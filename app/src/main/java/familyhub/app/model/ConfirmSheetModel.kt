@@ -673,13 +673,16 @@ class ConfirmSheetModel internal constructor(
     companion object {
         private val number = Regex("(.+)-[0-9]+")
 
+        /** What a reader does not see in a name: accents, and format characters (a name may hold U+200C and U+200D). */
+        private val unseen = setOf(Character.NON_SPACING_MARK, Character.FORMAT)
+
         /**
-         * Two receiver names a person would read as one: the same once spaces around them, case, accents and full-width
-         * forms are set aside, and a number a service adds to a name that is taken (`macbook-pro-2`).
+         * Two receiver names a person would read as one: the same once spaces around them, case, accents, joiners
+         * and full-width forms are set aside, and a number a service adds to a name that is taken (`macbook-pro-2`).
          */
         fun sameName(a: String, b: String): Boolean {
-            fun plain(name: String) = Normalizer.normalize(name.trim(), Normalizer.Form.NFKD)
-                .filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }.uppercase().lowercase()
+            fun plain(name: String) = Normalizer.normalize(name, Normalizer.Form.NFKD)
+                .filterNot { Character.getType(it).toByte() in unseen }.trim().uppercase().lowercase()
             fun unnumbered(name: String) = number.matchEntire(name)?.groupValues?.get(1) ?: name
             val (x, y) = plain(a) to plain(b)
             return x == y || unnumbered(x) == unnumbered(y)
