@@ -106,6 +106,8 @@ class NotifyDevicesScreenTest {
     fun theNotificationsRowOpensTheSettingsAndGoesOnceTheyAreOn() {
         allowed = false
         open()
+        // Robolectric runs the target SDK, which is past the boundary.
+        compose.onNodeWithText(text(R.string.push_system_off_footer)).assertExists()
         click(R.string.push_system_off)
         val page = opened()!!
         assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, page.action)
@@ -114,6 +116,12 @@ class NotifyDevicesScreenTest {
         allowed = true
         awayAndBack()
         compose.onNodeWithText(text(R.string.push_system_off)).assertDoesNotExist()
+    }
+
+    @Test
+    fun onlyAndroid14AndNewerSaysThatCallsStillRingWithoutNotifications() {
+        for (sdk in 30..33) assertEquals("API $sdk", R.string.android_notify_system_off_no_calls, systemOffFooter(sdk))
+        for (sdk in 34..36) assertEquals("API $sdk", R.string.push_system_off_footer, systemOffFooter(sdk))
     }
 
     @Test

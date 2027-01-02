@@ -30,6 +30,7 @@
     <string name="android_notify_phone_no_push">Dieses Telefon kann keine Mitteilungen oder Anrufe empfangen: Die Google-Play-Dienste haben ihm keine Adresse dafür gegeben. Öffne die App, um Bestätigungen zu sehen.</string>
     <string name="android_notify_fullscreen_off">Anrufe schalten den Bildschirm nicht ein</string>
     <string name="android_notify_fullscreen_off_footer">Das Telefon klingelt trotzdem. Damit Anrufe über dem Sperrbildschirm erscheinen, erlaube Vollbild-Mitteilungen.</string>
+    <string name="android_notify_system_off_no_calls">Ohne Benachrichtigungen kommen auf diesem Telefon keine Anrufe an. Aktiviere sie in den Einstellungen.</string>
     <string name="android_notify_switch_description">%1$s: %2$s</string>
     <string name="android_push_unreadable">Neue Mitteilung</string>
     <string name="android_push_channel_urgent">Dringende Benachrichtigungen</string>

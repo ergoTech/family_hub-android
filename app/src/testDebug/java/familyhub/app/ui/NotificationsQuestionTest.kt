@@ -130,7 +130,7 @@ class NotificationsQuestionTest {
         compose.waitForIdle()
         assertFalse("a no is an answer", permission.canAsk)
         allow().assertDoesNotExist()
-        // The phone is on the hub all the same: its calls ring.
+        // The phone is on the hub all the same: on Android 14 and newer its calls ring.
         assertTrue(onHub()!!.alerts)
         assertTrue(onHub()!!.ring)
     }
