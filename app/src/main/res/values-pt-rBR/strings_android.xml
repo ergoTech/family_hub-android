@@ -53,6 +53,7 @@
     <string name="android_form_discard_title">Descartar as alterações?</string>
     <string name="android_form_discard">Descartar</string>
     <string name="android_form_keep_editing">Continuar editando</string>
+    <string name="android_form_sealed_unsaved">Os novos dados não foram salvos. Abra os dados salvos e digite os novos outra vez.</string>
     <string name="android_search_clear">Limpar busca</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->

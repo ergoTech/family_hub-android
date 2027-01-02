@@ -53,6 +53,7 @@
     <string name="android_form_discard_title">Annullare le modifiche?</string>
     <string name="android_form_discard">Annulla modifiche</string>
     <string name="android_form_keep_editing">Continua a modificare</string>
+    <string name="android_form_sealed_unsaved">I nuovi dati non sono stati salvati. Apri i dati salvati e inserisci di nuovo quelli nuovi.</string>
     <string name="android_search_clear">Cancella ricerca</string>
     <!-- O7 and a link's problem screen: the hub wants proof that the app is genuine and this device could not give it, so
          signing in through the website cannot connect it. Links need no proof. The path is the hub website's own menu. -->

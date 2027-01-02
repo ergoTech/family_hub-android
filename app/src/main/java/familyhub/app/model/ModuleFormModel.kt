@@ -254,9 +254,12 @@ class ModuleFormModel(
     private val isComplete: Boolean
         get() = fields.all { !it.required || values[it.key].orEmpty().isFilled() || (it.sealsToDevice && keepsSealedWhenEmpty) }
 
-    /** Something differs from what the form brought: closing asks first. */
+    /** Something differs from what the form brought. */
     val isDirty: Boolean
         get() = form != null && (values.keys + initialValues.keys).any { values[it].orEmpty() != initialValues[it].orEmpty() }
+
+    /** Closing asks first: something differs from what the form brought, or did and left its field unsaved ([unsaved]). */
+    val asksBeforeClosing: Boolean get() = isDirty || unsaved.isNotEmpty()
 
     /** An edit form: opened for a row, with the module's prefill of it. Its submit waits until something changed. */
     val isEdit: Boolean get() = opener.row.isNotEmpty() && initialValues.values.any { it.isNotEmpty() }
@@ -304,11 +307,17 @@ class ModuleFormModel(
         // Only a form that is drawn teaches the phone how it draws a field.
         val drawn = !dropped && weaker.isEmpty() && fresh.isDrawable && gate == DeviceGate.Ready
         val masked = if (drawn) seals.masked(fresh) else fresh.deviceFieldKeys
+        val missed = if (drawn) missedOffer(fresh) else null
         // All at once, with no wait before the caller shows the form.
         pinsDropped = dropped
         weakened = weaker
         this.gate = gate
         maskedKeys = masked
+        if (missed != null && !closed) {
+            if (missed is SealedMode.Fallback) offered = undrawn
+            undrawn = null
+            sealedMode = missed
+        }
         if (dropped || weaker.isNotEmpty() || frozen?.let { it != SealedPrefill.schema(fresh) } == true) dropOpened()
         return fresh
     }
@@ -550,6 +559,9 @@ class ModuleFormModel(
     /** The first read's bundle: the only one ever opened. */
     private var offered: FormBundle? by mutableStateOf(null)
 
+    /** The first read's bundle while the [gate] keeps its form from being drawn. */
+    private var undrawn: FormBundle? = null
+
     /** The module's text of the first read, which the bundle's must equal. */
     private var moduleText: Map<String, String> by mutableStateOf(emptyMap())
 
@@ -582,12 +594,23 @@ class ModuleFormModel(
     /** The first read brought a bundle (A1): it is opened in the app's scope, so the prompt outlives a rotation. */
     private fun offer(fresh: ModuleForm): Job? {
         val bundle = fresh.bundle
+        if (gate != null && gate != DeviceGate.Ready) undrawn = bundle
         // A2, the app's part: the form is drawn as it is, and this phone can fill it.
         if (bundle == null || closed || !isDrawn || !SealedPrefill.takesPrefill(fresh)) return null
         offered = bundle
         frozen = SealedPrefill.schema(fresh)
         moduleText = fresh.fields.filter { it.type == SetupFieldType.Text }.associate { it.key to it.value.orEmpty() }
         return open(bundle, fresh)
+    }
+
+    /**
+     * What becomes of the first read's bundle ([undrawn]) now that [fresh], a later read, is drawn: this phone has the keys it
+     * lacked. Only the first read opens one (A1), so it is a fallback with no prompt, whatever it is sealed to: the person is
+     * told why the fields are empty, and may leave them so. Null: there is none.
+     */
+    private suspend fun missedOffer(fresh: ModuleForm): SealedMode? {
+        val bundle = undrawn ?: return null
+        return seals.preflight(fresh, bundle)?.let(::unopened) ?: SealedMode.Fallback(PrefillFallback.Fail)
     }
 
     /** «Open with fingerprint or face»: the first read's bundle again, only by the person's tap. */
@@ -724,8 +747,9 @@ class ModuleFormModel(
     /**
      * The fields sealed to the device that are empty while another has a value, and may not be: a bundle replaces the stored
      * one whole, so what is left empty would be lost. Every empty one where the person cannot see what is stored (after a
-     * bundle that was not opened, and in an edit form with two or more such fields); where they can, only one the bundle
-     * filled, as one it never held stays as it was stored. And one whose new value was lost before it was saved ([unsaved]).
+     * bundle that was not opened, and in any form of a row: one with no text to prefill may have a stored bundle all the
+     * same); where they can, only one the bundle filled, as one it never held stays as it was stored. And one whose new value
+     * was lost before it was saved ([unsaved]).
      */
     private val missingSealed: Set<String>
         get() {
@@ -733,7 +757,7 @@ class ModuleFormModel(
             if (!filledSealed) return empty intersect unsaved
             return when (sealedMode) {
                 is SealedMode.Fallback -> empty
-                SealedMode.Plain -> if (isEdit) empty else empty intersect unsaved
+                SealedMode.Plain -> if (opener.row.isNotEmpty()) empty else empty intersect unsaved
                 SealedMode.Prefilled -> empty.filter { initialValues[it].orEmpty().isFilled() || it in unsaved }.toSet()
                 SealedMode.Opening, SealedMode.Locked -> emptySet()
             }
